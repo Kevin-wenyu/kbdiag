@@ -310,6 +310,19 @@ test "$(find docs -name '*.md' -not -path 'docs/agents/*' | wc -l)" -eq 3 && tes
 - **备库不判**：备库上的序列值是 WAL 里的副本，主库每次预写 32 个，会显示"到头了"而主库还有值（阶段 17 审查指出）。
 - 修复语句按"是什么挡住了"给：序列自己的 MAXVALUE/MINVALUE 比类型小就挪它（`AS bigint` 不会动它，注入脚本 `maxvalue 3` 就是这种）；到了类型的边界，int/smallint 改 bigint（列先改，要重写表），bigint 只能换键。
 
+
+### license（2026-10-19）
+
+- **新命令，不改 status**（用户 2026-10-19 选）：queries.md 早就排了 A4；status 09-26 定了"只判两条"，授权是另一个问题。
+- **到期是 FAIL，不是 WARN**：KES 只在实例启动时校验授权（V9 手册 License 管理），到期后实例照跑、查询照常，但下次启动报 `license file expired` 起不来。用户现场 2026-07~09 至少 4 起都是重启才暴露。和 `seq.exhausted` 的"现在就失败"不同，这里是"注定失败、只差一次重启"，用户定按 FAIL。
+- **30 天，没有参数**（用户选）：线是服务器自己的，到期前 30 天登录时提示 `License file will expire in 30 days`。不是我们定的数，所以不做成 flag。
+- **-2 以外的负数都算过期**：官方 FAQ 只给了 -2（永久），官方社区说 -1 是已过期，社区文章还提到别的负数；宁可把未知的负数当过期报，也不报成 OK。
+- **主备都判**：每个节点各有一份 license.dat，备库升主也要靠它启动。
+- **不展示用户名称、项目名称、序列号**：诊断用不到，又是客户信息；实验室装的就是一份真实客户的授权，capture 和 golden 都脱敏。
+- **next 给 `SELECT sys_reload_license('<file>')`，kbdiag 自己不调**：默认只读，换授权是用户的动作；授权本身由厂商商务出，不是数据库能修的，note 写明。用 SQL 而不是 `sys_ctl`：`sys_ctl` 的写法分版本（V8R6C9 `--help` 是 `sys_ctl reload_license LICENSE_FILE`，V9 FAQ 是 `-D … reload_license -L …`），审查前只写了 V9 的，在 V8R6 上是错的；函数两个版本都有。两种 sys_ctl 写法都放进 note，并写明"不用重启"是 FAQ 的说法、没在 KES 上试过。
+- **授权文件路径照样展示**：诊断要知道实例读的是哪份 license.dat；路径可能带出客户的目录名（如 `/home/<单位>/`），所以只在客户自己的机器上看，仓库里的 capture 和 golden 用实验室路径。
+- **not_applicable 也是 UNKNOWN**：共用的 `collected()` 把 not_applicable 当 OK，license 不用它；probe 现在不会给 not_applicable，但什么都没看到就不能说 OK（审查指出）。
+- **WARN/FAIL 没在 KES 上验证**：实验室两台都是永久授权，造快到期的授权要找厂商出文件。判定只是一次整数比较，L1/L2 已覆盖边界（-2、-1、0、1、30、31、极值、NULL）。
 ### 三层深度（看 / 查 / 断）
 
 保留为概念，不体现在命令分组上（PRD §4）：看 = 给一个确定事实；查 = 单维度深查，输出可机读，也用来验证"断"的结论；断 = 多维关联，输出症状→证据→根因→建议的链路。v0.1 只做看和查。

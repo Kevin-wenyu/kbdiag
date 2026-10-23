@@ -66,6 +66,7 @@
 | `checkpoint`（v0.2） | 最近一次 checkpoint（时间、redo LSN 和 WAL 文件），自统计重置以来：定时和被请求的 checkpoint 各多少（被请求的包括 WAL 量、手工 CHECKPOINT、基础备份、promote）、写和 sync 的总时间、脏页由 checkpointer/bgwriter/后端及其他进程各写了多少、后端自己 fsync 的次数、bgwriter 到上限停下的次数；相关参数。只展示（累计计数算不出服务器自己用的间隔线）；备库上计数是 restartpoint 的尝试次数，不给比例 | `checkpoint.last`、`checkpoint.stats`、`checkpoint.settings` | 正常，文本注明 restartpoint |
 | `wal`（v0.2） | WAL 写到哪了（主库给当前位置和文件名，备库给回放位置）、`sys_wal` 多大，以及让 WAL 留在这里的每一样：`max_wal_size`、`wal_keep_segments`、每个槽保留多少、有几个 `.ready` 等着归档。只展示：槽和归档的判定在 `slots`、`archive` 里，这里只指过去 | `wal.position`、`space.wal`、`slot.list`、`archive.ready` | 正常（回放位置、没有文件名） |
 | `seq`（v0.2） | 当前库的序列，按已用掉的比例排（从没调用过和看不到的放后面）：类型、当前值、上/下限、已用百分比、还能取几次（会循环的注明）。取不出下一个值时 FAIL（`seq.exhausted`：nextval 报错，插入失败）；快用完没有客观线，只展示。看不到 `last_value` 的账号 UNKNOWN（要授予序列的 SELECT）。`--limit` 裁文本和 JSON 的行 | `seq.list` | 不判定（序列值是 WAL 副本，会超前主库最多 32 个），文本注明 |
+| `license`（下一版） | 授权还剩几天、授权文件说了什么：剩余天数（永久写 permanent）、授权文件路径、产品名、细分版本模板、版本号、生产日期、有效期间、浮动基准日期、绑定的 MAC、最大连接数。KES 只在实例启动时校验授权，到期后实例照跑、下次启动失败，所以到期 FAIL（`license.expired`）；剩 30 天以内 WARN（`license.expiring`，线是服务器自己登录时提示的 30 天）；永久授权 OK；剩余天数读不到 UNKNOWN。不展示用户名称、项目名称、序列号（诊断用不到，又是客户信息） | `license.info` | 正常（每个节点各有一份授权文件，主备都判） |
 
 开关感知：`sessions` 依赖 `track_activities`，关着时 probe 标 `skipped` 并写明开关名，而不是给出空的 SQL 文本。`track_activity_query_size` 只决定 SQL 文本截断到多长，不是开关，不影响 status。
 
@@ -510,6 +511,7 @@ v0.2 的命令不再逐条写 JSON 示例（形状和 5.1 相同），这里登�
 | `checkpoint.settings` | checkpoint | `checkpoint_timeout_s`、`max_wal_size_bytes`、`checkpoint_completion_target`、`checkpoint_warning_s`、`log_checkpoints` |
 | `wal.position` | wal | `in_recovery`、`lsn`（主库是写入位置，备库是回放位置）、`wal_file`（备库上 NULL） |
 | `seq.list` | seq | `schemaname`、`sequencename`、`data_type`、`start_value`、`min_value`、`max_value`、`increment_by`、`cycle`、`cache_size`、`last_value`（从没调用过或看不到时 NULL）、`readable`（有没有 SELECT/USAGE：分开这两种 NULL） |
+| `license.info` | license | `valid_days`（-2 永久；其他负数已过期；否则剩余天数）、`file`、`product`、`edition`、`product_version`、`produced_on`、`validity_period`、`floating_base`、`mac`、`max_connections` |
 
 | finding.id | 级别 | 命令 | evidence 字段 |
 |---|---|---|---|
@@ -528,6 +530,8 @@ v0.2 的命令不再逐条写 JSON 示例（形状和 5.1 相同），这里登�
 | `cluster.detached` | WARN | cluster | `node_id`、`node_name`、`upstream_node_id` |
 | `cluster.sync_degraded` | WARN | cluster | `synchronous`、`synchronous_standby_names`、`conf_path` |
 | `seq.exhausted` | FAIL | seq | `schemaname`、`sequencename`、`data_type`、`last_value`、`min_value`、`max_value`、`increment_by` |
+| `license.expired` | FAIL | license | `valid_days`、`file`、`edition` |
+| `license.expiring` | WARN | license | `valid_days`、`file`、`edition` |
 
 ## 6. 功能性需求（MVP 以外的按版本排）
 
@@ -624,6 +628,7 @@ v0.2 的命令不再逐条写 JSON 示例（形状和 5.1 相同），这里登�
 | 31 | 长操作进度 | v0.2 `progress`（VACUUM、CREATE INDEX、CLUSTER、CHECKPOINT） | `progress` |
 | 32 | checkpoint 过频 | v0.2 `checkpoint`；只展示 | `checkpoint` |
 | 33 | 序列耗尽 | v0.2 `seq`；取不出下一个值时 FAIL | `seq` |
+| 34 | 授权到期 | KES 只在启动时校验授权：到期后实例照跑，重启才起不来（用户现场 2026-07~09 至少 4 起）。下一版 `license`；到期 FAIL、剩 30 天以内 WARN。快到期和已到期在 VM 上造不出来（要一份快到期的授权文件），只有 L1/L2 | `license` |
 
 | GAP | 旧版缺口 | 状态（2026-09-29） |
 |---|---|---|

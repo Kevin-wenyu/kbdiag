@@ -1,0 +1,14 @@
+license  OK  (KingbaseES V008R006C009B0014, standby, kbdiag_ro@remote, 2026-09-27T21:20:09+08:00)
+
+license
+  left             permanent
+  file             /home/kingbase/cluster/install/kingbase/bin/../../license.dat
+  product          KingbaseES V8
+  edition          SALES-企业版 V8R6
+  version          V008R006C
+  produced on      2021-10-13
+  validity         0
+  floating base    off (counts from the production date)
+  mac              00:00:00:00:00:00
+  max connections  0
+  KES checks the license only when the instance starts

@@ -100,6 +100,8 @@ func v02Reports(s string, n int64, f float64, null bool) []*report.Report {
 		facts.SpaceWAL{Status: ok, Rows: []facts.WAL{{Files: n, Bytes: n, WALKeepBytes: pi(), WALSegmentBytes: pi()}}},
 		facts.SlotList{Status: ok, Rows: []facts.Slot{{Name: s, Type: s, RetainedWALBytes: pi()}}}, facts.ArchiveReady{Status: facts.StatusSkipped, Reason: s}))
 	out = append(out, Seq(c, facts.SeqList{Status: ok, Rows: []facts.Sequence{{Schemaname: s, Sequencename: s, DataType: s, StartValue: n, MinValue: -n, MaxValue: n, IncrementBy: n % 7, LastValue: pi(), Readable: !null}}}, SeqOptions{}))
+	floating := !null
+	out = append(out, License(c, facts.LicenseInfo{Status: ok, Rows: []facts.License{{ValidDays: pi(), File: p(), Product: p(), Edition: p(), ProductVersion: p(), ProducedOn: p(), ValidityPeriod: p(), FloatingBase: &floating, MAC: p(), MaxConnections: p()}}}))
 	return out
 }
 

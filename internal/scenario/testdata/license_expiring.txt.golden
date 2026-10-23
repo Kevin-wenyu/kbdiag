@@ -1,0 +1,18 @@
+license  WARN  (KingbaseES V008R006C009B0014, primary, system@local, 2026-09-27T21:20:09+08:00)
+
+[WARN] license.expiring  the license expires in 12 days: the instance keeps running, but after that it will not start again
+  fix: SELECT sys_reload_license('<new license.dat>')  # ask the vendor's sales for a new license now, then load it; or sys_ctl reload_license <file> (V8R6) / sys_ctl -D <data> reload_license -L <file> (V9); the KES FAQ says no restart is needed, not tried by kbdiag: check with the verify step
+  verify: SELECT get_license_validdays()  # after the new license.dat is in place: -2 is permanent, else the days left
+
+license
+  left             12 days
+  file             /home/kingbase/cluster/install/kingbase/bin/../../license.dat
+  product          KingbaseES V8
+  edition          TEST-企业版 V9
+  version          V008R006C
+  produced on      2021-10-13
+  validity         180
+  floating base    on (counts from the day it was loaded)
+  mac              52:54:00:12:34:56
+  max connections  0
+  KES checks the license only when the instance starts

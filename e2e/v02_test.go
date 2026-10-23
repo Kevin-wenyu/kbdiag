@@ -619,7 +619,65 @@ func TestWAL(t *testing.T) {
 	}
 }
 
+var licenseColumns = []string{"valid_days", "file", "product", "edition", "product_version", "produced_on", "validity_period", "floating_base", "mac", "max_connections"}
+
 var seqColumns = []string{"schemaname", "sequencename", "data_type", "start_value", "min_value", "max_value", "increment_by", "cycle", "cache_size", "last_value", "readable"}
+
+// TestLicense: the days left must equal get_license_validdays() and the
+// fields what get_license_info() says, on either role and for kbdiag_ro (the
+// functions are PUBLIC). The lab licenses are permanent, so only OK is seen
+// here; WARN and FAIL need a license file about to expire (L1/L2 only).
+func TestLicense(t *testing.T) {
+	r, code := kbdiag(t, nil, "license")
+	l := okProbe(t, r, "license.info", licenseColumns)
+	rows := l.rowsOf()
+	if len(rows) != 1 {
+		t.Fatalf("rows = %v", rows)
+	}
+	row := rows[0]
+	if want := ksql(t, "select get_license_validdays()"); str(row["valid_days"]) != want {
+		t.Errorf("valid_days = %v, ksql %s", row["valid_days"], want)
+	}
+	info := ksql(t, "select get_license_info()")
+	for col, name := range map[string]string{"edition": "细分版本模板名", "product_version": "产品版本号", "mac": "MAC地址"} {
+		// a field the license does not use (禁用) is NULL
+		if row[col] == nil {
+			if !strings.Contains(info, name+" ------ 禁用") {
+				t.Errorf("%s is NULL but get_license_info() has it", col)
+			}
+			continue
+		}
+		if v := str(row[col]); !strings.Contains(info, name+" --- 启用 --- "+v) {
+			t.Errorf("%s = %q, not in get_license_info()", col, v)
+		}
+	}
+	if file := str(row["file"]); file == "" || !strings.Contains(info, "License Type --- "+file) {
+		t.Errorf("file = %q", file)
+	}
+	// the verdict the rule must give for these days, worked out here
+	days, err := strconv.ParseInt(str(row["valid_days"]), 10, 64)
+	if err != nil {
+		t.Fatalf("valid_days %v: %v", row["valid_days"], err)
+	}
+	wantVerdict, wantCode := "OK", 0
+	switch {
+	case days == -2:
+	case days < 0:
+		wantVerdict, wantCode = "FAIL", 2
+	case days <= 30:
+		wantVerdict, wantCode = "WARN", 1
+	}
+	if r.Verdict != wantVerdict || code != wantCode || len(r.Findings) != 0 && wantVerdict == "OK" {
+		t.Errorf("verdict=%s exit=%d findings=%+v", r.Verdict, code, r.Findings)
+	}
+	t.Run("kbdiag_ro", func(t *testing.T) {
+		ro, code := kbdiag(t, roEnv, append([]string{"license"}, roArgs...)...)
+		lr := okProbe(t, ro, "license.info", licenseColumns).rowsOf()
+		if len(lr) != 1 || str(lr[0]["valid_days"]) != str(row["valid_days"]) || ro.Verdict != r.Verdict || code != wantCode {
+			t.Errorf("kbdiag_ro: rows=%v verdict=%s exit=%d", lr, ro.Verdict, code)
+		}
+	})
+}
 
 func TestSeq(t *testing.T) {
 	r, code := kbdiag(t, nil, "seq", "--limit", "0")

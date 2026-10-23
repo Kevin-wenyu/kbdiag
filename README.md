@@ -56,6 +56,7 @@ echo $?                  # 0 OK, 1 WARN, 2 FAIL, 3 UNKNOWN
 | `checkpoint` | The last checkpoint, timed vs requested checkpoints, who writes dirty buffers (checkpointer, bgwriter, backends), and the settings. Shows only | |
 | `wal` | Where WAL is, how much `sys_wal` holds, and what keeps it: `max_wal_size`, `wal_keep_segments`, each slot, files waiting to be archived. Shows only | |
 | `seq` | Sequences of this database by how much of their range is used; FAIL when one cannot hand out another value | `--limit N` |
+| `license` | Days the license has left, the license file, edition, version, production date, MAC and connection limit. KES checks the license only when the instance starts: WARN within 30 days of expiry (the server's own warning line), FAIL once expired (it runs on but will not start again). User and project names are not shown | |
 
 Defaults: idle in transaction 300 s, lock wait 10 s, transaction 300 s, prepared transaction 900 s, all WARN. `--limit` only trims what is shown; findings always cover every row.
 
@@ -168,6 +169,7 @@ echo $?                  # 0 OK，1 WARN，2 FAIL，3 UNKNOWN
 | `checkpoint` | 最近一次 checkpoint，定时和被请求的各多少，脏页是谁写的（checkpointer、bgwriter、后端），相关参数。只展示 | |
 | `wal` | WAL 写到哪了、`sys_wal` 多大，以及是什么让它留着：`max_wal_size`、`wal_keep_segments`、每个槽、等着归档的文件。只展示 | |
 | `seq` | 当前库的序列，按用掉的比例排；取不出下一个值时报 FAIL | `--limit N` |
+| `license` | 授权还剩几天，以及授权文件、版本模板、版本号、生产日期、绑定的 MAC、最大连接数。KES 只在实例启动时校验授权：剩 30 天以内报 WARN（服务器自己的提示线），到期报 FAIL（实例照跑，但再启动就起不来）。不展示用户名称和项目名称 | |
 
 默认阈值：idle in transaction 300 秒，等锁 10 秒，事务 300 秒，两阶段事务 900 秒，都报 WARN。`--limit` 只影响显示，判定始终覆盖全部行。
 

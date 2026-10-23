@@ -100,7 +100,7 @@ func newRoot(stdout, stderr io.Writer) *cobra.Command {
 		newArchive(g, stdout), newParams(g, stdout), newRepl(g, stdout),
 		newCluster(g, stdout), newTopObjects(g, stdout), newTable(g, stdout, stderr),
 		newTop(g, stdout), newProgress(g, stdout), newCheckpoint(g, stdout),
-		newWAL(g, stdout), newSeq(g, stdout))
+		newWAL(g, stdout), newSeq(g, stdout), newLicense(g, stdout))
 	return root
 }
 
@@ -523,6 +523,20 @@ func newSeq(g *globalFlags, stdout io.Writer) *cobra.Command {
 	}
 	limitFlagN(c, &o.Limit, 20)
 	return c
+}
+
+func newLicense(g *globalFlags, stdout io.Writer) *cobra.Command {
+	return &cobra.Command{
+		Use:   "license",
+		Short: "Days the license has left and what it says; WARN within 30 days, FAIL once expired (the next start fails)",
+		Args:  cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			ctx := cmd.Context()
+			return diagnose(ctx, g, stdout, func(x *pgx.Conn, info facts.Context) *report.Report {
+				return scenario.License(info, probe.LicenseInfo(ctx, x))
+			})
+		},
+	}
 }
 
 func limitFlag(c *cobra.Command, limit *int) { limitFlagN(c, limit, 50) }
