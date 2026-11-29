@@ -254,28 +254,7 @@ func ObjTables(ctx context.Context, x *pgx.Conn, o facts.ObjTablesOptions) facts
 		return out
 	}
 
-	// Add direct-descendant estimates up the in-database partition tree.
-	parents := map[uint32][]facts.ObjTable{}
-	self := map[uint32]int64{}
-	for _, v := range rows {
-		self[v.OID] = v.EstimatedBytes
-	}
-	for _, v := range rows {
-		if v.ParentOID != nil {
-			parents[*v.ParentOID] = append(parents[*v.ParentOID], v)
-		}
-	}
-	var subtree func(uint32) int64
-	subtree = func(id uint32) int64 {
-		n := self[id]
-		for _, child := range parents[id] {
-			n += subtree(child.OID)
-		}
-		return n
-	}
-	for i := range out.Rows {
-		out.Rows[i].SubtreeBytes = subtree(out.Rows[i].OID)
-	}
+	setObjTableSubtrees(out.Rows)
 
 	if o.Exact {
 		for i := range out.Rows {
@@ -307,6 +286,37 @@ func ObjTables(ctx context.Context, x *pgx.Conn, o facts.ObjTablesOptions) facts
 		}
 	}
 	return out
+}
+
+// Partition parents have no local heap. V9 ANALYZE can populate their
+// relpages with descendant statistics; counting those pages as local storage
+// and then adding the leaves doubles the estimate (at every partition level).
+func setObjTableSubtrees(rows []facts.ObjTable) {
+	parents := map[uint32][]facts.ObjTable{}
+	self := map[uint32]int64{}
+	for i := range rows {
+		if rows[i].Relkind == "p" {
+			rows[i].EstimatedBytes = 0
+		}
+		v := rows[i]
+		self[v.OID] = v.EstimatedBytes
+	}
+	for _, v := range rows {
+		if v.ParentOID != nil {
+			parents[*v.ParentOID] = append(parents[*v.ParentOID], v)
+		}
+	}
+	var subtree func(uint32) int64
+	subtree = func(id uint32) int64 {
+		n := self[id]
+		for _, child := range parents[id] {
+			n += subtree(child.OID)
+		}
+		return n
+	}
+	for i := range rows {
+		rows[i].SubtreeBytes = subtree(rows[i].OID)
+	}
 }
 
 func ObjIndexes(ctx context.Context, x *pgx.Conn, o facts.ObjIndexesOptions) facts.ObjIndexes {

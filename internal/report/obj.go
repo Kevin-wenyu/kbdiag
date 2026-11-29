@@ -84,12 +84,12 @@ func writeObjSummary(w io.Writer, r *Report, s facts.ObjSummary, o facts.ObjSumm
 	}
 	fmt.Fprintf(w, "\n[NEXT]\n")
 	if s.Status != facts.StatusOK {
-		fmt.Fprintln(w, "  obj summary  # retry after restoring coverage")
+		fmt.Fprintln(w, "  kbdiag obj summary  # retry after restoring coverage")
 	} else if s.Partial {
-		fmt.Fprintln(w, "  obj summary --exact --exact-budget 50  # raise budget only if the database can accept the bounded locks")
+		fmt.Fprintln(w, "  kbdiag obj summary --exact --exact-budget 50  # raise budget only if the database can accept the bounded locks")
 	} else {
-		fmt.Fprintln(w, "  obj table  # drill tables and partition leaves")
-		fmt.Fprintln(w, "  obj index  # drill indexes")
+		fmt.Fprintln(w, "  kbdiag obj table  # drill tables and partition leaves")
+		fmt.Fprintln(w, "  kbdiag obj index  # drill indexes")
 	}
 	_ = width
 	_ = pal
@@ -104,7 +104,7 @@ func writeObjTables(w io.Writer, r *Report, t facts.ObjTables, o facts.ObjTables
 	if t.Status != facts.StatusOK {
 		writeNotOKAs(w, "obj.tables", t.Status, t.Reason)
 		fmt.Fprintln(w, "\n[NEXT]")
-		fmt.Fprintln(w, "  obj summary  # verify catalog coverage")
+		fmt.Fprintln(w, "  kbdiag obj summary  # verify catalog coverage")
 		return nil
 	}
 	width := termWidth(w)
@@ -139,8 +139,8 @@ func writeObjTables(w io.Writer, r *Report, t facts.ObjTables, o facts.ObjTables
 	}
 	writeTruncated(w, r.Data[facts.ObjTablesID].Truncated)
 	fmt.Fprintln(w, "\n[NEXT]")
-	fmt.Fprintln(w, "  obj table <name>  # drill one table")
-	fmt.Fprintln(w, "  obj index  # inspect indexes")
+	fmt.Fprintln(w, "  kbdiag obj table <name>  # drill one table")
+	fmt.Fprintln(w, "  kbdiag obj index  # inspect indexes")
 	_ = width
 	_ = pal
 	writeRedacted(w, r.Redacted)
@@ -153,7 +153,7 @@ func writeObjIndexes(w io.Writer, r *Report, i facts.ObjIndexes, o facts.ObjInde
 	if i.Status != facts.StatusOK {
 		writeNotOKAs(w, "obj.indexes", i.Status, i.Reason)
 		fmt.Fprintln(w, "\n[NEXT]")
-		fmt.Fprintln(w, "  obj summary  # verify catalog coverage")
+		fmt.Fprintln(w, "  kbdiag obj summary  # verify catalog coverage")
 		return nil
 	}
 	width := termWidth(w)
@@ -210,8 +210,8 @@ func writeObjIndexes(w io.Writer, r *Report, i facts.ObjIndexes, o facts.ObjInde
 	}
 	writeTruncated(w, r.Data[facts.ObjIndexesID].Truncated)
 	fmt.Fprintln(w, "\n[NEXT]")
-	fmt.Fprintln(w, "  obj table <name>  # inspect the owning table")
-	fmt.Fprintln(w, "  obj summary  # review the database object scope")
+	fmt.Fprintln(w, "  kbdiag obj table <name>  # inspect the owning table")
+	fmt.Fprintln(w, "  kbdiag obj summary  # review the database object scope")
 	_ = width
 	writeRedacted(w, r.Redacted)
 	return nil

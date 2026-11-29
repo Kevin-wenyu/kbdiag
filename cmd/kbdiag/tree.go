@@ -116,27 +116,30 @@ func newLockTree(g *globalFlags, stdout io.Writer) *cobra.Command {
 	c := newLocks(g, stdout)
 	c.Use, c.Aliases = "lock [pid]", []string{"locks"}
 	c.Args = positivePID
-	var tree bool
-	var table string
-	c.Flags().BoolVar(&tree, "tree", false, "show blocking tree and queued predecessors")
-	c.Flags().StringVar(&table, "table", "", "filter locks by relation name")
-	listRun := c.RunE
+	c.Flags().Bool("tree", false, "show blocking tree and queued predecessors")
+	c.Flags().String("table", "", "filter locks by relation name")
 	c.RunE = func(cmd *cobra.Command, args []string) error {
-		if len(args) == 0 {
-			return listRun(cmd, args)
-		}
-		pid, _ := strconv.ParseInt(args[0], 10, 32)
-		limit, _ := cmd.Flags().GetInt("limit")
-		threshold, _ := cmd.Flags().GetFloat64("lock-wait-warn")
-		thresholds := rule.Defaults
-		thresholds.LockWaitWarnS = threshold
+		opts := lockTreeOptions(cmd, args)
 		ctx := cmd.Context()
 		return diagnose(ctx, g, stdout, func(x *pgx.Conn, info facts.Context) *report.Report {
 			locks := probe.LockList(ctx, x, info)
-			return scenario.Locks(info, locks, scenario.LocksOptions{Limit: limit, Thresholds: thresholds, Tree: tree, FilterPID: int32(pid), FilterTable: table})
+			return scenario.Locks(info, locks, opts)
 		})
 	}
 	return c
+}
+
+func lockTreeOptions(cmd *cobra.Command, args []string) scenario.LocksOptions {
+	o := scenario.LocksOptions{Thresholds: rule.Defaults}
+	o.Tree, _ = cmd.Flags().GetBool("tree")
+	o.FilterTable, _ = cmd.Flags().GetString("table")
+	o.Limit, _ = cmd.Flags().GetInt("limit")
+	o.Thresholds.LockWaitWarnS, _ = cmd.Flags().GetFloat64("lock-wait-warn")
+	if len(args) > 0 {
+		pid, _ := strconv.ParseInt(args[0], 10, 32) // positivePID validates first
+		o.FilterPID = int32(pid)
+	}
+	return o
 }
 
 func newSQLShow(g *globalFlags, stdout io.Writer) *cobra.Command {

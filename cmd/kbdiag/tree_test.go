@@ -50,6 +50,26 @@ func TestCommandTreeAndWorkflowHelp(t *testing.T) {
 	}
 }
 
+func TestLockTreeOptionsWithoutPID(t *testing.T) {
+	for _, args := range [][]string{nil, {"123"}} {
+		cmd := newLockTree(&globalFlags{}, &bytes.Buffer{})
+		if err := cmd.ParseFlags([]string{"--tree", "--table=kb_s1.lock_t", "--limit=7", "--lock-wait-warn=2"}); err != nil {
+			t.Fatal(err)
+		}
+		o := lockTreeOptions(cmd, args)
+		if !o.Tree || o.FilterTable != "kb_s1.lock_t" || o.Limit != 7 || o.Thresholds.LockWaitWarnS != 2 {
+			t.Fatalf("lock flags lost for args %v: %+v", args, o)
+		}
+		wantPID := int32(0)
+		if len(args) > 0 {
+			wantPID = 123
+		}
+		if o.FilterPID != wantPID {
+			t.Fatalf("PID=%d, want %d", o.FilterPID, wantPID)
+		}
+	}
+}
+
 func TestNewRoutesValidateBeforeConnecting(t *testing.T) {
 	socket := t.TempDir()
 	cases := []struct {
