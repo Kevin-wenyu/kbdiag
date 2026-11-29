@@ -30,9 +30,18 @@ func (r *Report) WriteText(w io.Writer) error { return r.WriteTextAt(w, "") }
 // context and stable operation ID remain independent of the CLI route.
 func (r *Report) WriteTextAt(w io.Writer, endpoint string) error {
 	switch r.Command {
-	case "repl", "slots", "cluster", "wal", "archive", "checkpoint", "vacuum", "freeze", "params", "license", "ha.summary", "maint.summary", "inst.summary":
-		if r.layout != nil || r.slots != nil || strings.HasSuffix(r.Command, ".summary") {
+	case "repl", "slots", "cluster", "wal", "archive", "checkpoint", "vacuum", "freeze", "params", "license", "status", "space", "progress", "seq", "ha.summary", "maint.summary", "inst.summary":
+		statusReady := r.Command == "status" &&
+			hasProbe(r, facts.InstInfoID) &&
+			hasProbe(r, facts.InstDatabasesID) &&
+			hasProbe(r, facts.InstDownstreamsID) &&
+			hasProbe(r, facts.InstUpstreamID) &&
+			hasProbe(r, facts.InstDiskID)
+		if statusReady || r.layout != nil || r.slots != nil || strings.HasSuffix(r.Command, ".summary") {
 			text := *r
+			if statusReady && text.layout == nil {
+				text.layout = func(r *Report, w io.Writer) error { return r.writeStatus(w) }
+			}
 			if endpoint != "" {
 				text.Context.Location += " endpoint=" + endpoint
 			}
@@ -134,6 +143,11 @@ func (r *Report) WriteTextAt(w io.Writer, endpoint string) error {
 		fmt.Fprintln(w)
 	}
 	return nil
+}
+
+func hasProbe(r *Report, id string) bool {
+	_, ok := r.Data[id]
+	return ok
 }
 
 // writeNotOK prints a probe that was not collected, with its reason.

@@ -1,5 +1,11 @@
-progress  OK  (primary, system@local, db=, 2026-09-27T21:20:09+08:00)
-
-running: 1
+[OVERVIEW]
+  OK | progress
+  primary | system@local | 2026-09-27T21:20:09+08:00 | db=
+[FINDINGS]
+  No WARN/FAIL findings in collected evidence; check probe coverage below.
+[RUNNING]
+  1
   pid      command       database  relation  phase                           progress                  running
   1190380  CREATE INDEX  test      orders    building index: scanning table  1038 / 7896 blocks (13%)  4s
+[NEXT]
+  Repeat this command to compare evidence; restore skipped/error probe coverage before judging health.

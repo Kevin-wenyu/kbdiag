@@ -1,9 +1,15 @@
-space  UNKNOWN  (primary, system@local, 2026-09-27T21:20:09+08:00)
-
-disk: error  (statfs /data: input/output error)
-
-wal: 1 file, 5120 MB
-
-databases: error  (XX000: boom)
-
-tablespaces: 0
+[OVERVIEW]
+  UNKNOWN | space
+  primary | system@local | 2026-09-27T21:20:09+08:00
+[FINDINGS]
+  No WARN/FAIL findings in collected evidence; check probe coverage below.
+[DISK]
+  error  (statfs /data: input/output error)
+[WAL]
+  1 file, 5120 MB
+[DATABASES]
+  error  (XX000: boom)
+[TABLESPACES]
+  0
+[NEXT]
+  Repeat this command to compare evidence; restore skipped/error probe coverage before judging health.

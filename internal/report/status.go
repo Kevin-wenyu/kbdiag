@@ -6,7 +6,6 @@ import (
 	"math"
 	"reflect"
 	"sort"
-	"strings"
 	"time"
 
 	"github.com/Kevin-wenyu/kbdiag/internal/units"
@@ -79,9 +78,14 @@ func writeDownstreams(w io.Writer, p Probe) error {
 	}
 	var rows [][]string
 	for _, row := range p.rows() {
-		rows = append(rows, []string{cell(row["application_name"]), cell(row["client_addr"]), cell(row["state"]), cell(row["sync_state"])})
+		rows = append(rows, []string{
+			domainASCII(cell(row["application_name"])),
+			domainASCII(cell(row["client_addr"])),
+			domainASCII(cell(row["state"])),
+			domainASCII(cell(row["sync_state"])),
+		})
 	}
-	return writeTable(w, "  ", []string{"name", "address", "state", "sync"}, rows)
+	return domainTable(w, "  ", []string{"name", "address", "state", "sync"}, rows)
 }
 
 func writeUpstream(w io.Writer, p Probe) error { return writeUpstreamAs(w, p, "inst.upstream") }
@@ -145,20 +149,15 @@ func writeDatabases(w io.Writer, p Probe, title string) error {
 		fmt.Fprintf(w, "  (size of %d not visible)", hidden)
 	}
 	fmt.Fprintln(w)
-	nameW, sizeW := 0, 0
-	sizes := make([]string, len(dbs))
-	for i, d := range dbs {
-		sizes[i] = "-"
+	var rows [][]string
+	for _, d := range dbs {
+		sz := "-"
 		if d.ok {
-			sizes[i] = size(d.size)
+			sz = size(d.size)
 		}
-		nameW = max(nameW, len([]rune(d.name)))
-		sizeW = max(sizeW, len(sizes[i]))
+		rows = append(rows, []string{domainASCII(d.name), domainASCII(sz)})
 	}
-	for i, d := range dbs {
-		fmt.Fprintf(w, "  %s%s%*s\n", d.name, strings.Repeat(" ", nameW-len([]rune(d.name))+2), sizeW, sizes[i])
-	}
-	return nil
+	return domainTable(w, "  ", nil, rows)
 }
 
 // writeDisk follows df: the percentage is of what non-root users can fill

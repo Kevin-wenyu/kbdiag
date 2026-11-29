@@ -55,7 +55,15 @@ func (v *progressView) write(w io.Writer) error {
 		case o.Done != nil:
 			prog = fmt.Sprintf("%d %s", *o.Done, escapeControl(o.Unit))
 		}
-		rows = append(rows, []string{fmt.Sprint(o.PID), escapeControl(o.Command), name(o.Datname), fitWidth(cell(o.Relation), 2*maxName), phase, prog, running(o.RunningS)})
+		rows = append(rows, []string{
+			domainASCII(fmt.Sprint(o.PID)),
+			domainASCII(escapeControl(o.Command)),
+			domainASCII(cell(o.Datname)),
+			domainASCII(cell(o.Relation)),
+			domainASCII(phase),
+			domainASCII(prog),
+			domainASCII(running(o.RunningS)),
+		})
 	}
-	return writeTable(w, "  ", []string{"pid", "command", "database", "relation", "phase", "progress", "running"}, rows)
+	return domainTable(w, "  ", []string{"pid", "command", "database", "relation", "phase", "progress", "running"}, rows)
 }

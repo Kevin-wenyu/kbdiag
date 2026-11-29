@@ -1,30 +1,34 @@
-status  FAIL  (KingbaseES V008R006C009B0014, primary, kbdiag_ro@local, 2026-09-26T18:28:09+08:00)
-
-[FAIL] inst.connections  99 connections in use, reaching the 97 ordinary users may open (max_connections 100 minus 3 reserved for superusers): ordinary users can no longer connect
-  verify: kbdiag sessions  # who holds the connections: the summary at the top counts them by user, database, application and client
-
-inst.info
+[OVERVIEW]
+  FAIL | status
+  KingbaseES V008R006C009B0014 | primary | kbdiag_ro@local | 2026-09-26T18:28:09+08:00
+[FINDINGS]
+  FAIL inst.connections: 99 connections in use, reaching the 97 ordinary users may open (max_connections 100 minus 3
+    reserved for superusers): ordinary users can no longer connect
+[INST.INFO]
   version         V008R006C009B0014
   data_directory  -
   port            54321
   start_time      2026-09-20 22:19:13  (up 5d 20h)
   connections     99 / 97  (max_connections 100 - superuser_reserved 3)
-
-inst.downstreams: 1
+[INST.DOWNSTREAMS]
+  1
   name   address  state  sync
   node2  -        -      -
-
-inst.upstream: not_applicable  (primary)
-
-inst.databases: 5, total 367 MB  (size of 1 not visible)
+[INST.UPSTREAM]
+  not_applicable  (primary)
+[INST.DATABASES]
+  5, total 367 MB  (size of 1 not visible)
   test      325 MB
-  kingbase   14 MB
-  mydb       14 MB
-  security   14 MB
-  esrep          -
-
-inst.disk: skipped  (insufficient_privilege: data_directory is not visible)
-
-redacted: inst.databases.size_bytes in 1 rows (insufficient_privilege)
-redacted: inst.downstreams.state in 1 rows (insufficient_privilege)
-redacted: inst.downstreams.sync_state in 1 rows (insufficient_privilege)
+  kingbase  14 MB
+  mydb      14 MB
+  security  14 MB
+  esrep     -
+[INST.DISK]
+  skipped  (insufficient_privilege: data_directory is not visible)
+[REDACTED]
+  inst.databases.size_bytes: 1 rows (insufficient_privilege)
+  inst.downstreams.state: 1 rows (insufficient_privilege)
+  inst.downstreams.sync_state: 1 rows (insufficient_privilege)
+[NEXT]
+  verify: kbdiag sessions  # who holds the connections: the summary at the top counts them by user, database,
+    application and client

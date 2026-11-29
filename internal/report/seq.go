@@ -59,9 +59,16 @@ func (v *seqView) write(r *Report, w io.Writer) error {
 		if s.IncrementBy < 0 {
 			limit = s.MinValue
 		}
-		rows = append(rows, []string{fitWidth(escapeControl(s.Schemaname+"."+s.Sequencename), 2*maxName), escapeControl(s.DataType), last, fmt.Sprint(limit), used, left})
+		rows = append(rows, []string{
+			domainASCII(escapeControl(s.Schemaname + "." + s.Sequencename)),
+			domainASCII(escapeControl(s.DataType)),
+			domainASCII(last),
+			domainASCII(fmt.Sprint(limit)),
+			domainASCII(used),
+			domainASCII(left),
+		})
 	}
-	if err := writeTable(w, "  ", []string{"sequence", "type", "last", "limit", "used", "left"}, rows); err != nil {
+	if err := domainTable(w, "  ", []string{"sequence", "type", "last", "limit", "used", "left"}, rows); err != nil {
 		return err
 	}
 	writeTruncated(w, len(v.l.Rows)-len(shown))

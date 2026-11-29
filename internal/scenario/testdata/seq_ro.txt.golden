@@ -1,9 +1,16 @@
-seq  UNKNOWN  (primary, kbdiag_ro@remote, db=test, 2026-09-27T21:20:09+08:00)
-
-sequences in test: 16, most used first
+[OVERVIEW]
+  UNKNOWN | seq
+  primary | kbdiag_ro@remote | 2026-09-27T21:20:09+08:00 | db=test
+[FINDINGS]
+  No WARN/FAIL findings in collected evidence; check probe coverage below.
+[SEQUENCES IN TEST]
+  16, most used first
   sequence                              type     last  limit       used  left
   kdb_schedule.kdb_action_acid_seq      integer  ?     2147483647  ?     ?
   kdb_schedule.kdb_exception_jexid_seq  integer  ?     2147483647  ?     ?
   kdb_schedule.kdb_job_action_jaid_seq  integer  ?     2147483647  ?     ?
   ... 13 more not shown (--limit 0 shows all)
-redacted: 16 rows of seq.list hide last_value (insufficient_privilege; grant SELECT on the sequences (sys_monitor does not cover them))
+[REDACTED]
+  seq.list.last_value: 16 rows (insufficient_privilege)
+[NEXT]
+  Repeat this command to compare evidence; restore skipped/error probe coverage before judging health.

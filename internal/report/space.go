@@ -81,9 +81,15 @@ func (v *spaceView) writeDisk(w io.Writer) error {
 		if f.d.UsedBytes+f.d.AvailBytes > 0 { // as df: of what non-root users can fill
 			use = fmt.Sprintf("%.0f%%", math.Round(float64(f.d.UsedBytes)*100/float64(f.d.UsedBytes+f.d.AvailBytes)))
 		}
-		rows = append(rows, []string{strings.Join(f.holds, ", "), size(float64(f.d.UsedBytes)), size(float64(f.d.TotalBytes)), size(float64(f.d.AvailBytes)), use})
+		rows = append(rows, []string{
+			domainASCII(strings.Join(f.holds, ", ")),
+			domainASCII(size(float64(f.d.UsedBytes))),
+			domainASCII(size(float64(f.d.TotalBytes))),
+			domainASCII(size(float64(f.d.AvailBytes))),
+			domainASCII(use),
+		})
 	}
-	return writeTable(w, "  ", []string{"holds", "used", "size", "free", "use"}, rows)
+	return domainTable(w, "  ", []string{"holds", "used", "size", "free", "use"}, rows)
 }
 
 // writeWAL gives the settings WAL is measured against, and points at who
@@ -130,7 +136,7 @@ func writeTablespaces(w io.Writer, p Probe) error {
 		if v, ok := number(row["size_bytes"]); ok {
 			sz = size(v)
 		}
-		rows = append(rows, []string{name(row["spcname"]), loc, sz})
+		rows = append(rows, []string{domainASCII(cell(row["spcname"])), domainASCII(loc), domainASCII(sz)})
 	}
-	return writeTable(w, "  ", []string{"name", "location", "size"}, rows)
+	return domainTable(w, "  ", []string{"name", "location", "size"}, rows)
 }
