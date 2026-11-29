@@ -30,9 +30,9 @@ func addCommandTree(root *cobra.Command, g *globalFlags, stdout, stderr io.Write
 	wal := newWAL(g, stdout)
 	wal.Args = noUnknownArgs
 	wal.AddCommand(newArchive(g, stdout), newCheckpoint(g, stdout))
-	maint := commandGroup("maint", "Maintenance health", newVacuum(g, stdout), newFreeze(g, stdout))
-	ha := commandGroup("ha", "Replication and repmgr cluster", newRepl(g, stdout), newSlots(g, stdout), newCluster(g, stdout))
-	inst := commandGroup("inst", "Instance configuration and license", newParams(g, stdout), newLicense(g, stdout))
+	maint := newMaintTree(g, stdout)
+	ha := newHATree(g, stdout)
+	inst := newInstTree(g, stdout)
 	groups := []struct {
 		id       string
 		commands []*cobra.Command
@@ -116,6 +116,10 @@ func newLockTree(g *globalFlags, stdout io.Writer) *cobra.Command {
 	c := newLocks(g, stdout)
 	c.Use, c.Aliases = "lock [pid]", []string{"locks"}
 	c.Args = positivePID
+	var tree bool
+	var table string
+	c.Flags().BoolVar(&tree, "tree", false, "show blocking tree and queued predecessors")
+	c.Flags().StringVar(&table, "table", "", "filter locks by relation name")
 	listRun := c.RunE
 	c.RunE = func(cmd *cobra.Command, args []string) error {
 		if len(args) == 0 {
@@ -129,20 +133,7 @@ func newLockTree(g *globalFlags, stdout io.Writer) *cobra.Command {
 		ctx := cmd.Context()
 		return diagnose(ctx, g, stdout, func(x *pgx.Conn, info facts.Context) *report.Report {
 			locks := probe.LockList(ctx, x, info)
-			filtered := locks.Rows[:0:0]
-			for _, row := range locks.Rows {
-				match := row.PID != nil && *row.PID == int32(pid)
-				for _, blocker := range row.BlockedBy {
-					if blocker == int32(pid) {
-						match = true
-					}
-				}
-				if match {
-					filtered = append(filtered, row)
-				}
-			}
-			locks.Rows = filtered
-			return scenario.Locks(info, locks, scenario.LocksOptions{Limit: limit, Thresholds: thresholds})
+			return scenario.Locks(info, locks, scenario.LocksOptions{Limit: limit, Thresholds: thresholds, Tree: tree, FilterPID: int32(pid), FilterTable: table})
 		})
 	}
 	return c
@@ -150,8 +141,11 @@ func newLockTree(g *globalFlags, stdout io.Writer) *cobra.Command {
 
 func newSQLShow(g *globalFlags, stdout io.Writer) *cobra.Command {
 	var id string
-	c := &cobra.Command{Use: "show [queryid]", Short: "SQL profile (not yet available); prefer --id=-123"}
+	var sqlDB, sqlUser string
+	c := &cobra.Command{Use: "show", Short: "Inspect cumulative SQL profile by signed queryid"}
 	c.Flags().StringVar(&id, "id", "", "signed decimal int64 query ID (including 0)")
+	c.Flags().StringVar(&sqlDB, "sql-db", "", "filter by statement database")
+	c.Flags().StringVar(&sqlUser, "sql-user", "", "filter by statement user")
 	c.Args = func(cmd *cobra.Command, args []string) error {
 		if len(args) > 1 {
 			return fmt.Errorf("provide one query ID using --id or one positional argument")
@@ -174,8 +168,10 @@ func newSQLShow(g *globalFlags, stdout io.Writer) *cobra.Command {
 		return nil
 	}
 	c.RunE = func(cmd *cobra.Command, _ []string) error {
-		return diagnose(cmd.Context(), g, stdout, func(_ *pgx.Conn, info facts.Context) *report.Report {
-			return unavailableReport("sql.show", info, "SQL profile collection is not implemented; queryid alone is not a unique database/user identity")
+		return diagnose(cmd.Context(), g, stdout, func(x *pgx.Conn, info facts.Context) *report.Report {
+			id64, _ := strconv.ParseInt(id, 10, 64)
+			factsResult := probe.SQLShow(cmd.Context(), x, info, facts.SQLShowOptions{QueryID: id64, SQLDB: sqlDB, SQLUser: sqlUser})
+			return scenario.SQLShow(info, factsResult, scenario.SQLShowOptions{QueryID: id64, SQLDB: sqlDB, SQLUser: sqlUser})
 		})
 	}
 	return c
@@ -204,65 +200,9 @@ func unavailableReport(operation string, info facts.Context, reason string) *rep
 	return rep
 }
 
-// newObjectTree is the integration hook for the object-domain worker.
-// Until its collectors land, lists reuse the existing estimated top-objects
-// handler, and unsupported drills explicitly report skipped rather than guess.
+// newObjectTree wires the object inventory and targeted object commands.
 func newObjectTree(g *globalFlags, stdout, stderr io.Writer) *cobra.Command {
-	c := newTopObjects(g, stdout)
-	c.Use = "obj"
-	c.Short = "Current database objects (estimated sizes)"
-	c.Args = noUnknownArgs
-	summary := newTopObjects(g, stdout)
-	summary.Use = "summary"
-	table := newTable(g, stdout, stderr)
-	table.Use = "table [name]"
-	table.Aliases = []string{"tables"}
-	list := newTopObjects(g, stdout)
-	table.Flags().AddFlag(list.Flags().Lookup("limit"))
-	drill := table.RunE
-	table.Args = func(_ *cobra.Command, args []string) error {
-		if len(args) > 1 {
-			return fmt.Errorf("expected at most one table name")
-		}
-		if len(args) == 1 && strings.TrimSpace(args[0]) == "" {
-			return fmt.Errorf("table name must not be empty")
-		}
-		return nil
-	}
-	table.RunE = func(cmd *cobra.Command, args []string) error {
-		if len(args) == 0 {
-			return list.RunE(cmd, args)
-		}
-		return drill(cmd, args)
-	}
-	index := newTopObjects(g, stdout)
-	index.Use = "index [name]"
-	index.Aliases = []string{"indexes"}
-	index.Short = "Estimated indexes; named drill is not yet available"
-	indexList := index.RunE
-	index.Args = cobra.MaximumNArgs(1)
-	index.RunE = func(cmd *cobra.Command, args []string) error {
-		if len(args) == 0 {
-			return indexList(cmd, args)
-		}
-		return diagnose(cmd.Context(), g, stdout, func(_ *pgx.Conn, info facts.Context) *report.Report {
-			return unavailableReport("obj.index", info, "named index drill is not implemented")
-		})
-	}
-	seq := newSeq(g, stdout)
-	seq.Use = "seq [name]"
-	seq.Args = cobra.MaximumNArgs(1)
-	seqList := seq.RunE
-	seq.RunE = func(cmd *cobra.Command, args []string) error {
-		if len(args) == 0 {
-			return seqList(cmd, args)
-		}
-		return diagnose(cmd.Context(), g, stdout, func(_ *pgx.Conn, info facts.Context) *report.Report {
-			return unavailableReport("seq", info, "named sequence drill is not implemented")
-		})
-	}
-	c.AddCommand(summary, table, index, seq)
-	return c
+	return newObjectCommands(g, stdout, stderr)
 }
 
 // Shared validation runs before budget/debug setup and before any connection.
@@ -271,7 +211,7 @@ func validateCommandFlags(cmd *cobra.Command, g *globalFlags) error {
 		return fmt.Errorf("--port must be between 1 and 65535")
 	}
 	for name, allowed := range map[string][]string{
-		"by":    {"time", "mean", "calls", "io", "temp"},
+		"by":    {"time", "mean", "calls", "io", "temp", "size", "rows", "dead", "seq_scan", "scans"},
 		"sort":  {"", "xact", "query"},
 		"state": {"", "active", "idle", "idle-in-txn", "waiting"},
 	} {

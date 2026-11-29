@@ -15,13 +15,16 @@ import (
 )
 
 func newCheck(g *globalFlags, stdout io.Writer) *cobra.Command {
-	return &cobra.Command{
+	var htmlFile string
+	var htmlRawSQL bool
+	c := &cobra.Command{
 		Use:   "check",
 		Short: "Bounded health check: fatal findings first, with explicit domain coverage",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			ctx := cmd.Context()
-			return diagnose(ctx, g, stdout, func(x *pgx.Conn, info facts.Context) *report.Report {
+			var htmlErr error
+			err := diagnose(ctx, g, stdout, func(x *pgx.Conn, info facts.Context) *report.Report {
 				var inst facts.InstInfo
 				data := scenario.CollectCheck(ctx, scenario.CheckSources{
 					Info:    func(c context.Context) facts.InstInfo { inst = probe.InstInfo(c, x); return inst },
@@ -50,8 +53,19 @@ func newCheck(g *globalFlags, stdout io.Writer) *cobra.Command {
 					Activity:    func(c context.Context) facts.SessionActivity { return probe.SessionActivity(c, x, info) },
 					Prepared:    func(c context.Context) facts.TxnPrepared { return probe.TxnPrepared(c, x, info) },
 				})
-				return scenario.Check(info, data, rule.Defaults)
+				rep := scenario.Check(info, data, rule.Defaults)
+				if htmlFile != "" {
+					htmlErr = report.WriteCheckHTMLFile(htmlFile, rep, report.CheckHTMLOptions{IncludeRawSQL: htmlRawSQL})
+				}
+				return rep
 			})
+			if htmlErr != nil {
+				return htmlErr
+			}
+			return err
 		},
 	}
+	c.Flags().StringVar(&htmlFile, "html", "", "write an offline static HTML report")
+	c.Flags().BoolVar(&htmlRawSQL, "html-raw-sql", false, "include raw SQL in HTML report")
+	return c
 }

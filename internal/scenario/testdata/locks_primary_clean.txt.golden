@@ -10,4 +10,4 @@ locks  OK  (primary, system@local, db=, 2026-09-26T19:40:48+08:00)
   (none observed)
 
 [NEXT]
-  - refresh lock snapshot: kbdiag locks
+  - refresh lock snapshot: kbdiag lock --tree

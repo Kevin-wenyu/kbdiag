@@ -62,7 +62,7 @@ func (v *txnView) write(w io.Writer) error {
 	if v.slots != nil && v.slots.Status == facts.StatusOK {
 		for _, s := range v.slots.Rows {
 			if s.Xmin != nil || s.CatalogXmin != nil {
-				diagnosticLine(w, pal, "  - inspect slot horizon: kbdiag slots", "")
+				diagnosticLine(w, pal, "  - inspect slot horizon: kbdiag ha slots", "")
 				break
 			}
 		}
@@ -70,7 +70,7 @@ func (v *txnView) write(w io.Writer) error {
 	if len(v.prepared.Rows) > 0 && v.prepared.Status == facts.StatusOK {
 		diagnosticLine(w, pal, "  - verify 2PC owner and outcome: kbdiag txn --json", "")
 	}
-	diagnosticLine(w, pal, "  - inspect lock impact: kbdiag locks", "")
+	diagnosticLine(w, pal, "  - inspect lock impact: kbdiag lock --tree", "")
 	return nil
 }
 func (v *txnView) writeOldest(w io.Writer) {

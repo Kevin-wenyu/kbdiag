@@ -645,7 +645,24 @@ func write(rep *report.Report, asJSON bool, stdout io.Writer, endpoint ...string
 		if len(endpoint) > 0 {
 			target = endpoint[0]
 		}
-		err = rep.WriteTextAt(stdout, target)
+		switch rep.Command {
+		case "sql.show":
+			err = report.RenderSQLShow(stdout, rep)
+		case "obj.summary":
+			err = report.RenderObjSummary(stdout, rep)
+		case "obj.tables":
+			err = report.RenderObjTables(stdout, rep)
+		case "obj.indexes":
+			err = report.RenderObjIndexes(stdout, rep)
+		case "ha.summary":
+			err = report.RenderHASummary(rep, stdout)
+		case "maint.summary":
+			err = report.RenderMaintSummary(rep, stdout)
+		case "inst.summary":
+			err = report.RenderInstSummary(rep, stdout)
+		default:
+			err = rep.WriteTextAt(stdout, target)
+		}
 	}
 	if err != nil {
 		return &exitError{code: 3, err: err}

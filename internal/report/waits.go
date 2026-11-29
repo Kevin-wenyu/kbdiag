@@ -125,7 +125,7 @@ func (v *waitsView) write(w io.Writer) error {
 		}
 	}
 	diagnosticLine(w, pal, "  - inspect sessions: kbdiag session", "")
-	diagnosticLine(w, pal, "  - inspect lock queues: kbdiag locks", "")
+	diagnosticLine(w, pal, "  - inspect lock queues: kbdiag lock --tree", "")
 	return nil
 }
 

@@ -161,7 +161,7 @@ func TestTxnHorizonSources(t *testing.T) {
 			slots := facts.SlotList{Status: facts.StatusOK, Rows: []facts.Slot{{Name: "logical", CatalogXmin: &tc.slot}}}
 			r := Txn(facts.Context{}, a, p, TxnOptions{Limit: 1, Slots: &slots, Thresholds: rule.Defaults})
 			text := batch2Body(t, r)
-			requireBatch2(t, text, tc.want, "[OPEN TRANSACTIONS]", "[PREPARED TRANSACTIONS]", "[NEXT]", "kbdiag session 7", "kbdiag slots")
+			requireBatch2(t, text, tc.want, "[OPEN TRANSACTIONS]", "[PREPARED TRANSACTIONS]", "[NEXT]", "kbdiag session 7", "kbdiag ha slots")
 			if strings.Contains(text, "incomplete") {
 				t.Errorf("complete snapshot marked partial: %s", text)
 			}
@@ -185,7 +185,7 @@ func TestWaitsSeparateCountedOnly(t *testing.T) {
 		{Sessions: 2, Masked: 2, PIDs: []int32{40, 41}},
 	}
 	text := batch2Body(t, Waits(facts.Context{}, facts.WaitSummary{Status: facts.StatusOK, Rows: rows}))
-	requireBatch2(t, text, "active/waiting : 2 sessions", "[ACTIVE / WAITING]", "Lock:relation", "PIDs: 7 8", "[COUNTED ONLY]", "4 idle", "3 background", "2 hidden", "1 untracked", "[NEXT]", "kbdiag session 7", "kbdiag locks")
+	requireBatch2(t, text, "active/waiting : 2 sessions", "[ACTIVE / WAITING]", "Lock:relation", "PIDs: 7 8", "[COUNTED ONLY]", "4 idle", "3 background", "2 hidden", "1 untracked", "[NEXT]", "kbdiag session 7", "kbdiag lock --tree")
 	active := strings.Split(strings.Split(text, "[ACTIVE / WAITING]")[1], "[COUNTED ONLY]")[0]
 	if strings.Contains(active, "10") || strings.Contains(active, "20") || strings.Contains(active, "40") {
 		t.Errorf("counted-only PIDs leaked: %s", active)

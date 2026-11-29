@@ -12,4 +12,4 @@ waits  OK  (primary, system@local, 2026-09-26T19:40:53+08:00)
 
 [NEXT]
   - inspect sessions: kbdiag session
-  - inspect lock queues: kbdiag locks
+  - inspect lock queues: kbdiag lock --tree

@@ -172,7 +172,7 @@ func (v *locksView) write(w io.Writer, p Probe) error {
 	v.writeWaiting(w, pal, waiting)
 	diagnosticSection(w, pal, "NEXT")
 	if len(waiting) == 0 {
-		diagnosticLine(w, pal, "  - refresh lock snapshot: kbdiag locks", "")
+		diagnosticLine(w, pal, "  - refresh lock snapshot: kbdiag lock --tree", "")
 		return nil
 	}
 	var pids []int32
@@ -193,7 +193,7 @@ func (v *locksView) write(w io.Writer, p Probe) error {
 	if prepared {
 		diagnosticLine(w, pal, "  - inspect prepared blocker: kbdiag txn", "")
 	}
-	diagnosticLine(w, pal, "  - inspect full chain: kbdiag locks", "")
+	diagnosticLine(w, pal, "  - inspect full chain: kbdiag lock --tree", "")
 	return nil
 }
 func (v *locksView) writeBlockers(w io.Writer, pal palette, waiting []facts.Lock) {

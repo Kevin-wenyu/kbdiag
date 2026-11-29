@@ -32,6 +32,6 @@ waits  UNKNOWN  (primary, system@local, 2026-09-26T19:40:48+08:00)
 [NEXT]
   - inspect session: kbdiag session 1000
   - inspect sessions: kbdiag session
-  - inspect lock queues: kbdiag locks
+  - inspect lock queues: kbdiag lock --tree
 redacted: 3 rows of wait.summary hide wait, state (insufficient_privilege; grant sys_monitor)
 redacted: 2 rows of wait.summary hide wait, state (track_activities_off)

@@ -16,4 +16,4 @@ locks  WARN  (standby, system@local, db=, 2026-09-26T19:42:43+08:00)
 
 [NEXT]
   - inspect blocker: kbdiag session 422846
-  - inspect full chain: kbdiag locks
+  - inspect full chain: kbdiag lock --tree

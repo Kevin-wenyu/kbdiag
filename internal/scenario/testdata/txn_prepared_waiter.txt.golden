@@ -21,4 +21,4 @@ txn  OK  (primary, system@local, 2026-09-26T19:43:05+08:00)
 [NEXT]
   - inspect horizon/transaction: kbdiag session 807225
   - verify 2PC owner and outcome: kbdiag txn --json
-  - inspect lock impact: kbdiag locks
+  - inspect lock impact: kbdiag lock --tree
