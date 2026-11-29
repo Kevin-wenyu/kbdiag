@@ -8,16 +8,38 @@ table  WARN  (primary, system@local, db=test, 2026-09-27T22:42:52+08:00)
 [WARN] vacuum.disabled  autovacuum=off, track_counts=on: no table is vacuumed automatically any more (only the anti-wraparound vacuum still runs), so dead tuples pile up
   fix: ALTER SYSTEM SET autovacuum = on  # then SELECT sys_reload_conf(); unless it was turned off on purpose
 
-app.Q\x1b[2J  (table, unlogged)
-  size        ?  (table.size: skipped)
-  rows        1000000 estimated
-  xid age     250000000  (autovacuum_freeze_max_age 200000000)
-  mxid age    3
-  reloptions  autovacuum_enabled=false, fillfactor=70
-  the table is locked exclusively (VACUUM FULL, TRUNCATE, ALTER TABLE ...): kbdiag locks shows who holds it
+[TABLE]
+  +- app.Q\x1b[2J (table, u)
+  |  oid=0 estimated rows=1e+06 pages=0 reloptions=autovacuum_enabled=false,fillfactor=70
 
-statistics: none  (sys_stat_user_tables has no row for system catalogs, partitioned tables and TOAST tables)
+[1 SIZE / STORAGE]
+  +- unavailable: skipped timeout 55P03: canceling statement due to lock timeout
+  +- relation-local storage; partition leaves report their own heap/indexes/TOAST
+  [NEXT] kbdiag obj tables --all-schemas; inspect partition leaves separately before summing storage
 
-indexes: 1
-  name   size     scans  kind     definition
-  q_idx  1024 MB  -      INVALID  CREATE INDEX q_idx ON app."Q" USING btree (a)
+[2 VACUUM / ANALYZE]
+  +- unavailable: table statistics were not collected or have no row
+  [NEXT] Review kbdiag maint vacuum and table statistics on the primary; check collection and last maintenance times
+
+[3 INDEX HEALTH]
+  +- q_idx: INVALID (!indisvalid), investigate interrupted build or validation; counts since unknown reset, node-local
+     (standby counters are unavailable)
+  [NEXT] Inspect validity and constraints; zero scans alone never justify removal; verify reset window and standby role
+
+[4 HOT UPDATES]
+  +- unavailable: no collected update counters
+  [NEXT] Review indexed columns and page free space/fillfactor against the actual update workload
+
+[5 SEQUENTIAL SCANS]
+  +- unavailable: no collected scan counters
+  [NEXT] Review kbdiag sql top and workload selectivity; sequential scans can be appropriate for bulk reads
+
+[6 FREEZE / XMIN HORIZON]
+  +- frozen XID age=250000000; age alone does not identify the xmin holder; autovacuum_freeze_max_age=200000000
+  [NEXT] kbdiag maint freeze; kbdiag txn; inspect old transactions, prepared transactions and slot xmin before
+         remediation
+
+[INDEX DETAILS]
+  +- counters are cumulative, node-local; reset time is unknown
+  +- q_idx size=1024 MB scans=- valid=false PK=false UNIQUE=false
+  |  CREATE INDEX q_idx ON app.\"Q\" USING btree (a)

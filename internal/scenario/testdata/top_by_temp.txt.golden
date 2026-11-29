@@ -1,9 +1,18 @@
 top  OK  (primary, system@local, db=, 2026-09-27T21:20:09+08:00)
 
-statements: 8, by temporary blocks written  (cumulative since the last reset, whose time is not recorded; read and temp are blocks)
-  track=none for this connection: these were collected earlier, or for roles and databases that set track themselves
-  total   share  calls    mean     rows     read     temp  user    database     query
-  395 ms  0.0%   1        395 ms   1        0        347   system  test         select count(*) from public.kbdiag_inj_top a join public....
-  1.75 s  0.0%   1        1.75 s   200000   2        342   system  test         insert into public.kbdiag_inj_top select g, md5(g::text) ...
-  1h 2m   99.9%  1000000  3.70 ms  1000000  9000000  0     app     prod\x1b[2J  select * from big\u202e where id = $1
-  ... 5 more not shown (--limit 0 shows all)
+[STATEMENTS]
+  +- 8 profiles, by temporary blocks written; cumulative since last reset (time unknown); read/temp in blocks
+  +- track=none: retained profiles were collected earlier or under other role/database settings
+  +- queryid=5152014867410234633 user=system database=test
+  |  total=395 ms share=0.0% calls=1 mean=395 ms rows=1 read=0 temp=347
+  |  SQL: select count(*) from public.kbdiag_inj_top a join public.kbdiag_inj_top b using(id) where a.id<$1
+  +- queryid=1480111386685905898 user=system database=test
+  |  total=1.75 s share=0.0% calls=1 mean=1.75 s rows=200000 read=2 temp=342
+  |  SQL: insert into public.kbdiag_inj_top select g, md5(g::text) from generate_series($1,$2) g
+  +- queryid=- user=app database=prod\x1b[2J
+  |  total=1h 2m share=99.9% calls=1000000 mean=3.70 ms rows=1000000 read=9000000 temp=0
+  |  SQL: select *\n  from   big\u202e where id = $1
+  +- 5 more profiles; use --limit 0 to show all
+
+[NEXT]
+  +- kbdiag sql show --id=<queryid>; use --sql-db / --sql-user to narrow identities

@@ -1,3 +1,4 @@
 table  UNKNOWN  (primary, system@local, db=test, 2026-09-27T22:42:52+08:00)
 
-table: not found
+[TABLE]
+  +- not found or not a table

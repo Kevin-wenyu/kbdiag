@@ -3,8 +3,11 @@ package report
 import (
 	"fmt"
 	"io"
+	"strconv"
 	"strings"
 
+	"github.com/Kevin-wenyu/kbdiag/internal/facts"
+	"github.com/Kevin-wenyu/kbdiag/internal/rule"
 	"golang.org/x/text/width"
 )
 
@@ -82,4 +85,99 @@ func displayWidth(s string) int {
 		}
 	}
 	return n
+}
+
+// diagnosticWriter shares ASCII hierarchy, terminal width and 16-color styling
+// between table, top and SQL profiles. Values are escaped before wrapping.
+type diagnosticWriter struct {
+	w     io.Writer
+	width int
+	pal   palette
+	err   error
+}
+
+func newDiagnosticWriter(w io.Writer) *diagnosticWriter {
+	return &diagnosticWriter{w: w, width: termWidth(w), pal: paletteFor(w)}
+}
+
+func (h *diagnosticWriter) line(prefix, text string) {
+	text = strconv.QuoteToASCII(text)
+	text = text[1 : len(text)-1]
+	available := max(1, h.width-len(prefix)-2)
+	for {
+		part := text
+		if len(part) > available {
+			cut := strings.LastIndexByte(part[:available+1], ' ')
+			if cut <= 0 {
+				cut = available
+			}
+			part, text = part[:cut], strings.TrimLeft(part[cut:], " ")
+		} else {
+			text = ""
+		}
+		if h.err == nil {
+			_, h.err = fmt.Fprintln(h.w, "  "+prefix+part)
+		}
+		if text == "" {
+			break
+		}
+		prefix = strings.Repeat(" ", len(prefix))
+	}
+}
+
+func (h *diagnosticWriter) section(label, detail string) {
+	if h.err == nil {
+		_, h.err = fmt.Fprintln(h.w, "\n"+h.pal.bold("["+label+"]"))
+	}
+	if detail != "" {
+		h.line("+- ", detail)
+	}
+}
+
+// SetTableDiagnostics preserves table's JSON contract and existing findings.
+func (r *Report) SetTableDiagnostics(i facts.TableInfos, z facts.TableSizes, s facts.TableStats, x facts.TableIndexes, l facts.FreezeLimits, found bool) {
+	r.layout = func(_ *Report, w io.Writer) error {
+		h := newDiagnosticWriter(w)
+		h.section("TABLE", "")
+		if i.Status != facts.StatusOK {
+			h.line("+- ", string(i.Status)+": "+i.Reason)
+			return h.err
+		}
+		if !found || len(i.Rows) != 1 {
+			h.line("+- ", "not found or not a table")
+			return h.err
+		}
+		t := i.Rows[0]
+		h.line("+- ", t.Schemaname+"."+t.Relname+" ("+relkind(t.Relkind)+", "+t.Relpersistence+")")
+		h.line("|  ", fmt.Sprintf("oid=%d estimated rows=%g pages=%d reloptions=%s", t.OID, t.Reltuples, t.Relpages, strings.Join(t.Reloptions, ",")))
+		h.section("1 SIZE / STORAGE", "")
+		if z.Status == facts.StatusOK && len(z.Rows) > 0 {
+			v := z.Rows[0]
+			h.line("+- ", fmt.Sprintf("total=%s heap=%s indexes=%s TOAST=%s", size(float64(v.TotalBytes)), size(float64(v.TableBytes)), size(float64(v.IndexBytes)), sizeOf(v.ToastBytes)))
+		} else {
+			h.line("+- ", "unavailable: "+string(z.Status)+" "+z.Reason)
+		}
+		if t.Relkind == "p" {
+			h.line("+- ", "partition parent: no heap of its own; these sizes exclude child storage")
+		} else {
+			h.line("+- ", "relation-local storage; partition leaves report their own heap/indexes/TOAST")
+		}
+		h.line("[NEXT] ", "kbdiag obj tables --all-schemas; inspect partition leaves separately before summing storage")
+		for _, clue := range rule.TableClues(i, s, x, l) {
+			h.section(clue.Title, clue.Detail)
+			h.line("[NEXT] ", clue.Next)
+		}
+		h.section("INDEX DETAILS", "counters are cumulative, node-local; reset time is unknown")
+		if x.Status != facts.StatusOK {
+			h.line("+- ", "unavailable: "+string(x.Status)+" "+x.Reason)
+		}
+		for _, idx := range x.Rows {
+			if x.Status != facts.StatusOK {
+				break
+			}
+			h.line("+- ", fmt.Sprintf("%s size=%s scans=%s valid=%t PK=%t UNIQUE=%t", idx.Name, sizeOf(idx.Bytes), cell(idx.IdxScan), idx.IsValid, idx.IsPrimary, idx.IsUnique))
+			h.line("|  ", idx.Definition)
+		}
+		return h.err
+	}
 }

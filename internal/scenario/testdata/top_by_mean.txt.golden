@@ -1,9 +1,18 @@
 top  OK  (primary, system@local, db=, 2026-09-27T21:20:09+08:00)
 
-statements: 8, by mean execution time  (cumulative since the last reset, whose time is not recorded; read and temp are blocks)
-  track=none for this connection: these were collected earlier, or for roles and databases that set track themselves
-  total   share  calls  mean    rows    read  temp  user    database  query
-  1.75 s  0.0%   1      1.75 s  200000  2     342   system  test      insert into public.kbdiag_inj_top select g, md5(g::text) ...
-  503 ms  0.0%   1      503 ms  1       0     0     system  test      select pg_sleep($1)
-  395 ms  0.0%   1      395 ms  1       0     347   system  test      select count(*) from public.kbdiag_inj_top a join public....
-  ... 5 more not shown (--limit 0 shows all)
+[STATEMENTS]
+  +- 8 profiles, by mean execution time; cumulative since last reset (time unknown); read/temp in blocks
+  +- track=none: retained profiles were collected earlier or under other role/database settings
+  +- queryid=1480111386685905898 user=system database=test
+  |  total=1.75 s share=0.0% calls=1 mean=1.75 s rows=200000 read=2 temp=342
+  |  SQL: insert into public.kbdiag_inj_top select g, md5(g::text) from generate_series($1,$2) g
+  +- queryid=2032348613423320804 user=system database=test
+  |  total=503 ms share=0.0% calls=1 mean=503 ms rows=1 read=0 temp=0
+  |  SQL: select pg_sleep($1)
+  +- queryid=5152014867410234633 user=system database=test
+  |  total=395 ms share=0.0% calls=1 mean=395 ms rows=1 read=0 temp=347
+  |  SQL: select count(*) from public.kbdiag_inj_top a join public.kbdiag_inj_top b using(id) where a.id<$1
+  +- 5 more profiles; use --limit 0 to show all
+
+[NEXT]
+  +- kbdiag sql show --id=<queryid>; use --sql-db / --sql-user to narrow identities

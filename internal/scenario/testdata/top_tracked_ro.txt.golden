@@ -1,13 +1,30 @@
 top  UNKNOWN  (primary, kbdiag_ro@remote, db=, 2026-09-27T21:20:09+08:00)
 
-statements: 7, by total execution time  (cumulative since the last reset, whose time is not recorded; read and temp are blocks)
-  track=none for this connection: these were collected earlier, or for roles and databases that set track themselves
-  total    share  calls  mean     rows    read  temp  user    database  query
-  1.75 s   59.4%  1      1.75 s   200000  2     342   system  test      ?
-  503 ms   17.0%  1      503 ms   1       0     0     system  test      ?
-  395 ms   13.4%  1      395 ms   1       0     347   system  test      ?
-  218 ms   7.4%   2      109 ms   2       0     0     system  test      ?
-  74 ms    2.5%   1      74 ms    0       1     0     system  test      ?
-  6.56 ms  0.2%   1      6.56 ms  0       0     0     system  test      ?
-  0.09 ms  0.0%   1      0.09 ms  0       0     0     system  test      ?
+[STATEMENTS]
+  +- 7 profiles, by total execution time; cumulative since last reset (time unknown); read/temp in blocks
+  +- track=none: retained profiles were collected earlier or under other role/database settings
+  +- queryid=- user=system database=test
+  |  total=1.75 s share=59.4% calls=1 mean=1.75 s rows=200000 read=2 temp=342
+  |  SQL: ?
+  +- queryid=- user=system database=test
+  |  total=503 ms share=17.0% calls=1 mean=503 ms rows=1 read=0 temp=0
+  |  SQL: ?
+  +- queryid=- user=system database=test
+  |  total=395 ms share=13.4% calls=1 mean=395 ms rows=1 read=0 temp=347
+  |  SQL: ?
+  +- queryid=- user=system database=test
+  |  total=218 ms share=7.4% calls=2 mean=109 ms rows=2 read=0 temp=0
+  |  SQL: ?
+  +- queryid=- user=system database=test
+  |  total=74 ms share=2.5% calls=1 mean=74 ms rows=0 read=1 temp=0
+  |  SQL: ?
+  +- queryid=- user=system database=test
+  |  total=6.56 ms share=0.2% calls=1 mean=6.56 ms rows=0 read=0 temp=0
+  |  SQL: ?
+  +- queryid=- user=system database=test
+  |  total=0.09 ms share=0.0% calls=1 mean=0.09 ms rows=0 read=0 temp=0
+  |  SQL: ?
+
+[NEXT]
+  +- kbdiag sql show --id=<queryid>; use --sql-db / --sql-user to narrow identities
 redacted: 7 rows of sql.top hide query, queryid (insufficient_privilege; grant sys_monitor)

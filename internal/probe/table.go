@@ -74,7 +74,7 @@ order by 1`
 
 // TableInfo resolves the name; no row means no such relation.
 func TableInfo(ctx context.Context, x *pgx.Conn, name string) facts.TableInfos {
-	st, reason, out := collectArgs(ctx, x, tableInfoSQL, []any{name}, func(r pgx.CollectableRow) (facts.TableInfo, error) {
+	st, reason, out := collectArgsMeta(ctx, x, facts.TableInfoID, "catalog", tableInfoSQL, []any{name}, func(r pgx.CollectableRow) (facts.TableInfo, error) {
 		var t facts.TableInfo
 		err := r.Scan(&t.OID, &t.Schemaname, &t.Relname, &t.Relkind, &t.Relpersistence, &t.Reltuples, &t.Relpages, &t.Reloptions, &t.XIDAge, &t.MXIDAge)
 		return t, err
@@ -83,7 +83,7 @@ func TableInfo(ctx context.Context, x *pgx.Conn, name string) facts.TableInfos {
 }
 
 func TableSize(ctx context.Context, x *pgx.Conn, oid uint32) facts.TableSizes {
-	st, reason, out := collectArgs(ctx, x, tableSizeSQL, []any{oid}, func(r pgx.CollectableRow) (facts.TableSize, error) {
+	st, reason, out := collectArgsMeta(ctx, x, facts.TableSizeID, "relation-size", tableSizeSQL, []any{oid}, func(r pgx.CollectableRow) (facts.TableSize, error) {
 		var t facts.TableSize
 		err := r.Scan(&t.TotalBytes, &t.TableBytes, &t.IndexBytes, &t.ToastBytes)
 		return t, err
@@ -105,7 +105,7 @@ func TableStats(ctx context.Context, x *pgx.Conn, c facts.Context, oid uint32) f
 	if track != "on" {
 		return facts.TableStats{Status: facts.StatusSkipped, Reason: "track_counts=" + track + ": table statistics are not collected"}
 	}
-	st, reason, out := collectArgs(ctx, x, tableStatsSQL, []any{oid}, func(r pgx.CollectableRow) (facts.TableStat, error) {
+	st, reason, out := collectArgsMeta(ctx, x, facts.TableStatsID, "primary-local", tableStatsSQL, []any{oid}, func(r pgx.CollectableRow) (facts.TableStat, error) {
 		var s facts.TableStat
 		err := r.Scan(&s.NLiveTup, &s.NDeadTup, &s.NModSinceAnalyze, &s.LastVacuumAgeS, &s.LastAutovacuumAgeS, &s.LastAnalyzeAgeS, &s.LastAutoanalyzeAgeS,
 			&s.VacuumCount, &s.AutovacuumCount, &s.AnalyzeCount, &s.AutoanalyzeN, &s.SeqScan, &s.SeqTupRead, &s.IdxScan, &s.IdxTupFetch,
@@ -121,7 +121,7 @@ func TableIndexes(ctx context.Context, x *pgx.Conn, oid uint32, sizes bool) fact
 	if sizes {
 		size = "pg_relation_size(i.indexrelid)"
 	}
-	st, reason, out := collectArgs(ctx, x, fmt.Sprintf(tableIndexesSQL, size), []any{oid}, func(r pgx.CollectableRow) (facts.TableIndex, error) {
+	st, reason, out := collectArgsMeta(ctx, x, facts.TableIndexesID, "catalog-indexes", fmt.Sprintf(tableIndexesSQL, size), []any{oid}, func(r pgx.CollectableRow) (facts.TableIndex, error) {
 		var i facts.TableIndex
 		err := r.Scan(&i.Name, &i.Definition, &i.Bytes, &i.IsUnique, &i.IsPrimary, &i.IsValid, &i.IdxScan)
 		return i, err

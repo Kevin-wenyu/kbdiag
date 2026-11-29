@@ -36,6 +36,6 @@ func Table(c facts.Context, i facts.TableInfos, z facts.TableSizes, s facts.Tabl
 	rep.AddProbe(facts.TableIndexesID, x.Status, x.Reason, facts.TableIndexColumns, rows(x.Rows), 0)
 	rep.AddProbe(facts.FreezeLimitsID, l.Status, l.Reason, facts.FreezeLimitColumns, rows(l.Rows), 0)
 	rep.AddProbe(facts.VacuumSettingsID, v.Status, v.Reason, facts.VacuumSettingColumns, rows(v.Rows), 0)
-	rep.SetTable(i, z, s, x, l, v, found)
+	rep.SetTableDiagnostics(i, z, s, x, l, found)
 	return rep, found
 }

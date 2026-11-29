@@ -22,44 +22,42 @@ func (r *Report) SetTop(t facts.SQLTop, by string, limit int) {
 }
 
 func (v *topView) write(w io.Writer) error {
+	h := newDiagnosticWriter(w)
+	h.section("STATEMENTS", fmt.Sprintf("%d profiles, by %s; cumulative since last reset (time unknown); read/temp in blocks", len(v.t.Rows), v.by))
 	if v.t.Status != facts.StatusOK {
-		writeNotOKAs(w, "statements", v.t.Status, v.t.Reason)
-		return nil
+		h.line("+- ", string(v.t.Status)+": "+v.t.Reason)
+		return h.err
 	}
-	fmt.Fprintf(w, "\nstatements: %d, by %s  (cumulative since the last reset, whose time is not recorded; read and temp are blocks)\n", len(v.t.Rows), v.by)
 	switch v.t.Track {
 	case "all":
-		fmt.Fprintln(w, "  track=all: statements run inside functions count again inside their callers, so shares add up to more than 100%")
+		h.line("+- ", "track=all: nested statements also count inside callers; shares may exceed 100%")
 	case "none":
-		fmt.Fprintln(w, "  track=none for this connection: these were collected earlier, or for roles and databases that set track themselves")
+		h.line("+- ", "track=none: retained profiles were collected earlier or under other role/database settings")
 	}
 	shown := v.t.Rows
 	if v.limit > 0 && len(shown) > v.limit {
 		shown = shown[:v.limit]
 	}
-	if len(shown) == 0 {
-		return nil
-	}
-	all := 0.0
+	total := 0.0
 	for _, s := range v.t.Rows {
-		all += s.TotalExecS
+		total += s.TotalExecS
 	}
-	var rows [][]string
 	for _, s := range shown {
 		share := "-"
-		if all > 0 {
-			share = fmt.Sprintf("%.1f%%", s.TotalExecS*100/all)
+		if total > 0 {
+			share = fmt.Sprintf("%.1f%%", s.TotalExecS*100/total)
 		}
+		h.line("+- ", "queryid="+cell(s.QueryID)+" user="+orSQLName(s.Username)+" database="+orSQLName(s.Datname))
+		h.line("|  ", fmt.Sprintf("total=%s share=%s calls=%d mean=%s rows=%d read=%d temp=%d", execTime(s.TotalExecS), share, s.Calls, execTime(s.MeanExecS), s.Rows, s.SharedBlksRead, s.TempBlksWritten))
 		q := "?"
 		if !s.Masked() {
-			q = cell(s.Query)
+			q = orSQLName(s.Query)
 		}
-		rows = append(rows, []string{execTime(s.TotalExecS), share, fmt.Sprint(s.Calls), execTime(s.MeanExecS), fmt.Sprint(s.Rows),
-			fmt.Sprint(s.SharedBlksRead), fmt.Sprint(s.TempBlksWritten), name(s.Username), name(s.Datname), q})
+		h.line("|  SQL: ", q)
 	}
-	if err := writeTable(w, "  ", []string{"total", "share", "calls", "mean", "rows", "read", "temp", "user", "database", "query"}, rows); err != nil {
-		return err
+	if len(v.t.Rows) > len(shown) {
+		h.line("+- ", fmt.Sprintf("%d more profiles; use --limit 0 to show all", len(v.t.Rows)-len(shown)))
 	}
-	writeTruncated(w, len(v.t.Rows)-len(shown))
-	return nil
+	h.section("NEXT", "kbdiag sql show --id=<queryid>; use --sql-db / --sql-user to narrow identities")
+	return h.err
 }

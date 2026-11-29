@@ -1,0 +1,139 @@
+package scenario
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"math"
+	"strings"
+	"testing"
+
+	"github.com/Kevin-wenyu/kbdiag/internal/facts"
+	"github.com/Kevin-wenyu/kbdiag/internal/report"
+	"github.com/Kevin-wenyu/kbdiag/internal/rule"
+)
+
+func sqlProfile(id int64, dbid, uid uint32, db, user string) facts.SQLProfile {
+	query := "select * from orders where id = $1"
+	return facts.SQLProfile{DBID: dbid, UserID: uid, Statement: facts.Statement{QueryID: &id, Datname: &db, Username: &user, Query: &query, Calls: 9, TotalExecS: 3}}
+}
+
+func TestSQLShowSignedIdentity(t *testing.T) {
+	for _, id := range []int64{math.MinInt64, -9007199254740993, 0, math.MaxInt64} {
+		t.Run(fmt.Sprint(id), func(t *testing.T) {
+			c := facts.Context{Caps: facts.Capabilities{HasActivityQueryID: true}}
+			s := facts.SQLShow{Status: facts.StatusOK, ActiveStatus: facts.StatusOK, Rows: []facts.SQLProfile{sqlProfile(id, 2, 8, "b", "u"), sqlProfile(id, 1, 9, "a", "v"), sqlProfile(id, 1, 8, "a", "u")}}
+			r := SQLShow(c, s, SQLShowOptions{QueryID: id})
+			for _, probe := range r.Data {
+				for _, row := range probe.Rows {
+					if len(row) != len(probe.Columns) { t.Fatalf("column contract mismatch: %+v", probe) }
+				}
+			}
+			if r.Command != "sql.show" || len(r.Data[facts.SQLShowID].Rows) != 3 {
+				t.Fatal(r)
+			}
+			var b bytes.Buffer
+			if err := r.WriteJSON(&b); err != nil {
+				t.Fatal(err)
+			}
+			var doc map[string]any
+			if err := json.Unmarshal(b.Bytes(), &doc); err != nil {
+				t.Fatal(err)
+			}
+			p := doc["data"].(map[string]any)[facts.SQLShowID].(map[string]any)
+			for _, row := range p["rows"].([]any) {
+				vals := row.([]any)
+				if vals[len(vals)-1] != fmt.Sprint(id) {
+					t.Fatalf("queryid_str lost precision: %v", vals)
+				}
+			}
+			b.Reset()
+			if err := report.RenderSQLShow(&b, r); err != nil {
+				t.Fatal(err)
+			}
+			for _, identity := range []string{"dbid=1 userid=8", "dbid=1 userid=9", "dbid=2 userid=8"} {
+				if !strings.Contains(b.String(), identity) {
+					t.Fatal(b.String())
+				}
+			}
+			if strings.Contains(b.String(), "calls=27") {
+				t.Fatal("identities were merged")
+			}
+		})
+	}
+}
+
+func TestSQLShowFiltersAndCorrelation(t *testing.T) {
+	c := facts.Context{Caps: facts.Capabilities{HasActivityQueryID: true}}
+	s := facts.SQLShow{Status: facts.StatusOK, ActiveStatus: facts.StatusOK,
+		Rows:   []facts.SQLProfile{sqlProfile(-42, 1, 2, "app", "reader"), sqlProfile(-42, 2, 2, "other", "reader"), sqlProfile(-42, 1, 3, "app", "writer"), sqlProfile(55, 1, 2, "app", "reader")},
+		Active: []facts.SQLActive{{DBID: 1, UserID: 2, QueryID: -42, PID: 10}, {DBID: 1, UserID: 2, QueryID: 55, PID: 11}}}
+	r := SQLShow(c, s, SQLShowOptions{QueryID: -42, SQLDB: "app", SQLUser: "reader"})
+	if len(r.Data[facts.SQLShowID].Rows) != 1 || len(r.Data[facts.SQLShowActiveID].Rows) != 1 {
+		t.Fatal(r.Data)
+	}
+	c.Caps.HasActivityQueryID = false
+	r = SQLShow(c, s, SQLShowOptions{QueryID: -42})
+	p := r.Data[facts.SQLShowActiveID]
+	if p.Status != facts.StatusSkipped || len(p.Rows) != 0 || p.Reason == nil || !strings.Contains(*p.Reason, "unavailable") {
+		t.Fatal(p)
+	}
+	var b bytes.Buffer
+	if err := r.WriteText(&b); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(b.String(), "unavailable") || strings.Contains(b.String(), "pid=10") {
+		t.Fatal(b.String())
+	}
+}
+
+func TestSQLShowUnavailableAndEmpty(t *testing.T) {
+	for _, st := range []facts.Status{facts.StatusOK, facts.StatusSkipped, facts.StatusError} {
+		t.Run(string(st), func(t *testing.T) {
+			r := SQLShow(facts.Context{}, facts.SQLShow{Status: st, Reason: "collection unavailable"}, SQLShowOptions{QueryID: 1})
+			if st != facts.StatusOK && r.Verdict != rule.VerdictUNKNOWN {
+				t.Fatal(r.Verdict)
+			}
+			if len(r.Data[facts.SQLShowID].Rows) != 0 {
+				t.Fatal(r.Data)
+			}
+			var b bytes.Buffer
+			if err := r.WriteText(&b); err != nil {
+				t.Fatal(err)
+			}
+			if st == facts.StatusOK && !strings.Contains(b.String(), "no matching profile") {
+				t.Fatal(b.String())
+			}
+		})
+	}
+}
+
+func TestSQLDiagnosticWidthAndASCII(t *testing.T) {
+	t.Setenv("COLUMNS", "40")
+	p := sqlProfile(-1, 1, 2, "app", "reader")
+	q := "select " + strings.Repeat("长\x1b[2J", 50)
+	p.Query = &q
+	r := SQLShow(facts.Context{}, facts.SQLShow{Status: facts.StatusOK, Rows: []facts.SQLProfile{p}}, SQLShowOptions{QueryID: -1})
+	var b bytes.Buffer
+	if err := r.WriteText(&b); err != nil {
+		t.Fatal(err)
+	}
+	// Shared command headers predate the adaptive diagnostic body.
+	for n, line := range strings.Split(b.String(), "\n") {
+		if n > 0 && len(line) > 40 {
+			t.Fatalf("line exceeds width: %q", line)
+		}
+		for _, ch := range line {
+			if ch > 127 || ch == 27 {
+				t.Fatalf("unsafe text: %q", line)
+			}
+		}
+	}
+	b.Reset()
+	if err := r.WriteJSON(&b); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(b.String(), "长") {
+		t.Fatal("JSON text was changed")
+	}
+}

@@ -1,6 +1,8 @@
 package scenario
 
 import (
+	"bytes"
+	"strings"
 	"testing"
 	"time"
 
@@ -71,6 +73,88 @@ func tableFacts(t *testing.T, node string) (facts.Context, facts.TableInfos, fac
 		ix.Rows[0], ix.Rows[1] = ix.Rows[1], ix.Rows[0]
 	}
 	return c, facts.TableInfos{Status: facts.StatusOK, Rows: []facts.TableInfo{info}}, stats, ix
+}
+
+func TestTableDiagnosticClues(t *testing.T) {
+	age := int64(190000000)
+	zero := int64(0)
+	i := facts.TableInfos{Status: facts.StatusOK, Rows: []facts.TableInfo{{Schemaname: "public", Relname: "orders", Relkind: "r", Reltuples: 20000, XIDAge: &age}}}
+	s := facts.TableStats{Status: facts.StatusOK, Rows: []facts.TableStat{{NLiveTup: 10000, NDeadTup: 10000, NTupUpd: 100, NTupHotUpd: 10, SeqScan: 1000, IdxScan: &zero}}}
+	x := facts.TableIndexes{Status: facts.StatusOK, Rows: []facts.TableIndex{{Name: "bad", IsValid: false}, {Name: "pk", IsValid: true, IsPrimary: true, IdxScan: &zero}, {Name: "uniq", IsValid: true, IsUnique: true, IdxScan: &zero}, {Name: "ordinary", IsValid: true, IdxScan: &zero}}}
+	t.Setenv("COLUMNS", "100")
+	r, _ := Table(facts.Context{Role: "primary"}, i, facts.TableSizes{Status: facts.StatusOK}, s, x, freezeLimitsLab(), vacuumSettingsLab())
+	var b bytes.Buffer
+	if err := r.WriteText(&b); err != nil {
+		t.Fatal(err)
+	}
+	text := b.String()
+	for _, want := range []string{"[1 SIZE / STORAGE]", "[2 VACUUM / ANALYZE]", "[3 INDEX HEALTH]", "[4 HOT UPDATES]", "[5 SEQUENTIAL SCANS]", "[6 FREEZE / XMIN HORIZON]", "dead ratio=50.0%", "INVALID (!indisvalid)", "PK/UNIQUE", "candidate for workload review only", "10.0%", "low HOT ratio", "high sequential-scan clue", "kbdiag maint freeze", "kbdiag txn", "reset", "standby", "[NEXT]"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("missing %q in %s", want, text)
+		}
+	}
+	if strings.Contains(text, "DROP INDEX") {
+		t.Fatal("unsafe automatic index remediation")
+	}
+	if r.Command != "table" || len(r.Data) != 6 {
+		t.Fatalf("table JSON contract changed: %+v", r)
+	}
+}
+
+func TestTableDiagnosticCoverage(t *testing.T) {
+	for _, kind := range []string{"r", "p"} {
+		t.Run(kind, func(t *testing.T) {
+			i := facts.TableInfos{Status: facts.StatusOK, Rows: []facts.TableInfo{{Schemaname: "public", Relname: "t", Relkind: kind}}}
+			s := facts.TableStats{Status: facts.StatusOK, Rows: []facts.TableStat{{}}}
+			r, _ := Table(facts.Context{Role: "standby"}, i, facts.TableSizes{Status: facts.StatusSkipped, Reason: "locked"}, s, facts.TableIndexes{Status: facts.StatusSkipped}, freezeLimitsLab(), vacuumSettingsLab())
+			var b bytes.Buffer
+			if err := r.WriteText(&b); err != nil {
+				t.Fatal(err)
+			}
+			for _, want := range []string{"unavailable", "undefined", "no updates recorded"} {
+				if !strings.Contains(b.String(), want) {
+					t.Fatal(b.String())
+				}
+			}
+			if kind == "p" && !strings.Contains(b.String(), "partition parent") {
+				t.Fatal(b.String())
+			}
+		})
+	}
+}
+
+func TestTableAndTopNarrowHierarchy(t *testing.T) {
+	t.Setenv("COLUMNS", "40")
+	c, i, s, x := tableFacts(t, "node1")
+	r, _ := Table(c, i, tableSize, s, x, freezeLimitsLab(), vacuumSettingsLab())
+	var b bytes.Buffer
+	if err := r.WriteText(&b); err != nil {
+		t.Fatal(err)
+	}
+	for n, line := range strings.Split(b.String(), "\n") {
+		if n > 0 && len(line) > 40 {
+			t.Errorf("over width: %q", line)
+		}
+		for _, ch := range line {
+			if ch > 127 || ch == 27 {
+				t.Fatalf("non-ASCII output: %q", line)
+			}
+		}
+	}
+	b.Reset()
+	p := sqlProfile(1, 2, 3, "app", "reader")
+	top := Top(c, facts.SQLTop{Status: facts.StatusOK, Rows: []facts.Statement{p.Statement}}, TopOptions{By: "time"})
+	if err := top.WriteText(&b); err != nil {
+		t.Fatal(err)
+	}
+	for n, line := range strings.Split(b.String(), "\n") {
+		if n > 0 && len(line) > 40 {
+			t.Errorf("over width: %q", line)
+		}
+	}
+	if !strings.Contains(b.String(), "+- queryid=") || !strings.Contains(b.String(), "[NEXT]") {
+		t.Fatal(b.String())
+	}
 }
 
 // tableSize is set by tableFacts for the same capture.
