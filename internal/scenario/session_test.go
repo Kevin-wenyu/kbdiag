@@ -34,7 +34,7 @@ func TestSessionReusesPeerActivity(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := out.String()
-	for _, s := range []string{"[SESSION 7]", "[SQL]", "[WAITING FOR (1)]", "[BLOCKING (1)]", "[HOLDS (1)]", "[NEXT]", "[2001:db8::7]:54321", "backend      1h", "queryid  9223372036854775808", "APP blocked-app", "APP blocking-app", "> reader/db | select", "> writer/db | update", "  select 1;\n  select 2;", "kbdiag table 'public.t'"} {
+	for _, s := range []string{"[SESSION 7]", "[SQL]", "[WAITING FOR (1)]", "[BLOCKING (1)]", "[HOLDS (1)]", "[NEXT]", "[2001:db8::7]:54321", "backend      1h", "queryid  9223372036854775808", "APP blocked-app", "APP blocking-app", "> reader/db | select", "> writer/db | update", "  select 1;\n  select 2;", "kbdiag lock --table 'public.t'"} {
 		if !strings.Contains(text, s) {
 			t.Errorf("missing %q in:\n%s", s, text)
 		}
@@ -93,7 +93,7 @@ func TestSessionTableNextEscapesHostileNames(t *testing.T) {
 		if strings.ContainsAny(out.String(), "\x1b\x9b") {
 			t.Fatalf("unsafe terminal data: %q", out.String())
 		}
-		if rel == "public.a'b" && !strings.Contains(out.String(), "kbdiag table 'public.a'\\''b'") {
+		if rel == "public.a'b" && !strings.Contains(out.String(), "kbdiag lock --table 'public.a'\\''b'") {
 			t.Fatalf("bad shell quoting: %s", out.String())
 		}
 	}
