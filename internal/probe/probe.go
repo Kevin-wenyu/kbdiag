@@ -79,6 +79,13 @@ func LogDebug(ctx context.Context, probeID, variant, sql string, rows int, elaps
 		probeID, variant, SQLHash(sql), st, rows, elapsed.Milliseconds(), rem, code, compact)
 }
 
+// RecordDebug is the stable name for probe debug emission. It deliberately
+// records metadata only; bindings, DSNs, result rows and raw error details
+// are never written.
+func RecordDebug(ctx context.Context, probeID, variant, sql string, rows int, elapsed time.Duration, st facts.Status, err error) {
+	LogDebug(ctx, probeID, variant, sql, rows, elapsed, st, err)
+}
+
 // collect runs one probe SQL and scans every row; a failure becomes the
 // probe status, never an empty ok.
 func collect[T any](ctx context.Context, x *pgx.Conn, sql string, scan pgx.RowToFunc[T]) (facts.Status, string, []T) {
@@ -101,16 +108,16 @@ func collectArgsMeta[T any](ctx context.Context, x *pgx.Conn, probeID, variant, 
 	rows, err := x.Query(ctx, sql, args...)
 	if err != nil {
 		st, reason := classify(err)
-		LogDebug(ctx, probeID, variant, sql, 0, time.Since(start), st, err)
+		RecordDebug(ctx, probeID, variant, sql, 0, time.Since(start), st, err)
 		return st, reason, nil
 	}
 	out, err := pgx.CollectRows(rows, scan)
 	if err != nil {
 		st, reason := classify(err)
-		LogDebug(ctx, probeID, variant, sql, 0, time.Since(start), st, err)
+		RecordDebug(ctx, probeID, variant, sql, 0, time.Since(start), st, err)
 		return st, reason, nil
 	}
-	LogDebug(ctx, probeID, variant, sql, len(out), time.Since(start), facts.StatusOK, nil)
+	RecordDebug(ctx, probeID, variant, sql, len(out), time.Since(start), facts.StatusOK, nil)
 	return facts.StatusOK, "", out
 }
 
