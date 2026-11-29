@@ -28,6 +28,11 @@ import (
 
 var version = "dev"
 
+func init() {
+	cobra.EnableCommandSorting = false
+	cobra.EnablePrefixMatching = false
+}
+
 func main() {
 	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
 }
@@ -77,11 +82,12 @@ type globalFlags struct {
 	json         bool
 	totalTimeout time.Duration
 	debug        bool
+	stderr       io.Writer
 	cancel       context.CancelFunc
 }
 
 func newRoot(stdout, stderr io.Writer) (*cobra.Command, func()) {
-	g := &globalFlags{}
+	g := &globalFlags{stderr: stderr}
 	root := &cobra.Command{
 		Use:           "kbdiag",
 		Short:         "Diagnose a KingbaseES instance from the command line",
@@ -95,6 +101,9 @@ func newRoot(stdout, stderr io.Writer) (*cobra.Command, func()) {
 			}
 			if g.totalTimeout <= 0 {
 				return fmt.Errorf("--total-timeout must be positive, got %v", g.totalTimeout)
+			}
+			if err := validateCommandFlags(cmd, g); err != nil {
+				return err
 			}
 			base := cmd.Context()
 			if base == nil {
@@ -118,13 +127,7 @@ func newRoot(stdout, stderr io.Writer) (*cobra.Command, func()) {
 	pf.DurationVar(&g.totalTimeout, "total-timeout", 30*time.Second, "overall deadline for the whole command")
 	pf.BoolVar(&g.json, "json", false, "print the report as JSON")
 	pf.BoolVar(&g.debug, "debug", false, "log probe SQL templates, timings and row counts to stderr")
-	root.AddCommand(newSessions(g, stdout, stderr), newSession(g, stdout, stderr), newLocks(g, stdout),
-		newTxn(g, stdout), newWaits(g, stdout), newStatus(g, stdout), newSlots(g, stdout),
-		newSpace(g, stdout), newFreeze(g, stdout), newVacuum(g, stdout),
-		newArchive(g, stdout), newParams(g, stdout), newRepl(g, stdout),
-		newCluster(g, stdout), newTopObjects(g, stdout), newTable(g, stdout, stderr),
-		newTop(g, stdout), newProgress(g, stdout), newCheckpoint(g, stdout),
-		newWAL(g, stdout), newSeq(g, stdout), newLicense(g, stdout), newCheck(g, stdout))
+	addCommandTree(root, g, stdout, stderr)
 	return root, func() {
 		if g.cancel != nil {
 			g.cancel()
@@ -149,7 +152,10 @@ func diagnose(ctx context.Context, g *globalFlags, stdout io.Writer, build func(
 	if err != nil {
 		return &exitError{code: report.ExitCode(rule.VerdictUNKNOWN), err: fmt.Errorf("identify instance: %w", err)}
 	}
-	return write(build(x, info), g.json, stdout)
+	if g.debug {
+		writeIdentifyMetadata(g.stderr, info, g.cfg.Endpoint())
+	}
+	return write(build(x, info), g.json, stdout, g.cfg.Endpoint())
 }
 
 func newSessions(g *globalFlags, stdout, stderr io.Writer) *cobra.Command {
@@ -523,6 +529,7 @@ func newTable(g *globalFlags, stdout, stderr io.Writer) *cobra.Command {
 
 func newTop(g *globalFlags, stdout io.Writer) *cobra.Command {
 	o := scenario.TopOptions{By: "time"}
+	var sqlDB, sqlUser string
 	c := &cobra.Command{
 		Use:   "top",
 		Short: "Cumulative top SQL from sys_stat_statements; says so when statements are not being collected",
@@ -532,12 +539,20 @@ func newTop(g *globalFlags, stdout io.Writer) *cobra.Command {
 				return fmt.Errorf("--by must be time, mean, calls, io or temp, got %q", o.By)
 			}
 			ctx := cmd.Context()
-			return diagnose(ctx, g, stdout, func(x *pgx.Conn, info facts.Context) *report.Report {
-				return scenario.Top(info, probe.SQLTop(ctx, x, info), o)
+			err := diagnose(ctx, g, stdout, func(x *pgx.Conn, info facts.Context) *report.Report {
+				top := probe.SQLTop(ctx, x, info)
+				top.Rows = filterSQLRows(top.Rows, sqlDB, sqlUser)
+				return scenario.Top(info, top, o)
 			})
+			if !g.json && (sqlDB != "" || sqlUser != "") && hasReportOutput(err) {
+				fmt.Fprintf(stdout, "SQL filter: sql_db=%q sql_user=%q (connection_db is shown in the header)\n", sqlDB, sqlUser)
+			}
+			return err
 		},
 	}
 	limitFlagN(c, &o.Limit, 20)
+	c.Flags().StringVar(&sqlDB, "sql-db", "", "filter statement statistics by database name")
+	c.Flags().StringVar(&sqlUser, "sql-user", "", "filter statement statistics by user name")
 	c.Flags().StringVar(&o.By, "by", "time", "order: time (total), mean, calls, io (blocks read), temp (temp blocks written)")
 	return c
 }
@@ -621,12 +636,16 @@ func limitFlagN(c *cobra.Command, limit *int, n int) {
 	c.Flags().IntVar(limit, "limit", n, "max rows to show, 0 for all (findings still cover every row)")
 }
 
-func write(rep *report.Report, asJSON bool, stdout io.Writer) error {
+func write(rep *report.Report, asJSON bool, stdout io.Writer, endpoint ...string) error {
 	var err error
 	if asJSON {
 		err = rep.WriteJSON(stdout)
 	} else {
-		err = rep.WriteText(stdout)
+		target := ""
+		if len(endpoint) > 0 {
+			target = endpoint[0]
+		}
+		err = rep.WriteTextAt(stdout, target)
 	}
 	if err != nil {
 		return &exitError{code: 3, err: err}
@@ -635,4 +654,27 @@ func write(rep *report.Report, asJSON bool, stdout io.Writer) error {
 		return &exitError{code: code}
 	}
 	return nil
+}
+
+// Identify metadata is an explicit allowlist; never print a connection config,
+// DSN, query parameters or arbitrary result rows in debug output.
+func writeIdentifyMetadata(w io.Writer, info facts.Context, endpoint string) {
+	fmt.Fprintf(w, "debug: probe=identify version=%q full_version=%q server_version_num=%d database_mode=%q xid_bytes=%d role=%q endpoint=%q\n", info.Version, info.Caps.FullVersion, info.Caps.ServerVersionNum, info.Caps.DatabaseMode, info.Caps.XIDBytes, info.Role, endpoint)
+}
+
+func filterSQLRows(rows []facts.Statement, database, user string) []facts.Statement {
+	if database == "" && user == "" {
+		return rows
+	}
+	filtered := make([]facts.Statement, 0, len(rows))
+	for _, row := range rows {
+		if database != "" && (row.Datname == nil || *row.Datname != database) {
+			continue
+		}
+		if user != "" && (row.Username == nil || *row.Username != user) {
+			continue
+		}
+		filtered = append(filtered, row)
+	}
+	return filtered
 }

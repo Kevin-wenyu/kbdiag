@@ -1,0 +1,81 @@
+package report
+
+import (
+	"bytes"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/Kevin-wenyu/kbdiag/internal/facts"
+	"github.com/Kevin-wenyu/kbdiag/internal/rule"
+)
+
+func TestHeaderContextMatrixPreservesJSON(t *testing.T) {
+	version := "KingbaseES V009R002C016B0014"
+	cases := []struct {
+		op          string
+		version, db bool
+	}{
+		{"status", true, false}, {"check", true, false}, {"params", true, false}, {"license", true, false}, {"inst.ext", true, false}, {"freeze", true, true},
+		{"sessions", false, false}, {"session", false, false}, {"locks", false, true}, {"txn", false, false}, {"waits", false, false},
+		{"table", false, true}, {"top-objects", false, true}, {"obj.summary", false, true}, {"obj.table", false, true}, {"obj.index", false, true}, {"obj.seq", false, true},
+		{"vacuum", false, true}, {"seq", false, true}, {"cluster", false, true}, {"top", false, true}, {"progress", false, true},
+		{"wal", false, false}, {"space", false, false}, {"archive", false, false}, {"checkpoint", false, false}, {"repl", false, false}, {"slots", false, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.op, func(t *testing.T) {
+			rep := New(tc.op, facts.Context{Version: version, Role: "primary", Location: "remote", User: "reader", Database: "app", CollectedAt: time.Date(2026, 11, 29, 12, 0, 0, 0, time.FixedZone("CST", 8*3600))}, rule.Result{Verdict: rule.VerdictOK})
+			var before, after, text bytes.Buffer
+			if err := rep.WriteJSON(&before); err != nil {
+				t.Fatal(err)
+			}
+			if err := rep.WriteTextAt(&text, "[::1]:54322"); err != nil {
+				t.Fatal(err)
+			}
+			header := strings.SplitN(text.String(), "\n", 2)[0]
+			if strings.Contains(header, version) != tc.version {
+				t.Errorf("version visibility: %s", header)
+			}
+			if strings.Contains(header, "db=app") != tc.db {
+				t.Errorf("database visibility: %s", header)
+			}
+			for _, want := range []string{tc.op, "reader@remote", "endpoint=[::1]:54322", "2026-11-29T12:00:00+08:00"} {
+				if !strings.Contains(header, want) {
+					t.Errorf("header missing %q: %s", want, header)
+				}
+			}
+			if err := rep.WriteJSON(&after); err != nil {
+				t.Fatal(err)
+			}
+			if !bytes.Equal(before.Bytes(), after.Bytes()) || !strings.Contains(after.String(), version) {
+				t.Error("text rendering changed JSON context")
+			}
+		})
+	}
+}
+
+func TestHeaderEscapesMetadata(t *testing.T) {
+	rep := New("obj.summary", facts.Context{User: "u\x1b", Database: "db\nforged", Location: "remote", Role: "primary", CollectedAt: time.Unix(0, 0)}, rule.Result{Verdict: rule.VerdictOK})
+	var b bytes.Buffer
+	rep.WriteTextAt(&b, "host\nforged:54321")
+	if strings.Contains(b.String(), "\x1b") || strings.Contains(b.String(), "\nforged") {
+		t.Errorf("unescaped header: %q", b.String())
+	}
+}
+
+func TestCheckEndpointPreservesOverviewAndJSON(t *testing.T) {
+	rep := New("check", facts.Context{Version: "KES build", Role: "primary", Location: "local", User: "reader", CollectedAt: time.Unix(0, 0)}, rule.Result{Verdict: rule.VerdictUNKNOWN})
+	rep.SetCheck()
+	var before, after, text bytes.Buffer
+	rep.WriteJSON(&before)
+	if err := rep.WriteTextAt(&text, "/tmp/.s.KINGBASE.54322"); err != nil {
+		t.Fatal(err)
+	}
+	rep.WriteJSON(&after)
+	if !strings.HasPrefix(text.String(), "[OVERVIEW]") || !strings.Contains(text.String(), "KES build") || !strings.Contains(text.String(), "endpoint=/tmp/.s.KINGBASE.54322") {
+		t.Error(text.String())
+	}
+	if !bytes.Equal(before.Bytes(), after.Bytes()) {
+		t.Error("check text changed JSON context")
+	}
+}

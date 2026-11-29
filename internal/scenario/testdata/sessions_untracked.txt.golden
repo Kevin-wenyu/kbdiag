@@ -1,4 +1,4 @@
-sessions  UNKNOWN  (KingbaseES V008R006C009B0014, primary, system@local, 2026-09-26T19:43:16+08:00)
+sessions  UNKNOWN  (primary, system@local, 2026-09-26T19:43:16+08:00)
 
 [OVERVIEW]
   connected   : 4 client sessions (not counting kbdiag), 1 walsender, 7 background

@@ -1,4 +1,4 @@
-vacuum  WARN  (KingbaseES V008R006C009B0014, primary, kbdiag_ro@local, 2026-09-27T21:20:09+08:00)
+vacuum  WARN  (primary, kbdiag_ro@local, db=test, 2026-09-27T21:20:09+08:00)
 
 [WARN] vacuum.disabled  autovacuum=off, track_counts=on: no table is vacuumed automatically any more (only the anti-wraparound vacuum still runs), so dead tuples pile up
   fix: ALTER SYSTEM SET autovacuum = on  # then SELECT sys_reload_conf(); unless it was turned off on purpose

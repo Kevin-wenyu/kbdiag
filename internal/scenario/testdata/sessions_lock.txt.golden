@@ -1,4 +1,4 @@
-sessions  OK  (KingbaseES V008R006C009B0014, primary, system@local, 2026-09-26T19:41:36+08:00)
+sessions  OK  (primary, system@local, 2026-09-26T19:41:36+08:00)
 
 [OVERVIEW]
   connected   : 5 client sessions (not counting kbdiag), 1 walsender, 7 background

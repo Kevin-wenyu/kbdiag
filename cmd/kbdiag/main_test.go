@@ -25,7 +25,7 @@ func TestExitCodesWithoutDatabase(t *testing.T) {
 		{"negative timeout", []string{"sessions", "--timeout", "-1s"}, 64, false},
 		{"cannot connect", []string{"sessions", "--host", sock}, 69, false},
 		{"cannot connect, json", []string{"sessions", "--json", "--host", sock}, 69, false},
-		{"session without pid", []string{"session"}, 64, false},
+		{"session without pid lists sessions", []string{"session", "--host", sock}, 69, false},
 		{"session with two pids", []string{"session", "1", "2"}, 64, false},
 		{"session pid not a number", []string{"session", "abc"}, 64, false},
 		{"session pid zero", []string{"session", "0"}, 64, false},

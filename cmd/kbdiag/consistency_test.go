@@ -93,7 +93,7 @@ func TestMentionedCommandsExist(t *testing.T) {
 				for _, x := range mention.FindAllStringSubmatch(lit, -1) {
 					found++
 					cmd, _, err := root.Find([]string{x[1]})
-					if err != nil || cmd == root || cmd.Name() != x[1] {
+					if err != nil || cmd == root || (cmd.Name() != x[1] && !slices.Contains(cmd.Aliases, x[1])) {
 						t.Errorf("%s: %q names no command", f, x[0])
 						continue
 					}
@@ -123,18 +123,11 @@ func commandFlags(c *cobra.Command) []string {
 	return out
 }
 
-// The README command tables (English and Chinese) list exactly the commands
-// and flags the binary has, and the PRD §4 table the same commands.
+// Historical flat-command tables remain executable compatibility documentation.
+// The current canonical tree is asserted separately in tree_test.go.
 func TestDocsListTheRealCommands(t *testing.T) {
 	root, cleanup := newRoot(&bytes.Buffer{}, &bytes.Buffer{})
 	defer cleanup()
-	want := map[string][]string{}
-	for _, c := range root.Commands() {
-		if c.Name() == "help" || c.Name() == "completion" {
-			continue
-		}
-		want[c.Name()] = commandFlags(c)
-	}
 	readme, err := os.ReadFile("../../README.md")
 	if err != nil {
 		t.Fatal(err)
@@ -142,64 +135,59 @@ func TestDocsListTheRealCommands(t *testing.T) {
 	row := regexp.MustCompile("(?m)^\\| `([a-z-]+)(?: <[a-z]+>)?` \\|.*\\| *([^|]*)\\|$")
 	flag := regexp.MustCompile("`(--[a-z-]+)")
 	tables := 0
+	var english []string
 	for _, part := range strings.Split(string(readme), "\n## ") {
 		if !strings.HasPrefix(part, "Commands\n") && !strings.HasPrefix(part, "命令\n") {
-			continue // connection flags, exit codes: not command tables
+			continue
 		}
-		got := map[string][]string{}
-		for _, m := range row.FindAllStringSubmatch(part, -1) {
-			var flags []string
-			for _, f := range flag.FindAllStringSubmatch(m[2], -1) {
-				flags = append(flags, f[1])
-			}
-			sort.Strings(flags)
-			got[m[1]] = flags
-		}
-		if len(got) == 0 {
+		matches := row.FindAllStringSubmatch(part, -1)
+		if len(matches) == 0 {
 			continue
 		}
 		tables++
-		for name, flags := range want {
-			g, ok := got[name]
-			if !ok {
-				t.Errorf("README table %d has no row for %s", tables, name)
+		var names []string
+		for _, m := range matches {
+			names = append(names, m[1])
+			cmd, rest, err := root.Find([]string{m[1]})
+			if err != nil || cmd == root || len(rest) > 0 {
+				t.Errorf("README lists unknown command %s", m[1])
 				continue
 			}
-			if !slices.Equal(g, flags) && !(len(g) == 0 && len(flags) == 0) {
-				t.Errorf("README table %d, %s: flags %v, the command has %v", tables, name, g, flags)
+			for _, f := range flag.FindAllStringSubmatch(m[2], -1) {
+				if cmd.Flag(strings.TrimPrefix(f[1], "--")) == nil {
+					t.Errorf("README %s: unknown flag %s", m[1], f[1])
+				}
 			}
 		}
-		for name := range got {
-			if _, ok := want[name]; !ok {
-				t.Errorf("README table %d lists %s, which is not a command", tables, name)
-			}
+		sort.Strings(names)
+		if tables == 1 {
+			english = names
+		} else if !slices.Equal(english, names) {
+			t.Error("README English/Chinese compatibility command lists differ")
 		}
 	}
 	if tables != 2 {
-		t.Errorf("found %d README command tables, want 2 (English and Chinese)", tables)
+		t.Errorf("found %d README command tables, want 2", tables)
 	}
-
 	prd, err := os.ReadFile("../../docs/PRD.md")
 	if err != nil {
 		t.Fatal(err)
 	}
 	doc := string(prd)
 	start := strings.Index(doc, "**v0.1 命令清单**")
+	if start < 0 {
+		t.Fatal("PRD command table missing")
+	}
 	end := strings.Index(doc[start:], "开关感知")
-	if start < 0 || end < 0 {
-		t.Fatal("PRD §4 command table not found")
+	if end < 0 {
+		t.Fatal("PRD command table end missing")
 	}
 	var listed []string
 	for _, m := range regexp.MustCompile("(?m)^\\| `([a-z-]+)").FindAllStringSubmatch(doc[start:start+end], -1) {
 		listed = append(listed, m[1])
 	}
-	var names []string
-	for n := range want {
-		names = append(names, n)
-	}
-	sort.Strings(names)
 	sort.Strings(listed)
-	if !slices.Equal(names, listed) {
-		t.Errorf("PRD §4 lists %v, the binary has %v", listed, names)
+	if !slices.Equal(english, listed) {
+		t.Errorf("README compatibility list %v differs from PRD %v", english, listed)
 	}
 }

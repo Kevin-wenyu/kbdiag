@@ -1,4 +1,4 @@
-top-objects  UNKNOWN  (KingbaseES V008R006C009B0014, primary, system@local, 2026-09-27T21:20:09+08:00)
+top-objects  UNKNOWN  (primary, system@local, db=test, 2026-09-27T21:20:09+08:00)
 
 tables in test: 3, largest first  (total = heap + indexes + TOAST)
   table                 kind         total    heap     indexes  toast    rows (est.)

@@ -1,4 +1,4 @@
-seq  UNKNOWN  (KingbaseES V008R006C009B0014, primary, kbdiag_ro@remote, 2026-09-27T21:20:09+08:00)
+seq  UNKNOWN  (primary, kbdiag_ro@remote, db=test, 2026-09-27T21:20:09+08:00)
 
 sequences in test: 16, most used first
   sequence                              type     last  limit       used  left

@@ -1,4 +1,4 @@
-txn  UNKNOWN  (KingbaseES V008R006C009B0014, primary, system@local, 2026-09-26T19:40:48+08:00)
+txn  UNKNOWN  (primary, system@local, 2026-09-26T19:40:48+08:00)
 
 oldest xid: unknown  (session.activity, txn.prepared not collected)
 

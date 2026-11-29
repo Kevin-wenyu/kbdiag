@@ -1,4 +1,4 @@
-slots  WARN  (KingbaseES V008R006C009B0014, primary, system@local, 2026-09-26T19:40:48+08:00)
+slots  WARN  (primary, system@local, 2026-09-26T19:40:48+08:00)
 
 [WARN] slot.inactive  replication slot b_logical is inactive, retaining 3072 MB WAL, catalog_xmin 90 holding back the system catalogs' horizon
   verify: kbdiag status  # run on this slot's downstream node (usually a standby): if it cannot connect, the node is down; inst.upstream warns when it has no receiver, the receiver is not streaming, or nothing has come for longer than wal_receiver_timeout

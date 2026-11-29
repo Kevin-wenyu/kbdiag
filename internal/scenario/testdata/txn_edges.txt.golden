@@ -1,4 +1,4 @@
-txn  WARN  (KingbaseES V008R006C009B0014, primary, system@local, 2026-09-26T19:40:48+08:00)
+txn  WARN  (primary, system@local, 2026-09-26T19:40:48+08:00)
 
 [WARN] txn.long  session 1 has had a transaction open for 7200s, now active
   verify: kbdiag session 1  # what it is running, which locks it holds, whether it blocks anyone

@@ -1,4 +1,4 @@
-sessions  OK  (KingbaseES V008R006C009B0014, standby, system@local, 2026-09-26T19:26:40+08:00)
+sessions  OK  (standby, system@local, 2026-09-26T19:26:40+08:00)
 
 [OVERVIEW]
   connected   : 2 client sessions (not counting kbdiag), 4 background

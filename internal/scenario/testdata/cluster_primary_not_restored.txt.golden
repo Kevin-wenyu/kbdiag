@@ -1,4 +1,4 @@
-cluster  WARN  (KingbaseES V008R006C009B0014, primary, system@local, 2026-09-27T21:20:09+08:00)
+cluster  WARN  (primary, system@local, db=esrep, 2026-09-27T21:20:09+08:00)
 
 [WARN] cluster.sync_degraded  repmgr is configured for quorum replication (/home/kingbase/cluster/install/kingbase/etc/repmgr.conf), but synchronous_standby_names is empty: commits do not wait for any standby, so a failover now can lose committed transactions; yet every standby repmgr lists for this node is attached: repmgrd has not switched back yet; it normally does within seconds of the standby returning, so if a second run still shows this, check repmgrd on this node
   verify: kbdiag repl  # which standbys stream and what synchronous_standby_names says

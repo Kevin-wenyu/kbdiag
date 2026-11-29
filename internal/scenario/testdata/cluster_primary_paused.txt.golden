@@ -1,4 +1,4 @@
-cluster  WARN  (KingbaseES V008R006C009B0014, primary, system@local, 2026-09-27T21:20:09+08:00)
+cluster  WARN  (primary, system@local, db=esrep, 2026-09-27T21:20:09+08:00)
 
 [WARN] cluster.detached  repmgr lists node2 as an active standby of this node (node1), but no walsender here has that application_name: it is not attached (repmgr cluster show would report it so), unless its conninfo sets another application_name
   verify: kbdiag status  # run on node2: is it up, is it receiving WAL

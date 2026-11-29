@@ -1,4 +1,4 @@
-seq  FAIL  (KingbaseES V008R006C009B0014, primary, system@local, 2026-09-27T21:20:09+08:00)
+seq  FAIL  (primary, system@local, db=test, 2026-09-27T21:20:09+08:00)
 
 [FAIL] seq.exhausted  sequence app.Capped\x1b[2J (bigint) is at 100, its limit is 100: nextval fails, so inserts that use it fail
   fix: ALTER SEQUENCE <sequence> MAXVALUE <higher>  # the name has control characters and is shown escaped: take it from kbdiag seq --json; it stops at its MAXVALUE, short of what its type allows

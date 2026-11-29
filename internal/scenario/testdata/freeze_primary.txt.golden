@@ -1,4 +1,4 @@
-freeze  OK  (KingbaseES V008R006C009B0014, primary, system@local, 2026-09-27T21:20:09+08:00)
+freeze  OK  (KingbaseES V008R006C009B0014, primary, system@local, db=test, 2026-09-27T21:20:09+08:00)
 
 limits
   autovacuum_freeze_max_age            200000000

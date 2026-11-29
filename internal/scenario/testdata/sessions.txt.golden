@@ -1,4 +1,4 @@
-sessions  WARN  (KingbaseES V008R006C009B0014, primary, system@local, 2026-09-23T21:40:05+08:00)
+sessions  WARN  (primary, system@local, 2026-09-23T21:40:05+08:00)
 
 [WARN] session.idle_in_txn  session 236201 has been idle in transaction for 1830s
   verify: kbdiag session 236201  # which locks it holds, whether it blocks anyone

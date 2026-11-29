@@ -1,4 +1,4 @@
-table  OK  (KingbaseES V008R006C009B0014, standby, system@local, 2026-09-27T22:42:52+08:00)
+table  OK  (standby, system@local, db=test, 2026-09-27T22:42:52+08:00)
 
 public.kbdiag_inj_tbl  (table)
   size        3472 kB  (heap 2488 kB, indexes 976 kB, TOAST 8192 bytes)

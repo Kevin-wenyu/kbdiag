@@ -42,6 +42,18 @@ func (c Config) Loopback() bool {
 	return false
 }
 
+// Endpoint identifies the transport target without including credentials.
+func (c Config) Endpoint() string {
+	host := c.Host
+	if host == "" {
+		host = defaultSocketDir
+	}
+	if c.Local() {
+		return fmt.Sprintf("%s/.s.KINGBASE.%d", strings.TrimRight(host, "/"), c.Port)
+	}
+	return net.JoinHostPort(host, fmt.Sprint(c.Port))
+}
+
 func (c Config) dsn() string {
 	host := c.Host
 	if host == "" {

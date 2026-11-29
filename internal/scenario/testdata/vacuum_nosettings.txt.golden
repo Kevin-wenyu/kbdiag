@@ -1,4 +1,4 @@
-vacuum  UNKNOWN  (KingbaseES V008R006C009B0014, primary, kbdiag_ro@local, 2026-09-27T21:20:09+08:00)
+vacuum  UNKNOWN  (primary, kbdiag_ro@local, db=test, 2026-09-27T21:20:09+08:00)
 
 settings: skipped  (timeout 57014: canceling statement due to statement timeout)
 

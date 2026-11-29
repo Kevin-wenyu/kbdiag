@@ -1,4 +1,4 @@
-locks  WARN  (KingbaseES V008R006C009B0014, primary, system@local, 2026-09-26T19:40:48+08:00)
+locks  WARN  (primary, system@local, db=, 2026-09-26T19:40:48+08:00)
 
 [WARN] lock.waiting  session 101 has waited 120s for RowExclusiveLock on public.orders, blocked by 100
   verify: kbdiag session 100  # what the blocking session is doing

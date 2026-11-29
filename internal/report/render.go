@@ -24,12 +24,32 @@ func (r *Report) WriteJSON(w io.Writer) error {
 // maxCell caps long text (SQL) in the text table; --json has the full value.
 const maxCell = 60
 
-func (r *Report) WriteText(w io.Writer) error {
+func (r *Report) WriteText(w io.Writer) error { return r.WriteTextAt(w, "") }
+
+// WriteTextAt adds a credential-free transport target to text only. The JSON
+// context and stable operation ID remain independent of the CLI route.
+func (r *Report) WriteTextAt(w io.Writer, endpoint string) error {
 	if r.Command == "check" && r.layout != nil {
-		return r.layout(r, w)
+		text := *r
+		if endpoint != "" {
+			text.Context.Location += " endpoint=" + endpoint
+		}
+		return text.layout(&text, w)
 	}
 	c := r.Context
-	fmt.Fprintf(w, "%s  %s  (%s, %s, %s@%s, %s)\n", r.Command, r.Verdict, escapeControl(c.Version), c.Role, escapeControl(c.User), c.Location, c.CollectedAt)
+	parts := []string{}
+	if versionSensitive(r.Command) {
+		parts = append(parts, escapeControl(c.Version))
+	}
+	parts = append(parts, escapeControl(c.Role), escapeControl(c.User)+"@"+escapeControl(c.Location))
+	if endpoint != "" {
+		parts = append(parts, "endpoint="+escapeControl(endpoint))
+	}
+	if databaseScoped(r.Command) {
+		parts = append(parts, "db="+escapeControl(c.Database))
+	}
+	parts = append(parts, escapeControl(c.CollectedAt))
+	fmt.Fprintf(w, "%s  %s  (%s)\n", r.Command, r.Verdict, strings.Join(parts, ", "))
 	// Symptoms and next steps quote server strings (relation names, gids):
 	// they are escaped like every table cell.
 	for _, f := range r.Findings {
@@ -202,4 +222,20 @@ func escapeControl(s string) string {
 
 func hostile(r rune) bool {
 	return unicode.IsControl(r) || unicode.In(r, unicode.Cf, unicode.Zl, unicode.Zp)
+}
+
+func versionSensitive(operation string) bool {
+	switch operation {
+	case "status", "check", "params", "license", "freeze", "inst":
+		return true
+	}
+	return strings.HasPrefix(operation, "inst.") || strings.HasPrefix(operation, "inst ")
+}
+
+func databaseScoped(operation string) bool {
+	switch operation {
+	case "table", "top-objects", "vacuum", "freeze", "seq", "cluster", "obj", "locks", "progress", "top", "sql.show":
+		return true
+	}
+	return strings.HasPrefix(operation, "obj.")
 }

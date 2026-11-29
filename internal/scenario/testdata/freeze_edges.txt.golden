@@ -1,4 +1,4 @@
-freeze  FAIL  (KingbaseES V008R006C009B0014, primary, system@local, 2026-09-27T21:20:09+08:00)
+freeze  FAIL  (KingbaseES V008R006C009B0014, primary, system@local, db=, 2026-09-27T21:20:09+08:00)
 
 [FAIL] freeze.database_age  database template0 is 2146483652 xids old, at or past the stop limit 2146483647: the server refuses new transaction IDs or multixacts, so writes fail
   verify: kbdiag txn  # the oldest transaction or 2PC holding back freezing

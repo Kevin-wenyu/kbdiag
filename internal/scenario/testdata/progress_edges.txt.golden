@@ -1,4 +1,4 @@
-progress  UNKNOWN  (KingbaseES V008R006C009B0014, primary, kbdiag_ro@remote, 2026-09-27T21:20:09+08:00)
+progress  UNKNOWN  (primary, kbdiag_ro@remote, db=, 2026-09-27T21:20:09+08:00)
 
 running: 7
   pid  command                    database  relation    phase                                                          progress                 running

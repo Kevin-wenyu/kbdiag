@@ -1,4 +1,4 @@
-repl  WARN  (KingbaseES V008R006C009B0014, primary, system@local, 2026-09-27T21:20:09+08:00)
+repl  WARN  (primary, system@local, 2026-09-27T21:20:09+08:00)
 
 [WARN] repl.sync_short  synchronous_standby_names 'FIRST 2 (node2, "Node 3", node4)' needs 2 synchronous standbys, but the server counts 1 as synchronous candidates: commits either wait or the server no longer waits for a standby, so the synchronous copy is not guaranteed
   verify: kbdiag slots  # whether the missing standby's slot is inactive

@@ -1,4 +1,4 @@
-progress  OK  (KingbaseES V008R006C009B0014, primary, system@local, 2026-09-27T21:20:09+08:00)
+progress  OK  (primary, system@local, db=, 2026-09-27T21:20:09+08:00)
 
 running: 1
   pid      command       database  relation  phase                           progress                  running

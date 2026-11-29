@@ -1,4 +1,4 @@
-checkpoint  OK  (KingbaseES V008R006C009B0014, standby, system@local, 2026-09-27T22:50:00+08:00)
+checkpoint  OK  (standby, system@local, 2026-09-27T22:50:00+08:00)
 
 checkpoint record the last restartpoint started from (written by the primary)
   time  2026-09-27 22:47:34  (2m 26s ago)

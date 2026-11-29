@@ -1,0 +1,176 @@
+package main
+
+import (
+	"bytes"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/Kevin-wenyu/kbdiag/internal/conn"
+	"github.com/Kevin-wenyu/kbdiag/internal/facts"
+	"github.com/spf13/cobra"
+)
+
+func TestCommandTreeAndWorkflowHelp(t *testing.T) {
+	root, cleanup := newRoot(&bytes.Buffer{}, &bytes.Buffer{})
+	defer cleanup()
+	var names []string
+	for _, c := range root.Commands() {
+		if !c.Hidden {
+			names = append(names, c.Name())
+		}
+	}
+	want := []string{"status", "session", "lock", "txn", "sql", "obj", "space", "wal", "maint", "ha", "inst", "check"}
+	if !slices.Equal(names, want) {
+		t.Fatalf("visible commands %v, want %v", names, want)
+	}
+	var out, err bytes.Buffer
+	if code := run([]string{"--help"}, &out, &err); code != 0 {
+		t.Fatal(code, err.String())
+	}
+	previous := -1
+	for _, name := range want {
+		pos := strings.Index(out.String(), "  "+name+" ")
+		if pos <= previous {
+			t.Errorf("help command %s out of workflow order: %s", name, out.String())
+		}
+		previous = pos
+	}
+	for _, name := range []string{"repl", "slots", "cluster", "vacuum", "freeze", "params", "license", "top", "top-objects", "seq", "archive", "checkpoint", "waits", "progress", "table"} {
+		c, rest, err := root.Find([]string{name})
+		if err != nil || len(rest) > 0 || !c.Hidden {
+			t.Errorf("missing hidden compatibility handler %s", name)
+		}
+	}
+	for _, path := range [][]string{{"session", "waits"}, {"session", "progress"}, {"sql", "top"}, {"sql", "show"}, {"obj", "summary"}, {"obj", "table"}, {"obj", "index"}, {"obj", "seq"}, {"wal", "archive"}, {"wal", "checkpoint"}, {"maint", "vacuum"}, {"maint", "freeze"}, {"ha", "repl"}, {"ha", "slots"}, {"ha", "cluster"}, {"inst", "params"}, {"inst", "license"}} {
+		c, rest, err := root.Find(path)
+		if err != nil || len(rest) > 0 || c == root {
+			t.Errorf("path %v: %v %v", path, rest, err)
+		}
+	}
+}
+
+func TestNewRoutesValidateBeforeConnecting(t *testing.T) {
+	socket := t.TempDir()
+	cases := []struct {
+		args []string
+		code int
+	}{
+		{[]string{"session"}, 69}, {[]string{"sessions"}, 69}, {[]string{"session", "2147483647"}, 69},
+		{[]string{"session", "0"}, 64}, {[]string{"session", "2147483648"}, 64}, {[]string{"session", "wait"}, 64}, {[]string{"session", "progres"}, 64},
+		{[]string{"session", "1", "--sort=bad"}, 64}, {[]string{"session", "1", "--state=bad"}, 64},
+		{[]string{"session", "waits", "1"}, 64}, {[]string{"session", "progress"}, 69},
+		{[]string{"lock"}, 69}, {[]string{"locks", "123"}, 69}, {[]string{"lock", "0"}, 64}, {[]string{"lock", "--limit=-1"}, 64},
+		{[]string{"lock", "--lock-wait-warn=NaN"}, 64}, {[]string{"txn", "--xact-warn=Inf"}, 64},
+		{[]string{"sql"}, 69}, {[]string{"sql", "top", "--by=mean", "--sql-db=app", "--sql-user=reader", "-d", "test", "-U", "system"}, 69},
+		{[]string{"sql", "--by=wrong"}, 64}, {[]string{"sql", "to"}, 64}, {[]string{"sql", "show"}, 64},
+		{[]string{"sql", "show", "--id=0"}, 69}, {[]string{"sql", "show", "--id=-9223372036854775808"}, 69},
+		{[]string{"sql", "show", "--id=9223372036854775807", "--json", "--debug"}, 69},
+		{[]string{"sql", "show", "--id=9223372036854775808"}, 64}, {[]string{"sql", "show", "--id=-9223372036854775809"}, 64},
+		{[]string{"sql", "show", "--id=0", "1"}, 64}, {[]string{"sql", "show", "--id="}, 64},
+		{[]string{"sql", "show", "--id=0x10"}, 64}, {[]string{"sql", "show", "--id=1_000"}, 64}, {[]string{"sql", "show", "--id=1.0"}, 64},
+		{[]string{"sql", "show", "--id= 1"}, 64}, {[]string{"sql", "show", "--json", "--", "-123"}, 69},
+		{[]string{"obj", "tabel"}, 64}, {[]string{"obj", "tables"}, 69}, {[]string{"obj", "indexes"}, 69},
+		{[]string{"obj", "table", " "}, 64}, {[]string{"obj", "table", "one", "two"}, 64},
+		{[]string{"wal", "archiv"}, 64}, {[]string{"ha", "repl", "oops"}, 64}, {[]string{"maint", "freeze", "--limit=-1"}, 64},
+		{[]string{"inst", "params", "--port=65536"}, 64}, {[]string{"check", "--total-timeout=0"}, 64},
+	}
+	for _, tc := range cases {
+		t.Run(strings.Join(tc.args, " "), func(t *testing.T) {
+			args := append([]string{"--host", socket}, tc.args...)
+			var out, err bytes.Buffer
+			if code := run(args, &out, &err); code != tc.code {
+				t.Fatalf("exit %d, want %d: %s", code, tc.code, err.String())
+			}
+			if out.Len() != 0 {
+				t.Errorf("unexpected stdout %q", out.String())
+			}
+		})
+	}
+	var out, err bytes.Buffer
+	run([]string{"session", "progres"}, &out, &err)
+	if !strings.Contains(err.String(), "Did you mean?") || !strings.Contains(err.String(), "progress") {
+		t.Errorf("missing suggestions: %s", err.String())
+	}
+}
+
+func TestGlobalFlagsAreNeverShadowed(t *testing.T) {
+	root, cleanup := newRoot(&bytes.Buffer{}, &bytes.Buffer{})
+	defer cleanup()
+	var walk func(*cobra.Command)
+	walk = func(c *cobra.Command) {
+		if c != root {
+			if c.PersistentPreRunE != nil {
+				t.Errorf("%s overrides global budget/debug hook", c.CommandPath())
+			}
+			for _, name := range []string{"user", "dbname"} {
+				if c.LocalNonPersistentFlags().Lookup(name) != nil {
+					t.Errorf("%s shadows --%s", c.CommandPath(), name)
+				}
+			}
+		}
+		for _, child := range c.Commands() {
+			walk(child)
+		}
+	}
+	walk(root)
+	if cobra.EnablePrefixMatching {
+		t.Error("prefix matching enabled")
+	}
+}
+
+func TestCredentialFreeEndpoints(t *testing.T) {
+	for _, tc := range []struct {
+		cfg  conn.Config
+		want string
+	}{
+		{conn.Config{Port: 54321}, "/tmp/.s.KINGBASE.54321"},
+		{conn.Config{Host: "/run/kes/", Port: 54322}, "/run/kes/.s.KINGBASE.54322"},
+		{conn.Config{Host: "db.example", Port: 54321, User: "secret-user", DBName: "secret-db"}, "db.example:54321"},
+		{conn.Config{Host: "::1", Port: 54322}, "[::1]:54322"},
+	} {
+		if got := tc.cfg.Endpoint(); got != tc.want {
+			t.Errorf("endpoint=%q, want %q", got, tc.want)
+		}
+	}
+}
+
+func TestIdentifyDebugMetadataAllowlist(t *testing.T) {
+	var out bytes.Buffer
+	writeIdentifyMetadata(&out, facts.Context{Version: "KES build", User: "private-user", Database: "private-database", Role: "primary", Caps: facts.Capabilities{FullVersion: "KES build\ncompiler", DatabaseMode: "oracle", ServerVersionNum: 120001, XIDBytes: 8}}, "db.example:54321")
+	for _, want := range []string{"probe=identify", `full_version="KES build\ncompiler"`, `database_mode="oracle"`, `endpoint="db.example:54321"`} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("missing %q: %s", want, out.String())
+		}
+	}
+	for _, secret := range []string{"private-user", "private-database", "password", "dsn="} {
+		if strings.Contains(out.String(), secret) {
+			t.Errorf("unexpected private field %q", secret)
+		}
+	}
+	if strings.Count(out.String(), "\n") != 1 {
+		t.Error("debug metadata must stay on one escaped line")
+	}
+}
+
+func TestSQLScopeFiltersRowsWithoutChangingSource(t *testing.T) {
+	app, other, alice, bob := "app", "other", "alice", "bob"
+	rows := []facts.Statement{{Datname: &app, Username: &alice, Calls: 1}, {Datname: &app, Username: &bob, Calls: 2}, {Datname: &other, Username: &alice, Calls: 3}, {Calls: 4}}
+	cases := []struct {
+		db, user string
+		calls    []int64
+	}{{"", "", []int64{1, 2, 3, 4}}, {"app", "", []int64{1, 2}}, {"", "alice", []int64{1, 3}}, {"app", "alice", []int64{1}}, {"missing", "alice", []int64{}}}
+	for _, tc := range cases {
+		got := filterSQLRows(rows, tc.db, tc.user)
+		var calls []int64
+		for _, row := range got {
+			calls = append(calls, row.Calls)
+		}
+		if !slices.Equal(calls, tc.calls) {
+			t.Errorf("%s/%s: %v", tc.db, tc.user, calls)
+		}
+	}
+	if len(rows) != 4 || rows[1].Calls != 2 {
+		t.Error("filter changed original rows")
+	}
+}

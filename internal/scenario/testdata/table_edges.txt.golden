@@ -1,4 +1,4 @@
-table  WARN  (KingbaseES V008R006C009B0014, primary, system@local, 2026-09-27T22:42:52+08:00)
+table  WARN  (primary, system@local, db=test, 2026-09-27T22:42:52+08:00)
 
 [WARN] freeze.table_age  table app.Q\x1b[2J is 250000000 xids old, past autovacuum_freeze_max_age 200000000 (1896483647 xids left before new transaction IDs are refused): the anti-wraparound autovacuum is due or cannot finish
   verify: kbdiag txn  # the oldest transaction or 2PC holding back freezing
