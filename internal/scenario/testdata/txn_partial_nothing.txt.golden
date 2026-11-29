@@ -1,7 +1,17 @@
 txn  UNKNOWN  (primary, system@local, 2026-09-26T19:40:48+08:00)
 
-oldest xid: unknown  (session.activity, txn.prepared not collected)
+[OVERVIEW]
+  oldest observed xid/xmin : none
+  incomplete : session.activity, txn.prepared, slot.list not collected
+  > an older horizon holder may exist
 
-session.activity: skipped  (track_activities=off)
+[OPEN TRANSACTIONS]
+  session.activity: skipped
+  > track_activities=off
 
-txn.prepared: error  (XX000: boom)
+[PREPARED TRANSACTIONS]
+  txn.prepared: error
+  > XX000: boom
+
+[NEXT]
+  - inspect lock impact: kbdiag locks

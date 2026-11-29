@@ -13,7 +13,20 @@ import (
 // Relation names are resolved only when l.database matches current_database()
 // or is 0 (shared catalog); locks in other databases report "<db>.<oid>" so
 // matching OIDs in another database are never mislabeled as local tables.
-const lockListSQLBase = `
+// The volatile blocking lookup is evaluated for at most 50 distinct waiting
+// PIDs. All lock rows remain collected; this budget is independent of --limit.
+// OFFSET 0 also prevents flattening the bounded subquery into the lock join.
+const lockBlockingCTE = `
+with blocking as (
+    select pid, sys_blocking_pids(pid) as blocked_by
+    from (select distinct pid from sys_locks
+          where not granted and pid is not null and pid <> sys_backend_pid()
+          order by pid limit 50) candidates
+    offset 0
+)
+`
+
+const lockListSQLBase = lockBlockingCTE + `
 select l.pid,
        l.locktype,
        case when l.relation is null then null
@@ -24,9 +37,10 @@ select l.pid,
        l.granted,
        case when not l.granted
             then round(extract(epoch from now() - a.state_change)::numeric, 1)::float8 end as wait_s,
-       case when l.granted then '{}'::int[] else sys_blocking_pids(l.pid) end as blocked_by,
+       case when l.granted then '{}'::int[] else coalesce(b.blocked_by, '{}'::int[]) end as blocked_by,
        coalesce(a.query = '<insufficient privilege>', false) as masked
 from sys_locks l
+left join blocking b on b.pid = l.pid
 left join sys_stat_activity a on a.pid = l.pid
 left join sys_database d on d.oid = l.database
 left join sys_class c on c.oid = l.relation
@@ -37,7 +51,7 @@ order by l.pid nulls last, l.granted desc, l.locktype, l.mode, relation`
 
 // lockListSQLWaitStart uses sys_locks.waitstart (available on KES V9) for
 // exact lock wait duration, falling back to a.state_change if waitstart is NULL.
-const lockListSQLWaitStart = `
+const lockListSQLWaitStart = lockBlockingCTE + `
 select l.pid,
        l.locktype,
        case when l.relation is null then null
@@ -48,9 +62,10 @@ select l.pid,
        l.granted,
        case when not l.granted
             then round(extract(epoch from now() - coalesce(l.waitstart, a.state_change))::numeric, 1)::float8 end as wait_s,
-       case when l.granted then '{}'::int[] else sys_blocking_pids(l.pid) end as blocked_by,
+       case when l.granted then '{}'::int[] else coalesce(b.blocked_by, '{}'::int[]) end as blocked_by,
        coalesce(a.query = '<insufficient privilege>', false) as masked
 from sys_locks l
+left join blocking b on b.pid = l.pid
 left join sys_stat_activity a on a.pid = l.pid
 left join sys_database d on d.oid = l.database
 left join sys_class c on c.oid = l.relation

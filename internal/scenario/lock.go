@@ -60,8 +60,11 @@ func Session(c facts.Context, a facts.SessionActivity, l facts.LockList, o Sessi
 }
 
 type LocksOptions struct {
-	Limit      int
-	Thresholds rule.Thresholds
+	Limit       int
+	Thresholds  rule.Thresholds
+	Tree        bool
+	FilterPID   int32
+	FilterTable string
 }
 
 // Locks builds the locks report: every waiting lock, plus the granted locks
@@ -95,7 +98,7 @@ func Locks(c facts.Context, l facts.LockList, o LocksOptions) *report.Report {
 	}
 	rep.AddProbe(facts.LockListID, l.Status, l.Reason, facts.LockColumns, rows(shown), o.Limit)
 	rep.AddRedacted(l.Redacted())
-	rep.SetLocks(l.Rows, o.Limit)
+	rep.SetLocksView(l.Rows, report.LocksViewOptions{Limit: o.Limit, Tree: o.Tree, FilterPID: o.FilterPID, FilterTable: o.FilterTable})
 	return rep
 }
 

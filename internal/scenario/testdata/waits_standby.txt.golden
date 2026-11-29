@@ -1,7 +1,17 @@
 waits  OK  (standby, system@local, 2026-09-26T19:42:37+08:00)
 
-not idle: 1
-  wait           state   sessions  pids
-  Lock:advisory  active  1         422855
+[OVERVIEW]
+  active/waiting : 1 sessions
 
-not shown: 3 idle, 4 background
+[ACTIVE / WAITING]
+  +- Lock:advisory | 1 sessions | active
+     > PIDs: 422855
+
+[COUNTED ONLY]
+  - 3 idle
+  - 4 background
+
+[NEXT]
+  - inspect session: kbdiag session 422855
+  - inspect sessions: kbdiag session
+  - inspect lock queues: kbdiag locks

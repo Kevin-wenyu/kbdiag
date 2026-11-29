@@ -1,6 +1,17 @@
 waits  UNKNOWN  (primary, system@local, 2026-09-26T19:43:18+08:00)
 
-not idle: 0
+[OVERVIEW]
+  active/waiting : 0 sessions
 
-not shown: 3 idle, 8 background, 1 untracked (state unknown)
+[ACTIVE / WAITING]
+  (none observed)
+
+[COUNTED ONLY]
+  - 3 idle
+  - 8 background
+  - 1 untracked (state unknown)
+
+[NEXT]
+  - inspect sessions: kbdiag session
+  - inspect lock queues: kbdiag locks
 redacted: 1 row of wait.summary hides wait, state (track_activities_off)

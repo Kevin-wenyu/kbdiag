@@ -1,3 +1,13 @@
 locks  OK  (primary, system@local, db=, 2026-09-26T19:40:48+08:00)
 
-waiting: 0
+[OVERVIEW]
+  waiting : 0 sessions, 0 lock requests
+
+[BLOCKERS]
+  (none observed)
+
+[WAITING]
+  (none observed)
+
+[NEXT]
+  - refresh lock snapshot: kbdiag locks

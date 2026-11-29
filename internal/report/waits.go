@@ -21,8 +21,10 @@ func (r *Report) SetWaits(w facts.WaitSummary) { r.waits = &waitsView{summary: w
 const maxPIDs = 10
 
 func (v *waitsView) write(w io.Writer) error {
+	pal := paletteFor(w)
+	diagnosticSection(w, pal, "OVERVIEW")
 	if v.summary.Status != facts.StatusOK {
-		writeNotOKAs(w, facts.WaitSummaryID, v.summary.Status, v.summary.Reason)
+		diagnosticStatus(w, facts.WaitSummaryID, v.summary.Status, v.summary.Reason)
 		return nil
 	}
 	var shown []facts.Wait
@@ -75,19 +77,23 @@ func (v *waitsView) write(w io.Writer) error {
 		}
 		return cell(a.State) < cell(b.State)
 	})
-	fmt.Fprintf(w, "\nnot idle: %d\n", busy)
+	diagnosticLine(w, pal, fmt.Sprintf("  active/waiting : %d sessions", busy), "")
+	diagnosticSection(w, pal, "ACTIVE / WAITING")
 	if len(shown) > 0 {
-		rows := make([][]string, len(shown))
-		for i, g := range shown {
+		for _, g := range shown {
 			state := cell(g.State)
 			if g.State == nil {
 				state = "(background)"
 			}
-			rows[i] = []string{waitLabel(g), state, fmt.Sprint(g.Sessions - g.Masked), pidList(g.PIDs)}
+			style := "1"
+			if g.WaitEventType != nil && *g.WaitEventType == "Lock" {
+				style = "1;33"
+			}
+			diagnosticLine(w, pal, fmt.Sprintf("  +- %s | %d sessions | %s", waitLabel(g), g.Sessions-g.Masked, state), style)
+			diagnosticLine(w, pal, "     > PIDs: "+pidList(g.PIDs), "")
 		}
-		if err := writeTable(w, "  ", []string{"wait", "state", "sessions", "pids"}, rows); err != nil {
-			return err
-		}
+	} else {
+		diagnosticLine(w, pal, "  (none observed)", "2")
 	}
 	var parts []string
 	if idle > 0 {
@@ -103,9 +109,23 @@ func (v *waitsView) write(w io.Writer) error {
 	if untracked > 0 {
 		parts = append(parts, fmt.Sprintf("%d untracked (state unknown)", untracked))
 	}
+	diagnosticSection(w, pal, "COUNTED ONLY")
 	if len(parts) > 0 {
-		fmt.Fprintf(w, "\nnot shown: %s\n", strings.Join(parts, ", "))
+		for _, part := range parts {
+			diagnosticLine(w, pal, "  - "+part, "2")
+		}
+	} else {
+		diagnosticLine(w, pal, "  (none)", "2")
 	}
+	diagnosticSection(w, pal, "NEXT")
+	for _, g := range shown {
+		if len(g.PIDs) > 0 && g.Masked == 0 {
+			diagnosticLine(w, pal, fmt.Sprintf("  - inspect session: kbdiag session %d", g.PIDs[0]), "")
+			break
+		}
+	}
+	diagnosticLine(w, pal, "  - inspect sessions: kbdiag session", "")
+	diagnosticLine(w, pal, "  - inspect lock queues: kbdiag locks", "")
 	return nil
 }
 

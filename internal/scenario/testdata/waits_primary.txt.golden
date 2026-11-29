@@ -1,8 +1,19 @@
 waits  OK  (primary, system@local, 2026-09-26T19:41:34+08:00)
 
-not idle: 2
-  wait               state                sessions  pids
-  Lock:relation      active               1         803890
-  Client:ClientRead  idle in transaction  1         803881
+[OVERVIEW]
+  active/waiting : 2 sessions
 
-not shown: 3 idle, 8 background
+[ACTIVE / WAITING]
+  +- Lock:relation | 1 sessions | active
+     > PIDs: 803890
+  +- Client:ClientRead | 1 sessions | idle in transaction
+     > PIDs: 803881
+
+[COUNTED ONLY]
+  - 3 idle
+  - 8 background
+
+[NEXT]
+  - inspect session: kbdiag session 803890
+  - inspect sessions: kbdiag session
+  - inspect lock queues: kbdiag locks
