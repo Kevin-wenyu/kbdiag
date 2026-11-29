@@ -28,19 +28,21 @@
 
 ### 阶段一：kbdiag 2.0（功能已冻结，聚焦生产底座 + 核心「面 + 钻」+ 轻量离线 HTML）
 
-- **2.0 必须交付**：`sessions`/`session <pid>` 成对标杆、`status`/`check`（有界白名单，致命摘要优先，显式列出覆盖/缺失域）、`locks --tree`/`txn`/`waits`、`repl`/`slots`/`cluster`、`table <name>`（元数据/统计/有效性/低 HOT/顺扫/`xmin` 线索与下一步，不下自动 `DROP INDEX` 定论）、`top` + `sql <queryid>`（**仅只读累计画像与可靠活跃会话关联，不做在线自动 `EXPLAIN`**）、现有全部命令的 V8/V9 安全兼容与降级、以及 **`check --html <file>` 轻量离线静态 HTML 巡检报告**（与 `check` 复用同一份采集结果，纯静态无 JS + CSP + `html/template` 上下文转义 + 默认隐私白名单脱敏 + Unix `0600` 原子落盘）。
-- **明确切出 2.0（归入 2.1）**：自动缺索引建议、膨胀定量、等价/冗余索引判定、`xmin` 致页复用因果推断、SQL 依赖对象自动解析、在线自动 `EXPLAIN`。
+- **2.0 最终命令树（11 领域顶层 + 压轴 `check` = 12 个，已由 Codex 审查 `task_022fa2653f71` 并经用户拍板方案 A）**：
+  - `status`、`session [pid]`（`waits`/`progress`，别名 `sessions`）、`lock [pid]`（`--tree`/`--table`，别名 `locks`）、`txn`、`sql`（`top`/`show --id=<int64>`）、`obj`（`summary`/`table [name]`/`index [name]`/`seq`，全系可重复 `--schema`/`--all-schemas` 互斥，默认无锁估算）、`space`、`wal`（`archive`/`checkpoint`）、`maint`（`vacuum`/`freeze`）、`ha`（`repl`/`slots`/`cluster`）、`inst`（`params`/`license`）、压轴 `check [--html]`。
+  - **工程硬约束**：`sql` 用 `--sql-user`/`--sql-db` 不遮蔽全局 `-U`/`-d`；`Report.Command` 保留既有稳定 operation ID，旧 Go 扁平命令保留隐藏兼容 wrapper；文本首行按相关性精简（普通命令去长版本号，库级操作显式带 `db=` 与 `endpoint:port`，`status`/`check`/`inst`/`maint freeze` 及 `--json`/`--debug` 保留完整版本）。
+- **明确切出 2.0（归入 2.1，命名空间已预留）**：`obj view`/`proc`/`package`/`trigger`/`foreign`/`invalid`、`maint bloat`、`inst users`/`ext`/`jobs`/`host`、`sql temp`/`plan`、`profile`、自动缺索引/等价冗余索引判定、在线自动 `EXPLAIN`。
 
 | 批次 | 交付内容 | 状态 |
 |---|---|---|
 | **Gate 0** | 总方案 + Codex 审查 + 文档精简去 OMC/OMX 化 | ✅ 已完成 (`5f645e8`) |
 | **Gate 1A** | `barn` 双集群摸底 + 能力探测 + V9 64位 xid + 总超时/信号取消 + `--debug` + 3 项生产坑收敛（无锁 `top-objects`、跨库锁 OID、loopback 磁盘） | ✅ 已完成 (`33895b8`) |
-| **Gate 1B** | **首个标杆样板 `sessions`（面）定稿**：完成 Codex 实操审查 3 项收口 + `--debug` `probe_id`/`variant`/`SQL hash` + 纯 7-bit ASCII 4 段式层级排版（`[OVERVIEW]`/`[BLOCKING FOCUS]`/`[SESSIONS]`/`[TOP SOURCES]`/`[NEXT]`）+ TTY 16 色语义配色 + 自适应终端宽度（`TIOCGWINSZ`/`COLUMNS`）+ 第一份 `kbdiag-docs` 5 节实战卡 | ✅ 已完成 |
-| **Gate 2 · Batch 1** | **`session <pid>`（钻）**（零额外 SQL 补 `blocking`/`waiting` 对方 `app` + 紧凑 SQL 摘要、补 `client:port`/`backend`/V9 `queryid`、统一纯 ASCII 层级与自适应宽度、省略空段、补 `[NEXT]`；坚持只读且不塞 `/proc`）+ **`status` + `check` 有界健康骨架**（致命摘要优先：连接/主备/槽/盘/`freeze`/`archive`/`license`/长事务与锁，重复 probe 单次复用） | 代码与 L1/L2 完成（661 tests）；双集群实测、实战卡与异构审查待验收 |
-| **Gate 2 · Batch 2** | **`locks --tree`**（防环有界阻塞树 + DDL 队列前驱识别）+ **`txn`** + **`waits`** + 实战卡 | ⏳ 待开始 |
-| **Gate 2 · Batch 3** | **`repl` + `slots` + `cluster`**（边界清晰不重复报警 + 无 repmgrd 主库节点识别 + V8/V9 实测 + 实战卡） | ⏳ 待开始 |
-| **Gate 2 · Batch 4** | **`table <name>`（6 类线索与下一步，不自动下根因定论）+ `top` + `sql <queryid>`（只读画像与可靠活跃关联，禁自动 EXPLAIN）** + 实战卡 | ⏳ 待开始 |
-| **Gate 2 · Batch 5** | 其余已暴露命令 V8/V9 兼容、降级与实战卡补全 + **`kbdiag check --html <file>` 轻量离线静态 HTML 报告**（零 JS、CSP、默认隐私白名单、0600 落盘） | ⏳ 待开始 |
+| **Gate 1B** | **首个标杆样板 `sessions`（面）定稿**：完成 Codex 实操审查 3 项收口 + `--debug` `probe_id`/`variant`/`SQL hash` + 纯 7-bit ASCII 4 段式层级排版 + TTY 16 色语义配色 + 自适应终端宽度 + 第一份 `kbdiag-docs` 5 节实战卡 | ✅ 已完成 (`15c3b47`) |
+| **Gate 2 · Batch 1** | `session [pid]` 零额外 SQL 深钻 + `check` 有界健康骨架（已合入 `main` `b30e0a5`）+ **12 顶层命令树重构与首行精简规则**（含路由/负 `queryid`/隐藏兼容 wrapper） | 🔄 进行中 |
+| **Gate 2 · Batch 2** | **`lock --tree`**（防环有界阻塞树 + DDL 前驱）+ **`txn`** + **`waits`** + **`obj` 域（`summary`/`table`/`index`/`seq` + `--schema`）** | 🔄 并行开发中 |
+| **Gate 2 · Batch 3** | **`ha` 域（`ha` 摘要 + `repl`/`slots`/`cluster`）** + **`wal`/`maint`/`inst` 域摘要与 V8/V9 实测** | ⏳ 待开始 |
+| **Gate 2 · Batch 4** | **`sql show --id=<qid>`**（只读画像与可靠活跃关联，禁自动 EXPLAIN）+ **`obj table <name>`** 6 类线索深化 | ⏳ 待开始 |
+| **Gate 2 · Batch 5** | **压轴收口 `check` 最终编排 + `check --html <file>` 轻量离线静态 HTML 报告**（零 JS、CSP、默认隐私白名单、0600 落盘）+ 全量实战卡补全 | ⏳ 待开始 |
 | **Gate 3** | 全量双集群回归 + 证据矩阵核对 + 异构总审 → **用户批准发布 `v2.0.0`** | ⏳ 待开始 |
 
 ### 阶段二：kbdiag 2.1（实时采样估计 + Tier 1 OS 融合 + 深度索引/SQL 关联）
