@@ -35,7 +35,7 @@ func WaitSummary(ctx context.Context, x *pgx.Conn) facts.WaitSummary {
 	if st, reason := trackActivities(ctx, x); st != facts.StatusOK {
 		return facts.WaitSummary{Status: st, Reason: reason}
 	}
-	st, reason, out := collect(ctx, x, waitSummarySQL, func(r pgx.CollectableRow) (facts.Wait, error) {
+	st, reason, out := collectMeta(ctx, x, facts.WaitSummaryID, "default", waitSummarySQL, func(r pgx.CollectableRow) (facts.Wait, error) {
 		var w facts.Wait
 		err := r.Scan(&w.WaitEventType, &w.WaitEvent, &w.State, &w.Sessions, &w.PIDs, &w.Masked, &w.Background)
 		return w, err

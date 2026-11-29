@@ -9,6 +9,9 @@ import (
 type TxnOptions struct {
 	Limit      int
 	Thresholds rule.Thresholds
+	// Slots includes slot xmin/catalog_xmin in the observed vacuum horizon.
+	// nil preserves the existing collection contract and reports missing coverage.
+	Slots *facts.SlotList
 }
 
 // Txn builds the txn report: sessions inside a transaction (an xid, an xmin
@@ -26,6 +29,9 @@ func Txn(c facts.Context, a facts.SessionActivity, p facts.TxnPrepared, o TxnOpt
 	rep.AddProbe(facts.SessionActivityID, a.Status, a.Reason, facts.SessionColumns, rows(shown), o.Limit)
 	rep.AddProbe(facts.TxnPreparedID, p.Status, p.Reason, facts.PreparedColumns, rows(p.Rows), 0)
 	rep.AddRedacted(a.Redacted())
-	rep.SetTxn(a, p, o.Limit)
+	if o.Slots != nil {
+		rep.AddProbe(facts.SlotListID, o.Slots.Status, o.Slots.Reason, facts.SlotColumns, rows(o.Slots.Rows), 0)
+	}
+	rep.SetTxnWithSlots(a, p, o.Slots, o.Limit)
 	return rep
 }

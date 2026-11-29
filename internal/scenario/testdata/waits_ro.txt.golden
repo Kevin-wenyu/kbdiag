@@ -1,6 +1,16 @@
 waits  UNKNOWN  (KingbaseES V008R006C009B0014, primary, kbdiag_ro@remote, 2026-09-26T19:41:35+08:00)
 
-not idle: 0
+[OVERVIEW]
+  active/waiting : 0 sessions
 
-not shown: 1 background, 12 hidden (state unknown)
+[ACTIVE / WAITING]
+  (none observed)
+
+[COUNTED ONLY]
+  - 1 background
+  - 12 hidden (state unknown)
+
+[NEXT]
+  - inspect sessions: kbdiag session
+  - inspect lock queues: kbdiag locks
 redacted: 12 rows of wait.summary hide wait, state (insufficient_privilege; grant sys_monitor)

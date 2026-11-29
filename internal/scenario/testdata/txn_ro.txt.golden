@@ -1,11 +1,25 @@
 txn  UNKNOWN  (KingbaseES V008R006C009B0014, primary, kbdiag_ro@remote, 2026-09-26T19:41:13+08:00)
 
-oldest xid: 6170  (801150 xid, 801314 xmin)
+[OVERVIEW]
+  oldest observed xid/xmin : 6170
+  +- horizon holder : backend PID 801150 xid
+  +- horizon holder : backend PID 801314 xmin
+  incomplete : slot.list not collected
+  > an older horizon holder may exist
 
-open transactions: 2, 10 sessions hidden
-  pid     user    database  application            state  xact  xid   xmin  sql
-  801150  system  test      kbdiag_inj_idle_txn    ?      ?     6170  -     ?
-  801314  system  test      kbdiag_inj_long_query  ?      ?     -     6170  ?
+[OPEN TRANSACTIONS]
+  open : 2 | hidden/untracked without visible xid : 10
+  +- PID 801150 | ? | xact ?
+     > xid=6170 xmin=- | system/test
+     > ?
+  +- PID 801314 | ? | xact ?
+     > xid=- xmin=6170 | system/test
+     > ?
 
-prepared: 0
+[PREPARED TRANSACTIONS]
+  prepared : 0
+
+[NEXT]
+  - inspect horizon/transaction: kbdiag session 801314
+  - inspect lock impact: kbdiag locks
 redacted: 12 rows of session.activity hide state, backend_type, client_addr, ages, wait, query, client_port, backend_age_s, blocking_pids (insufficient_privilege; grant sys_monitor)

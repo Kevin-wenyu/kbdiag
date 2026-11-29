@@ -2,48 +2,79 @@ package report
 
 import (
 	"fmt"
+	"github.com/Kevin-wenyu/kbdiag/internal/facts"
 	"io"
 	"sort"
 	"strings"
-
-	"github.com/Kevin-wenyu/kbdiag/internal/facts"
 )
 
-// txnView is what the txn text needs beyond Data: every session, so the
-// oldest xid covers rows --limit leaves out.
 type txnView struct {
 	activity facts.SessionActivity
 	prepared facts.TxnPrepared
+	slots    *facts.SlotList
 	limit    int
 }
 
-// SetTxn makes the text output the txn layout (plan
-// 2026-09-26-polish-remaining, stage 4): the oldest xid holding back the
-// vacuum horizon and who holds it, the open transactions, the prepared ones.
 func (r *Report) SetTxn(a facts.SessionActivity, p facts.TxnPrepared, limit int) {
-	r.txn = &txnView{activity: a, prepared: p, limit: limit}
+	r.SetTxnWithSlots(a, p, nil, limit)
 }
 
-// olderXID compares transaction ids: modulo 2^32 when both fit in 32-bit
-// (PG12 / KES V8R6), or directly as uint64 on 64-bit xid kernels (KES V9).
+// SetTxnWithSlots includes replication slot xmin/catalog_xmin in the horizon.
+// A nil snapshot is explicitly reported as not collected.
+func (r *Report) SetTxnWithSlots(a facts.SessionActivity, p facts.TxnPrepared, slots *facts.SlotList, limit int) {
+	r.txn = &txnView{activity: a, prepared: p, slots: slots, limit: limit}
+}
 func olderXID(a, b uint64) bool {
 	if a <= 0xffffffff && b <= 0xffffffff {
 		return int32(uint32(a)-uint32(b)) < 0
 	}
 	return a < b
 }
-
 func (v *txnView) write(w io.Writer) error {
+	pal := paletteFor(w)
+	diagnosticSection(w, pal, "OVERVIEW")
 	v.writeOldest(w)
 	if err := v.writeOpen(w); err != nil {
 		return err
 	}
-	return v.writePrepared(w)
+	if err := v.writePrepared(w); err != nil {
+		return err
+	}
+	diagnosticSection(w, pal, "NEXT")
+	rows := append([]facts.Session(nil), v.activity.Rows...)
+	sort.SliceStable(rows, func(i, j int) bool {
+		// xmin holders have priority, independent of --limit.
+		a, b := rows[i].BackendXmin, rows[j].BackendXmin
+		if (a == nil) != (b == nil) {
+			return a != nil
+		}
+		if a != nil && *a != *b {
+			return olderXID(*a, *b)
+		}
+		return rows[i].PID < rows[j].PID
+	})
+	for _, s := range rows {
+		if v.activity.Status == facts.StatusOK && (s.BackendXID != nil || s.BackendXmin != nil || s.XactAgeS != nil) {
+			diagnosticLine(w, pal, fmt.Sprintf("  - inspect horizon/transaction: kbdiag session %d", s.PID), "")
+			break
+		}
+	}
+	if v.slots != nil && v.slots.Status == facts.StatusOK {
+		for _, s := range v.slots.Rows {
+			if s.Xmin != nil || s.CatalogXmin != nil {
+				diagnosticLine(w, pal, "  - inspect slot horizon: kbdiag slots", "")
+				break
+			}
+		}
+	}
+	if len(v.prepared.Rows) > 0 && v.prepared.Status == facts.StatusOK {
+		diagnosticLine(w, pal, "  - verify 2PC owner and outcome: kbdiag txn --json", "")
+	}
+	diagnosticLine(w, pal, "  - inspect lock impact: kbdiag locks", "")
+	return nil
 }
-
-// writeOldest names the oldest xid among sessions' xid and xmin and the
-// prepared transactions, and everything that holds exactly it.
 func (v *txnView) writeOldest(w io.Writer) {
+	pal := paletteFor(w)
 	type holder struct {
 		xid   uint64
 		label string
@@ -51,7 +82,7 @@ func (v *txnView) writeOldest(w io.Writer) {
 	var hs []holder
 	if v.prepared.Status == facts.StatusOK {
 		for _, p := range v.prepared.Rows {
-			hs = append(hs, holder{p.Transaction, "2PC " + fitWidth(escapeControl(p.GID), maxName)})
+			hs = append(hs, holder{p.Transaction, "2PC " + p.GID})
 		}
 	}
 	if v.activity.Status == facts.StatusOK {
@@ -59,15 +90,25 @@ func (v *txnView) writeOldest(w io.Writer) {
 		sort.SliceStable(rows, func(i, j int) bool { return rows[i].PID < rows[j].PID })
 		for _, s := range rows {
 			if s.BackendXID != nil {
-				hs = append(hs, holder{*s.BackendXID, fmt.Sprintf("%d xid", s.PID)})
+				hs = append(hs, holder{*s.BackendXID, fmt.Sprintf("backend PID %d xid", s.PID)})
 			}
 			if s.BackendXmin != nil {
-				hs = append(hs, holder{*s.BackendXmin, fmt.Sprintf("%d xmin", s.PID)})
+				hs = append(hs, holder{*s.BackendXmin, fmt.Sprintf("backend PID %d xmin", s.PID)})
 			}
 		}
 	}
-	// A source we could not read may hold an older xid: say so rather than
-	// name a false oldest (not_applicable prepared on a standby is fine).
+	if v.slots != nil && v.slots.Status == facts.StatusOK {
+		slots := append([]facts.Slot(nil), v.slots.Rows...)
+		sort.SliceStable(slots, func(i, j int) bool { return slots[i].Name < slots[j].Name })
+		for _, s := range slots {
+			if s.Xmin != nil {
+				hs = append(hs, holder{*s.Xmin, "slot " + s.Name + " xmin"})
+			}
+			if s.CatalogXmin != nil {
+				hs = append(hs, holder{*s.CatalogXmin, "slot " + s.Name + " catalog_xmin"})
+			}
+		}
+	}
 	var missing []string
 	if v.activity.Status != facts.StatusOK {
 		missing = append(missing, facts.SessionActivityID)
@@ -75,37 +116,35 @@ func (v *txnView) writeOldest(w io.Writer) {
 	if v.prepared.Status != facts.StatusOK && v.prepared.Status != facts.StatusNotApplicable {
 		missing = append(missing, facts.TxnPreparedID)
 	}
-	caveat := ""
-	if len(missing) > 0 {
-		caveat = "; " + strings.Join(missing, ", ") + " not collected, an older one may exist"
+	if v.slots == nil || v.slots.Status != facts.StatusOK {
+		missing = append(missing, facts.SlotListID)
 	}
 	if len(hs) == 0 {
-		if len(missing) > 0 {
-			fmt.Fprintf(w, "\noldest xid: unknown  (%s not collected)\n", strings.Join(missing, ", "))
+		diagnosticLine(w, pal, "  oldest observed xid/xmin : none", "")
+	} else {
+		oldest := hs[0].xid
+		for _, h := range hs[1:] {
+			if olderXID(h.xid, oldest) {
+				oldest = h.xid
+			}
 		}
-		return
-	}
-	oldest := hs[0].xid
-	for _, h := range hs[1:] {
-		if olderXID(h.xid, oldest) {
-			oldest = h.xid
-		}
-	}
-	var labels []string
-	for _, h := range hs {
-		if h.xid == oldest {
-			labels = append(labels, h.label)
+		diagnosticLine(w, pal, fmt.Sprintf("  oldest observed xid/xmin : %d", oldest), "1;33")
+		for _, h := range hs {
+			if h.xid == oldest {
+				diagnosticLine(w, pal, "  +- horizon holder : "+h.label, "1;33")
+			}
 		}
 	}
-	fmt.Fprintf(w, "\noldest xid: %d  (%s%s)\n", oldest, strings.Join(labels, ", "), caveat)
+	if len(missing) > 0 {
+		diagnosticLine(w, pal, "  incomplete : "+strings.Join(missing, ", ")+" not collected", "1;33")
+		diagnosticLine(w, pal, "  > an older horizon holder may exist", "2")
+	}
 }
-
-// writeOpen lists the sessions inside a transaction: an xact start, an xid
-// or an xmin. A hidden session shows only its xid and xmin, which KES does
-// not mask; one without either is only counted.
 func (v *txnView) writeOpen(w io.Writer) error {
+	pal := paletteFor(w)
+	diagnosticSection(w, pal, "OPEN TRANSACTIONS")
 	if v.activity.Status != facts.StatusOK {
-		writeNotOKAs(w, facts.SessionActivityID, v.activity.Status, v.activity.Reason)
+		diagnosticStatus(w, facts.SessionActivityID, v.activity.Status, v.activity.Reason)
 		return nil
 	}
 	var shown []facts.Session
@@ -123,70 +162,73 @@ func (v *txnView) writeOpen(w io.Writer) error {
 			shown = append(shown, s)
 		}
 	}
-	// hidden are sessions we cannot see at all, mostly idle: not transactions
-	fmt.Fprintf(w, "\nopen transactions: %d", len(shown))
-	if hidden > 0 {
-		fmt.Fprintf(w, ", %s hidden", plural(hidden, "session", "sessions"))
-	}
-	fmt.Fprintln(w)
-	if len(shown) == 0 {
-		return nil
-	}
-	more := 0
+	sort.SliceStable(shown, func(i, j int) bool {
+		a, b := shown[i].XactAgeS, shown[j].XactAgeS
+		if (a == nil) != (b == nil) {
+			return a != nil
+		}
+		if a != nil && *a != *b {
+			return *a > *b
+		}
+		return shown[i].PID < shown[j].PID
+	})
+	diagnosticLine(w, pal, fmt.Sprintf("  open : %d | hidden/untracked without visible xid : %d", len(shown), hidden), "")
+	total := len(shown)
 	if v.limit > 0 && len(shown) > v.limit {
-		more = len(shown) - v.limit
 		shown = shown[:v.limit]
 	}
-	rows := make([][]string, len(shown))
-	for i, s := range shown {
-		state, xact, sql := cell(s.State), "-", cell(s.Query)
+	for _, s := range shown {
+		state, xact, sql := cell(s.State), "-", deref(s.Query)
 		switch {
 		case s.Masked():
 			state, xact, sql = "?", "?", "?"
 		case s.Untracked():
-			xact, sql = "?", "?" // its xact age is stale
+			xact, sql = "?", "?"
 		default:
 			if s.XactAgeS != nil {
 				xact = duration(*s.XactAgeS)
 			}
-			if sql == "" {
-				sql = "-"
-			}
 		}
-		rows[i] = []string{fmt.Sprint(s.PID), name(s.Usename), name(s.Datname), name(s.ApplicationName),
-			state, xact, cell(s.BackendXID), cell(s.BackendXmin), sql}
+		diagnosticLine(w, pal, fmt.Sprintf("  +- PID %d | %s | xact %s", s.PID, state, xact), "1")
+		diagnosticLine(w, pal, fmt.Sprintf("     > xid=%s xmin=%s | %s/%s", cell(s.BackendXID), cell(s.BackendXmin), cell(s.Usename), cell(s.Datname)), "")
+		if sql == "" {
+			sql = "-"
+		}
+		diagnosticLine(w, pal, "     > "+sql, "2")
 	}
-	if err := writeTable(w, "  ", []string{"pid", "user", "database", "application", "state", "xact", "xid", "xmin", "sql"}, rows); err != nil {
-		return err
+	if len(shown) < total {
+		diagnosticLine(w, pal, fmt.Sprintf("  ... %d more transactions (--limit 0)", total-len(shown)), "2")
 	}
-	if more > 0 {
-		fmt.Fprintf(w, "... %d more rows not shown (use --limit 0 to show all)\n", more)
+	return nil
+}
+func (v *txnView) writePrepared(w io.Writer) error {
+	pal := paletteFor(w)
+	diagnosticSection(w, pal, "PREPARED TRANSACTIONS")
+	if v.prepared.Status != facts.StatusOK {
+		diagnosticStatus(w, facts.TxnPreparedID, v.prepared.Status, v.prepared.Reason)
+		return nil
+	}
+	diagnosticLine(w, pal, fmt.Sprintf("  prepared : %d", len(v.prepared.Rows)), "")
+	for _, p := range v.prepared.Rows {
+		diagnosticLine(w, pal, fmt.Sprintf("  +- 2PC | xid %d | age %s", p.Transaction, duration(p.AgeS)), "1;33")
+		diagnosticLine(w, pal, "     > gid="+p.GID+" | "+p.Owner+"/"+p.Database, "")
 	}
 	return nil
 }
 
-func (v *txnView) writePrepared(w io.Writer) error {
-	if v.prepared.Status != facts.StatusOK {
-		writeNotOKAs(w, facts.TxnPreparedID, v.prepared.Status, v.prepared.Reason)
-		return nil
-	}
-	fmt.Fprintf(w, "\nprepared: %d\n", len(v.prepared.Rows))
-	if len(v.prepared.Rows) == 0 {
-		return nil
-	}
-	rows := make([][]string, len(v.prepared.Rows))
-	for i, p := range v.prepared.Rows {
-		rows[i] = []string{fitWidth(escapeControl(p.GID), maxName), name(p.Owner), name(p.Database), duration(p.AgeS), fmt.Sprint(p.Transaction)}
-	}
-	return writeTable(w, "  ", []string{"gid", "owner", "database", "age", "xid"}, rows)
-}
-
-// writeNotOKAs prints a probe that was not collected, under its probe_id
-// (the JSON key), with its reason: the same line in every command.
+// Shared status rendering keeps absent data explicit rather than implying OK.
 func writeNotOKAs(w io.Writer, title string, st facts.Status, reason string) {
 	fmt.Fprintf(w, "\n%s: %s", title, st)
 	if reason != "" {
 		fmt.Fprintf(w, "  (%s)", escapeControl(reason))
 	}
 	fmt.Fprintln(w)
+}
+
+func diagnosticStatus(w io.Writer, title string, st facts.Status, reason string) {
+	pal := paletteFor(w)
+	diagnosticLine(w, pal, "  "+title+": "+string(st), "1;33")
+	if reason != "" {
+		diagnosticLine(w, pal, "  > "+reason, "")
+	}
 }

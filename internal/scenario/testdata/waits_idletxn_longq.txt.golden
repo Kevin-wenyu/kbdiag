@@ -1,8 +1,19 @@
 waits  OK  (KingbaseES V008R006C009B0014, primary, system@local, 2026-09-26T19:41:14+08:00)
 
-not idle: 2
-  wait               state                sessions  pids
-  Timeout:PgSleep    active               1         801314
-  Client:ClientRead  idle in transaction  1         801150
+[OVERVIEW]
+  active/waiting : 2 sessions
 
-not shown: 3 idle, 8 background
+[ACTIVE / WAITING]
+  +- Timeout:PgSleep | 1 sessions | active
+     > PIDs: 801314
+  +- Client:ClientRead | 1 sessions | idle in transaction
+     > PIDs: 801150
+
+[COUNTED ONLY]
+  - 3 idle
+  - 8 background
+
+[NEXT]
+  - inspect session: kbdiag session 801314
+  - inspect sessions: kbdiag session
+  - inspect lock queues: kbdiag locks
