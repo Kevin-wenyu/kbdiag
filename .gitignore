@@ -1,9 +1,9 @@
+.DS_Store
 .serena/
 .superpowers/
-.omc/*
-!.omc/plans/
-/*/**/.omc/
 .tokensave/
+.omc/
+.omx/
 .omx-state-locks*
 .claude/.headroom_*
 .claude/settings.local.json
