@@ -26,6 +26,9 @@ func (r *Report) SetCluster(n facts.ClusterNodes, e facts.ClusterEvents, d facts
 }
 
 func (v *clusterView) write(r *Report, w io.Writer) error {
+	if v.n.Reason != "" {
+		fmt.Fprintf(w, "\nidentification: %s\n", escapeControl(v.n.Reason))
+	}
 	names := map[int32]string{}
 	for _, x := range v.n.Rows {
 		names[x.NodeID] = x.NodeName
@@ -56,7 +59,7 @@ func (v *clusterView) write(r *Report, w io.Writer) error {
 		}
 		rows = append(rows, []string{x.Time.Format(time.DateTime), escapeControl(node), escapeControl(x.Event), map[bool]string{true: "yes", false: "no"}[x.Successful], details})
 	}
-	return writeTable(w, "  ", []string{"time", "node", "event", "ok", "details"}, rows)
+	return domainTable(w, "  ", []string{"time", "node", "event", "ok", "details"}, rows)
 }
 
 func (v *clusterView) writeNodes(r *Report, w io.Writer, names map[int32]string) error {
@@ -80,11 +83,11 @@ func (v *clusterView) writeNodes(r *Report, w io.Writer, names map[int32]string)
 		rows = append(rows, []string{fmt.Sprint(x.NodeID), escapeControl(x.NodeName), escapeControl(x.Type), up, map[bool]string{true: "yes", false: "no"}[x.Active],
 			cell(x.Priority), cell(x.Location), cell(x.SlotName)})
 	}
-	if err := writeTable(w, "  ", []string{"id", "name", "type", "upstream", "active", "priority", "location", "slot"}, rows); err != nil {
+	if err := domainTable(w, "  ", []string{"id", "name", "type", "upstream", "active", "priority", "location", "slot"}, rows); err != nil {
 		return err
 	}
 	if local == nil {
-		fmt.Fprintln(w, "  this node: not identified (no repmgr node's slot is this instance's primary_slot_name)")
+		fmt.Fprintln(w, "  this node: not identified (no unambiguous repmgr ID, primary_slot_name or recovery-role match)")
 		return nil
 	}
 	fmt.Fprintf(w, "  this node is %s: repmgr says %s, the database is a %s\n", escapeControl(local.NodeName), escapeControl(local.Type), r.Context.Role)
@@ -129,7 +132,7 @@ func (v *clusterView) writeSync(w io.Writer) {
 		names = escapeControl(*s.StandbyNames)
 	}
 	fmt.Fprintln(w, "\nsynchronous")
-	_ = writeTable(w, "  ", nil, [][]string{
+	_ = domainTable(w, "  ", nil, [][]string{
 		{"repmgr.conf", mode + "  (" + escapeControl(s.ConfPath) + ")"},
 		{"synchronous_standby_names", names},
 	})

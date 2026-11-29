@@ -1,0 +1,40 @@
+[OVERVIEW]
+  UNKNOWN | maint.summary
+  primary | reader@remote | 2026-09-27T21:20:09+08:00 | db=
+[FINDINGS]
+  No WARN/FAIL findings in collected evidence; check probe coverage below.
+[CHECKPOINT.LAST]
+  skipped, 0 rows
+  not collected: total budget exhausted, cancelled, or source unavailable
+[CHECKPOINT.SETTINGS]
+  skipped, 0 rows
+  not collected: total budget exhausted, cancelled, or source unavailable
+[CHECKPOINT.STATS]
+  skipped, 0 rows
+  not collected: total budget exhausted, cancelled, or source unavailable
+[FREEZE.DATABASES]
+  skipped, 0 rows
+  not collected: total budget exhausted, cancelled, or source unavailable
+[FREEZE.LIMITS]
+  skipped, 0 rows
+  not collected: total budget exhausted, cancelled, or source unavailable
+[FREEZE.TABLES]
+  skipped, 0 rows
+  not collected: total budget exhausted, cancelled, or source unavailable
+[MAINT.SCOPE]
+  ok, 1 rows
+  table_database= | table_schemas=public, sales | database_freeze_scope=instance-wide: all databases; schema selection
+    never narrows DB-level freeze
+[VACUUM.PROGRESS]
+  skipped, 0 rows
+  not collected: total budget exhausted, cancelled, or source unavailable
+[VACUUM.SETTINGS]
+  skipped, 0 rows
+  not collected: total budget exhausted, cancelled, or source unavailable
+[VACUUM.TABLES]
+  skipped, 0 rows
+  not collected: total budget exhausted, cancelled, or source unavailable
+[NEXT]
+  kbdiag maint vacuum  # inspect full domain evidence
+  kbdiag maint freeze  # inspect full domain evidence
+  kbdiag wal checkpoint  # inspect full domain evidence

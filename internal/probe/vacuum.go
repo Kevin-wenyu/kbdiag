@@ -2,6 +2,7 @@ package probe
 
 import (
 	"context"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 
@@ -58,6 +59,12 @@ select current_setting('autovacuum'),
 
 // VacuumTables reads the table statistics; a standby's are all zeros.
 func VacuumTables(ctx context.Context, x *pgx.Conn, c facts.Context) facts.VacuumTables {
+	return VacuumTablesInSchemas(ctx, x, c, nil, true)
+}
+
+// VacuumTablesInSchemas applies the maintenance table scope in one catalog
+// query. Selection is parameterized; it never narrows DB-level freeze coverage.
+func VacuumTablesInSchemas(ctx context.Context, x *pgx.Conn, c facts.Context, schemas []string, allSchemas bool) facts.VacuumTables {
 	if c.Role == "standby" {
 		return facts.VacuumTables{Status: facts.StatusNotApplicable, Reason: "standby: table statistics are local to each node and stay 0 here; run on the primary"}
 	}
@@ -69,7 +76,16 @@ func VacuumTables(ctx context.Context, x *pgx.Conn, c facts.Context) facts.Vacuu
 	if track != "on" {
 		return facts.VacuumTables{Status: facts.StatusSkipped, Reason: "track_counts=" + track + ": table statistics are not collected"}
 	}
-	st, reason, out := collect(ctx, x, vacuumTablesSQL, func(r pgx.CollectableRow) (facts.VacuumTable, error) {
+	sql := vacuumTablesSQL
+	var args []any
+	if !allSchemas {
+		if len(schemas) == 0 {
+			schemas = []string{"public"}
+		}
+		sql = strings.Replace(sql, "order by s.n_dead_tup", "where s.schemaname::text = any($1::text[])\norder by s.n_dead_tup", 1)
+		args = []any{schemas}
+	}
+	st, reason, out := collectArgs(ctx, x, sql, args, func(r pgx.CollectableRow) (facts.VacuumTable, error) {
 		var t facts.VacuumTable
 		err := r.Scan(&t.Schemaname, &t.Relname, &t.NLiveTup, &t.NDeadTup, &t.Reltuples, &t.Reloptions,
 			&t.LastVacuumAgeS, &t.LastAutovacuumAgeS, &t.VacuumCount, &t.AutovacuumCount)

@@ -1,0 +1,47 @@
+[OVERVIEW]
+  UNKNOWN | ha.summary
+  primary | reader@remote | 2026-09-27T21:20:09+08:00
+[FINDINGS]
+  No WARN/FAIL findings in collected evidence; check probe coverage below.
+[ARCHIVE.READY]
+  skipped, 0 rows
+  not collected: total budget exhausted, cancelled, or source unavailable
+[ARCHIVE.STATUS]
+  skipped, 0 rows
+  not collected: total budget exhausted, cancelled, or source unavailable
+[CLUSTER.EVENTS]
+  skipped, 0 rows
+  not collected: total budget exhausted, cancelled, or source unavailable
+[CLUSTER.NODES]
+  skipped, 0 rows
+  not collected: total budget exhausted, cancelled, or source unavailable
+[CLUSTER.SYNC]
+  skipped, 0 rows
+  not collected: total budget exhausted, cancelled, or source unavailable
+[INST.UPSTREAM]
+  skipped, 0 rows
+  not collected: total budget exhausted, cancelled, or source unavailable
+[REPL.DOWNSTREAMS]
+  skipped, 0 rows
+  not collected: total budget exhausted, cancelled, or source unavailable
+[REPL.REPLAY]
+  skipped, 0 rows
+  not collected: total budget exhausted, cancelled, or source unavailable
+[REPL.SYNC]
+  skipped, 0 rows
+  not collected: total budget exhausted, cancelled, or source unavailable
+[SLOT.LIST]
+  skipped, 0 rows
+  not collected: total budget exhausted, cancelled, or source unavailable
+[SPACE.WAL]
+  skipped, 0 rows
+  not collected: total budget exhausted, cancelled, or source unavailable
+[WAL.POSITION]
+  skipped, 0 rows
+  not collected: total budget exhausted, cancelled, or source unavailable
+[NEXT]
+  kbdiag ha cluster  # inspect full domain evidence
+  kbdiag ha repl  # inspect full domain evidence
+  kbdiag ha slots  # inspect full domain evidence
+  kbdiag wal  # inspect full domain evidence
+  kbdiag wal archive  # inspect full domain evidence

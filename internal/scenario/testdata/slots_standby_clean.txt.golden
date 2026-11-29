@@ -1,3 +1,9 @@
-slots  OK  (standby, system@local, 2026-09-26T19:41:59+08:00)
-
-slots: 0
+[OVERVIEW]
+  OK | slots
+  standby | system@local | 2026-09-26T19:41:59+08:00
+[FINDINGS]
+  No WARN/FAIL findings in collected evidence; check probe coverage below.
+[SLOTS]
+  0
+[NEXT]
+  Repeat this command to compare evidence; restore skipped/error probe coverage before judging health.

@@ -30,7 +30,7 @@ func (v *paramsView) write(w io.Writer) error {
 	}
 	fmt.Fprintf(w, "\npending restart: %d\n", len(pending))
 	if len(pending) > 0 {
-		if err := writeTable(w, "  ", []string{"name", "running", "file"}, pending); err != nil {
+		if err := domainTable(w, "  ", []string{"name", "running", "file"}, pending); err != nil {
 			return err
 		}
 	}
@@ -43,7 +43,7 @@ func (v *paramsView) write(w io.Writer) error {
 	for _, x := range v.p.Rows {
 		rows = append(rows, []string{escapeControl(x.Name), paramValue(x.Setting), cell(x.Unit), escapeControl(x.Source), paramFile(x)})
 	}
-	if err := writeTable(w, "  ", []string{"name", "setting", "unit", "source", "file"}, rows); err != nil {
+	if err := domainTable(w, "  ", []string{"name", "setting", "unit", "source", "file"}, rows); err != nil {
 		return err
 	}
 	if len(v.p.Redacted()) > 0 {

@@ -124,5 +124,5 @@ func (v *replView) writeDownstreams(w io.Writer) error {
 		rows = append(rows, []string{name(x.ApplicationName), cell(x.ClientAddr), cell(x.State), cell(x.SyncState),
 			behind(x.SentLagBytes), behind(x.FlushLagBytes), behind(x.ReplayLagBytes), lag, reply})
 	}
-	return writeTable(w, "  ", []string{"name", "address", "state", "sync", "sent", "flushed", "replayed", "replay lag", "last reply"}, rows)
+	return domainTable(w, "  ", []string{"name", "address", "state", "sync", "sent", "flushed", "replayed", "replay lag", "last reply"}, rows)
 }

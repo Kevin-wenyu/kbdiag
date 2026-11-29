@@ -1,18 +1,17 @@
-vacuum  WARN  (primary, system@local, db=test, 2026-09-27T21:20:09+08:00)
-
-[WARN] vacuum.table_disabled  table public.kbdiag_inj_dead has 5000 dead tuples, past its autovacuum threshold 2050, but autovacuum is off for it (autovacuum_enabled=off): nothing will clean it
-  fix: VACUUM public.kbdiag_inj_dead  # connected to database test; turn autovacuum back on with ALTER TABLE ... RESET (autovacuum_enabled) unless it was turned off on purpose
-  verify: kbdiag txn  # if dead tuples remain after VACUUM: the oldest transaction holding back the horizon
-  verify: kbdiag slots  # or a replication slot's xmin
-
-settings
+[OVERVIEW]
+  WARN | vacuum
+  primary | system@local | 2026-09-27T21:20:09+08:00 | db=test
+[FINDINGS]
+  WARN vacuum.table_disabled: table public.kbdiag_inj_dead has 5000 dead tuples, past its autovacuum threshold 2050,
+    but autovacuum is off for it (autovacuum_enabled=off): nothing will clean it
+[SETTINGS]
   autovacuum    on  (3 workers, naptime 1m 0s)
   track_counts  on
   threshold     50 + 0.2 x reltuples
-
-running: 0
-
-tables in test: 99, most dead tuples first
+[RUNNING]
+  0
+[TABLES IN TEST]
+  99, most dead tuples first
   table                             dead  live  threshold  due  autovacuum  last autovacuum  last vacuum
   public.kbdiag_inj_dead            5000  5000  2050       yes  off         never            never
   sysmac.sysmac_policy              0     0     50         -    on          never            never
@@ -35,3 +34,8 @@ tables in test: 99, most dead tuples first
   kdb_schedule.kdb_action           0     0     50         -    on          never            never
   kdb_schedule.kdb_schedule         0     0     50         -    on          never            never
   ... 79 more not shown (--limit 0 shows all)
+[NEXT]
+  fix: VACUUM public.kbdiag_inj_dead  # connected to database test; turn autovacuum back on with ALTER TABLE ... RESET
+    (autovacuum_enabled) unless it was turned off on purpose
+  verify: kbdiag txn  # if dead tuples remain after VACUUM: the oldest transaction holding back the horizon
+  verify: kbdiag slots  # or a replication slot's xmin

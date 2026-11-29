@@ -68,5 +68,5 @@ func (v *slotsView) write(w io.Writer) error {
 		}
 		out[i] = append(row, cell(s.XminAge), cell(s.RestartLSN))
 	}
-	return writeTable(w, "  ", header, out)
+	return domainTable(w, "  ", header, out)
 }

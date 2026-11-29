@@ -1,21 +1,24 @@
-cluster  WARN  (primary, system@local, db=esrep, 2026-09-27T21:20:09+08:00)
-
-[WARN] cluster.sync_degraded  repmgr is configured for quorum replication (/home/kingbase/cluster/install/kingbase/etc/repmgr.conf), but synchronous_standby_names is empty: commits do not wait for any standby, so a failover now can lose committed transactions; yet every standby repmgr lists for this node is attached: repmgrd has not switched back yet; it normally does within seconds of the standby returning, so if a second run still shows this, check repmgrd on this node
-  verify: kbdiag repl  # which standbys stream and what synchronous_standby_names says
-  verify: ps -C repmgrd -o pid,args  # repmgrd restores synchronous_standby_names; without it the list stays empty
-
-nodes: 2  (repmgr metadata in database esrep)
+[OVERVIEW]
+  WARN | cluster
+  primary | system@local | 2026-09-27T21:20:09+08:00 | db=esrep
+[FINDINGS]
+  WARN cluster.sync_degraded: repmgr is configured for quorum replication
+    (/home/kingbase/cluster/install/kingbase/etc/repmgr.conf), but synchronous_standby_names is empty: commits do not
+    wait for any standby, so a failover now can lose committed transactions; yet every standby repmgr lists for this
+    node is attached: repmgrd has not switched back yet; it normally does within seconds of the standby returning, so
+    if a second run still shows this, check repmgrd on this node
+[NODES]
+  2  (repmgr metadata in database esrep)
   id  name   type     upstream  active  priority  location  slot
   1   node1  primary  -         yes     100       default   repmgr_slot_1
   2   node2  standby  node1     yes     100       default   repmgr_slot_2
   this node is node1: repmgr says primary, the database is a primary
   attached here: node2
-
-synchronous
+[SYNCHRONOUS]
   repmgr.conf                quorum  (/home/kingbase/cluster/install/kingbase/etc/repmgr.conf)
   synchronous_standby_names  (empty: asynchronous)
-
-events: 20  (the latest, at most 20)
+[EVENTS]
+  20  (the latest, at most 20)
   time                 node   event                  ok   details
   2026-09-27 13:51:14  node1  child_node_reconnect   yes  standby node "node2" (ID: 2) has reconnected after 6 seconds
   2026-09-27 13:51:07  node1  child_node_disconnect  yes  standby node "node2" (ID: 2) has disconnected
@@ -37,3 +40,6 @@ events: 20  (the latest, at most 20)
   2026-09-26 03:54:41  node1  child_node_disconnect  yes  standby node "node2" (ID: 2) has disconnected
   2026-09-25 23:40:18  node1  child_node_reconnect   yes  standby node "node2" (ID: 2) has reconnected after 26 seconds
   2026-09-25 23:06:14  node1  child_node_disconnect  yes  standby node "node2" (ID: 2) has disconnected
+[NEXT]
+  verify: kbdiag repl  # which standbys stream and what synchronous_standby_names says
+  verify: ps -C repmgrd -o pid,args  # repmgrd restores synchronous_standby_names; without it the list stays empty

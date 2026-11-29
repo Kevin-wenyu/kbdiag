@@ -1,0 +1,21 @@
+[OVERVIEW]
+  UNKNOWN | inst.summary
+  KingbaseES V008R006C009B0014 | primary | reader@remote | 2026-09-27T21:20:09+08:00
+[FINDINGS]
+  No WARN/FAIL findings in collected evidence; check probe coverage below.
+[INST.IDENTITY]
+  ok, 1 rows
+  full_version=KingbaseES V008R006C009B0014 | server_version_num=0 | database_mode=unknown (not identified) |
+    role=primary
+[INST.INFO]
+  skipped, 0 rows
+  not collected: total budget exhausted, cancelled, or source unavailable
+[LICENSE.INFO]
+  skipped, 0 rows
+  not collected: total budget exhausted, cancelled, or source unavailable
+[PARAMS.CHANGED]
+  skipped, 0 rows
+  not collected: total budget exhausted, cancelled, or source unavailable
+[NEXT]
+  kbdiag inst params  # inspect full domain evidence
+  kbdiag inst license  # inspect full domain evidence

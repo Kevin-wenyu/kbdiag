@@ -2,6 +2,7 @@ package probe
 
 import (
 	"context"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 
@@ -65,7 +66,23 @@ func FreezeDatabases(ctx context.Context, x *pgx.Conn) facts.FreezeDatabases {
 }
 
 func FreezeTables(ctx context.Context, x *pgx.Conn) facts.FreezeTables {
-	st, reason, out := collect(ctx, x, freezeTablesSQL, func(r pgx.CollectableRow) (facts.FrozenTable, error) {
+	return FreezeTablesInSchemas(ctx, x, nil, true)
+}
+
+// FreezeTablesInSchemas narrows table evidence by the catalog's actual schema
+// name, including quoted identifiers containing dots. DB-level freeze must still
+// use FreezeDatabases without a schema filter. Empty schemas defaults to public.
+func FreezeTablesInSchemas(ctx context.Context, x *pgx.Conn, schemas []string, allSchemas bool) facts.FreezeTables {
+	sql := freezeTablesSQL
+	var args []any
+	if !allSchemas {
+		if len(schemas) == 0 {
+			schemas = []string{"public"}
+		}
+		sql = strings.Replace(sql, "order by age(c.relfrozenxid)", "and n.nspname::text = any($1::text[])\norder by age(c.relfrozenxid)", 1)
+		args = []any{schemas}
+	}
+	st, reason, out := collectArgs(ctx, x, sql, args, func(r pgx.CollectableRow) (facts.FrozenTable, error) {
 		var t facts.FrozenTable
 		var fxid, mxid string
 		if err := r.Scan(&t.Relation, &t.Relkind, &fxid, &t.XIDAge, &mxid, &t.MXIDAge, &t.HeapBytesEst); err != nil {

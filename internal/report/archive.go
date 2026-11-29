@@ -50,7 +50,7 @@ func (v *archiveView) write(r *Report, w io.Writer) error {
 		}
 		fmt.Fprintf(w, "\narchiver%s\n", since)
 		rows := [][]string{archiverRow("archived", a.ArchivedCount, a.LastArchivedWAL, a.LastArchivedAgeS), archiverRow("failed", a.FailedCount, a.LastFailedWAL, a.LastFailedAgeS)}
-		if err := writeTable(w, "  ", nil, rows); err != nil {
+		if err := domainTable(w, "  ", nil, rows); err != nil {
 			return err
 		}
 	}
