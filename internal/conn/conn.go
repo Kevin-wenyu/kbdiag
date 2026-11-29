@@ -122,15 +122,46 @@ func kingbaseSocket(s string) string {
 	return strings.ReplaceAll(s, ".s.PGSQL.", ".s.KINGBASE.")
 }
 
-// Identify reads the report context. role is only the recovery role.
+// Identify reads the report context and server capabilities in one round-trip.
+// role is only the recovery role.
 func Identify(ctx context.Context, x *pgx.Conn, c Config) (facts.Context, error) {
-	var version, user, db string
-	var standby bool
-	err := x.QueryRow(ctx, "select version(), sys_is_in_recovery(), current_user::text, current_database()::text").Scan(&version, &standby, &user, &db)
+	const identifySQL = `
+select version(),
+       sys_is_in_recovery(),
+       current_user::text,
+       current_database()::text,
+       current_setting('server_version_num')::int,
+       coalesce(current_setting('database_mode', true), ''),
+       coalesce((select typlen::int from sys_type where typname = 'xid' limit 1), 4),
+       exists(select 1 from sys_attribute where attrelid = 'sys_locks'::regclass and attname = 'waitstart' and not attisdropped),
+       exists(select 1 from sys_attribute where attrelid = 'sys_stat_activity'::regclass and attname = 'queryid' and not attisdropped)`
+	var version, user, db, dbMode string
+	var standby, hasLockWaitStart, hasActivityQueryID bool
+	var serverVersionNum, xidBytes int
+	err := x.QueryRow(ctx, identifySQL).Scan(
+		&version, &standby, &user, &db,
+		&serverVersionNum, &dbMode, &xidBytes,
+		&hasLockWaitStart, &hasActivityQueryID,
+	)
 	if err != nil {
 		return facts.Context{}, err
 	}
-	out := facts.Context{Version: shortVersion(version), Role: "primary", Location: "remote", User: user, Database: db, CollectedAt: time.Now()}
+	out := facts.Context{
+		Version:     shortVersion(version),
+		Role:        "primary",
+		Location:    "remote",
+		User:        user,
+		Database:    db,
+		CollectedAt: time.Now(),
+		Caps: facts.Capabilities{
+			FullVersion:        version,
+			ServerVersionNum:   serverVersionNum,
+			DatabaseMode:       dbMode,
+			XIDBytes:           xidBytes,
+			HasLockWaitStart:   hasLockWaitStart,
+			HasActivityQueryID: hasActivityQueryID,
+		},
+	}
 	if standby {
 		out.Role = "standby"
 	}

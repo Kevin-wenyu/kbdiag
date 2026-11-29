@@ -58,8 +58,8 @@ func v02Reports(s string, n int64, f float64, null bool) []*report.Report {
 		facts.SpaceTablespaces{Status: ok, Rows: []facts.Tablespace{{Name: s, Location: p(), SizeBytes: pi()}}},
 		facts.SpaceWAL{Status: ok, Rows: []facts.WAL{{Files: n, Bytes: n, MaxWALSizeBytes: pi(), WALKeepBytes: pi(), WALSegmentBytes: pi()}}},
 		facts.SpaceDisk{Status: ok, Rows: []facts.Mount{{Kind: "tablespace", Path: s, Disk: disk}}}))
-	out = append(out, Freeze(c, facts.FreezeDatabases{Status: ok, Rows: []facts.FrozenDatabase{{Datname: s, XIDAge: i32, MXIDAge: i32, AllowConn: !null}}},
-		facts.FreezeTables{Status: ok, Rows: []facts.FrozenTable{{Relation: s, Relkind: s, XIDAge: i32, MXIDAge: i32, HeapBytesEst: n}}},
+	out = append(out, Freeze(c, facts.FreezeDatabases{Status: ok, Rows: []facts.FrozenDatabase{{Datname: s, XIDAge: n, MXIDAge: n, AllowConn: !null}}},
+		facts.FreezeTables{Status: ok, Rows: []facts.FrozenTable{{Relation: s, Relkind: s, XIDAge: n, MXIDAge: n, HeapBytesEst: n}}},
 		facts.FreezeLimits{Status: ok, Rows: []facts.FreezeLimit{{FreezeMaxAge: n, MultiFreezeMaxAge: n}}}, FreezeOptions{Limit: 1}))
 	out = append(out, Vacuum(c, facts.VacuumTables{Status: ok, Rows: []facts.VacuumTable{{Schemaname: s, Relname: s, NDeadTup: n, Reltuples: float32(f), Reloptions: []string{s, "autovacuum_enabled=" + s}, LastVacuumAgeS: pf()}}},
 		facts.VacuumProgress{Status: ok, Rows: []facts.VacuumRun{{PID: i32, Datname: p(), Relation: p(), Phase: p(), HeapBlksTotal: pi(), HeapBlksScanned: pi(), XactAgeS: pf()}}},
@@ -84,7 +84,7 @@ func v02Reports(s string, n int64, f float64, null bool) []*report.Report {
 		facts.ClusterSyncs{Status: ok, Rows: []facts.ClusterSync{{ConfPath: s, Synchronous: str("quorum")}}}))
 	out = append(out, TopObjects(c, facts.ObjectTables{Status: ok, Rows: []facts.ObjectTable{{Schemaname: s, Relname: s, Relkind: s, TotalBytes: n, ToastBytes: pi()}}},
 		facts.ObjectIndexes{Status: ok, Rows: []facts.ObjectIndex{{Schemaname: s, Relname: s, TableName: s, Bytes: n}}}, TopObjectsOptions{}))
-	tbl, _ := Table(c, facts.TableInfos{Status: ok, Rows: []facts.TableInfo{{Schemaname: s, Relname: s, Relkind: "r", Relpersistence: s, Reltuples: float32(f), Reloptions: []string{s}, XIDAge: pi32(), MXIDAge: pi32()}}},
+	tbl, _ := Table(c, facts.TableInfos{Status: ok, Rows: []facts.TableInfo{{Schemaname: s, Relname: s, Relkind: "r", Relpersistence: s, Reltuples: float32(f), Reloptions: []string{s}, XIDAge: pi(), MXIDAge: pi()}}},
 		facts.TableSizes{Status: ok, Rows: []facts.TableSize{{TotalBytes: n, ToastBytes: pi()}}},
 		facts.TableStats{Status: ok, Rows: []facts.TableStat{{NDeadTup: n, LastVacuumAgeS: pf(), IdxScan: pi(), HeapBlksRead: pi(), HeapBlksHit: pi()}}},
 		facts.TableIndexes{Status: ok, Rows: []facts.TableIndex{{Name: s, Definition: s, Bytes: pi(), IdxScan: pi()}}},

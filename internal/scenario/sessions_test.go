@@ -19,7 +19,7 @@ var update = flag.Bool("update", false, "rewrite testdata/*.golden")
 
 func str(s string) *string   { return &s }
 func f64(f float64) *float64 { return &f }
-func xid(x uint32) *uint32   { return &x }
+func xid(x uint64) *uint64   { return &x }
 
 // prdFacts reproduces the facts behind the PRD §5.1 sessions example.
 func prdFacts() (facts.Context, facts.SessionActivity) {

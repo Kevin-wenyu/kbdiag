@@ -118,11 +118,15 @@ var statfs = statfsOS
 
 // InstDisk reads the filesystem holding data_directory. It is the one probe
 // that is not SQL: KES has no function for free disk space, so it only works
-// when kbdiag runs on the database host. A Unix socket proves that; a
-// loopback host only does if the directory is there, since the port may be
-// forwarded to another machine. Nothing is judged on it.
+// when kbdiag runs on the database host over a local Unix socket. A TCP
+// loopback connection may be port-forwarded to another machine with the same
+// data_directory path, so loopback is treated as not_applicable rather than
+// risking a false local disk reading. Nothing is judged on it.
 func InstDisk(i facts.InstInfo, socket, loopback bool) facts.InstDisk {
-	if !socket && !loopback {
+	if !socket {
+		if loopback {
+			return facts.InstDisk{Status: facts.StatusNotApplicable, Reason: "TCP loopback may be port-forwarded to another host; connect via local Unix socket to inspect host disks"}
+		}
 		return facts.InstDisk{Status: facts.StatusNotApplicable, Reason: "remote connection"}
 	}
 	if i.Status != facts.StatusOK || len(i.Rows) == 0 {
@@ -133,13 +137,10 @@ func InstDisk(i facts.InstInfo, socket, loopback bool) facts.InstDisk {
 		return facts.InstDisk{Status: facts.StatusSkipped, Reason: "insufficient_privilege: data_directory is not visible"}
 	}
 	d, err := statfs(*dir)
-	switch {
-	case err == nil:
-		return facts.InstDisk{Status: facts.StatusOK, Rows: []facts.Disk{d}}
-	case socket:
+	if err != nil {
 		return facts.InstDisk{Status: facts.StatusError, Reason: err.Error()}
 	}
-	return facts.InstDisk{Status: facts.StatusNotApplicable, Reason: "data_directory is not accessible on this host (the port may be forwarded elsewhere): " + err.Error()}
+	return facts.InstDisk{Status: facts.StatusOK, Rows: []facts.Disk{d}}
 }
 
 // versionNumber keeps "V008R006C009B0014" from "KingbaseES V008R006C009B0014

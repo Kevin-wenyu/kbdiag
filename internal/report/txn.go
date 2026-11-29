@@ -24,10 +24,14 @@ func (r *Report) SetTxn(a facts.SessionActivity, p facts.TxnPrepared, limit int)
 	r.txn = &txnView{activity: a, prepared: p, limit: limit}
 }
 
-// olderXID compares transaction ids modulo 2^32, as the server does for
-// normal xids. Live xids are within 2^31 of each other, so a linear scan
-// finds the oldest; the special xids 0-2 never appear (NULL instead).
-func olderXID(a, b uint32) bool { return int32(a-b) < 0 }
+// olderXID compares transaction ids: modulo 2^32 when both fit in 32-bit
+// (PG12 / KES V8R6), or directly as uint64 on 64-bit xid kernels (KES V9).
+func olderXID(a, b uint64) bool {
+	if a <= 0xffffffff && b <= 0xffffffff {
+		return int32(uint32(a)-uint32(b)) < 0
+	}
+	return a < b
+}
 
 func (v *txnView) write(w io.Writer) error {
 	v.writeOldest(w)
@@ -41,7 +45,7 @@ func (v *txnView) write(w io.Writer) error {
 // prepared transactions, and everything that holds exactly it.
 func (v *txnView) writeOldest(w io.Writer) {
 	type holder struct {
-		xid   uint32
+		xid   uint64
 		label string
 	}
 	var hs []holder

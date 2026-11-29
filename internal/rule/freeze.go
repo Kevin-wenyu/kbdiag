@@ -46,19 +46,27 @@ func freezeLimit(l facts.FreezeLimits) (facts.FreezeLimit, bool) {
 }
 
 // ageFinding judges one xid and multixact age (of a database or a table).
-// Without the limits only the stop limits can be judged; an age below them
-// is then unknown.
-func ageFinding(id, what string, xidAge, mxidAge int32, lim facts.FreezeLimit, limOK bool) (f Finding, found, unknown bool) {
+// Without the limits only the 32-bit PG12 stop limits can be judged; an age
+// below them is then unknown. On 64-bit xid kernels (e.g. KES V9 where
+// autovacuum_freeze_max_age exceeds the 32-bit stop limit), the PG12 32-bit
+// stop constants do not apply and are skipped instead of misreporting FAIL.
+func ageFinding(id, what string, xidAge, mxidAge int64, lim facts.FreezeLimit, limOK bool) (f Finding, found, unknown bool) {
 	var fail, warn []string
-	if int64(xidAge) >= facts.XIDStopAge {
+	xid32 := !limOK || lim.FreezeMaxAge <= facts.XIDStopAge
+	mxid32 := !limOK || lim.MultiFreezeMaxAge <= facts.MXIDStopAge
+	if xid32 && xidAge >= facts.XIDStopAge {
 		fail = append(fail, fmt.Sprintf("%d xids old, at or past the stop limit %d", xidAge, facts.XIDStopAge))
-	} else if limOK && int64(xidAge) >= lim.FreezeMaxAge {
-		warn = append(warn, fmt.Sprintf("%d xids old, past autovacuum_freeze_max_age %d (%d xids left before new transaction IDs are refused)",
-			xidAge, lim.FreezeMaxAge, int64(facts.XIDStopAge)-int64(xidAge)))
+	} else if limOK && xidAge >= lim.FreezeMaxAge {
+		if xid32 {
+			warn = append(warn, fmt.Sprintf("%d xids old, past autovacuum_freeze_max_age %d (%d xids left before new transaction IDs are refused)",
+				xidAge, lim.FreezeMaxAge, int64(facts.XIDStopAge)-xidAge))
+		} else {
+			warn = append(warn, fmt.Sprintf("%d xids old, past autovacuum_freeze_max_age %d", xidAge, lim.FreezeMaxAge))
+		}
 	}
-	if int64(mxidAge) >= facts.MXIDStopAge {
+	if mxid32 && mxidAge >= facts.MXIDStopAge {
 		fail = append(fail, fmt.Sprintf("%d multixacts old, at or past the stop limit %d", mxidAge, facts.MXIDStopAge))
-	} else if limOK && int64(mxidAge) >= lim.MultiFreezeMaxAge {
+	} else if limOK && mxidAge >= lim.MultiFreezeMaxAge {
 		warn = append(warn, fmt.Sprintf("%d multixacts old, past autovacuum_multixact_freeze_max_age %d", mxidAge, lim.MultiFreezeMaxAge))
 	}
 	switch {

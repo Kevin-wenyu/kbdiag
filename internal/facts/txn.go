@@ -15,7 +15,7 @@ type Prepared struct {
 	Database    string
 	PreparedAt  time.Time
 	AgeS        float64
-	Transaction uint32
+	Transaction uint64
 }
 
 func (p Prepared) Row() []any {

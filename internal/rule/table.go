@@ -21,7 +21,7 @@ func Table(i facts.TableInfos, s facts.TableStats, l facts.FreezeLimits, v facts
 	rel := t.Schemaname + "." + t.Relname
 	var fs []Finding
 	if t.XIDAge != nil {
-		mxid := int32(0)
+		mxid := int64(0)
 		if t.MXIDAge != nil {
 			mxid = *t.MXIDAge
 		}

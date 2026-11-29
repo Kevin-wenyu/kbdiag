@@ -8,8 +8,9 @@ import (
 )
 
 var labLimits = facts.FreezeLimits{Status: facts.StatusOK, Rows: []facts.FreezeLimit{{FreezeMaxAge: 200_000_000, MultiFreezeMaxAge: 400_000_000, FreezeTableAge: 150_000_000}}}
+var v9Limits = facts.FreezeLimits{Status: facts.StatusOK, Rows: []facts.FreezeLimit{{FreezeMaxAge: 10_000_000_000, MultiFreezeMaxAge: 20_000_000_000, FreezeTableAge: 150_000_000}}}
 
-func dbAges(ages ...[2]int32) facts.FreezeDatabases {
+func dbAges(ages ...[2]int64) facts.FreezeDatabases {
 	d := facts.FreezeDatabases{Status: facts.StatusOK}
 	for i, a := range ages {
 		d.Rows = append(d.Rows, facts.FrozenDatabase{Datname: string(rune('a' + i)), XIDAge: a[0], MXIDAge: a[1], AllowConn: true})
@@ -25,17 +26,19 @@ func TestFreeze(t *testing.T) {
 		verdict Verdict
 		levels  string
 	}{
-		{"lab", dbAges([2]int32{5364, 0}), labLimits, VerdictOK, ""},
-		{"just below the line", dbAges([2]int32{199_999_999, 0}), labLimits, VerdictOK, ""},
-		{"at autovacuum_freeze_max_age", dbAges([2]int32{200_000_000, 0}), labLimits, VerdictWARN, "WARN"},
-		{"multixact only", dbAges([2]int32{10, 400_000_000}), labLimits, VerdictWARN, "WARN"},
-		{"at the stop limit", dbAges([2]int32{facts.XIDStopAge, 0}), labLimits, VerdictFAIL, "FAIL"},
-		{"int32 max (xid 0 would read like this)", dbAges([2]int32{1<<31 - 1, 0}), labLimits, VerdictFAIL, "FAIL"},
-		{"one finding per database", dbAges([2]int32{300_000_000, 500_000_000}, [2]int32{5, 5}), labLimits, VerdictWARN, "WARN"},
-		{"limits not collected: the stop limit still holds", dbAges([2]int32{facts.XIDStopAge + 1, 0}), facts.FreezeLimits{Status: facts.StatusError}, VerdictFAIL, "FAIL"},
-		{"limits not collected, young database", dbAges([2]int32{300_000_000, 0}), facts.FreezeLimits{Status: facts.StatusError}, VerdictUNKNOWN, ""},
+		{"lab", dbAges([2]int64{5364, 0}), labLimits, VerdictOK, ""},
+		{"just below the line", dbAges([2]int64{199_999_999, 0}), labLimits, VerdictOK, ""},
+		{"at autovacuum_freeze_max_age", dbAges([2]int64{200_000_000, 0}), labLimits, VerdictWARN, "WARN"},
+		{"multixact only", dbAges([2]int64{10, 400_000_000}), labLimits, VerdictWARN, "WARN"},
+		{"at the stop limit", dbAges([2]int64{facts.XIDStopAge, 0}), labLimits, VerdictFAIL, "FAIL"},
+		{"int32 max (xid 0 would read like this)", dbAges([2]int64{1<<31 - 1, 0}), labLimits, VerdictFAIL, "FAIL"},
+		{"one finding per database", dbAges([2]int64{300_000_000, 500_000_000}, [2]int64{5, 5}), labLimits, VerdictWARN, "WARN"},
+		{"limits not collected: the stop limit still holds", dbAges([2]int64{facts.XIDStopAge + 1, 0}), facts.FreezeLimits{Status: facts.StatusError}, VerdictFAIL, "FAIL"},
+		{"v9 64-bit xid past 32-bit stop but below 10B freeze_max is OK", dbAges([2]int64{3_000_000_000, 0}), v9Limits, VerdictOK, ""},
+		{"v9 64-bit xid past 10B freeze_max warns without 32-bit FAIL", dbAges([2]int64{10_500_000_000, 0}), v9Limits, VerdictWARN, "WARN"},
+		{"limits not collected, young database", dbAges([2]int64{300_000_000, 0}), facts.FreezeLimits{Status: facts.StatusError}, VerdictUNKNOWN, ""},
 		{"databases not collected", facts.FreezeDatabases{Status: facts.StatusSkipped}, labLimits, VerdictUNKNOWN, ""},
-		{"negative age (clock of a fresh cluster) is not old", dbAges([2]int32{-5, -5}), labLimits, VerdictOK, ""},
+		{"negative age (clock of a fresh cluster) is not old", dbAges([2]int64{-5, -5}), labLimits, VerdictOK, ""},
 		{"no databases", facts.FreezeDatabases{Status: facts.StatusOK}, labLimits, VerdictOK, ""},
 	}
 	for _, c := range cases {
@@ -56,7 +59,7 @@ func TestFreeze(t *testing.T) {
 }
 
 func TestFreezeNext(t *testing.T) {
-	d := dbAges([2]int32{250_000_000, 0})
+	d := dbAges([2]int64{250_000_000, 0})
 	d.Rows = append(d.Rows, facts.FrozenDatabase{Datname: "template0", XIDAge: 250_000_000})
 	r := Freeze(d, labLimits, "standby")
 	if len(r.Findings) != 2 {
@@ -85,11 +88,11 @@ func TestFreezeNext(t *testing.T) {
 }
 
 func TestFreezeMultixactAndBoth(t *testing.T) {
-	r := Freeze(dbAges([2]int32{10, facts.MXIDStopAge}), labLimits, "primary")
+	r := Freeze(dbAges([2]int64{10, facts.MXIDStopAge}), labLimits, "primary")
 	if r.Verdict != VerdictFAIL || !strings.Contains(r.Findings[0].Symptom, "multixacts old, at or past the stop limit") {
 		t.Errorf("%s %+v", r.Verdict, r.Findings)
 	}
-	r = Freeze(dbAges([2]int32{300_000_000, 500_000_000}), labLimits, "primary")
+	r = Freeze(dbAges([2]int64{300_000_000, 500_000_000}), labLimits, "primary")
 	if s := r.Findings[0].Symptom; !strings.Contains(s, "300000000 xids") || !strings.Contains(s, "500000000 multixacts") {
 		t.Errorf("both ages must be named: %q", s)
 	}

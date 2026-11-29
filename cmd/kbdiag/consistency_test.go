@@ -44,7 +44,8 @@ func TestNextStepsParse(t *testing.T) {
 			found++
 			line := strings.ReplaceAll(string(m[1]), "%d", "123")
 			args := strings.Fields(line)[1:]
-			root := newRoot(&bytes.Buffer{}, &bytes.Buffer{})
+			root, cleanup := newRoot(&bytes.Buffer{}, &bytes.Buffer{})
+			defer cleanup()
 			cmd, rest, err := root.Find(args)
 			if err != nil || cmd == root {
 				t.Errorf("%s: %q is not a command: %v", f, line, err)
@@ -72,7 +73,8 @@ var mention = regexp.MustCompile(`kbdiag (?:-d \S+ )?([a-z][a-z-]*)((?: --[a-z-]
 // Every command and flag named in the rule, scenario and report code exists
 // (stage 12 of plan 2026-09-27: text hints were not covered before).
 func TestMentionedCommandsExist(t *testing.T) {
-	root := newRoot(&bytes.Buffer{}, &bytes.Buffer{})
+	root, cleanup := newRoot(&bytes.Buffer{}, &bytes.Buffer{})
+	defer cleanup()
 	found := 0
 	for _, dir := range []string{"../../internal/rule", "../../internal/scenario", "../../internal/report"} {
 		m, err := filepath.Glob(filepath.Join(dir, "*.go"))
@@ -124,7 +126,8 @@ func commandFlags(c *cobra.Command) []string {
 // The README command tables (English and Chinese) list exactly the commands
 // and flags the binary has, and the PRD §4 table the same commands.
 func TestDocsListTheRealCommands(t *testing.T) {
-	root := newRoot(&bytes.Buffer{}, &bytes.Buffer{})
+	root, cleanup := newRoot(&bytes.Buffer{}, &bytes.Buffer{})
+	defer cleanup()
 	want := map[string][]string{}
 	for _, c := range root.Commands() {
 		if c.Name() == "help" || c.Name() == "completion" {

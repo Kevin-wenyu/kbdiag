@@ -123,12 +123,12 @@ func cI32(v any) *int32 {
 	return &x
 }
 
-func cU32(v any) *uint32 {
+func cU64(v any) *uint64 {
 	n := cI64(v)
 	if n == nil {
 		return nil
 	}
-	x := uint32(*n)
+	x := uint64(*n)
 	return &x
 }
 
@@ -150,7 +150,7 @@ func (c capture) sessionActivity(t *testing.T) facts.SessionActivity {
 		a.Rows = append(a.Rows, facts.Session{
 			PID: *cI32(m["pid"]), Usename: cStr(m["usename"]), Datname: cStr(m["datname"]),
 			ApplicationName: cStr(m["application_name"]), ClientAddr: cStr(m["client_addr"]), BackendType: cStr(m["backend_type"]),
-			State: cStr(m["state"]), BackendXID: cU32(m["backend_xid"]), BackendXmin: cU32(m["backend_xmin"]),
+			State: cStr(m["state"]), BackendXID: cU64(m["backend_xid"]), BackendXmin: cU64(m["backend_xmin"]),
 			XactAgeS: cF64(m["xact_age_s"]), QueryAgeS: cF64(m["query_age_s"]), StateAgeS: cF64(m["state_age_s"]),
 			WaitEventType: cStr(m["wait_event_type"]), WaitEvent: cStr(m["wait_event"]), Query: cStr(m["query"]),
 		})
@@ -184,7 +184,7 @@ func (c capture) txnPrepared(t *testing.T) facts.TxnPrepared {
 			t.Fatal(err)
 		}
 		p.Rows = append(p.Rows, facts.Prepared{GID: m["gid"].(string), Owner: m["owner"].(string), Database: m["database"].(string),
-			PreparedAt: at, AgeS: *cF64(m["age_s"]), Transaction: *cU32(m["transaction"])})
+			PreparedAt: at, AgeS: *cF64(m["age_s"]), Transaction: *cU64(m["transaction"])})
 	}
 	return p
 }
@@ -214,7 +214,7 @@ func (c capture) slotList(t *testing.T) facts.SlotList {
 	l := facts.SlotList{Status: st, Reason: reason}
 	for _, m := range rows {
 		l.Rows = append(l.Rows, facts.Slot{Name: m["slot_name"].(string), Type: m["slot_type"].(string), Active: m["active"].(bool),
-			ActivePID: cI32(m["active_pid"]), Xmin: cU32(m["xmin"]), CatalogXmin: cU32(m["catalog_xmin"]), XminAge: cI32(m["xmin_age"]),
+			ActivePID: cI32(m["active_pid"]), Xmin: cU64(m["xmin"]), CatalogXmin: cU64(m["catalog_xmin"]), XminAge: cI64(m["xmin_age"]),
 			RestartLSN: cStr(m["restart_lsn"]), RetainedWALBytes: cI64(m["retained_wal_bytes"])})
 	}
 	return l

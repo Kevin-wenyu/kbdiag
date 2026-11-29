@@ -15,7 +15,7 @@ import (
 // catalog is replicated, age() counts from the replayed next xid).
 // Not run on a VM yet.
 const freezeDatabasesSQL = `
-select datname::text, datfrozenxid, age(datfrozenxid), datminmxid, mxid_age(datminmxid), datallowconn
+select datname::text, datfrozenxid::text, age(datfrozenxid)::bigint, datminmxid::text, mxid_age(datminmxid)::bigint, datallowconn
 from sys_database
 order by age(datfrozenxid) desc, datname`
 
@@ -33,7 +33,7 @@ order by age(datfrozenxid) desc, datname`
 // temporary tables are the ones autovacuum cannot freeze (VM 2026-09-28).
 const freezeTablesSQL = `
 select n.nspname::text || '.' || c.relname::text, c.relkind::text,
-       c.relfrozenxid, age(c.relfrozenxid), c.relminmxid, mxid_age(c.relminmxid),
+       c.relfrozenxid::text, age(c.relfrozenxid)::bigint, c.relminmxid::text, mxid_age(c.relminmxid)::bigint,
        c.relpages::bigint * current_setting('block_size')::bigint
 from sys_class c join pg_catalog.pg_namespace n on n.oid = c.relnamespace
 where c.relkind in ('r', 'm', 't') and c.relfrozenxid::text <> '0'
@@ -48,8 +48,18 @@ select current_setting('autovacuum_freeze_max_age')::bigint,
 func FreezeDatabases(ctx context.Context, x *pgx.Conn) facts.FreezeDatabases {
 	st, reason, out := collect(ctx, x, freezeDatabasesSQL, func(r pgx.CollectableRow) (facts.FrozenDatabase, error) {
 		var d facts.FrozenDatabase
-		err := r.Scan(&d.Datname, &d.DatFrozenXID, &d.XIDAge, &d.DatMinMXID, &d.MXIDAge, &d.AllowConn)
-		return d, err
+		var fxid, mxid string
+		if err := r.Scan(&d.Datname, &fxid, &d.XIDAge, &mxid, &d.MXIDAge, &d.AllowConn); err != nil {
+			return d, err
+		}
+		var err error
+		if d.DatFrozenXID, err = parseXID(fxid); err != nil {
+			return d, err
+		}
+		if d.DatMinMXID, err = parseXID(mxid); err != nil {
+			return d, err
+		}
+		return d, nil
 	})
 	return facts.FreezeDatabases{Status: st, Reason: reason, Rows: out}
 }
@@ -57,8 +67,18 @@ func FreezeDatabases(ctx context.Context, x *pgx.Conn) facts.FreezeDatabases {
 func FreezeTables(ctx context.Context, x *pgx.Conn) facts.FreezeTables {
 	st, reason, out := collect(ctx, x, freezeTablesSQL, func(r pgx.CollectableRow) (facts.FrozenTable, error) {
 		var t facts.FrozenTable
-		err := r.Scan(&t.Relation, &t.Relkind, &t.RelFrozenXID, &t.XIDAge, &t.RelMinMXID, &t.MXIDAge, &t.HeapBytesEst)
-		return t, err
+		var fxid, mxid string
+		if err := r.Scan(&t.Relation, &t.Relkind, &fxid, &t.XIDAge, &mxid, &t.MXIDAge, &t.HeapBytesEst); err != nil {
+			return t, err
+		}
+		var err error
+		if t.RelFrozenXID, err = parseXID(fxid); err != nil {
+			return t, err
+		}
+		if t.RelMinMXID, err = parseXID(mxid); err != nil {
+			return t, err
+		}
+		return t, nil
 	})
 	return facts.FreezeTables{Status: st, Reason: reason, Rows: out}
 }

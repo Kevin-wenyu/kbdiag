@@ -16,7 +16,7 @@ func tableFacts(t *testing.T, node string) (facts.Context, facts.TableInfos, fac
 	t.Helper()
 	cl := loadKsql(t, "table_"+node+"_sys_class").rows[0]
 	sz := loadKsql(t, "table_"+node+"_sys_sizes").rows[0]
-	xid, mxid := int32(*kI64(t, cl["frozen_age"])), int32(0)
+	xid, mxid := *kI64(t, cl["frozen_age"]), int64(0)
 	// the sizes capture has two columns named pg_total_relation_size: the
 	// loader keeps the last (the TOAST table's)
 	info := facts.TableInfo{OID: uint32(*kI64(t, cl["oid"])), Schemaname: "public", Relname: *cl["relname"], Relkind: *cl["relkind"], Relpersistence: *cl["relpersistence"],
@@ -117,7 +117,7 @@ func TestTableTextEdges(t *testing.T) {
 		t.Errorf("found=%v verdict=%s", found, rep.Verdict)
 	}
 
-	old, mx := int32(250_000_000), int32(3)
+	old, mx := int64(250_000_000), int64(3)
 	info := facts.TableInfos{Status: facts.StatusOK, Rows: []facts.TableInfo{{Schemaname: "app", Relname: "Q\x1b[2J", Relkind: "r", Relpersistence: "u", Reltuples: 1e6,
 		Reloptions: []string{"autovacuum_enabled=false", "fillfactor=70"}, XIDAge: &old, MXIDAge: &mx}}}
 	sizes := facts.TableSizes{Status: facts.StatusOK, Rows: []facts.TableSize{{TotalBytes: 5 << 30, TableBytes: 4 << 30, IndexBytes: 1 << 30}}}

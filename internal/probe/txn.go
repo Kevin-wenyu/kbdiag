@@ -18,7 +18,7 @@ select gid,
        database::text,
        prepared,
        round(extract(epoch from now() - prepared)::numeric, 1)::float8 as age_s,
-       transaction
+       transaction::text
 from sys_prepared_xacts
 order by prepared, gid`
 
@@ -30,8 +30,15 @@ func TxnPrepared(ctx context.Context, x *pgx.Conn, c facts.Context) facts.TxnPre
 	}
 	st, reason, out := collect(ctx, x, txnPreparedSQL, func(r pgx.CollectableRow) (facts.Prepared, error) {
 		var p facts.Prepared
-		err := r.Scan(&p.GID, &p.Owner, &p.Database, &p.PreparedAt, &p.AgeS, &p.Transaction)
-		return p, err
+		var tx string
+		if err := r.Scan(&p.GID, &p.Owner, &p.Database, &p.PreparedAt, &p.AgeS, &tx); err != nil {
+			return p, err
+		}
+		var err error
+		if p.Transaction, err = parseXID(tx); err != nil {
+			return p, err
+		}
+		return p, nil
 	})
 	return facts.TxnPrepared{Status: st, Reason: reason, Rows: out}
 }

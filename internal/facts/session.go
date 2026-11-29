@@ -21,8 +21,8 @@ type Session struct {
 	ClientAddr      *string
 	BackendType     *string
 	State           *string
-	BackendXID      *uint32
-	BackendXmin     *uint32
+	BackendXID      *uint64
+	BackendXmin     *uint64
 	XactAgeS        *float64
 	QueryAgeS       *float64
 	StateAgeS       *float64

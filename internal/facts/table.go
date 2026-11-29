@@ -30,8 +30,8 @@ type TableInfo struct {
 	Reltuples      float32
 	Relpages       int32
 	Reloptions     []string
-	XIDAge         *int32 // NULL: no frozen xid (relfrozenxid 0, or a partitioned table)
-	MXIDAge        *int32
+	XIDAge         *int64 // NULL: no frozen xid (relfrozenxid 0, or a partitioned table)
+	MXIDAge        *int64
 }
 
 func (t TableInfo) Row() []any {

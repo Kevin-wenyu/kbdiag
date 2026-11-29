@@ -24,8 +24,8 @@ import (
 const tableInfoSQL = `
 select c.oid, n.nspname::text, c.relname::text, c.relkind::text, c.relpersistence::text, c.reltuples, c.relpages,
        c.reloptions::text[],
-       case when c.relfrozenxid::text <> '0' then age(c.relfrozenxid) end,
-       case when c.relminmxid::text <> '0' then mxid_age(c.relminmxid) end
+       case when c.relfrozenxid::text <> '0' then age(c.relfrozenxid)::bigint end,
+       case when c.relminmxid::text <> '0' then mxid_age(c.relminmxid)::bigint end
 from sys_class c join pg_catalog.pg_namespace n on n.oid = c.relnamespace
 where c.oid = to_regclass($1::text)`
 

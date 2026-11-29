@@ -8,8 +8,8 @@ import (
 )
 
 func TestTable(t *testing.T) {
-	age := func(n int32) *int32 { return &n }
-	info := func(xid int32, opts ...string) facts.TableInfos {
+	age := func(n int64) *int64 { return &n }
+	info := func(xid int64, opts ...string) facts.TableInfos {
 		return facts.TableInfos{Status: facts.StatusOK, Rows: []facts.TableInfo{{Schemaname: "public", Relname: "t", Relkind: "r", Reltuples: 10000, XIDAge: age(xid), MXIDAge: age(0), Reloptions: opts}}}
 	}
 	stats := func(dead int64) facts.TableStats {
@@ -49,7 +49,7 @@ func TestTable(t *testing.T) {
 }
 
 func TestTableAutovacuumOff(t *testing.T) {
-	age := int32(5)
+	age := int64(5)
 	i := facts.TableInfos{Status: facts.StatusOK, Rows: []facts.TableInfo{{Schemaname: "public", Relname: "t", Relkind: "r", Reltuples: 10000, XIDAge: &age}}}
 	off := facts.VacuumSettings{Status: facts.StatusOK, Rows: []facts.VacuumSetting{{Autovacuum: "off", TrackCounts: "on", Threshold: 50, ScaleFactor: 0.2}}}
 	r := Table(i, facts.TableStats{Status: facts.StatusSkipped}, labLimits, off, "primary", "test")

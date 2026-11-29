@@ -8,8 +8,10 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/signal"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -46,11 +48,14 @@ func (e *exitError) Error() string {
 // (unknown command or flag, bad arguments) is a usage error: 64, not 1,
 // which would read as WARN.
 func run(args []string, stdout, stderr io.Writer) int {
-	root := newRoot(stdout, stderr)
+	sigCtx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	root, cleanup := newRoot(stdout, stderr)
+	defer cleanup()
 	root.SetArgs(args)
 	root.SetOut(stdout)
 	root.SetErr(stderr)
-	err := root.Execute()
+	err := root.ExecuteContext(sigCtx)
 	if err == nil {
 		return 0
 	}
@@ -67,11 +72,14 @@ func run(args []string, stdout, stderr io.Writer) int {
 }
 
 type globalFlags struct {
-	cfg  conn.Config
-	json bool
+	cfg          conn.Config
+	json         bool
+	totalTimeout time.Duration
+	debug        bool
+	cancel       context.CancelFunc
 }
 
-func newRoot(stdout, stderr io.Writer) *cobra.Command {
+func newRoot(stdout, stderr io.Writer) (*cobra.Command, func()) {
 	g := &globalFlags{}
 	root := &cobra.Command{
 		Use:           "kbdiag",
@@ -80,10 +88,23 @@ func newRoot(stdout, stderr io.Writer) *cobra.Command {
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		// statement_timeout=0 would mean no timeout at all.
-		PersistentPreRunE: func(*cobra.Command, []string) error {
+		PersistentPreRunE: func(cmd *cobra.Command, _ []string) error {
 			if g.cfg.QueryTimeout <= 0 {
 				return fmt.Errorf("--timeout must be positive, got %v", g.cfg.QueryTimeout)
 			}
+			if g.totalTimeout <= 0 {
+				return fmt.Errorf("--total-timeout must be positive, got %v", g.totalTimeout)
+			}
+			base := cmd.Context()
+			if base == nil {
+				base = context.Background()
+			}
+			ctx, cancel := context.WithTimeout(base, g.totalTimeout)
+			g.cancel = cancel
+			if g.debug {
+				ctx = probe.WithDebug(ctx, stderr)
+			}
+			cmd.SetContext(ctx)
 			return nil
 		},
 	}
@@ -93,7 +114,9 @@ func newRoot(stdout, stderr io.Writer) *cobra.Command {
 	pf.StringVarP(&g.cfg.User, "user", "U", "system", "database user (password from PGPASSWORD or ~/.pgpass)")
 	pf.StringVarP(&g.cfg.DBName, "dbname", "d", "test", "database to connect to")
 	pf.DurationVar(&g.cfg.QueryTimeout, "timeout", 10*time.Second, "statement timeout for each query")
+	pf.DurationVar(&g.totalTimeout, "total-timeout", 30*time.Second, "overall deadline for the whole command")
 	pf.BoolVar(&g.json, "json", false, "print the report as JSON")
+	pf.BoolVar(&g.debug, "debug", false, "log probe SQL templates, timings and row counts to stderr")
 	root.AddCommand(newSessions(g, stdout), newSession(g, stdout, stderr), newLocks(g, stdout),
 		newTxn(g, stdout), newWaits(g, stdout), newStatus(g, stdout), newSlots(g, stdout),
 		newSpace(g, stdout), newFreeze(g, stdout), newVacuum(g, stdout),
@@ -101,7 +124,11 @@ func newRoot(stdout, stderr io.Writer) *cobra.Command {
 		newCluster(g, stdout), newTopObjects(g, stdout), newTable(g, stdout, stderr),
 		newTop(g, stdout), newProgress(g, stdout), newCheckpoint(g, stdout),
 		newWAL(g, stdout), newSeq(g, stdout), newLicense(g, stdout))
-	return root
+	return root, func() {
+		if g.cancel != nil {
+			g.cancel()
+		}
+	}
 }
 
 // diagnose opens the connection, identifies the instance and hands both to
@@ -112,7 +139,11 @@ func diagnose(ctx context.Context, g *globalFlags, stdout io.Writer, build func(
 	if err != nil {
 		return &exitError{code: report.ExitUnavailable, err: err}
 	}
-	defer x.Close(context.Background())
+	defer func() {
+		cctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+		_ = x.Close(cctx)
+	}()
 	info, err := conn.Identify(ctx, x, g.cfg)
 	if err != nil {
 		return &exitError{code: report.ExitCode(rule.VerdictUNKNOWN), err: fmt.Errorf("identify instance: %w", err)}
@@ -154,7 +185,7 @@ func newSession(g *globalFlags, stdout, stderr io.Writer) *cobra.Command {
 			o.PID = int32(pid)
 			ctx := cmd.Context()
 			return diagnose(ctx, g, stdout, func(x *pgx.Conn, info facts.Context) *report.Report {
-				rep, found := scenario.Session(info, probe.SessionActivity(ctx, x), probe.LockList(ctx, x), o)
+				rep, found := scenario.Session(info, probe.SessionActivity(ctx, x), probe.LockList(ctx, x, info), o)
 				if !found {
 					fmt.Fprintf(stderr, "kbdiag: no session with pid %d (it may have ended)\n", o.PID)
 				}
@@ -177,7 +208,7 @@ func newLocks(g *globalFlags, stdout io.Writer) *cobra.Command {
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			ctx := cmd.Context()
 			return diagnose(ctx, g, stdout, func(x *pgx.Conn, info facts.Context) *report.Report {
-				return scenario.Locks(info, probe.LockList(ctx, x), o)
+				return scenario.Locks(info, probe.LockList(ctx, x, info), o)
 			})
 		},
 	}
@@ -394,18 +425,20 @@ func newCluster(g *globalFlags, stdout io.Writer) *cobra.Command {
 
 func newTopObjects(g *globalFlags, stdout io.Writer) *cobra.Command {
 	var o scenario.TopObjectsOptions
+	var exact bool
 	c := &cobra.Command{
 		Use:   "top-objects",
-		Short: "The largest tables (heap, indexes, TOAST) and indexes of this database",
+		Short: "The largest tables (heap, indexes, TOAST) and indexes of this database (lock-free catalog estimate by default; --exact takes AccessShareLock)",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			ctx := cmd.Context()
 			return diagnose(ctx, g, stdout, func(x *pgx.Conn, info facts.Context) *report.Report {
-				return scenario.TopObjects(info, probe.ObjectTables(ctx, x), probe.ObjectIndexes(ctx, x), o)
+				return scenario.TopObjects(info, probe.ObjectTables(ctx, x, exact), probe.ObjectIndexes(ctx, x, exact), o)
 			})
 		},
 	}
 	limitFlagN(c, &o.Limit, 20)
+	c.Flags().BoolVar(&exact, "exact", false, "use pg_total_relation_size/pg_relation_size (takes AccessShareLock on every object)")
 	return c
 }
 

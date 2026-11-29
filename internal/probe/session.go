@@ -23,8 +23,8 @@ select pid,
        host(client_addr),
        backend_type,
        state,
-       backend_xid,
-       backend_xmin,
+       backend_xid::text,
+       backend_xmin::text,
        round(extract(epoch from now() - xact_start)::numeric, 1)::float8 as xact_age_s,
        round(extract(epoch from now() - query_start)::numeric, 1)::float8 as query_age_s,
        round(extract(epoch from now() - state_change)::numeric, 1)::float8 as state_age_s,
@@ -44,10 +44,20 @@ func SessionActivity(ctx context.Context, x *pgx.Conn) facts.SessionActivity {
 	}
 	st, reason, out := collect(ctx, x, sessionActivitySQL, func(r pgx.CollectableRow) (facts.Session, error) {
 		var s facts.Session
+		var bxid, bxmin *string
 		err := r.Scan(&s.PID, &s.Usename, &s.Datname, &s.ApplicationName, &s.ClientAddr, &s.BackendType,
-			&s.State, &s.BackendXID, &s.BackendXmin, &s.XactAgeS, &s.QueryAgeS, &s.StateAgeS,
+			&s.State, &bxid, &bxmin, &s.XactAgeS, &s.QueryAgeS, &s.StateAgeS,
 			&s.WaitEventType, &s.WaitEvent, &s.Query)
-		return s, err
+		if err != nil {
+			return s, err
+		}
+		if s.BackendXID, err = parseXIDPtr(bxid); err != nil {
+			return s, err
+		}
+		if s.BackendXmin, err = parseXIDPtr(bxmin); err != nil {
+			return s, err
+		}
+		return s, nil
 	})
 	return facts.SessionActivity{Status: st, Reason: reason, Rows: out}
 }

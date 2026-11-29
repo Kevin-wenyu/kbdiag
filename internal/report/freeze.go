@@ -19,11 +19,15 @@ func (r *Report) writeFreeze(w io.Writer) error {
 	} else {
 		for _, row := range p.rows() {
 			maxAge, _ = number(row["autovacuum_freeze_max_age"])
+			stopLine := fmt.Sprintf("%d  (new transaction IDs are refused)", facts.XIDStopAge)
+			if maxAge > float64(facts.XIDStopAge) {
+				stopLine = "64-bit xid (32-bit PG12 stop limit not applicable)"
+			}
 			fmt.Fprintln(w, "\nlimits")
 			writeKV(w, 0, [][2]string{
 				{"autovacuum_freeze_max_age", cell(row["autovacuum_freeze_max_age"])},
 				{"autovacuum_multixact_freeze_max_age", cell(row["autovacuum_multixact_freeze_max_age"])},
-				{"xid stop limit", fmt.Sprintf("%d  (new transaction IDs are refused)", facts.XIDStopAge)},
+				{"xid stop limit", stopLine},
 			})
 		}
 	}
@@ -47,8 +51,11 @@ func (r *Report) writeFreeze(w io.Writer) error {
 			if maxAge > 0 {
 				of = fmt.Sprintf("%.0f%%", math.Floor(age*100/maxAge))
 			}
-			rows = append(rows, []string{name(row["datname"]), cell(row["xid_age"]), of, cell(row["mxid_age"]),
-				fmt.Sprint(max(0, int64(facts.XIDStopAge)-int64(age)))})
+			left := fmt.Sprint(max(0, int64(facts.XIDStopAge)-int64(age)))
+			if maxAge > float64(facts.XIDStopAge) {
+				left = "-"
+			}
+			rows = append(rows, []string{name(row["datname"]), cell(row["xid_age"]), of, cell(row["mxid_age"]), left})
 		}
 		if len(rows) > 0 {
 			if err := writeTable(w, "  ", []string{"name", "xid age", "of freeze max", "mxid age", "xids left"}, rows); err != nil {

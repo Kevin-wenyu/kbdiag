@@ -8,8 +8,8 @@ import (
 	"github.com/Kevin-wenyu/kbdiag/internal/rule"
 )
 
-func u32(t *testing.T, s *string) uint32 { return uint32(*kI64(t, s)) }
-func i32v(t *testing.T, s *string) int32 { return int32(*kI64(t, s)) }
+func u64(t *testing.T, s *string) uint64 { return uint64(*kI64(t, s)) }
+func i64v(t *testing.T, s *string) int64 { return *kI64(t, s) }
 
 // freezeFacts rebuilds freeze from the stage 0 captures. The capture's
 // relation is regclass text, unqualified for pg_catalog (on the search
@@ -22,8 +22,8 @@ func freezeFacts(t *testing.T, node string) (facts.FreezeDatabases, facts.Freeze
 	t.Helper()
 	d := facts.FreezeDatabases{Status: facts.StatusOK}
 	for _, m := range loadKsql(t, "freeze_"+node+"_sys_db").rows {
-		d.Rows = append(d.Rows, facts.FrozenDatabase{Datname: *m["datname"], DatFrozenXID: u32(t, m["datfrozenxid"]), XIDAge: i32v(t, m["xid_age"]),
-			DatMinMXID: u32(t, m["datminmxid"]), MXIDAge: i32v(t, m["mxid_age"]), AllowConn: kBool(m["datallowconn"])})
+		d.Rows = append(d.Rows, facts.FrozenDatabase{Datname: *m["datname"], DatFrozenXID: u64(t, m["datfrozenxid"]), XIDAge: i64v(t, m["xid_age"]),
+			DatMinMXID: u64(t, m["datminmxid"]), MXIDAge: i64v(t, m["mxid_age"]), AllowConn: kBool(m["datallowconn"])})
 	}
 	tb := facts.FreezeTables{Status: facts.StatusOK}
 	for _, m := range loadKsql(t, "freeze_"+node+"_sys_rel").rows {
@@ -34,8 +34,8 @@ func freezeFacts(t *testing.T, node string) (facts.FreezeDatabases, facts.Freeze
 		if !strings.Contains(rel, ".") {
 			rel = "pg_catalog." + rel
 		}
-		tb.Rows = append(tb.Rows, facts.FrozenTable{Relation: rel, Relkind: *m["relkind"], RelFrozenXID: u32(t, m["relfrozenxid"]), XIDAge: i32v(t, m["xid_age"]),
-			RelMinMXID: u32(t, m["relminmxid"]), MXIDAge: i32v(t, m["mxid_age"]), HeapBytesEst: *kI64(t, m["bytes"])})
+		tb.Rows = append(tb.Rows, facts.FrozenTable{Relation: rel, Relkind: *m["relkind"], RelFrozenXID: u64(t, m["relfrozenxid"]), XIDAge: i64v(t, m["xid_age"]),
+			RelMinMXID: u64(t, m["relminmxid"]), MXIDAge: i64v(t, m["mxid_age"]), HeapBytesEst: *kI64(t, m["bytes"])})
 	}
 	l := facts.FreezeLimits{Status: facts.StatusOK}
 	set := map[string]int64{}

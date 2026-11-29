@@ -27,10 +27,10 @@ const (
 
 type FrozenDatabase struct {
 	Datname      string
-	DatFrozenXID uint32
-	XIDAge       int32
-	DatMinMXID   uint32
-	MXIDAge      int32
+	DatFrozenXID uint64
+	XIDAge       int64
+	DatMinMXID   uint64
+	MXIDAge      int64
 	AllowConn    bool
 }
 
@@ -49,10 +49,10 @@ type FreezeDatabases struct {
 type FrozenTable struct {
 	Relation     string
 	Relkind      string
-	RelFrozenXID uint32
-	XIDAge       int32
-	RelMinMXID   uint32
-	MXIDAge      int32
+	RelFrozenXID uint64
+	XIDAge       int64
+	RelMinMXID   uint64
+	MXIDAge      int64
 	HeapBytesEst int64 // relpages × block_size: what VACUUM FREEZE has to read
 }
 

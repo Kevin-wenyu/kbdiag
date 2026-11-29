@@ -20,9 +20,9 @@ select slot_name::text,
        slot_type,
        active,
        active_pid,
-       xmin,
-       catalog_xmin,
-       age(xmin),
+       xmin::text,
+       catalog_xmin::text,
+       age(xmin)::bigint,
        restart_lsn::text,
        sys_wal_lsn_diff(case when sys_is_in_recovery() then sys_last_wal_replay_lsn()
                              else sys_current_wal_lsn() end, restart_lsn)::bigint
@@ -32,8 +32,18 @@ order by slot_name`
 func SlotList(ctx context.Context, x *pgx.Conn) facts.SlotList {
 	st, reason, out := collect(ctx, x, slotListSQL, func(r pgx.CollectableRow) (facts.Slot, error) {
 		var s facts.Slot
-		err := r.Scan(&s.Name, &s.Type, &s.Active, &s.ActivePID, &s.Xmin, &s.CatalogXmin, &s.XminAge, &s.RestartLSN, &s.RetainedWALBytes)
-		return s, err
+		var xmin, cxmin *string
+		err := r.Scan(&s.Name, &s.Type, &s.Active, &s.ActivePID, &xmin, &cxmin, &s.XminAge, &s.RestartLSN, &s.RetainedWALBytes)
+		if err != nil {
+			return s, err
+		}
+		if s.Xmin, err = parseXIDPtr(xmin); err != nil {
+			return s, err
+		}
+		if s.CatalogXmin, err = parseXIDPtr(cxmin); err != nil {
+			return s, err
+		}
+		return s, nil
 	})
 	return facts.SlotList{Status: st, Reason: reason, Rows: out}
 }

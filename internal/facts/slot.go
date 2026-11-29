@@ -11,9 +11,9 @@ type Slot struct {
 	Type             string
 	Active           bool
 	ActivePID        *int32
-	Xmin             *uint32
-	CatalogXmin      *uint32
-	XminAge          *int32
+	Xmin             *uint64
+	CatalogXmin      *uint64
+	XminAge          *int64
 	RestartLSN       *string
 	RetainedWALBytes *int64 // from the current LSN on a primary, the replay LSN on a standby
 }

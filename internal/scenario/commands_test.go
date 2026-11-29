@@ -306,7 +306,7 @@ func TestStatusDiskNotJudged(t *testing.T) {
 
 func TestSlotsMatchesPRD(t *testing.T) {
 	l := facts.SlotList{Status: facts.StatusOK, Rows: []facts.Slot{{
-		Name: "repmgr_slot_2", Type: "physical", Xmin: xid(5859), XminAge: i32(14),
+		Name: "repmgr_slot_2", Type: "physical", Xmin: xid(5859), XminAge: i64(14),
 		RestartLSN: str("0/A4013160"), RetainedWALBytes: i64(50331648),
 	}}}
 	assertPRD(t, "slots", Slots(prdContext("primary", "system", "local", 21, 52, 40), l))
@@ -509,7 +509,7 @@ func TestTxnText(t *testing.T) {
 // an xmin, masked rows without xid/xmin, --limit, long values.
 func TestTxnTextEdges(t *testing.T) {
 	c, _ := locksCapture(t, "locks_node1_clean")
-	busy := func(pid int32, xact float64, x, xmin *uint32) facts.Session {
+	busy := func(pid int32, xact float64, x, xmin *uint64) facts.Session {
 		return facts.Session{PID: pid, Usename: str("app"), Datname: str("库"), ApplicationName: str(strings.Repeat("报表", 20)),
 			BackendType: str("client backend"), State: str("active"), BackendXID: x, BackendXmin: xmin,
 			XactAgeS: f64(xact), QueryAgeS: f64(xact), StateAgeS: f64(xact), Query: str("update t set x = x + 1")}
@@ -649,7 +649,7 @@ func TestSlotsText(t *testing.T) {
 func TestSlotsTextEdges(t *testing.T) {
 	c, _ := locksCapture(t, "locks_node1_clean")
 	l := facts.SlotList{Status: facts.StatusOK, Rows: []facts.Slot{
-		{Name: "a_active", Type: "physical", Active: true, ActivePID: i32(10), Xmin: xid(100), XminAge: i32(5), RestartLSN: str("0/10"), RetainedWALBytes: i64(1 << 20)},
+		{Name: "a_active", Type: "physical", Active: true, ActivePID: i32(10), Xmin: xid(100), XminAge: i64(5), RestartLSN: str("0/10"), RetainedWALBytes: i64(1 << 20)},
 		{Name: "b_logical", Type: "logical", CatalogXmin: xid(90), RestartLSN: str("0/9"), RetainedWALBytes: i64(3 << 30)},
 		// a standby's replay can pass a slot's restart_lsn for a moment
 		{Name: "d_ahead", Type: "physical", RestartLSN: str("0/7"), RetainedWALBytes: i64(-5)},

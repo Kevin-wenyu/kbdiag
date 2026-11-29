@@ -9,7 +9,7 @@ import (
 
 func str(s string) *string   { return &s }
 func f64(f float64) *float64 { return &f }
-func xid(x uint32) *uint32   { return &x }
+func xid(x uint64) *uint64   { return &x }
 func idle(pid int32, age float64) facts.Session {
 	return facts.Session{PID: pid, State: str("idle in transaction"), StateAgeS: f64(age), BackendXID: xid(5855)}
 }
