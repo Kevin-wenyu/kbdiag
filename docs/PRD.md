@@ -1,6 +1,6 @@
 # kbdiag 2.0 需求说明书（PRD）
 
-状态: active | 最后核对: 2026-09-29
+状态: active | 最后核对: 2026-11-29
 
 **职责**：需求、范围、输出契约、版本目标、DS 场景表。查询条目和它们属于哪个版本以 `docs/queries.md` 为准；选型、架构、测试以 `docs/engineering.md` 为准。
 
@@ -39,9 +39,30 @@
 
 ## 4. 命令模型
 
-**v0.1 用扁平命令**（2026-09-23 定）：`kbdiag <命令> [flags]`，如 `sessions`、`locks`、`txn`。v0.1 只有 7 条单次查询命令，两级分组还用不上。下面的"场景族 + 问题"两级模型是草案，v0.2 起再评估要不要改成它。
+### 当前 2.0 CLI（Gate 2 已完成）
 
-**v0.1 命令清单**（v0.2 的命令接在表尾，标了（v0.2）；条目以 `docs/queries.md` 的"版本"列为准，这里写各命令的边界）：
+当前规范入口是 12 个可见诊断顶层命令；旧的扁平入口仅作为隐藏兼容 wrapper，不属于顶层命令树：
+
+| 顶层命令 | 子命令 / 主要入口 | 关键选项 |
+|---|---|---|
+| `status` | — | 全局连接与输出选项 |
+| `session [pid]` | `waits`、`progress`；别名 `sessions` | session 列表与详情阈值 |
+| `lock [pid]` | —；别名 `locks` | `--tree`、`--table` |
+| `txn` | — | 事务与 prepared 事务阈值 |
+| `sql` | `top`、`show --id=<signed-int64>` | `show` 支持 `--sql-user`、`--sql-db` |
+| `obj` | `summary`、`table [name]`、`index [name]`、`seq` | 可重复 `--schema` 与 `--all-schemas` 互斥；`--exact` 查询受 `--exact-budget` 限制 |
+| `space` | — | — |
+| `wal` | `archive`、`checkpoint` | — |
+| `maint` | `vacuum`、`freeze` | — |
+| `ha` | `repl`、`slots`、`cluster` | — |
+| `inst` | `params`、`license` | — |
+| `check` | — | `--html <file>`；`--html-raw-sql` 显式允许 HTML 报告包含原始 SQL |
+
+`obj` 的 `--schema` 和 `--all-schemas` 不能同时使用；对带 schema 的单对象目标，若目标 schema 不在 `--schema` 范围内，则在连接数据库前以用法错误拒绝。隐藏兼容命令 `top-objects --exact` 每个列表最多对 50 个按目录页数估算出的候选执行精确大小函数；默认估算不逐对象加锁。
+
+**v0.1 命令模型（历史）**：最初采用 `kbdiag <命令> [flags]` 扁平入口，如 `sessions`、`locks`、`txn`，因为当时只有 7 条单次查询命令。下表保留当时各场景的行为边界；当前入口以本节的 2.0 命令树为准。
+
+**v0.1 命令清单**（历史扁平命令，含后续增加的内部兼容入口；不是当前可见顶层命令清单）：
 
 | 命令 | 回答的问题 | probe_id | 备库上的行为 |
 |---|---|---|---|
@@ -59,7 +80,7 @@
 | `params`（v0.2） | 哪些参数不是默认值、在哪设的（文件和行号；来源不含 default、override 和本连接自己的 client/session；等着重启的不管来源都列，原来是默认值的改了之后来源仍是 default），先列等着重启才生效的（服务器的 `pending_restart`，每个报一条 WARN `params.pending_restart`）；看不到来源文件的账号也看不到超级用户专属参数，没有 finding 时 UNKNOWN。没有参数 | `params.changed` | 正常 |
 | `repl`（v0.2） | 从本节点看复制。主库：`synchronous_standby_names` 要几个、服务器现在算几个同步候选（`sync_state` 为 sync/quorum），每个下游的状态、同步状态、sent/flushed/replayed 落后本节点多少字节、replay_lag、上次回复多久前；备库：上游（复用 `inst.upstream`）、收到和回放的 LSN、差多少、最近回放的事务多久前、回放是否暂停，以及级联的下游。WARN 三条：同步候选不够数（`repl.sync_short`，repmgr 的 quorum 模式会在约 2 秒内把同步降成异步，提交不卡（2026-09-28 实证），所以不报 FAIL；OK 不代表提交在流动，候选不确认时只看得到 replay_lag 在涨）、回放暂停（`repl.replay_paused`）、备库没在收 WAL（`inst.upstream`，含接收进程卡住：last_msg 超过 `wal_receiver_timeout`）；延迟只展示（没有客观线） | `repl.downstreams`、`repl.sync`、`repl.replay`、`inst.upstream` | 备库上 `repl.sync` 为 `not_applicable`；主库上 `repl.replay`、`inst.upstream` 为 `not_applicable` |
 | `cluster`（v0.2） | repmgr 眼里的集群：节点、类型、上游、active、优先级、槽，标出本节点（repmgr 的 `get_local_node_id()` 给的节点，或槽名等于本实例的 `primary_slot_name`），最近 20 条 repmgr 事件；和数据库自己的看法对照。WARN 四条：多于一个 active 的 primary（`cluster.primaries`）、repmgr 标了 inactive 的节点（`cluster.inactive`）、本节点的类型和恢复角色不一致（`cluster.role_mismatch`）、主库上 repmgr 说跟着本节点的 active 备库没挂上来（`cluster.detached`）；主库上本节点 repmgr.conf 的 `synchronous` 是 sync/quorum/all 而 `synchronous_standby_names` 是空的（`cluster.sync_degraded`，repmgrd 在同步备库离开时会这样降级，只在本机运行时读文件，读不到时 UNKNOWN，远程运行也是，即使 repmgr 配的是 async）。节点能不能连上看不到（只连一个库）。没给 `-d` 时连 `esrep` 库（没有这个库就连默认库，连得上实例但 `esrep` 拒绝时也连默认库、元数据记 skipped）；当前库没有 repmgr schema 时 `not_applicable`，显式给了 `-d` 时是 skipped（UNKNOWN）；认不出本节点时 UNKNOWN | `cluster.nodes`、`cluster.events`、`inst.downstreams` | 正常（备库的元数据是复制过来的；witness 的由 repmgrd 拷过去）；`cluster.detached` 只在主库上判 |
-| `top-objects`（v0.2） | 当前库最大的表（含分区表、物化视图；总大小 = 堆 + 索引 + TOAST，三部分分列，给估算行数）和最大的索引（TOAST 的索引算在 TOAST 里，不单列）。只展示，不判；有 probe 没采到时 UNKNOWN（有表被 AccessExclusiveLock 锁着时大小函数会等到 lock_timeout）。`--limit` 两个列表各自裁 | `object.tables`、`object.indexes` | 正常（大小是本地文件；unlogged 表在备库上只有 init 分支，读成 0） |
+| `top-objects`（v0.2） | 当前库最大的表（含分区表、物化视图；总大小 = 堆 + 索引 + TOAST，三部分分列，给估算行数）和最大的索引（TOAST 的索引算在 TOAST 里，不单列）。只展示，不判；默认目录估算不逐对象加锁；`--exact` 每个列表只精确测量至多 50 个估算候选。`--limit` 两个列表各自裁 | `object.tables`、`object.indexes` | 正常（大小是本地文件；unlogged 表在备库上只有 init 分支，读成 0） |
 | `table <name>`（v0.2） | 一张表的全貌：大小（堆、索引、TOAST）、估算和实际的活/死元组、xid/multixact 年龄、reloptions；vacuum 和 analyze（触发线、最近手工/自动各多久前、次数、自上次 analyze 的修改数）；自统计重置以来的访问（顺序/索引扫描、写入、块的读和命中）；索引（大小、扫描次数、主键/唯一/无效、定义）。判定复用 freeze（`freeze.table_age`）和 vacuum（`vacuum.table_disabled`、`vacuum.disabled`）的规则，不另立。名字按 SQL 规则解析（`to_regclass`，不带引号的折成小写，按 search_path 找）；找不到或不是表时 UNKNOWN（退出码 3），stderr 写明；空名字是用法错误（64） | `table.info`、`table.size`、`table.stats`、`table.indexes`、`freeze.limits`、`vacuum.settings` | `table.stats` 为 `not_applicable`（统计是节点本地的），索引扫描次数为 NULL；年龄照判 |
 | `top`（v0.2） | 累计 Top SQL（`sys_stat_statements`）：总时间、占全部执行时间的比例、次数、平均时间、行数、读盘块、临时块、用户、库、SQL；`--by`（time、mean、calls、io、temp）换排序（不是过滤）。标题写明是累计值、重置时间没有记录。只展示，不判；没装、没加载时 `skipped` 写明开关；本连接看到 `track=none` 时照样读已有的行，一行都没有才 `skipped`（UNKNOWN）；看不到别人的 SQL 时 UNKNOWN；`track=all` 时文本注明比例会重复计算嵌套语句。`--limit` 裁文本和 JSON 的行（同其他列表命令），比例按全部行算 | `sql.top` | 正常（统计的是本节点的查询） |
 | `progress`（v0.2） | 正在跑的 VACUUM（标出 autovacuum）、CREATE INDEX、CLUSTER/VACUUM FULL 和 KES 的 CHECKPOINT：库、对象、阶段、已做/总量、百分比、跑了多久；CREATE INDEX CONCURRENTLY 还在等几个事务。V8R6 没有 ANALYZE 和 basebackup 的进度视图，文本写明。已做/总量按阶段取（VACUUM 扫描时算扫描的块、回收时算回收的块、索引阶段没有计数；CREATE INDEX 扫表算块、排序和加载算元组；CLUSTER 按索引扫描时只有元组数）。只展示；看不到别人的进度时 UNKNOWN（被遮蔽的 VACUUM 不说是手工还是 autovacuum） | `progress.list`、`progress.checkpoint` | 正常 |
@@ -69,9 +90,11 @@
 | `check` | 有界九域：connections → license → disk → replication → slots → archive → freeze → locks → txn；单次复用 probe，取消后保留已有证据并标 skipped；FAIL 不被缺失域覆盖；无 WARN/FAIL 但未覆盖则 UNKNOWN | `inst.info`、`license.info`、`space.disk`、`space.wal`、`inst.downstreams`、`inst.upstream`、`repl.sync`、`repl.replay`、`slot.list`、`archive.status`、`archive.ready`、`freeze.databases`、`freeze.limits`、`lock.list`、`session.activity`、`txn.prepared`、`check.domains`（派生） | 2PC / repl.sync 不适用；盘仅 Unix socket，远程域 UNKNOWN |
 | `license`（下一版） | 授权还剩几天、授权文件说了什么：剩余天数（永久写 permanent）、授权文件路径、产品名、细分版本模板、版本号、生产日期、有效期间、浮动基准日期、绑定的 MAC、最大连接数。KES 只在实例启动时校验授权，到期后实例照跑、下次启动失败，所以到期 FAIL（`license.expired`）；剩 30 天以内 WARN（`license.expiring`，线是服务器自己登录时提示的 30 天）；永久授权 OK；剩余天数读不到 UNKNOWN。不展示用户名称、项目名称、序列号（诊断用不到，又是客户信息） | `license.info` | 正常（每个节点各有一份授权文件，主备都判） |
 
-开关感知：`sessions` 依赖 `track_activities`，关着时 probe 标 `skipped` 并写明开关名，而不是给出空的 SQL 文本。`track_activity_query_size` 只决定 SQL 文本截断到多长，不是开关，不影响 status。
+开关感知：`session` 依赖 `track_activities`，关着时 probe 标 `skipped` 并写明开关名，而不是给出空的 SQL 文本。`track_activity_query_size` 只决定 SQL 文本截断到多长，不是开关，不影响 status。
 
-草案：`kbdiag <场景族> [<具体问题>] [flags]`。场景族按 DBA 出事时的第一反应划分，而不是按实现模块划分。
+### 已否决的场景族草案（历史参考）
+
+以下方案是早期讨论稿，不是 2.0 CLI，也不表示待实现功能；尤其 `diagnose`、`kill` 并不在已冻结的 2.0 范围内。当前命令树和延期项以 `docs/PLAN.md` 为准。
 
 三层深度（看/查/断）保留为**概念**，但不体现在命令分组上：
 - **看**：`kbdiag check`（巡检，各族的健康摘要，一屏给答案）

@@ -2,7 +2,7 @@
 
 状态: active | 更新日期: 2026-11-29 | 审查状态: 战略蓝图经 Codex 只读对抗审查（`task_f78d78c2d6d8`）并吸收全部 6 High + 4 Medium 完成修订
 
-> **一句话定位**：面向 KingbaseES（V8R6 + V9，单二进制自适应）的**运维 + 内核级只读诊断工具**——在 2.0 夯实安全生产底座、核心「面 + 钻」与轻量离线 HTML 巡检报告，在 2.1/2.2 渐进扩展免开关实时采样、`perf`/eBPF 无暂停内核观测与取证包。
+> **一句话定位**：面向 KingbaseES（V8R6 + V9，单二进制自适应）的**运维 + 内核级只读诊断工具**——2.0 的安全生产底座、核心「面 + 钻」、12 顶层命令树与轻量离线 HTML 巡检报告已完成；当前剩余 Gate 3 双集群回归、证据矩阵核对与异构总审。2.1/2.2 渐进扩展免开关实时采样、`perf`/eBPF 无暂停内核观测与取证包。
 
 ---
 
@@ -28,9 +28,9 @@
 
 ### 阶段一：kbdiag 2.0（功能已冻结，聚焦生产底座 + 核心「面 + 钻」+ 轻量离线 HTML）
 
-- **2.0 最终命令树（11 领域顶层 + 压轴 `check` = 12 个，已由 Codex 审查 `task_022fa2653f71` 并经用户拍板方案 A）**：
-  - `status`、`session [pid]`（`waits`/`progress`，别名 `sessions`）、`lock [pid]`（`--tree`/`--table`，别名 `locks`）、`txn`、`sql`（`top`/`show --id=<int64>`）、`obj`（`summary`/`table [name]`/`index [name]`/`seq`，全系可重复 `--schema`/`--all-schemas` 互斥，默认无锁估算）、`space`、`wal`（`archive`/`checkpoint`）、`maint`（`vacuum`/`freeze`）、`ha`（`repl`/`slots`/`cluster`）、`inst`（`params`/`license`）、压轴 `check [--html]`。
-  - **工程硬约束**：`sql` 用 `--sql-user`/`--sql-db` 不遮蔽全局 `-U`/`-d`；`Report.Command` 保留既有稳定 operation ID，旧 Go 扁平命令保留隐藏兼容 wrapper；文本首行按相关性精简（普通命令去长版本号，库级操作显式带 `db=` 与 `endpoint:port`，`status`/`check`/`inst`/`maint freeze` 及 `--json`/`--debug` 保留完整版本）。
+- **2.0 最终命令树（11 个功能域顶层 + `check` = 12 个；已实现）**：
+  - `status`、`session [pid]`（`waits`/`progress`，别名 `sessions`）、`lock [pid]`（`--tree`/`--table`，别名 `locks`）、`txn`、`sql`（`top`/`show --id=<int64>`）、`obj`（`summary`/`table [name]`/`index [name]`/`seq`，可重复 `--schema` 与 `--all-schemas` 互斥，默认无锁估算）、`space`、`wal`（`archive`/`checkpoint`）、`maint`（`vacuum`/`freeze`）、`ha`（`repl`/`slots`/`cluster`）、`inst`（`params`/`license`）、`check`。
+  - **已实现的 CLI 约束**：`sql show` 用 `--sql-user`/`--sql-db`，不遮蔽全局 `-U`/`-d`；`check --html <file>` 输出私有静态 HTML，原始 SQL 仅通过 `--html-raw-sql` 显示；schema 范围互斥与 schema-qualified 目标冲突在连接前作为用法错误处理；隐藏 `top-objects --exact` 每个列表最多精确测量 50 个估算候选；`Report.Command` 保留稳定 operation ID，旧 Go 扁平命令保留隐藏兼容 wrapper。文本首行按相关性精简（普通命令去长版本号，库级操作显式带 `db=` 与 `endpoint:port`，`status`/`check`/`inst`/`maint freeze` 及 `--json`/`--debug` 保留完整版本）。
 - **明确切出 2.0（归入 2.1，命名空间已预留）**：`obj view`/`proc`/`package`/`trigger`/`foreign`/`invalid`、`maint bloat`、`inst users`/`ext`/`jobs`/`host`、`sql temp`/`plan`、`profile`、自动缺索引/等价冗余索引判定、在线自动 `EXPLAIN`。
 
 | 批次 | 交付内容 | 状态 |
@@ -38,11 +38,11 @@
 | **Gate 0** | 总方案 + Codex 审查 + 文档精简去 OMC/OMX 化 | ✅ 已完成 (`5f645e8`) |
 | **Gate 1A** | `barn` 双集群摸底 + 能力探测 + V9 64位 xid + 总超时/信号取消 + `--debug` + 3 项生产坑收敛（无锁 `top-objects`、跨库锁 OID、loopback 磁盘） | ✅ 已完成 (`33895b8`) |
 | **Gate 1B** | **首个标杆样板 `sessions`（面）定稿**：完成 Codex 实操审查 3 项收口 + `--debug` `probe_id`/`variant`/`SQL hash` + 纯 7-bit ASCII 4 段式层级排版 + TTY 16 色语义配色 + 自适应终端宽度 + 第一份 `kbdiag-docs` 5 节实战卡 | ✅ 已完成 (`15c3b47`) |
-| **Gate 2 · Batch 1** | `session [pid]` 零额外 SQL 深钻 + `check` 有界健康骨架（已合入 `main` `b30e0a5`）+ **12 顶层命令树重构与首行精简规则**（含路由/负 `queryid`/隐藏兼容 wrapper） | 🔄 进行中 |
-| **Gate 2 · Batch 2** | **`lock --tree`**（防环有界阻塞树 + DDL 前驱）+ **`txn`** + **`waits`** + **`obj` 域（`summary`/`table`/`index`/`seq` + `--schema`）** | 🔄 并行开发中 |
-| **Gate 2 · Batch 3** | **`ha` 域（`ha` 摘要 + `repl`/`slots`/`cluster`）** + **`wal`/`maint`/`inst` 域摘要与 V8/V9 实测** | ⏳ 待开始 |
-| **Gate 2 · Batch 4** | **`sql show --id=<qid>`**（只读画像与可靠活跃关联，禁自动 EXPLAIN）+ **`obj table <name>`** 6 类线索深化 | ⏳ 待开始 |
-| **Gate 2 · Batch 5** | **压轴收口 `check` 最终编排 + `check --html <file>` 轻量离线静态 HTML 报告**（零 JS、CSP、默认隐私白名单、0600 落盘）+ 全量实战卡补全 | ⏳ 待开始 |
+| **Gate 2 · Batch 1** | `session [pid]` 零额外 SQL 深钻 + `check` 有界健康骨架 + **12 顶层命令树重构与首行精简规则**（含路由/负 `queryid`/隐藏兼容 wrapper） | ✅ 已完成 |
+| **Gate 2 · Batch 2** | **`lock --tree`**（防环有界阻塞树 + DDL 前驱）+ **`txn`** + **`waits`** + **`obj` 域（`summary`/`table`/`index`/`seq` + `--schema`）** | ✅ 已完成 |
+| **Gate 2 · Batch 3** | **`ha` 域（`ha` 摘要 + `repl`/`slots`/`cluster`）** + **`wal`/`maint`/`inst` 域摘要与 V8/V9 冒烟实测** | ✅ 已完成 |
+| **Gate 2 · Batch 4** | **`sql show --id=<qid>`**（只读画像与可靠活跃关联，禁自动 EXPLAIN）+ **`obj table <name>`** 6 类线索深化 | ✅ 已完成 |
+| **Gate 2 · Batch 5** | **压轴收口 `check` 最终编排 + `check --html <file>` 轻量离线静态 HTML 报告**（零 JS、CSP、默认 SQL 隐私遮蔽、0600 落盘）+ 全量实战卡补全 | ✅ 已完成 |
 | **Gate 3** | 全量双集群回归 + 证据矩阵核对 + 异构总审 → **用户批准发布 `v2.0.0`** | ⏳ 待开始 |
 
 ### 阶段二：kbdiag 2.1（实时采样估计 + Tier 1 OS 融合 + 深度索引/SQL 关联）

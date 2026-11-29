@@ -1,10 +1,16 @@
 # kbdiag 2.0 查询与验证状态总表
 
-状态: active | 最后核对: 2026-11-29（Gate 1B `15c3b47` + Batch 1 本地实现；实库状态见下表）
+状态: active | 最后核对: 2026-11-29（Gate 2 命令树与本地实现完成；实库证据状态见下表）
 
 **职责**：统一记录所有命令的 `probe_id`、依赖开关、采集策略与风险级别、以及在 `barn` 双版本集群（`kes8`: `V008R006C009B0014`；`kes9`: `V009R002C016`）上的真实证据状态。
 
 > 状态口径：`passed`（已在新环境实跑通过并有证据） / `smoke_ok`（仅主库或备库空闲冒烟跑通，尚未完成故障注入与三权限矩阵） / `L1/L2_only`（2c4g 无法安全造出，仅靠单测/golden 覆盖） / `not_run`（尚未实测） / `not_applicable`（该角色或版本不适用）。
+
+## 0. 当前 CLI 路由（Gate 2 已完成）
+
+当前可见的 12 个诊断顶层命令为：`status`、`session [pid]`、`lock [pid]`、`txn`、`sql`、`obj`、`space`、`wal`、`maint`、`ha`、`inst`、`check`。`session` 下有 `waits`/`progress`，`lock` 支持 `--tree`/`--table`，`sql` 下有 `top`/`show --id=<signed-int64>`，其中 `sql show` 用 `--sql-user`/`--sql-db` 而不是全局 `-U`/`-d`；`obj` 下有 `summary`/`table [name]`/`index [name]`/`seq`，对象范围支持重复 `--schema` 或 `--all-schemas`（互斥）；`wal` 下有 `archive`/`checkpoint`，`maint` 下有 `vacuum`/`freeze`，`ha` 下有 `repl`/`slots`/`cluster`，`inst` 下有 `params`/`license`；`check --html <file>` 写静态巡检报告，原始 SQL 仅通过 `--html-raw-sql` 显式包含。
+
+本文件矩阵中的历史扁平命令名是 probe / evidence 的功能索引，不代表它们仍是可见的顶层 CLI；扁平兼容入口为隐藏 wrapper。
 
 ---
 
@@ -27,7 +33,7 @@
 | `vacuum` | `vacuum.tables`、`vacuum.progress`、`vacuum.settings` | `track_counts`、`autovacuum` | 表与进度 `not_applicable` | 中（随表数线性） | `smoke_ok`（主备） | `smoke_ok`（主备） |
 | `archive` | `archive.status`、`archive.ready` | `archive_mode`；`ready` 需目录权限 | `archive_mode=on` 不判 | 低 | `smoke_ok`（主备） | `smoke_ok`（主备） |
 | `params` | `params.changed` | 超级用户参数与来源文件需高权限 | 正常 | 低 | `smoke_ok`（主备） | `smoke_ok`（主备） |
-| `top-objects` | `object.tables`、`object.indexes` | — | 正常 | 低（**默认已改为无表锁 `relpages` 估算**；`--exact` 显式加锁） | `smoke_ok`（主备） | `smoke_ok`（主备） |
+| `top-objects`（隐藏兼容入口） | `object.tables`、`object.indexes` | — | 正常 | 低（**默认已改为无表锁 `relpages` 估算**；`--exact` 每个列表最多对 50 个估算候选执行精确大小函数） | `smoke_ok`（主备） | `smoke_ok`（主备） |
 | `table <t>` | `table.info`、`table.size`、`table.stats`、`table.indexes`、`freeze.limits`、`vacuum.settings` | `track_counts` | `table.stats` `not_applicable` | 低（单表大小与元数据已拆 probe） | `not_run`（待 Batch 4） | `not_run`（待 Batch 4） |
 | `top` | `sql.top` | `sys_stat_statements` 扩展与 `track` | 正常 | 低 | `smoke_ok`（`track=none` skipped 支） | `smoke_ok`（`track=none` skipped 支） |
 | `progress` | `progress.list`、`progress.checkpoint` | 别人进度需 `sys_monitor` | 正常 | 低 | `smoke_ok`（主备） | `smoke_ok`（主备） |
@@ -38,9 +44,9 @@
 
 ---
 
-## 2. 计划新增（与 `docs/PLAN.md` 冻结线对齐）
+## 2. 后续版本（与 `docs/PLAN.md` 冻结线对齐）
 
-- **2.0 待补**：`check --html <file>` 纯静态离线 HTML 巡检报告、`locks --tree`、`sql <queryid>`（只读累计画像与可靠活跃关联，不做在线自动 `EXPLAIN`）。
+- **2.0 Gate 2 已完成**：命令树与 `check --html` 已实现；Gate 3 双集群回归、证据矩阵核对与异构总审仍是发布前验收门槛。
 - **2.1 延后**：`profile 10s`（采样估计）、`/proc` 融合与 `host`/`pgkernel` 风格内核检查、`triage`、深度索引根因分析（膨胀/冗余/缺索引/自动 `EXPLAIN` 评估）。
 - **2.2 延后**：`trace <pid>`（仅无暂停 `perf`/eBPF/`wchan`，不含 `pstack`/`gdb`）、KWR/KSH 事后取证、`bundle` 脱敏取证包。
 

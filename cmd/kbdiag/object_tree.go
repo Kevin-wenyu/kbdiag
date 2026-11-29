@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"io"
+	"strings"
 
 	"github.com/Kevin-wenyu/kbdiag/internal/facts"
 	"github.com/Kevin-wenyu/kbdiag/internal/probe"
@@ -23,25 +24,35 @@ func newObjectCommands(g *globalFlags, out, stderr io.Writer) *cobra.Command {
 	var by string
 	build := func(cmd *cobra.Command, x *pgx.Conn, info facts.Context) *report.Report {
 		ctx := cmd.Context()
-		if err := scenario.ValidateObjOptions(schemas, all); err != nil {
-			return unavailableReport("obj.summary", info, err.Error())
-		}
 		o := facts.ObjSummaryOptions{Schemas: schemas, AllSchemas: all, Exact: exact, ExactBudget: budget}
 		return scenario.ObjSummary(info, probe.ObjSummary(ctx, x, o), o)
 	}
 	c := &cobra.Command{Use: "obj", Short: "Inventory and diagnose database objects", Args: noUnknownArgs, RunE: func(cmd *cobra.Command, _ []string) error {
+		if err := validateObjTarget(schemas, all, ""); err != nil {
+			return err
+		}
 		return diagnose(cmd.Context(), g, out, func(x *pgx.Conn, i facts.Context) *report.Report { return build(cmd, x, i) })
 	}}
 	objScopeFlags(c, &schemas, &all)
 	c.Flags().BoolVar(&exact, "exact", false, "compute exact bytes within bounded budget")
 	c.Flags().IntVar(&budget, "exact-budget", 20, "maximum objects for exact sizes")
 	summary := &cobra.Command{Use: "summary", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
+		if err := validateObjTarget(schemas, all, ""); err != nil {
+			return err
+		}
 		return diagnose(cmd.Context(), g, out, func(x *pgx.Conn, i facts.Context) *report.Report { return build(cmd, x, i) })
 	}}
 	objScopeFlags(summary, &schemas, &all)
 	summary.Flags().BoolVar(&exact, "exact", false, "compute exact sizes")
 	summary.Flags().IntVar(&budget, "exact-budget", 20, "exact-size budget")
 	tables := &cobra.Command{Use: "table [name]", Aliases: []string{"tables"}, Args: cobra.MaximumNArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
+		target := ""
+		if len(args) == 1 {
+			target = args[0]
+		}
+		if err := validateObjTarget(schemas, all, target); err != nil {
+			return err
+		}
 		if len(args) == 1 {
 			return newTable(g, out, stderr).RunE(cmd, args)
 		}
@@ -59,6 +70,13 @@ func newObjectCommands(g *globalFlags, out, stderr io.Writer) *cobra.Command {
 	indexes := &cobra.Command{Use: "index [name]", Aliases: []string{"indexes"}, Args: cobra.MaximumNArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
 		if by != "" && by != "size" && by != "scans" {
 			return fmt.Errorf("--by must be size or scans")
+		}
+		target := ""
+		if len(args) == 1 {
+			target = args[0]
+		}
+		if err := validateObjTarget(schemas, all, target); err != nil {
+			return err
 		}
 		if len(args) == 1 {
 			return diagnose(cmd.Context(), g, out, func(x *pgx.Conn, i facts.Context) *report.Report {
@@ -82,7 +100,11 @@ func newObjectCommands(g *globalFlags, out, stderr io.Writer) *cobra.Command {
 	indexes.Flags().BoolVar(&invalid, "invalid", false, "show invalid/not-ready indexes")
 	var seqLimit int
 	seq := &cobra.Command{Use: "seq [name]", Args: cobra.MaximumNArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
-		if err := scenario.ValidateObjOptions(schemas, all); err != nil {
+		target := ""
+		if len(args) == 1 {
+			target = args[0]
+		}
+		if err := validateObjTarget(schemas, all, target); err != nil {
 			return err
 		}
 		return diagnose(cmd.Context(), g, out, func(x *pgx.Conn, i facts.Context) *report.Report {
@@ -107,6 +129,57 @@ func newObjectCommands(g *globalFlags, out, stderr io.Writer) *cobra.Command {
 	c.AddCommand(summary, tables, indexes, seq)
 	return c
 }
+
+func validateObjTarget(schemas []string, all bool, target string) error {
+	if err := scenario.ValidateObjOptions(schemas, all); err != nil {
+		return err
+	}
+	if len(schemas) == 0 || target == "" {
+		return nil
+	}
+	schema, qualified := qualifiedTargetSchema(target)
+	if !qualified || contains(schemas, schema) {
+		return nil
+	}
+	return fmt.Errorf("schema-qualified target %q conflicts with --schema (target schema is %q)", target, schema)
+}
+
+func qualifiedTargetSchema(target string) (string, bool) {
+	s := strings.TrimSpace(target)
+	if s == "" {
+		return "", false
+	}
+	if s[0] == '"' {
+		var schema strings.Builder
+		for i := 1; i < len(s); i++ {
+			switch s[i] {
+			case '"':
+				if i+1 < len(s) && s[i+1] == '"' {
+					schema.WriteByte('"')
+					i++
+					continue
+				}
+				if strings.TrimSpace(s[i+1:]) == "" || !strings.HasPrefix(strings.TrimSpace(s[i+1:]), ".") {
+					return "", false
+				}
+				return schema.String(), true
+			default:
+				schema.WriteByte(s[i])
+			}
+		}
+		return "", false
+	}
+	dot := strings.IndexByte(s, '.')
+	if dot <= 0 {
+		return "", false
+	}
+	schema := strings.TrimSpace(s[:dot])
+	if schema == "" || strings.ContainsAny(schema, "\" \t\r\n") {
+		return "", false
+	}
+	return strings.ToLower(schema), true
+}
+
 func filterIndexName(rows []facts.ObjIndex, name string) []facts.ObjIndex {
 	out := rows[:0]
 	for _, r := range rows {

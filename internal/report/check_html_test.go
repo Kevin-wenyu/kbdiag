@@ -14,9 +14,9 @@ import (
 
 func htmlFixture() *Report {
 	r := New("check", facts.Context{Version: "V9", Role: "primary", User: "dbadmin", Location: "localhost", Database: "app", CollectedAt: time.Now()}, rule.Result{Verdict: rule.VerdictWARN})
-	r.Findings = []Finding{{ID: "disk", Level: rule.LevelWARN, Symptom: "<img src=x onerror=alert(1)>", Evidence: []Evidence{{ProbeID: "space.disk", Fields: map[string]any{"host": "<svg onload=alert(2)>"}}}, Next: []Next{{Kind: "verify", Command: "kbdiag space", Note: "inspect"}}}}
+	r.Findings = []Finding{{ID: "disk", Level: rule.LevelWARN, Symptom: "<img src=x onerror=alert(1)>", Evidence: []Evidence{{ProbeID: "space.disk", Fields: map[string]any{"host": "<svg onload=alert(2)>", "query": "select private_data"}}}, Next: []Next{{Kind: "verify", Command: "kbdiag space", Note: "inspect"}}}}
 	r.Data[CheckDomainsID] = Probe{Status: facts.StatusOK, Columns: CheckDomainColumns, Rows: [][]any{{"disk", "redacted", "WARN", "<script>alert(3)</script>", "kbdiag space"}, {"txn", "not_applicable", "OK", "none", "kbdiag txn"}}}
-	r.Data["session.activity"] = Probe{Status: facts.StatusOK, Columns: []string{"query", "application_name", "datname"}, Rows: [][]any{{"select * from t where password = 'hunter2'", "<svg onload=alert(4)>", "<script>"}}}
+	r.Data["session.activity"] = Probe{Status: facts.StatusOK, Columns: []string{"query", "application_name", "datname", "sql_text"}, Rows: [][]any{{"select * from t where password = 'hunter2'", "<svg onload=alert(4)>", "<script>", "select unquoted_secret"}}}
 	return r
 }
 
@@ -26,12 +26,17 @@ func TestWriteCheckHTMLSecurityAndRedaction(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := b.String()
-	for _, v := range []string{"default-src 'none'; style-src 'unsafe-inline'; img-src 'none'; script-src 'none'", "Coverage", "Findings", "not_applicable", "[REDACTED SQL LITERAL]", "FAIL", "WARN"} {
+	for _, v := range []string{"default-src 'none'; style-src 'unsafe-inline'; img-src 'none'; script-src 'none'", "Coverage", "Findings", "not_applicable", "&lt;redacted&gt;", "FAIL", "WARN"} {
 		if !strings.Contains(s, v) {
 			t.Errorf("missing %q", v)
 		}
 	}
-	if strings.Contains(strings.ToLower(s), "<script>") || strings.Contains(s, "<img src=x") || strings.Contains(s, "<svg onload") || strings.Contains(s, "hunter2") || strings.Contains(s, "javascript:") {
+	for _, secret := range []string{"<script>", "<img src=x", "<svg onload", "hunter2", "select * from t", "unquoted_secret", "private_data", "javascript:"} {
+		if strings.Contains(strings.ToLower(s), strings.ToLower(secret)) {
+			t.Fatalf("unsafe/unredacted HTML contains %q: %s", secret, s)
+		}
+	}
+	if strings.Contains(s, "[REDACTED SQL LITERAL]") {
 		t.Fatalf("unsafe/unredacted HTML: %s", s)
 	}
 	if !strings.Contains(s, "&lt;img") || !strings.Contains(s, "&lt;svg") {
@@ -45,7 +50,7 @@ func TestWriteCheckHTMLIncludeRawSQLExplicit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(b.String(), "hunter2") {
+	if !strings.Contains(b.String(), "hunter2") || !strings.Contains(b.String(), "unquoted_secret") || !strings.Contains(b.String(), "private_data") {
 		t.Fatal("explicit raw SQL option not applied")
 	}
 }
