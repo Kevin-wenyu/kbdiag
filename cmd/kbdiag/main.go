@@ -477,7 +477,7 @@ func newTopObjects(g *globalFlags, stdout io.Writer) *cobra.Command {
 	var exact bool
 	c := &cobra.Command{
 		Use:   "top-objects",
-		Short: "The largest tables (heap, indexes, TOAST) and indexes of this database (lock-free catalog estimate by default; --exact takes AccessShareLock)",
+		Short: "The largest tables (heap, indexes, TOAST) and indexes of this database (lock-free estimate by default; --exact sizes at most 50 estimated candidates per list)",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			ctx := cmd.Context()
@@ -487,7 +487,7 @@ func newTopObjects(g *globalFlags, stdout io.Writer) *cobra.Command {
 		},
 	}
 	limitFlagN(c, &o.Limit, 20)
-	c.Flags().BoolVar(&exact, "exact", false, "use pg_total_relation_size/pg_relation_size (takes AccessShareLock on every object)")
+	c.Flags().BoolVar(&exact, "exact", false, "size up to 50 estimated candidates per list (takes AccessShareLock)")
 	return c
 }
 

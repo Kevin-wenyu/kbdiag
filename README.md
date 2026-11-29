@@ -33,6 +33,18 @@ echo $?                  # 0 OK, 1 WARN, 2 FAIL, 3 UNKNOWN
 
 ## Commands
 
+The visible 2.0 command tree has 12 diagnostic top-level commands:
+
+- `status`, `session [pid]` (`waits`, `progress`; alias `sessions`), `lock [pid]` (`--tree`, `--table`; alias `locks`), and `txn`
+- `sql` (`top`, `show --id=<signed-int64>`; `show` filters with `--sql-user` and `--sql-db`)
+- `obj` (`summary`, `table [name]`, `index [name]`, `seq`; object scopes accept repeatable `--schema` or `--all-schemas`, which are mutually exclusive)
+- `space`, `wal` (`archive`, `checkpoint`), `maint` (`vacuum`, `freeze`), `ha` (`repl`, `slots`, `cluster`), and `inst` (`params`, `license`)
+- `check` (`--html <file>` writes a private static HTML report; `--html-raw-sql` opts into showing collected SQL)
+
+The tables below document hidden flat-command compatibility handlers; the nested tree above is the canonical CLI.
+
+### Hidden compatibility handlers
+
 | Command | What it shows | Flags |
 |---|---|---|
 | `status` | Version, data directory, port, role; each standby (on a primary) or the WAL upstream (on a standby); uptime, connections used / usable, database sizes, disk of the data directory (local runs only). FAIL when ordinary users can no longer connect; WARN when a standby is not receiving WAL | |
@@ -49,14 +61,14 @@ echo $?                  # 0 OK, 1 WARN, 2 FAIL, 3 UNKNOWN
 | `params` | The parameters someone set (not at their default) and where: file and line; WARN for each change that waits for a restart | |
 | `repl` | Replication from this node's side: on a primary the synchronous settings and how far each standby is behind; on a standby its upstream, receive and replay. WARN when fewer synchronous standbys stream than asked for, replay is paused, or a standby receives no WAL. Lag is shown, not judged | |
 | `cluster` | repmgr's view (nodes, roles, upstreams, latest events) checked against this node; WARN on two primaries, inactive nodes, a role repmgr has wrong, a standby not attached, and on a primary when repmgr.conf asks for synchronous replication but commits are asynchronous now (read from this node's repmgr.conf, local runs only). Connects to database `esrep` unless `-d` is given | |
-| `top-objects` | The largest tables (heap, indexes, TOAST) and indexes of this database (lock-free estimate by default). Shows only | `--limit N`, `--exact` |
+| `top-objects` | The largest tables (heap, indexes, TOAST) and indexes of this database (lock-free estimate by default); `--exact` sizes at most 50 estimated candidates per list. Shows only | `--limit N`, `--exact` |
 | `table <name>` | One table: size, rows, vacuum and analyze, freeze age, access, indexes; judged with the freeze and vacuum rules. The name follows SQL rules (unquoted folds to lower case); not found is UNKNOWN | |
 | `top` | Cumulative top SQL from `sys_stat_statements` (since the last reset), with each statement's share of all execution time; says so when statements are not being collected. Shows only | `--limit N`, `--by time/mean/calls/io/temp` |
 | `progress` | How far running VACUUM, CREATE INDEX, CLUSTER / VACUUM FULL and CHECKPOINT have got. Shows only | |
 | `checkpoint` | The last checkpoint, timed vs requested checkpoints, who writes dirty buffers (checkpointer, bgwriter, backends), and the settings. Shows only | |
 | `wal` | Where WAL is, how much `sys_wal` holds, and what keeps it: `max_wal_size`, `wal_keep_segments`, each slot, files waiting to be archived. Shows only | |
 | `seq` | Sequences of this database by how much of their range is used; FAIL when one cannot hand out another value | `--limit N` |
-| `check` | Bounded nine-domain health summary; explicit missing coverage, fatal findings first | — |
+| `check` | Bounded nine-domain health summary; explicit missing coverage, fatal findings first | `--html <file>`, `--html-raw-sql` |
 | `license` | Days the license has left, the license file, edition, version, production date, MAC and connection limit. KES checks the license only when the instance starts: WARN within 30 days of expiry (the server's own warning line), FAIL once expired (it runs on but will not start again). User and project names are not shown | |
 
 Defaults: idle in transaction 300 s, lock wait 10 s, transaction 300 s, prepared transaction 900 s, all WARN. `--limit` only trims what is shown; findings always cover every row.
@@ -147,6 +159,18 @@ echo $?                  # 0 OK，1 WARN，2 FAIL，3 UNKNOWN
 
 ## 命令
 
+当前可见的 2.0 命令树共 12 个诊断顶层命令：
+
+- `status`、`session [pid]`（`waits`、`progress`；别名 `sessions`）、`lock [pid]`（`--tree`、`--table`；别名 `locks`）、`txn`
+- `sql`（`top`、`show --id=<signed-int64>`；`show` 可用 `--sql-user`、`--sql-db` 过滤）
+- `obj`（`summary`、`table [name]`、`index [name]`、`seq`；对象范围可重复指定 `--schema`，或指定 `--all-schemas`，两者互斥）
+- `space`、`wal`（`archive`、`checkpoint`）、`maint`（`vacuum`、`freeze`）、`ha`（`repl`、`slots`、`cluster`）、`inst`（`params`、`license`）
+- `check`（`--html <file>` 写入私有静态 HTML 报告；`--html-raw-sql` 才会在报告中显示采集到的 SQL）
+
+下表记录隐藏的扁平兼容入口；嵌套命令树才是当前规范 CLI。
+
+### 隐藏兼容入口
+
 | 命令 | 看什么 | 参数 |
 |---|---|---|
 | `status` | 版本、数据目录、端口、角色；主库列出每个备库，备库看上游在不在收 WAL；运行时长、连接数已用/可用、各库大小、数据目录所在磁盘（只在本机运行时有）。普通用户已经连不上报 FAIL，备库没在收 WAL 报 WARN | |
@@ -163,14 +187,14 @@ echo $?                  # 0 OK，1 WARN，2 FAIL，3 UNKNOWN
 | `params` | 哪些参数不是默认值、在哪设的（文件和行号）；改了但要重启才生效的每个报 WARN | |
 | `repl` | 从本节点看复制：主库看同步设置和每个备库落后多少；备库看上游、接收和回放。同步备库不够数、回放暂停、备库没在收 WAL 时报 WARN；延迟只展示，不判 | |
 | `cluster` | repmgr 眼里的集群（节点、角色、上游、最近事件），和本节点对照；两个主库、inactive 节点、repmgr 记错的角色、没挂上来的备库报 WARN；主库上 repmgr.conf 要求同步复制、提交此刻却是异步的也报 WARN（读本节点的 repmgr.conf，只在本机运行时）。没给 `-d` 时连 `esrep` 库 | |
-| `top-objects` | 当前库最大的表（堆、索引、TOAST 分列）和最大的索引（默认无锁估算）。只展示 | `--limit N`, `--exact` |
+| `top-objects` | 当前库最大的表（堆、索引、TOAST 分列）和最大的索引（默认无锁估算）；`--exact` 每个列表最多对 50 个估算候选做精确大小采集。只展示 | `--limit N`、`--exact` |
 | `table <name>` | 一张表：大小、行数、vacuum 和 analyze、冻结年龄、访问、索引；用 freeze、vacuum 的规则判。名字按 SQL 规则（不带引号的折成小写）；找不到是 UNKNOWN | |
 | `top` | `sys_stat_statements` 的累计 Top SQL（自上次重置以来），带每条占全部执行时间的比例；没在收集时明说。只展示 | `--limit N`、`--by time/mean/calls/io/temp` |
 | `progress` | 正在跑的 VACUUM、CREATE INDEX、CLUSTER / VACUUM FULL、CHECKPOINT 到哪了。只展示 | |
 | `checkpoint` | 最近一次 checkpoint，定时和被请求的各多少，脏页是谁写的（checkpointer、bgwriter、后端），相关参数。只展示 | |
 | `wal` | WAL 写到哪了、`sys_wal` 多大，以及是什么让它留着：`max_wal_size`、`wal_keep_segments`、每个槽、等着归档的文件。只展示 | |
 | `seq` | 当前库的序列，按用掉的比例排；取不出下一个值时报 FAIL | `--limit N` |
-| `check` | 九域有界健康总览：致命发现优先，明确列出缺失域；复用原始 probe 与 rule | — |
+| `check` | 九域有界健康总览：致命发现优先，明确列出缺失域；复用原始 probe 与 rule | `--html <file>`、`--html-raw-sql` |
 | `license` | 授权还剩几天，以及授权文件、版本模板、版本号、生产日期、绑定的 MAC、最大连接数。KES 只在实例启动时校验授权：剩 30 天以内报 WARN（服务器自己的提示线），到期报 FAIL（实例照跑，但再启动就起不来）。不展示用户名称和项目名称 | |
 
 默认阈值：idle in transaction 300 秒，等锁 10 秒，事务 300 秒，两阶段事务 900 秒，都报 WARN。`--limit` 只影响显示，判定始终覆盖全部行。
