@@ -1,6 +1,9 @@
-license  UNKNOWN  (KingbaseES V008R006C009B0014, primary, system@local, 2026-09-27T21:20:09+08:00)
-
-license
+[OVERVIEW]
+  UNKNOWN | license
+  KingbaseES V008R006C009B0014 | primary | system@local | 2026-09-27T21:20:09+08:00
+[FINDINGS]
+  No WARN/FAIL findings in collected evidence; check probe coverage below.
+[LICENSE]
   left             - (get_license_validdays() returned NULL)
   file             -
   product          KES\x1b[2J\u202e
@@ -12,3 +15,5 @@ license
   mac              -
   max connections  -
   KES checks the license only when the instance starts
+[NEXT]
+  Repeat this command to compare evidence; restore skipped/error probe coverage before judging health.

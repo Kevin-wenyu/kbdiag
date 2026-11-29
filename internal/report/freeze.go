@@ -58,7 +58,7 @@ func (r *Report) writeFreeze(w io.Writer) error {
 			rows = append(rows, []string{name(row["datname"]), cell(row["xid_age"]), of, cell(row["mxid_age"]), left})
 		}
 		if len(rows) > 0 {
-			if err := writeTable(w, "  ", []string{"name", "xid age", "of freeze max", "mxid age", "xids left"}, rows); err != nil {
+			if err := domainTable(w, "  ", []string{"name", "xid age", "of freeze max", "mxid age", "xids left"}, rows); err != nil {
 				return err
 			}
 		}
@@ -80,7 +80,7 @@ func (r *Report) writeFreeze(w io.Writer) error {
 		rows = append(rows, []string{fitWidth(cell(row["relation"]), 2*maxName), relkind(cell(row["relkind"])), cell(row["xid_age"]), cell(row["mxid_age"]), sz})
 	}
 	if len(rows) > 0 {
-		if err := writeTable(w, "  ", []string{"relation", "kind", "xid age", "mxid age", "heap (est.)"}, rows); err != nil {
+		if err := domainTable(w, "  ", []string{"relation", "kind", "xid age", "mxid age", "heap (est.)"}, rows); err != nil {
 			return err
 		}
 	}

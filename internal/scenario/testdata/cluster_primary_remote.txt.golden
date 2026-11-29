@@ -1,15 +1,19 @@
-cluster  UNKNOWN  (primary, system@remote, db=esrep, 2026-09-27T21:20:09+08:00)
-
-nodes: 2  (repmgr metadata in database esrep)
+[OVERVIEW]
+  UNKNOWN | cluster
+  primary | system@remote | 2026-09-27T21:20:09+08:00 | db=esrep
+[FINDINGS]
+  No WARN/FAIL findings in collected evidence; check probe coverage below.
+[NODES]
+  2  (repmgr metadata in database esrep)
   id  name   type     upstream  active  priority  location  slot
   1   node1  primary  -         yes     100       default   repmgr_slot_1
   2   node2  standby  node1     yes     100       default   repmgr_slot_2
   this node is node1: repmgr says primary, the database is a primary
   attached here: node2
-
-synchronous: skipped  (remote connection: repmgr.conf is read on the database host only)
-
-events: 20  (the latest, at most 20)
+[SYNCHRONOUS]
+  skipped  (remote connection: repmgr.conf is read on the database host only)
+[EVENTS]
+  20  (the latest, at most 20)
   time                 node   event                  ok   details
   2026-09-27 13:51:14  node1  child_node_reconnect   yes  standby node "node2" (ID: 2) has reconnected after 6 seconds
   2026-09-27 13:51:07  node1  child_node_disconnect  yes  standby node "node2" (ID: 2) has disconnected
@@ -31,3 +35,5 @@ events: 20  (the latest, at most 20)
   2026-09-26 03:54:41  node1  child_node_disconnect  yes  standby node "node2" (ID: 2) has disconnected
   2026-09-25 23:40:18  node1  child_node_reconnect   yes  standby node "node2" (ID: 2) has reconnected after 26 seconds
   2026-09-25 23:06:14  node1  child_node_disconnect  yes  standby node "node2" (ID: 2) has disconnected
+[NEXT]
+  Repeat this command to compare evidence; restore skipped/error probe coverage before judging health.

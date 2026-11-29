@@ -71,7 +71,7 @@ func (v *vacuumView) write(r *Report, w io.Writer) error {
 		rows = append(rows, []string{fitWidth(escapeControl(x.Schemaname+"."+x.Relname), 2*maxName), fmt.Sprint(x.NDeadTup), fmt.Sprint(x.NLiveTup),
 			threshold, due, auto, ago(x.LastAutovacuumAgeS), ago(x.LastVacuumAgeS)})
 	}
-	if err := writeTable(w, "  ", []string{"table", "dead", "live", "threshold", "due", "autovacuum", "last autovacuum", "last vacuum"}, rows); err != nil {
+	if err := domainTable(w, "  ", []string{"table", "dead", "live", "threshold", "due", "autovacuum", "last autovacuum", "last vacuum"}, rows); err != nil {
 		return err
 	}
 	writeTruncated(w, len(v.tables.Rows)-len(shown))
@@ -106,5 +106,5 @@ func writeVacuumRuns(w io.Writer, p Probe) error {
 		}
 		rows = append(rows, []string{cell(row["pid"]), kind, name(row["datname"]), fitWidth(cell(row["relation"]), 2*maxName), phase, scanned, running(row["xact_age_s"])})
 	}
-	return writeTable(w, "  ", []string{"pid", "kind", "database", "relation", "phase", "scanned", "running"}, rows)
+	return domainTable(w, "  ", []string{"pid", "kind", "database", "relation", "phase", "scanned", "running"}, rows)
 }

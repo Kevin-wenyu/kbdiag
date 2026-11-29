@@ -1,70 +1,391 @@
-params  OK  (KingbaseES V008R006C009B0014, primary, system@local, 2026-09-27T21:20:09+08:00)
-
-pending restart: 0
-
-changed: 63 parameters not at their default (sources other than default, override and this connection)
-  this connection sets application_name, default_transaction_read_only, lock_timeout and statement_timeout itself, so their configured values are not shown; per-role and per-database settings show only for this role and database
-  name                          setting                                                       unit  source              file
-  archive_command               export TZ=Asia/Shanghai;/home/kingbase/cluster/install/ki...  -     configuration file  es_rep.conf:10
-  archive_mode                  always                                                        -     configuration file  es_rep.conf:9
-  control_file_copy             /home/kingbase/cluster/install/kingbase/copy_file             -     configuration file  es_rep.conf:11
-  DateStyle                     ISO, MDY                                                      -     configuration file  kingbase.conf:654
-  default_text_search_config    pg_catalog.english                                            -     configuration file  kingbase.conf:676
-  dynamic_shared_memory_type    posix                                                         -     configuration file  kingbase.conf:140
-  fsync                         on                                                            -     configuration file  es_rep.conf:23
-  full_page_writes              on                                                            -     configuration file  es_rep.conf:3
-  hot_standby                   on                                                            -     configuration file  es_rep.conf:13
-  hot_standby_feedback          on                                                            -     configuration file  es_rep.conf:14
-  lc_messages                   C                                                             -     configuration file  kingbase.conf:669
-  lc_monetary                   en_US.UTF-8                                                   -     configuration file  kingbase.conf:671
-  lc_numeric                    en_US.UTF-8                                                   -     configuration file  kingbase.conf:672
-  lc_time                       en_US.UTF-8                                                   -     configuration file  kingbase.conf:673
-  listen_addresses              *                                                             -     configuration file  es_rep.conf:1
-  log_autovacuum_min_duration   0                                                             ms    configuration file  es_rep.conf:40
-  log_checkpoints               on                                                            -     configuration file  es_rep.conf:38
-  log_connections               on                                                            -     configuration file  es_rep.conf:32
-  log_destination               stderr                                                        -     configuration file  es_rep.conf:44
-  log_directory                 sys_log                                                       -     configuration file  kingbase.conf:432
-  log_disconnections            on                                                            -     configuration file  es_rep.conf:33
-  log_filename                  kingbase-%d.log                                               -     configuration file  es_rep.conf:43
-  logging_collector             on                                                            -     configuration file  es_rep.conf:15
-  log_line_prefix               %t [%p]: [%l-1] [%x] user=%u,db=%d,app=%a,client=%h           -     configuration file  es_rep.conf:42
-  log_lock_waits                on                                                            -     configuration file  es_rep.conf:39
-  log_min_duration_statement    1000                                                          ms    configuration file  es_rep.conf:47
-  log_replication_commands      on                                                            -     configuration file  es_rep.conf:18
-  log_rotation_age              1440                                                          min   configuration file  es_rep.conf:46
-  log_statement                 ddl                                                           -     configuration file  es_rep.conf:36
-  log_temp_files                0                                                             kB    configuration file  es_rep.conf:41
-  log_timezone                  Asia/Shanghai                                                 -     configuration file  kingbase.conf:540
-  log_truncate_on_rotation      on                                                            -     configuration file  es_rep.conf:45
-  max_connections               100                                                           -     configuration file  es_rep.conf:7
-  max_prepared_transactions     100                                                           -     configuration file  es_rep.conf:21
-  max_replication_slots         32                                                            -     configuration file  es_rep.conf:12
-  max_stack_depth               3072                                                          kB    configuration file  kingbase.conf:133
-  max_wal_senders               32                                                            -     configuration file  es_rep.conf:5
-  max_wal_size                  1024                                                          MB    configuration file  kingbase.conf:224
-  min_wal_size                  80                                                            MB    configuration file  kingbase.conf:225
-  ora_input_emptystr_isnull     on                                                            -     configuration file  kingbase.conf:767
-  ora_integer_div_returnfloat   on                                                            -     configuration file  kingbase.conf:768
-  password_encryption           scram-sha-256                                                 -     configuration file  kingbase.conf:91
-  port                          54321                                                         -     configuration file  es_rep.conf:2
-  primary_conninfo              user=esrep connect_timeout=10 host=192.168.105.11 port=54...  -     configuration file  kingbase.auto.conf:3
-  primary_slot_name             repmgr_slot_1                                                 -     configuration file  kingbase.auto.conf:4
-  shared_buffers                65536                                                         8kB   configuration file  es_rep.conf:22
-  shared_preload_libraries      repmgr, synonym, plsql, force_view, kdb_flashback,plugin_...  -     configuration file  kingbase.conf:766
-  synchronous_commit            remote_apply                                                  -     configuration file  es_rep.conf:20
-  synchronous_standby_names     ANY 1( node2)                                                 -     configuration file  kingbase.auto.conf:7
-  sys_stat_statements.track     none                                                          -     configuration file  kingbase.auto.conf:5
-  tcp_keepalives_count          0                                                             -     configuration file  es_rep.conf:27
-  tcp_keepalives_idle           0                                                             s     configuration file  es_rep.conf:25
-  tcp_keepalives_interval       0                                                             s     configuration file  es_rep.conf:26
-  tcp_user_timeout              0                                                             ms    configuration file  es_rep.conf:28
-  TimeZone                      PRC                                                           -     configuration file  es_rep.conf:24
-  track_real_stats              on                                                            -     configuration file  kingbase.auto.conf:6
-  wal_compression               on                                                            -     configuration file  es_rep.conf:19
-  wal_keep_segments             512                                                           -     configuration file  es_rep.conf:6
-  wal_level                     replica                                                       -     configuration file  es_rep.conf:8
-  wal_log_hints                 on                                                            -     configuration file  es_rep.conf:4
-  wal_receiver_status_interval  2                                                             s     configuration file  kingbase.conf:323
-  wal_receiver_timeout          30000                                                         ms    configuration file  es_rep.conf:30
-  wal_sender_timeout            30000                                                         ms    configuration file  es_rep.conf:29
+[OVERVIEW]
+  OK | params
+  KingbaseES V008R006C009B0014 | primary | system@local | 2026-09-27T21:20:09+08:00
+[FINDINGS]
+  No WARN/FAIL findings in collected evidence; check probe coverage below.
+[PENDING RESTART]
+  0
+[CHANGED]
+  63 parameters not at their default (sources other than default, override and this connection)
+  this connection sets application_name, default_transaction_read_only, lock_timeout and statement_timeout itself, so
+    their configured values are not shown; per-role and per-database settings show only for this role and database
+  row 1
+    name: archive_command
+    setting: export TZ=Asia/Shanghai;/home/kingbase/cluster/install/ki...
+    unit: -
+    source: configuration file
+    file: es_rep.conf:10
+  row 2
+    name: archive_mode
+    setting: always
+    unit: -
+    source: configuration file
+    file: es_rep.conf:9
+  row 3
+    name: control_file_copy
+    setting: /home/kingbase/cluster/install/kingbase/copy_file
+    unit: -
+    source: configuration file
+    file: es_rep.conf:11
+  row 4
+    name: DateStyle
+    setting: ISO, MDY
+    unit: -
+    source: configuration file
+    file: kingbase.conf:654
+  row 5
+    name: default_text_search_config
+    setting: pg_catalog.english
+    unit: -
+    source: configuration file
+    file: kingbase.conf:676
+  row 6
+    name: dynamic_shared_memory_type
+    setting: posix
+    unit: -
+    source: configuration file
+    file: kingbase.conf:140
+  row 7
+    name: fsync
+    setting: on
+    unit: -
+    source: configuration file
+    file: es_rep.conf:23
+  row 8
+    name: full_page_writes
+    setting: on
+    unit: -
+    source: configuration file
+    file: es_rep.conf:3
+  row 9
+    name: hot_standby
+    setting: on
+    unit: -
+    source: configuration file
+    file: es_rep.conf:13
+  row 10
+    name: hot_standby_feedback
+    setting: on
+    unit: -
+    source: configuration file
+    file: es_rep.conf:14
+  row 11
+    name: lc_messages
+    setting: C
+    unit: -
+    source: configuration file
+    file: kingbase.conf:669
+  row 12
+    name: lc_monetary
+    setting: en_US.UTF-8
+    unit: -
+    source: configuration file
+    file: kingbase.conf:671
+  row 13
+    name: lc_numeric
+    setting: en_US.UTF-8
+    unit: -
+    source: configuration file
+    file: kingbase.conf:672
+  row 14
+    name: lc_time
+    setting: en_US.UTF-8
+    unit: -
+    source: configuration file
+    file: kingbase.conf:673
+  row 15
+    name: listen_addresses
+    setting: *
+    unit: -
+    source: configuration file
+    file: es_rep.conf:1
+  row 16
+    name: log_autovacuum_min_duration
+    setting: 0
+    unit: ms
+    source: configuration file
+    file: es_rep.conf:40
+  row 17
+    name: log_checkpoints
+    setting: on
+    unit: -
+    source: configuration file
+    file: es_rep.conf:38
+  row 18
+    name: log_connections
+    setting: on
+    unit: -
+    source: configuration file
+    file: es_rep.conf:32
+  row 19
+    name: log_destination
+    setting: stderr
+    unit: -
+    source: configuration file
+    file: es_rep.conf:44
+  row 20
+    name: log_directory
+    setting: sys_log
+    unit: -
+    source: configuration file
+    file: kingbase.conf:432
+  row 21
+    name: log_disconnections
+    setting: on
+    unit: -
+    source: configuration file
+    file: es_rep.conf:33
+  row 22
+    name: log_filename
+    setting: kingbase-%d.log
+    unit: -
+    source: configuration file
+    file: es_rep.conf:43
+  row 23
+    name: logging_collector
+    setting: on
+    unit: -
+    source: configuration file
+    file: es_rep.conf:15
+  row 24
+    name: log_line_prefix
+    setting: %t [%p]: [%l-1] [%x] user=%u,db=%d,app=%a,client=%h
+    unit: -
+    source: configuration file
+    file: es_rep.conf:42
+  row 25
+    name: log_lock_waits
+    setting: on
+    unit: -
+    source: configuration file
+    file: es_rep.conf:39
+  row 26
+    name: log_min_duration_statement
+    setting: 1000
+    unit: ms
+    source: configuration file
+    file: es_rep.conf:47
+  row 27
+    name: log_replication_commands
+    setting: on
+    unit: -
+    source: configuration file
+    file: es_rep.conf:18
+  row 28
+    name: log_rotation_age
+    setting: 1440
+    unit: min
+    source: configuration file
+    file: es_rep.conf:46
+  row 29
+    name: log_statement
+    setting: ddl
+    unit: -
+    source: configuration file
+    file: es_rep.conf:36
+  row 30
+    name: log_temp_files
+    setting: 0
+    unit: kB
+    source: configuration file
+    file: es_rep.conf:41
+  row 31
+    name: log_timezone
+    setting: Asia/Shanghai
+    unit: -
+    source: configuration file
+    file: kingbase.conf:540
+  row 32
+    name: log_truncate_on_rotation
+    setting: on
+    unit: -
+    source: configuration file
+    file: es_rep.conf:45
+  row 33
+    name: max_connections
+    setting: 100
+    unit: -
+    source: configuration file
+    file: es_rep.conf:7
+  row 34
+    name: max_prepared_transactions
+    setting: 100
+    unit: -
+    source: configuration file
+    file: es_rep.conf:21
+  row 35
+    name: max_replication_slots
+    setting: 32
+    unit: -
+    source: configuration file
+    file: es_rep.conf:12
+  row 36
+    name: max_stack_depth
+    setting: 3072
+    unit: kB
+    source: configuration file
+    file: kingbase.conf:133
+  row 37
+    name: max_wal_senders
+    setting: 32
+    unit: -
+    source: configuration file
+    file: es_rep.conf:5
+  row 38
+    name: max_wal_size
+    setting: 1024
+    unit: MB
+    source: configuration file
+    file: kingbase.conf:224
+  row 39
+    name: min_wal_size
+    setting: 80
+    unit: MB
+    source: configuration file
+    file: kingbase.conf:225
+  row 40
+    name: ora_input_emptystr_isnull
+    setting: on
+    unit: -
+    source: configuration file
+    file: kingbase.conf:767
+  row 41
+    name: ora_integer_div_returnfloat
+    setting: on
+    unit: -
+    source: configuration file
+    file: kingbase.conf:768
+  row 42
+    name: password_encryption
+    setting: scram-sha-256
+    unit: -
+    source: configuration file
+    file: kingbase.conf:91
+  row 43
+    name: port
+    setting: 54321
+    unit: -
+    source: configuration file
+    file: es_rep.conf:2
+  row 44
+    name: primary_conninfo
+    setting: user=esrep connect_timeout=10 host=192.168.105.11 port=54...
+    unit: -
+    source: configuration file
+    file: kingbase.auto.conf:3
+  row 45
+    name: primary_slot_name
+    setting: repmgr_slot_1
+    unit: -
+    source: configuration file
+    file: kingbase.auto.conf:4
+  row 46
+    name: shared_buffers
+    setting: 65536
+    unit: 8kB
+    source: configuration file
+    file: es_rep.conf:22
+  row 47
+    name: shared_preload_libraries
+    setting: repmgr, synonym, plsql, force_view, kdb_flashback,plugin_...
+    unit: -
+    source: configuration file
+    file: kingbase.conf:766
+  row 48
+    name: synchronous_commit
+    setting: remote_apply
+    unit: -
+    source: configuration file
+    file: es_rep.conf:20
+  row 49
+    name: synchronous_standby_names
+    setting: ANY 1( node2)
+    unit: -
+    source: configuration file
+    file: kingbase.auto.conf:7
+  row 50
+    name: sys_stat_statements.track
+    setting: none
+    unit: -
+    source: configuration file
+    file: kingbase.auto.conf:5
+  row 51
+    name: tcp_keepalives_count
+    setting: 0
+    unit: -
+    source: configuration file
+    file: es_rep.conf:27
+  row 52
+    name: tcp_keepalives_idle
+    setting: 0
+    unit: s
+    source: configuration file
+    file: es_rep.conf:25
+  row 53
+    name: tcp_keepalives_interval
+    setting: 0
+    unit: s
+    source: configuration file
+    file: es_rep.conf:26
+  row 54
+    name: tcp_user_timeout
+    setting: 0
+    unit: ms
+    source: configuration file
+    file: es_rep.conf:28
+  row 55
+    name: TimeZone
+    setting: PRC
+    unit: -
+    source: configuration file
+    file: es_rep.conf:24
+  row 56
+    name: track_real_stats
+    setting: on
+    unit: -
+    source: configuration file
+    file: kingbase.auto.conf:6
+  row 57
+    name: wal_compression
+    setting: on
+    unit: -
+    source: configuration file
+    file: es_rep.conf:19
+  row 58
+    name: wal_keep_segments
+    setting: 512
+    unit: -
+    source: configuration file
+    file: es_rep.conf:6
+  row 59
+    name: wal_level
+    setting: replica
+    unit: -
+    source: configuration file
+    file: es_rep.conf:8
+  row 60
+    name: wal_log_hints
+    setting: on
+    unit: -
+    source: configuration file
+    file: es_rep.conf:4
+  row 61
+    name: wal_receiver_status_interval
+    setting: 2
+    unit: s
+    source: configuration file
+    file: kingbase.conf:323
+  row 62
+    name: wal_receiver_timeout
+    setting: 30000
+    unit: ms
+    source: configuration file
+    file: es_rep.conf:30
+  row 63
+    name: wal_sender_timeout
+    setting: 30000
+    unit: ms
+    source: configuration file
+    file: es_rep.conf:29
+[NEXT]
+  Repeat this command to compare evidence; restore skipped/error probe coverage before judging health.

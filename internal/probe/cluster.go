@@ -24,18 +24,19 @@ const clusterSchemaSQL = `select exists(select 1 from sys_namespace where nspnam
 // (it may carry a password). is_local marks this instance's node, found two
 // ways: the node repmgr's own function names ($1, from
 // repmgr.get_local_node_id(), when it exists and answers), or the node
-// whose slot is this instance's primary_slot_name (repmgr names node N's
+// whose nonempty slot is this instance's primary_slot_name (repmgr names node N's
 // slot repmgr_slot_N and writes it into node N's primary_slot_name when it
 // clones or rejoins it: stage 0 node1 repmgr_slot_1, node2 repmgr_slot_2).
 // A primary that was never a standby may have no primary_slot_name, hence
-// the function first. Neither is verified beyond the lab.
+// the function first. The recovery-role fallback is applied after collection.
 // Source: repmgr's own schema (stage 0 capture cluster_*_nodes, database
 // esrep); kbdiag_ro gets "permission denied for schema repmgr". Not run on a
 // VM yet.
 const clusterNodesSQL = `
 select n.node_id, n.node_name::text, n.type::text, n.upstream_node_id, n.active, n.priority, n.location::text, n.slot_name::text,
-       coalesce(n.node_id = $1::int, false)
-         or coalesce(n.slot_name::text = (select setting from sys_settings where name = 'primary_slot_name'), false)
+       case when $1::int is not null then n.node_id = $1::int
+            else coalesce(nullif(n.slot_name::text, '') =
+                 (select nullif(setting, '') from sys_settings where name = 'primary_slot_name'), false) end
 from repmgr.nodes n
 order by n.node_id`
 
@@ -54,12 +55,64 @@ func ClusterNodes(ctx context.Context, x *pgx.Conn, c facts.Context) facts.Clust
 	if st, reason, ok := repmgrSchema(ctx, x, c); !ok {
 		return facts.ClusterNodes{Status: st, Reason: reason}
 	}
-	st, reason, out := collectArgs(ctx, x, clusterNodesSQL, []any{localNodeID(ctx, x)}, func(r pgx.CollectableRow) (facts.ClusterNode, error) {
+	id := localNodeID(ctx, x)
+	st, reason, out := collectArgs(ctx, x, clusterNodesSQL, []any{id}, func(r pgx.CollectableRow) (facts.ClusterNode, error) {
 		var n facts.ClusterNode
 		err := r.Scan(&n.NodeID, &n.NodeName, &n.Type, &n.UpstreamNodeID, &n.Active, &n.Priority, &n.Location, &n.SlotName, &n.IsLocal)
 		return n, err
 	})
-	return facts.ClusterNodes{Status: st, Reason: withGrantHint(st, reason), Rows: out}
+	n := facts.ClusterNodes{Status: st, Reason: withGrantHint(st, reason), Rows: out}
+	for _, row := range out {
+		if row.IsLocal {
+			n.Reason = "local identification: primary_slot_name matched repmgr.nodes.slot_name"
+			if id != nil {
+				n.Reason = "local identification: repmgr.get_local_node_id()"
+			}
+			break
+		}
+	}
+	return identifyPrimary(n, c.Role)
+}
+
+// identifyPrimary uses recovery role only when metadata has exactly one active
+// primary and neither repmgr's shared-memory ID nor the slot identified a node.
+// It deliberately leaves ambiguous metadata unidentified.
+func identifyPrimary(n facts.ClusterNodes, role string) facts.ClusterNodes {
+	if n.Status != facts.StatusOK {
+		return n
+	}
+	identified := 0
+	for _, row := range n.Rows {
+		if row.IsLocal {
+			identified++
+		}
+	}
+	if identified == 1 {
+		return n
+	}
+	if identified > 1 {
+		for i := range n.Rows {
+			n.Rows[i].IsLocal = false
+		}
+		n.Reason = "local identification unavailable: multiple repmgr.nodes rows matched; no fallback guess"
+		return n
+	}
+	if role != "primary" {
+		return n
+	}
+	primary, count := -1, 0
+	for i, row := range n.Rows {
+		if row.Active && row.Type == "primary" {
+			primary, count = i, count+1
+		}
+	}
+	if count == 1 {
+		n.Rows[primary].IsLocal = true
+		n.Reason = "local identification: recovery role=primary matched the single active primary in repmgr.nodes (fallback; no repmgrd ID/primary_slot_name match)"
+	} else {
+		n.Reason = fmt.Sprintf("local identification unavailable: recovery role=primary, but repmgr.nodes has %d active primaries; no fallback guess", count)
+	}
+	return n
 }
 
 func ClusterEvents(ctx context.Context, x *pgx.Conn, c facts.Context) facts.ClusterEvents {
@@ -76,7 +129,7 @@ func ClusterEvents(ctx context.Context, x *pgx.Conn, c facts.Context) facts.Clus
 
 // localNodeID asks repmgr's extension which node this is. It is set by
 // repmgrd in shared memory, so it may be missing or NULL (-1 when unset in
-// some versions); any failure just leaves the primary_slot_name match.
+// some versions); failure leaves the slot match and the guarded role fallback.
 func localNodeID(ctx context.Context, x *pgx.Conn) *int32 {
 	var exists bool
 	err := x.QueryRow(ctx, `select exists(select 1 from sys_proc p join sys_namespace n on n.oid = p.pronamespace

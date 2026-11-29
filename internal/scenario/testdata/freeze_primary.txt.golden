@@ -1,11 +1,14 @@
-freeze  OK  (KingbaseES V008R006C009B0014, primary, system@local, db=test, 2026-09-27T21:20:09+08:00)
-
-limits
+[OVERVIEW]
+  OK | freeze
+  KingbaseES V008R006C009B0014 | primary | system@local | 2026-09-27T21:20:09+08:00 | db=test
+[FINDINGS]
+  No WARN/FAIL findings in collected evidence; check probe coverage below.
+[LIMITS]
   autovacuum_freeze_max_age            200000000
   autovacuum_multixact_freeze_max_age  400000000
   xid stop limit                       2146483647  (new transaction IDs are refused)
-
-databases: 7
+[DATABASES]
+  7
   name       xid age  of freeze max  mxid age  xids left
   esrep      5364     0%             0         2146478283
   kingbase   5364     0%             0         2146478283
@@ -14,8 +17,8 @@ databases: 7
   template0  5364     0%             0         2146478283
   template1  5364     0%             0         2146478283
   test       5364     0%             0         2146478283
-
-tables in test: 28, oldest first
+[TABLES IN TEST]
+  28, oldest first
   relation                    kind   xid age  mxid age  heap (est.)
   pg_catalog._agg             table  5364     0         80 kB
   pg_catalog._am              table  5364     0         72 kB
@@ -38,3 +41,5 @@ tables in test: 28, oldest first
   pg_catalog._coll            table  5364     0         88 kB
   pg_catalog._con             table  5364     0         184 kB
   ... 8 more not shown (--limit 0 shows all)
+[NEXT]
+  Repeat this command to compare evidence; restore skipped/error probe coverage before judging health.

@@ -1,12 +1,18 @@
-archive  OK  (standby, kbdiag_ro@remote, 2026-09-27T21:22:51+08:00)
-
-settings
+[OVERVIEW]
+  OK | archive
+  standby | kbdiag_ro@remote | 2026-09-27T21:22:51+08:00
+[FINDINGS]
+  No WARN/FAIL findings in collected evidence; check probe coverage below.
+[SETTINGS]
   archive_mode     always
-  archive_command  export TZ=Asia/Shanghai;/home/kingbase/cluster/install/kingbase/bin/sys_rman --config /rman/kbbr_repo/sys_rman.conf --stanza=kingbase archive-push %p
+  archive_command  export TZ=Asia/Shanghai;/home/kingbase/cluster/install/kingbase/bin/sys_rman --config
+    /rman/kbbr_repo/sys_rman.conf --stanza=kingbase archive-push %p
   archive_timeout  0 (off)
-
-archiver  (counting since 2026-09-23 15:44:59)
+[ARCHIVER  (COUNTING SINCE 2026-09-23 15]
+  44:59)
   archived  1  last 0000000300000000000000A3  4d 5h ago
   failed    0
-
-waiting: skipped  (insufficient_privilege 42501: permission denied for function sys_ls_archive_statusdir)
+[WAITING]
+  skipped  (insufficient_privilege 42501: permission denied for function sys_ls_archive_statusdir)
+[NEXT]
+  Repeat this command to compare evidence; restore skipped/error probe coverage before judging health.

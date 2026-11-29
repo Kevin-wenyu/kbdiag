@@ -1,15 +1,19 @@
-repl  OK  (standby, system@local, 2026-09-27T21:23:11+08:00)
-
-upstream
+[OVERVIEW]
+  OK | repl
+  standby | system@local | 2026-09-27T21:23:11+08:00
+[FINDINGS]
+  No WARN/FAIL findings in collected evidence; check probe coverage below.
+[UPSTREAM]
   status    streaming
   upstream  192.168.105.10:54321
   slot      repmgr_slot_2
   last_msg  2s ago
-
-replay
+[REPLAY]
   received                   0/A43590F8
   replayed                   0/A43590F8  (caught up with what was received)
   last replayed transaction  7h 23m ago
   paused                     no
-
-downstreams: 0
+[DOWNSTREAMS]
+  0
+[NEXT]
+  Repeat this command to compare evidence; restore skipped/error probe coverage before judging health.

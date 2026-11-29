@@ -1,18 +1,23 @@
-checkpoint  UNKNOWN  (standby, system@local, 2026-09-27T22:50:00+08:00)
-
-checkpoint record the last restartpoint started from (written by the primary): error  (XX000: boom)
-
-since the statistics reset
-  checkpoints        0 timed, 0 requested restartpoint attempts (a standby counts every try, one every 15s while no new checkpoint record has arrived)
+[OVERVIEW]
+  UNKNOWN | checkpoint
+  standby | system@local | 2026-09-27T22:50:00+08:00
+[FINDINGS]
+  No WARN/FAIL findings in collected evidence; check probe coverage below.
+[CHECKPOINT RECORD THE LAST RESTARTPOINT STARTED FROM (WRITTEN BY THE PRIMARY)]
+  error  (XX000: boom)
+[SINCE THE STATISTICS RESET]
+  checkpoints        0 timed, 0 requested restartpoint attempts (a standby counts every try, one every 15s while no new
+    checkpoint record has arrived)
   write, sync time   0.00 ms, 0.00 ms
   buffers written    0: checkpointer 0 (-), bgwriter 0 (-), backends and others 0 (-)
   buffers allocated  0
   backend fsyncs     0
   bgwriter stopped   0 times at bgwriter_lru_maxpages
-
-settings
+[SETTINGS]
   checkpoint_timeout            5m 0s
   max_wal_size                  1024 MB
   checkpoint_completion_target  0.5
   checkpoint_warning            30s
   log_checkpoints               on
+[NEXT]
+  Repeat this command to compare evidence; restore skipped/error probe coverage before judging health.

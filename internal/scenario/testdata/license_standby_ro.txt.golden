@@ -1,10 +1,13 @@
-license  OK  (KingbaseES V008R006C009B0014, standby, kbdiag_ro@remote, 2026-09-27T21:20:09+08:00)
-
-license
+[OVERVIEW]
+  OK | license
+  KingbaseES V008R006C009B0014 | standby | kbdiag_ro@remote | 2026-09-27T21:20:09+08:00
+[FINDINGS]
+  No WARN/FAIL findings in collected evidence; check probe coverage below.
+[LICENSE]
   left             permanent
   file             /home/kingbase/cluster/install/kingbase/bin/../../license.dat
   product          KingbaseES V8
-  edition          SALES-企业版 V8R6
+  edition          SALES-\u4f01\u4e1a\u7248 V8R6
   version          V008R006C
   produced on      2021-10-13
   validity         0
@@ -12,3 +15,5 @@ license
   mac              00:00:00:00:00:00
   max connections  0
   KES checks the license only when the instance starts
+[NEXT]
+  Repeat this command to compare evidence; restore skipped/error probe coverage before judging health.

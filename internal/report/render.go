@@ -29,6 +29,16 @@ func (r *Report) WriteText(w io.Writer) error { return r.WriteTextAt(w, "") }
 // WriteTextAt adds a credential-free transport target to text only. The JSON
 // context and stable operation ID remain independent of the CLI route.
 func (r *Report) WriteTextAt(w io.Writer, endpoint string) error {
+	switch r.Command {
+	case "repl", "slots", "cluster", "wal", "archive", "checkpoint", "vacuum", "freeze", "params", "license", "ha.summary", "maint.summary", "inst.summary":
+		if r.layout != nil || r.slots != nil || strings.HasSuffix(r.Command, ".summary") {
+			text := *r
+			if endpoint != "" {
+				text.Context.Location += " endpoint=" + endpoint
+			}
+			return RenderDomainText(&text, w)
+		}
+	}
 	if r.Command == "check" && r.layout != nil {
 		text := *r
 		if endpoint != "" {
