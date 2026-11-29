@@ -36,7 +36,7 @@
 | **Gate 0** | 总方案 + Codex 审查 + 文档精简去 OMC/OMX 化 | ✅ 已完成 (`5f645e8`) |
 | **Gate 1A** | `barn` 双集群摸底 + 能力探测 + V9 64位 xid + 总超时/信号取消 + `--debug` + 3 项生产坑收敛（无锁 `top-objects`、跨库锁 OID、loopback 磁盘） | ✅ 已完成 (`33895b8`) |
 | **Gate 1B** | **首个标杆样板 `sessions`（面）定稿**：完成 Codex 实操审查 3 项收口 + `--debug` `probe_id`/`variant`/`SQL hash` + 纯 7-bit ASCII 4 段式层级排版（`[OVERVIEW]`/`[BLOCKING FOCUS]`/`[SESSIONS]`/`[TOP SOURCES]`/`[NEXT]`）+ TTY 16 色语义配色 + 自适应终端宽度（`TIOCGWINSZ`/`COLUMNS`）+ 第一份 `kbdiag-docs` 5 节实战卡 | ✅ 已完成 |
-| **Gate 2 · Batch 1** | **`session <pid>`（钻）**（零额外 SQL 补 `blocking`/`waiting` 对方 `app` + 紧凑 SQL 摘要、补 `client:port`/`backend`/V9 `queryid`、统一纯 ASCII 层级与自适应宽度、省略空段、补 `[NEXT]`；坚持只读且不塞 `/proc`）+ **`status` + `check` 有界健康骨架**（致命摘要优先：连接/主备/槽/盘/`freeze`/`archive`/`license`/长事务与锁，重复 probe 单次复用） | 🔄 下一阶段 |
+| **Gate 2 · Batch 1** | **`session <pid>`（钻）**（零额外 SQL 补 `blocking`/`waiting` 对方 `app` + 紧凑 SQL 摘要、补 `client:port`/`backend`/V9 `queryid`、统一纯 ASCII 层级与自适应宽度、省略空段、补 `[NEXT]`；坚持只读且不塞 `/proc`）+ **`status` + `check` 有界健康骨架**（致命摘要优先：连接/主备/槽/盘/`freeze`/`archive`/`license`/长事务与锁，重复 probe 单次复用） | 代码与 L1/L2 完成（661 tests）；双集群实测、实战卡与异构审查待验收 |
 | **Gate 2 · Batch 2** | **`locks --tree`**（防环有界阻塞树 + DDL 队列前驱识别）+ **`txn`** + **`waits`** + 实战卡 | ⏳ 待开始 |
 | **Gate 2 · Batch 3** | **`repl` + `slots` + `cluster`**（边界清晰不重复报警 + 无 repmgrd 主库节点识别 + V8/V9 实测 + 实战卡） | ⏳ 待开始 |
 | **Gate 2 · Batch 4** | **`table <name>`（6 类线索与下一步，不自动下根因定论）+ `top` + `sql <queryid>`（只读画像与可靠活跃关联，禁自动 EXPLAIN）** + 实战卡 | ⏳ 待开始 |

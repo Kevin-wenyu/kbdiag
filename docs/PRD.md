@@ -66,6 +66,7 @@
 | `checkpoint`（v0.2） | 最近一次 checkpoint（时间、redo LSN 和 WAL 文件），自统计重置以来：定时和被请求的 checkpoint 各多少（被请求的包括 WAL 量、手工 CHECKPOINT、基础备份、promote）、写和 sync 的总时间、脏页由 checkpointer/bgwriter/后端及其他进程各写了多少、后端自己 fsync 的次数、bgwriter 到上限停下的次数；相关参数。只展示（累计计数算不出服务器自己用的间隔线）；备库上计数是 restartpoint 的尝试次数，不给比例 | `checkpoint.last`、`checkpoint.stats`、`checkpoint.settings` | 正常，文本注明 restartpoint |
 | `wal`（v0.2） | WAL 写到哪了（主库给当前位置和文件名，备库给回放位置）、`sys_wal` 多大，以及让 WAL 留在这里的每一样：`max_wal_size`、`wal_keep_segments`、每个槽保留多少、有几个 `.ready` 等着归档。只展示：槽和归档的判定在 `slots`、`archive` 里，这里只指过去 | `wal.position`、`space.wal`、`slot.list`、`archive.ready` | 正常（回放位置、没有文件名） |
 | `seq`（v0.2） | 当前库的序列，按已用掉的比例排（从没调用过和看不到的放后面）：类型、当前值、上/下限、已用百分比、还能取几次（会循环的注明）。取不出下一个值时 FAIL（`seq.exhausted`：nextval 报错，插入失败）；快用完没有客观线，只展示。看不到 `last_value` 的账号 UNKNOWN（要授予序列的 SELECT）。`--limit` 裁文本和 JSON 的行 | `seq.list` | 不判定（序列值是 WAL 副本，会超前主库最多 32 个），文本注明 |
+| `check` | 有界九域：connections → license → disk → replication → slots → archive → freeze → locks → txn；单次复用 probe，取消后保留已有证据并标 skipped；FAIL 不被缺失域覆盖；无 WARN/FAIL 但未覆盖则 UNKNOWN | `inst.info`、`license.info`、`space.disk`、`space.wal`、`inst.downstreams`、`inst.upstream`、`repl.sync`、`repl.replay`、`slot.list`、`archive.status`、`archive.ready`、`freeze.databases`、`freeze.limits`、`lock.list`、`session.activity`、`txn.prepared`、`check.domains`（派生） | 2PC / repl.sync 不适用；盘仅 Unix socket，远程域 UNKNOWN |
 | `license`（下一版） | 授权还剩几天、授权文件说了什么：剩余天数（永久写 permanent）、授权文件路径、产品名、细分版本模板、版本号、生产日期、有效期间、浮动基准日期、绑定的 MAC、最大连接数。KES 只在实例启动时校验授权，到期后实例照跑、下次启动失败，所以到期 FAIL（`license.expired`）；剩 30 天以内 WARN（`license.expiring`，线是服务器自己登录时提示的 30 天）；永久授权 OK；剩余天数读不到 UNKNOWN。不展示用户名称、项目名称、序列号（诊断用不到，又是客户信息） | `license.info` | 正常（每个节点各有一份授权文件，主备都判） |
 
 开关感知：`sessions` 依赖 `track_activities`，关着时 probe 标 `skipped` 并写明开关名，而不是给出空的 SQL 文本。`track_activity_query_size` 只决定 SQL 文本截断到多长，不是开关，不影响 status。
@@ -136,6 +137,8 @@ Report
 - 没有 WARN/FAIL，但命令依赖的 probe 是 `skipped`/`error`，或判定依赖的列被 `redacted`，verdict 为 UNKNOWN——没看全就不说 OK（原则 3）。
 - `not_applicable` 不参与计算。
 - 阈值默认值来自 `docs/queries.md` 的阈值表，代码里只有一处默认值（`rule.Defaults`），可以用 flag 覆盖（原则 5）。
+
+**check 覆盖契约**：`data["check.domains"]` 为派生矩阵（不是 SQL probe），固定九行按优先级排列。域 `status` 为 `ok` / `skipped` / `error` / `redacted` / `not_applicable`；角色不适用的单项 probe 不算缺失，远程磁盘无法判定则域为 `not_applicable`、verdict UNKNOWN。缺失域与 FAIL/WARN 并存时整体保留最高 finding；矩阵 summary 明确标缺失 probe。
 
 **其他约定**
 - **evidence 字段名属于契约**：v0.2 的 finding 在 §5.2 登记，由契约测试强制；v0.1 的以 §5.1 示例为准，由 golden 固定。不另出 JSON schema 文件。场景测试的断言只能依赖登记过的字段
@@ -511,10 +514,13 @@ v0.2 的命令不再逐条写 JSON 示例（形状和 5.1 相同），这里登�
 | `checkpoint.settings` | checkpoint | `checkpoint_timeout_s`、`max_wal_size_bytes`、`checkpoint_completion_target`、`checkpoint_warning_s`、`log_checkpoints` |
 | `wal.position` | wal | `in_recovery`、`lsn`（主库是写入位置，备库是回放位置）、`wal_file`（备库上 NULL） |
 | `seq.list` | seq | `schemaname`、`sequencename`、`data_type`、`start_value`、`min_value`、`max_value`、`increment_by`、`cycle`、`cache_size`、`last_value`（从没调用过或看不到时 NULL）、`readable`（有没有 SELECT/USAGE：分开这两种 NULL） |
+| `check.domains` | check | `domain`、`status`、`verdict`、`summary`、`drilldown`（派生覆盖矩阵，无 SQL） |
 | `license.info` | license | `valid_days`（-2 永久；其他负数已过期；否则剩余天数）、`file`、`product`、`edition`、`product_version`、`produced_on`、`validity_period`、`floating_base`、`mac`、`max_connections` |
 
 | finding.id | 级别 | 命令 | evidence 字段 |
 |---|---|---|---|
+| `inst.connections` | FAIL | status/check | `connections`、`max_connections`、`superuser_reserved_connections` |
+| `txn.long` | WARN | txn/check | `pid`、`state`、`xact_age_s`、`backend_xid`、`backend_xmin` |
 | `space.disk_full` | FAIL（数据目录或 WAL 目录所在文件系统的可用空间 < 一个 WAL 段） | space | `paths`（这个文件系统上的数据目录和 WAL 目录）、`avail_bytes`、`total_bytes`、`wal_segment_bytes` |
 | `freeze.database_age` | WARN（≥ `autovacuum_freeze_max_age` 或 multixact ≥ `autovacuum_multixact_freeze_max_age`）/ FAIL（xid 年龄 ≥ 2^31−1−100 万，或 multixact 年龄 ≥ 2^31−1−100） | freeze | `datname`、`xid_age`、`mxid_age`、`autovacuum_freeze_max_age`、`autovacuum_multixact_freeze_max_age`（没采到时为 null） |
 | `freeze.table_age` | 同 `freeze.database_age` | table | `schemaname`、`relname`、`xid_age`、`mxid_age` |

@@ -136,10 +136,18 @@ func parseXIDPtr(s *string) (*uint64, error) {
 // longer records state, wait events and SQL, so probes that read them are
 // skipped instead of returning rows that look idle.
 func trackActivities(ctx context.Context, x *pgx.Conn) (facts.Status, string) {
-	var track string
-	if err := x.QueryRow(ctx, "select current_setting('track_activities')").Scan(&track); err != nil {
-		return classify(err)
+	st, reason, out := collectMeta(ctx, x, facts.SessionActivityID, "track-activities", "select current_setting('track_activities')", func(r pgx.CollectableRow) (string, error) {
+		var track string
+		err := r.Scan(&track)
+		return track, err
+	})
+	if st != facts.StatusOK {
+		return st, reason
 	}
+	if len(out) != 1 {
+		return facts.StatusError, "track_activities setting missing"
+	}
+	track := out[0]
 	if track != "on" {
 		return facts.StatusSkipped, "track_activities=" + track + ": session states and SQL are not recorded"
 	}

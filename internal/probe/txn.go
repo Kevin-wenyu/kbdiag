@@ -28,7 +28,7 @@ func TxnPrepared(ctx context.Context, x *pgx.Conn, c facts.Context) facts.TxnPre
 	if c.Role == "standby" {
 		return facts.TxnPrepared{Status: facts.StatusNotApplicable, Reason: "a standby cannot see the primary's two-phase transactions: run kbdiag txn on the primary"}
 	}
-	st, reason, out := collect(ctx, x, txnPreparedSQL, func(r pgx.CollectableRow) (facts.Prepared, error) {
+	st, reason, out := collectMeta(ctx, x, facts.TxnPreparedID, "default", txnPreparedSQL, func(r pgx.CollectableRow) (facts.Prepared, error) {
 		var p facts.Prepared
 		var tx string
 		if err := r.Scan(&p.GID, &p.Owner, &p.Database, &p.PreparedAt, &p.AgeS, &tx); err != nil {

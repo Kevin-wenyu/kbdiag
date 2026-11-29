@@ -3,25 +3,27 @@ session  WARN  (KingbaseES V008R006C009B0014, primary, system@local, 2026-09-26T
 [WARN] lock.waiting  session 803890 has waited 18s for AccessShareLock on public.kbdiag_inj_lock, blocked by 803881
   verify: kbdiag session 803881  # what the blocking session is doing
 
-session 803890
+[SESSION 803890]
   user         system
   database     test
   application  kbdiag_inj_lock_waiter
   client       local
   type         client backend
+  backend      -
   state        active  (for 18s)
   xact         18s
   query        18s
   wait         Lock:relation
   xid / xmin   - / 6172
 
-sql
+[SQL]
   select count(*) from kbdiag_inj_lock;
 
-waiting for: 1
-  object                  wants            waited  blocked by
-  public.kbdiag_inj_lock  AccessShareLock  18s     803881
+[WAITING FOR (1)]
+  public.kbdiag_inj_lock | AccessShareLock | waited 18s
+  blocked by 803881 | APP ?
+    > ?/? | ?
 
-blocking: 0
-
-holds: 0
+[NEXT]
+  kbdiag locks  # global blocking picture
+  kbdiag txn  # transaction horizon and prepared transactions

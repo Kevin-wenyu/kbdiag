@@ -22,7 +22,7 @@ import (
 const licenseInfoSQL = `select get_license_validdays()::bigint, get_license_info()`
 
 func LicenseInfo(ctx context.Context, x *pgx.Conn) facts.LicenseInfo {
-	st, reason, out := collect(ctx, x, licenseInfoSQL, func(r pgx.CollectableRow) (facts.License, error) {
+	st, reason, out := collectMeta(ctx, x, facts.LicenseInfoID, "default", licenseInfoSQL, func(r pgx.CollectableRow) (facts.License, error) {
 		var days *int64
 		var text *string
 		if err := r.Scan(&days, &text); err != nil {

@@ -1,6 +1,6 @@
 # kbdiag 2.0 查询与验证状态总表
 
-状态: active | 最后核对: 2026-11-29（对应 commit `33895b8` + `sessions` 未提交样板）
+状态: active | 最后核对: 2026-11-29（Gate 1B `15c3b47` + Batch 1 本地实现；实库状态见下表）
 
 **职责**：统一记录所有命令的 `probe_id`、依赖开关、采集策略与风险级别、以及在 `barn` 双版本集群（`kes8`: `V008R006C009B0014`；`kes9`: `V009R002C016`）上的真实证据状态。
 
@@ -13,6 +13,7 @@
 | 命令 | probe_id | 依赖开关 / 权限 | 备库行为 | 采集风险与预算 | KES V8 (`kes8`) | KES V9 (`kes9`) |
 |---|---|---|---|---|---|---|
 | `status` | `inst.info`、`inst.downstreams`、`inst.upstream`、`inst.databases`、`inst.disk` | 本机磁盘仅 Unix socket（已修 loopback 误判） | `inst.upstream` 仅备库有效 | 低（轻量视图 + 本地 statfs） | `smoke_ok`（主备，待三权限） | `smoke_ok`（主备，待三权限） |
+| `check` | `inst.info`、`license.info`、`space.disk`、`space.wal`、`inst.downstreams`、`inst.upstream`、`repl.sync`、`repl.replay`、`slot.list`、`archive.status`、`archive.ready`、`freeze.databases`、`freeze.limits`、`lock.list`、`session.activity`、`txn.prepared`；`check.domains` 为派生矩阵 | 复用各域权限；disk 域仅 Unix socket，远程两个输入均 not_applicable / 域 UNKNOWN | sync / 2PC 不适用不算缺失 | 固定白名单，按致命优先顺序串行单次采集；复用 inst.info 与 downstreams；总预算耗尽后不启动后续 probe；无整套长事务 | `not_run`（本批 L1/L2 通过，待实库） | `not_run`（本批 L1/L2 通过，待实库） |
 | `sessions` | `session.activity` (+ 按需有界采边) | `track_activities`；别人 SQL 需 `sys_monitor` | 正常 | 低（采边上限 50 PID） | `passed`（主库 13 会话实操；待备库与三权限） | `smoke_ok`（主库，待非空 `queryid` 与三权限） |
 | `session <pid>` | `session.activity`、`lock.list` | 同 `sessions` | 正常 | 低（跨库锁 OID 已修） | `not_run`（待 Batch 1） | `not_run`（待 Batch 1） |
 | `locks` | `lock.list` | `wait_s` 需 `sys_monitor` | 正常 | 低（跨库 OID 已修；V9 用 `waitstart`） | `smoke_ok`（主备，待多库锁注入） | `smoke_ok`（主备，待 `waitstart` 注入） |
@@ -39,7 +40,7 @@
 
 ## 2. 计划新增（与 `docs/PLAN.md` 冻结线对齐）
 
-- **2.0 新增**：`check`（含 `--html <file>` 纯静态离线 HTML 巡检报告）、`locks --tree`、`sql <queryid>`（只读累计画像与可靠活跃关联，不做在线自动 `EXPLAIN`）。
+- **2.0 待补**：`check --html <file>` 纯静态离线 HTML 巡检报告、`locks --tree`、`sql <queryid>`（只读累计画像与可靠活跃关联，不做在线自动 `EXPLAIN`）。
 - **2.1 延后**：`profile 10s`（采样估计）、`/proc` 融合与 `host`/`pgkernel` 风格内核检查、`triage`、深度索引根因分析（膨胀/冗余/缺索引/自动 `EXPLAIN` 评估）。
 - **2.2 延后**：`trace <pid>`（仅无暂停 `perf`/eBPF/`wchan`，不含 `pstack`/`gdb`）、KWR/KSH 事后取证、`bundle` 脱敏取证包。
 

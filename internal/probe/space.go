@@ -59,7 +59,7 @@ func SpaceTablespaces(ctx context.Context, x *pgx.Conn) facts.SpaceTablespaces {
 }
 
 func SpaceWAL(ctx context.Context, x *pgx.Conn) facts.SpaceWAL {
-	st, reason, out := collect(ctx, x, spaceWALSQL, func(r pgx.CollectableRow) (facts.WAL, error) {
+	st, reason, out := collectMeta(ctx, x, facts.SpaceWALID, "default", spaceWALSQL, func(r pgx.CollectableRow) (facts.WAL, error) {
 		var w facts.WAL
 		err := r.Scan(&w.Files, &w.Bytes, &w.MaxWALSizeBytes, &w.WALKeepBytes, &w.WALSegmentBytes)
 		return w, err

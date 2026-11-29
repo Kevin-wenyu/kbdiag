@@ -1,18 +1,22 @@
 session  UNKNOWN  (KingbaseES V008R006C009B0014, primary, system@local, 2026-09-26T19:40:48+08:00)
 
-session 7
+[SESSION 7]
 
 session.activity: skipped  (track_activities=off)
 
-waiting for: 0
+[BLOCKING (2)]
+  PID 8 | APP ? | transactionid | ShareLock | waited 3s
+    > ?/? | ?
+  PID 9 | APP ? | public.t | AccessExclusiveLock | waited ?
+    > ?/? | ?
 
-blocking: 2
-  pid  object         wants                waited
-  8    transactionid  ShareLock            3s
-  9    public.t       AccessExclusiveLock  ?
-
-holds: 2
+[HOLDS (2)]
   object         mode
   public.t       AccessShareLock
   transactionid  ExclusiveLock
+
+[NEXT]
+  kbdiag locks  # global blocking picture
+  kbdiag txn  # transaction horizon and prepared transactions
+  kbdiag table 'public.t'  # held table metadata
 redacted: 1 row of lock.list hides wait (insufficient_privilege; grant sys_monitor)

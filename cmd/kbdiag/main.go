@@ -124,7 +124,7 @@ func newRoot(stdout, stderr io.Writer) (*cobra.Command, func()) {
 		newArchive(g, stdout), newParams(g, stdout), newRepl(g, stdout),
 		newCluster(g, stdout), newTopObjects(g, stdout), newTable(g, stdout, stderr),
 		newTop(g, stdout), newProgress(g, stdout), newCheckpoint(g, stdout),
-		newWAL(g, stdout), newSeq(g, stdout), newLicense(g, stdout))
+		newWAL(g, stdout), newSeq(g, stdout), newLicense(g, stdout), newCheck(g, stdout))
 	return root, func() {
 		if g.cancel != nil {
 			g.cancel()

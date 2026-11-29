@@ -73,7 +73,7 @@ select status::text, sender_host::text, sender_port, slot_name::text,
 from sys_stat_wal_receiver`
 
 func InstInfo(ctx context.Context, x *pgx.Conn) facts.InstInfo {
-	st, reason, out := collect(ctx, x, instInfoSQL, func(r pgx.CollectableRow) (facts.Info, error) {
+	st, reason, out := collectMeta(ctx, x, facts.InstInfoID, "default", instInfoSQL, func(r pgx.CollectableRow) (facts.Info, error) {
 		var i facts.Info
 		err := r.Scan(&i.Version, &i.StartTime, &i.UptimeS, &i.Connections, &i.MaxConnections, &i.SuperuserReserved, &i.DataDirectory, &i.Port)
 		i.Version = versionNumber(i.Version)
@@ -92,7 +92,7 @@ func InstDatabases(ctx context.Context, x *pgx.Conn) facts.InstDatabases {
 }
 
 func InstDownstreams(ctx context.Context, x *pgx.Conn) facts.InstDownstreams {
-	st, reason, out := collect(ctx, x, instDownstreamsSQL, func(r pgx.CollectableRow) (facts.Downstream, error) {
+	st, reason, out := collectMeta(ctx, x, facts.InstDownstreamsID, "default", instDownstreamsSQL, func(r pgx.CollectableRow) (facts.Downstream, error) {
 		var d facts.Downstream
 		err := r.Scan(&d.ApplicationName, &d.ClientAddr, &d.State, &d.SyncState)
 		return d, err
@@ -105,7 +105,7 @@ func InstUpstream(ctx context.Context, x *pgx.Conn, c facts.Context) facts.InstU
 	if c.Role != "standby" {
 		return facts.InstUpstream{Status: facts.StatusNotApplicable, Reason: "primary"}
 	}
-	st, reason, out := collect(ctx, x, instUpstreamSQL, func(r pgx.CollectableRow) (facts.Upstream, error) {
+	st, reason, out := collectMeta(ctx, x, facts.InstUpstreamID, "default", instUpstreamSQL, func(r pgx.CollectableRow) (facts.Upstream, error) {
 		var u facts.Upstream
 		err := r.Scan(&u.Status, &u.SenderHost, &u.SenderPort, &u.SlotName, &u.LastMsgAgeS, &u.WALReceiverTimeoutS)
 		return u, err

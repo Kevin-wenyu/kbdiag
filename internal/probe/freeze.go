@@ -46,7 +46,7 @@ select current_setting('autovacuum_freeze_max_age')::bigint,
        current_setting('vacuum_freeze_table_age')::bigint`
 
 func FreezeDatabases(ctx context.Context, x *pgx.Conn) facts.FreezeDatabases {
-	st, reason, out := collect(ctx, x, freezeDatabasesSQL, func(r pgx.CollectableRow) (facts.FrozenDatabase, error) {
+	st, reason, out := collectMeta(ctx, x, facts.FreezeDatabasesID, "default", freezeDatabasesSQL, func(r pgx.CollectableRow) (facts.FrozenDatabase, error) {
 		var d facts.FrozenDatabase
 		var fxid, mxid string
 		if err := r.Scan(&d.Datname, &fxid, &d.XIDAge, &mxid, &d.MXIDAge, &d.AllowConn); err != nil {
@@ -84,7 +84,7 @@ func FreezeTables(ctx context.Context, x *pgx.Conn) facts.FreezeTables {
 }
 
 func FreezeLimits(ctx context.Context, x *pgx.Conn) facts.FreezeLimits {
-	st, reason, out := collect(ctx, x, freezeLimitsSQL, func(r pgx.CollectableRow) (facts.FreezeLimit, error) {
+	st, reason, out := collectMeta(ctx, x, facts.FreezeLimitsID, "default", freezeLimitsSQL, func(r pgx.CollectableRow) (facts.FreezeLimit, error) {
 		var l facts.FreezeLimit
 		err := r.Scan(&l.FreezeMaxAge, &l.MultiFreezeMaxAge, &l.FreezeTableAge)
 		return l, err

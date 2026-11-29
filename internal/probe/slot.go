@@ -30,7 +30,7 @@ from sys_replication_slots
 order by slot_name`
 
 func SlotList(ctx context.Context, x *pgx.Conn) facts.SlotList {
-	st, reason, out := collect(ctx, x, slotListSQL, func(r pgx.CollectableRow) (facts.Slot, error) {
+	st, reason, out := collectMeta(ctx, x, facts.SlotListID, "default", slotListSQL, func(r pgx.CollectableRow) (facts.Slot, error) {
 		var s facts.Slot
 		var xmin, cxmin *string
 		err := r.Scan(&s.Name, &s.Type, &s.Active, &s.ActivePID, &xmin, &cxmin, &s.XminAge, &s.RestartLSN, &s.RetainedWALBytes)

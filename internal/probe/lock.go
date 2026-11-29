@@ -61,10 +61,12 @@ order by l.pid nulls last, l.granted desc, l.locktype, l.mode, relation`
 
 func LockList(ctx context.Context, x *pgx.Conn, c facts.Context) facts.LockList {
 	q := lockListSQLBase
+	variant := "state-change"
 	if c.Caps.HasLockWaitStart {
 		q = lockListSQLWaitStart
+		variant = "waitstart"
 	}
-	st, reason, out := collect(ctx, x, q, func(r pgx.CollectableRow) (facts.Lock, error) {
+	st, reason, out := collectMeta(ctx, x, facts.LockListID, variant, q, func(r pgx.CollectableRow) (facts.Lock, error) {
 		var l facts.Lock
 		err := r.Scan(&l.PID, &l.Locktype, &l.Relation, &l.Mode, &l.Granted, &l.WaitS, &l.BlockedBy, &l.Masked)
 		return l, err

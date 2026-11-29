@@ -25,6 +25,9 @@ func (r *Report) WriteJSON(w io.Writer) error {
 const maxCell = 60
 
 func (r *Report) WriteText(w io.Writer) error {
+	if r.Command == "check" && r.layout != nil {
+		return r.layout(r, w)
+	}
 	c := r.Context
 	fmt.Fprintf(w, "%s  %s  (%s, %s, %s@%s, %s)\n", r.Command, r.Verdict, escapeControl(c.Version), c.Role, escapeControl(c.User), c.Location, c.CollectedAt)
 	// Symptoms and next steps quote server strings (relation names, gids):

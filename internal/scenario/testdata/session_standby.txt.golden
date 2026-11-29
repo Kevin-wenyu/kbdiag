@@ -3,25 +3,27 @@ session  WARN  (KingbaseES V008R006C009B0014, standby, system@local, 2026-09-26T
 [WARN] lock.waiting  session 422855 has waited 16s for advisory lock, blocked by 422846
   verify: kbdiag session 422846  # what the blocking session is doing
 
-session 422855
+[SESSION 422855]
   user         system
   database     test
   application  kbdiag_inj_lock_waiter
   client       local
   type         client backend
+  backend      -
   state        active  (for 16s)
   xact         16s
   query        16s
   wait         Lock:advisory
   xid / xmin   - / 6174
 
-sql
+[SQL]
   select pg_advisory_lock(424242);
 
-waiting for: 1
-  object    wants          waited  blocked by
-  advisory  ExclusiveLock  16s     422846
+[WAITING FOR (1)]
+  advisory | ExclusiveLock | waited 16s
+  blocked by 422846 | APP ?
+    > ?/? | ?
 
-blocking: 0
-
-holds: 0
+[NEXT]
+  kbdiag locks  # global blocking picture
+  kbdiag txn  # transaction horizon and prepared transactions

@@ -38,7 +38,7 @@ select count(*) filter (where name like '%.ready'),
 from sys_ls_archive_statusdir()`
 
 func ArchiveStatus(ctx context.Context, x *pgx.Conn) facts.ArchiveStatus {
-	st, reason, out := collect(ctx, x, archiveStatusSQL, func(r pgx.CollectableRow) (facts.Archiver, error) {
+	st, reason, out := collectMeta(ctx, x, facts.ArchiveStatusID, "default", archiveStatusSQL, func(r pgx.CollectableRow) (facts.Archiver, error) {
 		var a facts.Archiver
 		err := r.Scan(&a.Mode, &a.Command, &a.TimeoutS, &a.ArchivedCount, &a.LastArchivedWAL, &a.LastArchivedTime, &a.LastArchivedAgeS,
 			&a.FailedCount, &a.LastFailedWAL, &a.LastFailedTime, &a.LastFailedAgeS, &a.StatsReset)
@@ -48,7 +48,7 @@ func ArchiveStatus(ctx context.Context, x *pgx.Conn) facts.ArchiveStatus {
 }
 
 func ArchiveReady(ctx context.Context, x *pgx.Conn) facts.ArchiveReady {
-	st, reason, out := collect(ctx, x, archiveReadySQL, func(r pgx.CollectableRow) (facts.ArchiveQueue, error) {
+	st, reason, out := collectMeta(ctx, x, facts.ArchiveReadyID, "default", archiveReadySQL, func(r pgx.CollectableRow) (facts.ArchiveQueue, error) {
 		var q facts.ArchiveQueue
 		err := r.Scan(&q.Ready, &q.Done, &q.OldestReadyAgeS)
 		return q, err

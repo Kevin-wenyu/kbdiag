@@ -1,0 +1,57 @@
+package main
+
+import (
+	"context"
+	"io"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/spf13/cobra"
+
+	"github.com/Kevin-wenyu/kbdiag/internal/facts"
+	"github.com/Kevin-wenyu/kbdiag/internal/probe"
+	"github.com/Kevin-wenyu/kbdiag/internal/report"
+	"github.com/Kevin-wenyu/kbdiag/internal/rule"
+	"github.com/Kevin-wenyu/kbdiag/internal/scenario"
+)
+
+func newCheck(g *globalFlags, stdout io.Writer) *cobra.Command {
+	return &cobra.Command{
+		Use:   "check",
+		Short: "Bounded health check: fatal findings first, with explicit domain coverage",
+		Args:  cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			ctx := cmd.Context()
+			return diagnose(ctx, g, stdout, func(x *pgx.Conn, info facts.Context) *report.Report {
+				var inst facts.InstInfo
+				data := scenario.CollectCheck(ctx, scenario.CheckSources{
+					Info:    func(c context.Context) facts.InstInfo { inst = probe.InstInfo(c, x); return inst },
+					License: func(c context.Context) facts.LicenseInfo { return probe.LicenseInfo(c, x) },
+					Disk: func(c context.Context) facts.SpaceDisk {
+						d := probe.SpaceDisk(inst, facts.SpaceTablespaces{Status: facts.StatusNotApplicable}, g.cfg.Local(), false)
+						probe.LogDebug(c, facts.SpaceDiskID, "local-socket-statfs", "", len(d.Rows), 0, d.Status, nil)
+						return d
+					},
+					WAL: func(c context.Context) facts.SpaceWAL {
+						if !g.cfg.Local() {
+							return facts.SpaceWAL{Status: facts.StatusNotApplicable, Reason: "check disk domain requires a local Unix socket"}
+						}
+						return probe.SpaceWAL(c, x)
+					},
+					Downstreams: func(c context.Context) facts.InstDownstreams { return probe.InstDownstreams(c, x) },
+					Upstream:    func(c context.Context) facts.InstUpstream { return probe.InstUpstream(c, x, info) },
+					Sync:        func(c context.Context) facts.ReplSync { return probe.ReplSync(c, x, info) },
+					Replay:      func(c context.Context) facts.ReplReplay { return probe.ReplReplay(c, x, info) },
+					Slots:       func(c context.Context) facts.SlotList { return probe.SlotList(c, x) },
+					Archive:     func(c context.Context) facts.ArchiveStatus { return probe.ArchiveStatus(c, x) },
+					Ready:       func(c context.Context) facts.ArchiveReady { return probe.ArchiveReady(c, x) },
+					Databases:   func(c context.Context) facts.FreezeDatabases { return probe.FreezeDatabases(c, x) },
+					Limits:      func(c context.Context) facts.FreezeLimits { return probe.FreezeLimits(c, x) },
+					Locks:       func(c context.Context) facts.LockList { return probe.LockList(c, x, info) },
+					Activity:    func(c context.Context) facts.SessionActivity { return probe.SessionActivity(c, x, info) },
+					Prepared:    func(c context.Context) facts.TxnPrepared { return probe.TxnPrepared(c, x, info) },
+				})
+				return scenario.Check(info, data, rule.Defaults)
+			})
+		},
+	}
+}

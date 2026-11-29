@@ -55,7 +55,7 @@ func Session(c facts.Context, a facts.SessionActivity, l facts.LockList, o Sessi
 	rep.AddProbe(facts.LockListID, locks.Status, locks.Reason, facts.LockColumns, rows(locks.Rows), 0)
 	rep.AddRedacted(act.Redacted())
 	rep.AddRedacted(locks.Redacted())
-	rep.SetSession(o.PID, act, locks, found)
+	rep.SetSession(o.PID, act, locks, found, a)
 	return rep, found
 }
 

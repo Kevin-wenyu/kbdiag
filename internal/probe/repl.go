@@ -70,7 +70,7 @@ func ReplSync(ctx context.Context, x *pgx.Conn, c facts.Context) facts.ReplSync 
 	if c.Role == "standby" {
 		return facts.ReplSync{Status: facts.StatusNotApplicable, Reason: "standby: synchronous replication is decided on the primary"}
 	}
-	st, reason, out := collect(ctx, x, replSyncSQL, func(r pgx.CollectableRow) (facts.SyncSetting, error) {
+	st, reason, out := collectMeta(ctx, x, facts.ReplSyncID, "default", replSyncSQL, func(r pgx.CollectableRow) (facts.SyncSetting, error) {
 		var s facts.SyncSetting
 		err := r.Scan(&s.StandbyNames, &s.Commit)
 		return s, err
@@ -83,7 +83,7 @@ func ReplReplay(ctx context.Context, x *pgx.Conn, c facts.Context) facts.ReplRep
 	if c.Role != "standby" {
 		return facts.ReplReplay{Status: facts.StatusNotApplicable, Reason: "primary"}
 	}
-	st, reason, out := collect(ctx, x, replReplaySQL, func(r pgx.CollectableRow) (facts.Replay, error) {
+	st, reason, out := collectMeta(ctx, x, facts.ReplReplayID, "default", replReplaySQL, func(r pgx.CollectableRow) (facts.Replay, error) {
 		var p facts.Replay
 		err := r.Scan(&p.ReceiveLSN, &p.ReplayLSN, &p.ReplayGapBytes, &p.LastReplayAgeS, &p.ReplayPaused)
 		return p, err

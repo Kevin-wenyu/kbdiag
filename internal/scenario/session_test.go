@@ -1,0 +1,100 @@
+package scenario
+
+import (
+	"bytes"
+	"fmt"
+	"strings"
+	"testing"
+
+	"github.com/Kevin-wenyu/kbdiag/internal/facts"
+	"github.com/Kevin-wenyu/kbdiag/internal/rule"
+)
+
+func TestSessionReusesPeerActivity(t *testing.T) {
+	t.Setenv("COLUMNS", "80")
+	a := facts.SessionActivity{Status: facts.StatusOK, Rows: []facts.Session{
+		{PID: 7, Usename: str("owner"), Datname: str("db"), State: str("active"), BackendType: str("client backend"), ClientAddr: str("2001:db8::7"), ClientPort: i32(54321), BackendAgeS: f64(3600), QueryID: str("9223372036854775808"), Query: str("select 1;\nselect 2;")},
+		{PID: 8, Usename: str("reader"), Datname: str("db"), ApplicationName: str("blocked-app"), Query: str("select\n  " + strings.Repeat("column, ", 30) + "1 from public.t")},
+		{PID: 9, Usename: str("writer"), Datname: str("db"), ApplicationName: str("blocking-app"), Query: str("update public.t set id = 1")},
+	}}
+	l := facts.LockList{Status: facts.StatusOK, Rows: []facts.Lock{
+		{PID: i32(7), Locktype: "relation", Relation: str("public.t"), Mode: "RowExclusiveLock", Granted: true},
+		{PID: i32(7), Locktype: "transactionid", Mode: "ShareLock", BlockedBy: []int32{9}, WaitS: f64(1)},
+		{PID: i32(8), Locktype: "relation", Relation: str("public.t"), Mode: "AccessExclusiveLock", BlockedBy: []int32{7}, WaitS: f64(1)},
+	}}
+	rep, found := Session(facts.Context{Role: "primary"}, a, l, SessionOptions{PID: 7, Thresholds: rule.Defaults})
+	if !found {
+		t.Fatal("PID missing")
+	}
+	if len(rep.Data[facts.SessionActivityID].Rows) != 1 || rep.Data[facts.SessionActivityID].Rows[0][0] != int32(7) {
+		t.Fatal("peer activity leaked into session JSON")
+	}
+	var out bytes.Buffer
+	if err := rep.WriteText(&out); err != nil {
+		t.Fatal(err)
+	}
+	text := out.String()
+	for _, s := range []string{"[SESSION 7]", "[SQL]", "[WAITING FOR (1)]", "[BLOCKING (1)]", "[HOLDS (1)]", "[NEXT]", "[2001:db8::7]:54321", "backend      1h", "queryid  9223372036854775808", "APP blocked-app", "APP blocking-app", "> reader/db | select", "> writer/db | update", "  select 1;\n  select 2;", "kbdiag table 'public.t'"} {
+		if !strings.Contains(text, s) {
+			t.Errorf("missing %q in:\n%s", s, text)
+		}
+	}
+	for _, width := range []int{40, 80, 160} {
+		t.Setenv("COLUMNS", fmt.Sprint(width))
+		out.Reset()
+		_ = rep.WriteText(&out)
+		for _, line := range strings.Split(out.String(), "\n") {
+			if strings.HasPrefix(line, "    > ") && len(line) > width {
+				t.Errorf("summary exceeds width %d: %s", width, line)
+			}
+		}
+	}
+}
+
+func TestSessionPeerVisibilityAndEmptySections(t *testing.T) {
+	for _, tt := range []struct {
+		name  string
+		peer  facts.Session
+		known bool
+		want  string
+	}{
+		{"masked", facts.Session{PID: 8, Usename: str("reader"), Datname: str("db"), ApplicationName: str("app"), Query: str("<insufficient privilege>")}, true, "> reader/db | ?"},
+		{"untracked", facts.Session{PID: 8, State: str("disabled"), Query: str("stale SQL must not appear")}, true, "> -/- | ?"},
+		{"ended", facts.Session{}, false, "> ?/? | ?"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			a := facts.SessionActivity{Status: facts.StatusOK, Rows: []facts.Session{{PID: 7}}}
+			if tt.known {
+				a.Rows = append(a.Rows, tt.peer)
+			}
+			l := facts.LockList{Status: facts.StatusOK, Rows: []facts.Lock{{PID: i32(8), Locktype: "relation", Mode: "AccessExclusiveLock", BlockedBy: []int32{7}}}}
+			rep, _ := Session(facts.Context{}, a, l, SessionOptions{PID: 7, Thresholds: rule.Defaults})
+			var out bytes.Buffer
+			_ = rep.WriteText(&out)
+			if !strings.Contains(out.String(), tt.want) || strings.Contains(out.String(), "stale SQL") {
+				t.Fatalf("peer visibility: %s", out.String())
+			}
+			for _, title := range []string{"[WAITING FOR (0)]", "[BLOCKING (0)]", "[HOLDS (0)]", "[WAITING FOR (", "[HOLDS ("} {
+				if strings.Contains(out.String(), title) {
+					t.Errorf("unexpected empty section %s", title)
+				}
+			}
+		})
+	}
+}
+
+func TestSessionTableNextEscapesHostileNames(t *testing.T) {
+	for _, rel := range []string{"public.a'b", "public.bad\x1b[2J", "public.bad\x9b"} {
+		a := facts.SessionActivity{Status: facts.StatusOK, Rows: []facts.Session{{PID: 7}}}
+		l := facts.LockList{Status: facts.StatusOK, Rows: []facts.Lock{{PID: i32(7), Locktype: "relation", Relation: str(rel), Mode: "AccessShareLock", Granted: true}}}
+		rep, _ := Session(facts.Context{}, a, l, SessionOptions{PID: 7, Thresholds: rule.Defaults})
+		var out bytes.Buffer
+		_ = rep.WriteText(&out)
+		if strings.ContainsAny(out.String(), "\x1b\x9b") {
+			t.Fatalf("unsafe terminal data: %q", out.String())
+		}
+		if rel == "public.a'b" && !strings.Contains(out.String(), "kbdiag table 'public.a'\\''b'") {
+			t.Fatalf("bad shell quoting: %s", out.String())
+		}
+	}
+}
