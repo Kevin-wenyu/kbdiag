@@ -1,13 +1,20 @@
 sessions  OK  (KingbaseES V008R006C009B0014, primary, system@local, 2026-09-26T19:41:36+08:00)
 
-connected: 5 client sessions (not counting kbdiag), 1 walsender, 7 background
-  count  user    database  application             client
-  2      esrep   esrep     internal_rwcmgr         192.168.105.10
-  1      esrep   esrep     internal_rwcmgr         192.168.105.11
-  1      system  test      kbdiag_inj_lock_holder  local
-  1      system  test      kbdiag_inj_lock_waiter  local
+[OVERVIEW]
+  connected   : 5 client sessions (not counting kbdiag), 1 walsender, 7 background
+  states      : active=1, idle-in-txn=1, idle=3
+  wait events : Client=1, Lock=1 (excl. idle Client/Activity)
 
-not idle: 2
-  pid     user    database  application             client  state                xact  query  wait           sql
-  803881  system  test      kbdiag_inj_lock_holder  local   idle in transaction  10s   10s    -              lock table kbdiag_inj_lock in access exclusive mode;
-  803890  system  test      kbdiag_inj_lock_waiter  local   active               10s   10s    Lock:relation  select count(*) from kbdiag_inj_lock;
+[ACTIVE & IN-TXN SESSIONS (2)]
+  PID     APP                   STATE        XACT  QUERY  STATE_AGE  WAIT               BLOCK
+  803881  kbdiag_inj_lock_h...  idle in txn  10s   10s    10s        Client:ClientRead  ?
+    > system/test | lock table kbdiag_inj_lock in access exclusive mode;
+  803890  kbdiag_inj_lock_w...  active       10s   10s    10s        Lock:relation      ?
+    > system/test | select count(*) from kbdiag_inj_lock;
+
+[TOP SOURCES (4 groups)]
+  COUNT  ACT  TXN  USER    DB     APP                     CLIENT
+  2      0    0    esrep   esrep  internal_rwcmgr         192.168.105.10
+  1      1    0    system  test   kbdiag_inj_lock_waiter  local
+  1      0    1    system  test   kbdiag_inj_lock_holder  local
+  1      0    0    esrep   esrep  internal_rwcmgr         192.168.105.11

@@ -20,4 +20,4 @@ open transactions: 4, 1 session hidden
 prepared: 1
   gid      owner  database  age    xid
   g'\x1b1  app    test      1h 0m  4294967291
-redacted: 1 row of session.activity hides state, backend_type, client_addr, ages, wait, query (insufficient_privilege; grant sys_monitor)
+redacted: 1 row of session.activity hides state, backend_type, client_addr, ages, wait, query, client_port, backend_age_s, blocking_pids (insufficient_privilege; grant sys_monitor)

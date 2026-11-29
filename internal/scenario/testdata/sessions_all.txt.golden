@@ -3,25 +3,43 @@ sessions  WARN  (KingbaseES V008R006C009B0014, primary, system@local, 2026-09-26
 [WARN] session.idle_in_txn  session 801150 has been idle in transaction for 13s
   verify: kbdiag session 801150  # which locks it holds, whether it blocks anyone
 
-connected: 5 client sessions (not counting kbdiag), 1 walsender, 7 background
-  count  user    database  application            client
-  2      esrep   esrep     internal_rwcmgr        192.168.105.10
-  1      esrep   esrep     internal_rwcmgr        192.168.105.11
-  1      system  test      kbdiag_inj_idle_txn    local
-  1      system  test      kbdiag_inj_long_query  local
+[OVERVIEW]
+  connected   : 5 client sessions (not counting kbdiag), 1 walsender, 7 background
+  states      : active=1, idle-in-txn=1, idle=3
+  wait events : Client=1, Timeout=1 (excl. idle Client/Activity)
 
-all: 13
-  pid     user    database  application            client          type                          state                xact  query  wait                    sql
-  801150  system  test      kbdiag_inj_idle_txn    local           client backend                idle in transaction  15s   14s    -                       select txid_current() as kbdiag_last, pg_sleep(1);
-  801314  system  test      kbdiag_inj_long_query  local           client backend                active               13s   13s    Timeout:PgSleep         select pg_sleep(3600);
-  3271    -       -         check pointer          -               checkpointer                  -                    -     -      -                       -
-  3272    -       -         background flush       -               background writer             -                    -     -      -                       -
-  3273    -       -         wal flush              -               walwriter                     -                    -     -      -                       -
-  3274    -       -         auto vacuum            -               autovacuum launcher           -                    -     -      -                       -
-  3279    system  kingbase  ksh writer             -               ksh writer                    idle                 -     0s     -                       select pg_catalog.metric_update_timer();
-  3280    system  -         sys_ksh collector      -               ksh collector                 idle                 -     -      -                       -
-  3281    system  -         logical replication    -               logical replication launcher  -                    -     -      -                       -
-  3294    esrep   esrep     internal_rwcmgr        192.168.105.10  client backend                idle                 -     0s     -                       SELECT n.node_id as nodeId, n.type as nodeType, n.upstrea...
-  179417  esrep   esrep     internal_rwcmgr        192.168.105.10  client backend                idle                 -     2s     -                       SELECT pg_catalog.pg_is_in_recovery()
-  759699  esrep   esrep     internal_rwcmgr        192.168.105.11  client backend                idle                 -     0s     -                       SELECT state,sync_state FROM pg_stat_replication where ap...
-  784848  esrep   -         node2                  192.168.105.11  walsender                     active               -     -      Activity:WalSenderMain  -
+[ALL SESSIONS (13)]
+  PID     APP                   TYPE                          STATE        XACT  QUERY  STATE_AGE  WAIT               BLOCK
+  801150  kbdiag_inj_idle_txn   client backend                idle in txn  15s   14s    13s        Client:ClientRead  ?
+    > system/test | select txid_current() as kbdiag_last, pg_sleep(1);
+  801314  kbdiag_inj_long_q...  client backend                active       13s   13s    13s        Timeout:PgSleep    ?
+    > system/test | select pg_sleep(3600);
+  3271    check pointer         checkpointer                  -            -     -      -          -                  ?
+    > -/-
+  3272    background flush      background writer             -            -     -      -          -                  ?
+    > -/-
+  3273    wal flush             walwriter                     -            -     -      -          -                  ?
+    > -/-
+  3274    auto vacuum           autovacuum launcher           -            -     -      -          -                  ?
+    > -/-
+  3279    ksh writer            ksh writer                    idle         -     0s     0s         -                  ?
+    > system/kingbase | select pg_catalog.metric_update_timer();
+  3280    sys_ksh collector     ksh collector                 idle         -     -      1s         -                  ?
+    > system/-
+  3281    logical replication   logical replication launcher  -            -     -      -          -                  ?
+    > system/-
+  3294    internal_rwcmgr       client backend                idle         -     0s     0s         -                  ?
+    > esrep/esrep | SELECT n.node_id as nodeId, n.type as nodeType, n.upstream_node_id as upstreamNodeId, n.node_nam...
+  179417  internal_rwcmgr       client backend                idle         -     2s     2s         -                  ?
+    > esrep/esrep | SELECT pg_catalog.pg_is_in_recovery()
+  759699  internal_rwcmgr       client backend                idle         -     0s     0s         -                  ?
+    > esrep/esrep | SELECT state,sync_state FROM pg_stat_replication where application_name = 'node2'
+  784848  node2                 walsender                     active       -     -      43m 11s    -                  ?
+    > esrep/-
+
+[TOP SOURCES (4 groups)]
+  COUNT  ACT  TXN  USER    DB     APP                    CLIENT
+  2      0    0    esrep   esrep  internal_rwcmgr        192.168.105.10
+  1      1    0    system  test   kbdiag_inj_long_query  local
+  1      0    1    system  test   kbdiag_inj_idle_txn    local
+  1      0    0    esrep   esrep  internal_rwcmgr        192.168.105.11

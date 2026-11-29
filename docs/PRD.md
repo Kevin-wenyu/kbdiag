@@ -162,10 +162,10 @@ Report
     "session.activity": {
       "status": "ok",
       "reason": null,
-      "columns": ["pid", "usename", "datname", "application_name", "client_addr", "backend_type", "state", "backend_xid", "backend_xmin", "xact_age_s", "query_age_s", "state_age_s", "wait_event_type", "wait_event", "query"],
+      "columns": ["pid", "usename", "datname", "application_name", "client_addr", "backend_type", "state", "backend_xid", "backend_xmin", "xact_age_s", "query_age_s", "state_age_s", "wait_event_type", "wait_event", "query", "client_port", "backend_age_s", "blocking_pids", "queryid"],
       "rows": [
-        [236201, "system", "test", "kbdiag_inj_idle_txn", null, "client backend", "idle in transaction", 5855, 5855, 1830.4, 1830.4, 1830.4, "Client", "ClientRead", "select txid_current();"],
-        [236188, "system", "test", "ksql", "192.168.105.1", "client backend", "active", null, 5855, 0.2, 0.2, 0.2, null, null, "select * from orders where id = 42"]
+        [236201, "system", "test", "kbdiag_inj_idle_txn", null, "client backend", "idle in transaction", 5855, 5855, 1830.4, 1830.4, 1830.4, "Client", "ClientRead", "select txid_current();", null, null, null, null],
+        [236188, "system", "test", "ksql", "192.168.105.1", "client backend", "active", null, 5855, 0.2, 0.2, 0.2, null, null, "select * from orders where id = 42", null, null, null, null]
       ],
       "truncated": 0
     }
@@ -197,9 +197,9 @@ Report
     "session.activity": {
       "status": "ok",
       "reason": null,
-      "columns": ["pid", "usename", "datname", "application_name", "client_addr", "backend_type", "state", "backend_xid", "backend_xmin", "xact_age_s", "query_age_s", "state_age_s", "wait_event_type", "wait_event", "query"],
+      "columns": ["pid", "usename", "datname", "application_name", "client_addr", "backend_type", "state", "backend_xid", "backend_xmin", "xact_age_s", "query_age_s", "state_age_s", "wait_event_type", "wait_event", "query", "client_port", "backend_age_s", "blocking_pids", "queryid"],
       "rows": [
-        [236155, "system", "test", "kbdiag_inj_lock_waiter", null, "client backend", "active", null, 5860, 42.0, 42.0, 42.0, "Lock", "relation", "select count(*) from kbdiag_inj_lock;"]
+        [236155, "system", "test", "kbdiag_inj_lock_waiter", null, "client backend", "active", null, 5860, 42.0, 42.0, 42.0, "Lock", "relation", "select count(*) from kbdiag_inj_lock;", null, null, null, null]
       ],
       "truncated": 0
     },
@@ -275,7 +275,7 @@ Report
     "session.activity": {
       "status": "ok",
       "reason": null,
-      "columns": ["pid", "usename", "datname", "application_name", "client_addr", "backend_type", "state", "backend_xid", "backend_xmin", "xact_age_s", "query_age_s", "state_age_s", "wait_event_type", "wait_event", "query"],
+      "columns": ["pid", "usename", "datname", "application_name", "client_addr", "backend_type", "state", "backend_xid", "backend_xmin", "xact_age_s", "query_age_s", "state_age_s", "wait_event_type", "wait_event", "query", "client_port", "backend_age_s", "blocking_pids", "queryid"],
       "rows": [],
       "truncated": 0
     },

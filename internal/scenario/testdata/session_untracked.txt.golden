@@ -20,4 +20,4 @@ waiting for: 0
 blocking: 0
 
 holds: 0
-redacted: 1 row of session.activity hides state, ages, wait, query (track_activities_off)
+redacted: 1 row of session.activity hides state, ages, wait, query, blocking_pids (track_activities_off)

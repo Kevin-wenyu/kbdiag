@@ -1,54 +1,53 @@
 # kbdiag 2.0 查询与验证状态总表
 
-状态: active | 最后核对: 2026-11-29
+状态: active | 最后核对: 2026-11-29（对应 commit `33895b8` + `sessions` 未提交样板）
 
-**职责**：统一记录所有命令的 `probe_id`、依赖开关、生产风险级别、备库行为，以及在 KES V8 / V9 双环境上的验证状态。详细实现与实跑 SQL 以代码源为准，面向 DBA 的操作说明见 `kbdiag-docs` 实战卡。
+**职责**：统一记录所有命令的 `probe_id`、依赖开关、采集策略与风险级别、以及在 `barn` 双版本集群（`kes8`: `V008R006C009B0014`；`kes9`: `V009R002C016`）上的真实证据状态。
 
-> 风险级别说明：`低` = 仅读内存/轻量系统视图，无对象表锁；`中` = 读目录/统计视图，大库需关注预算；`高（待收敛）` = 含全库逐对象加锁函数或已知正确性隐患，Gate 1 须优先修复。
+> 状态口径：`passed`（已在新环境实跑通过并有证据） / `smoke_ok`（仅主库或备库空闲冒烟跑通，尚未完成故障注入与三权限矩阵） / `L1/L2_only`（2c4g 无法安全造出，仅靠单测/golden 覆盖） / `not_run`（尚未实测） / `not_applicable`（该角色或版本不适用）。
 
 ---
 
-## 1. 现有命令与验证矩阵
+## 1. 现有命令与双版本验证矩阵
 
-| 命令 | probe_id | 依赖开关 / 权限 | 备库行为 | 风险级别 | KES V8 (`kes8`) | KES V9 (`kes9`) |
+| 命令 | probe_id | 依赖开关 / 权限 | 备库行为 | 采集风险与预算 | KES V8 (`kes8`) | KES V9 (`kes9`) |
 |---|---|---|---|---|---|---|
-| `status` | `inst.info`、`inst.downstreams`、`inst.upstream`、`inst.databases`、`inst.disk` | 本机磁盘需本地运行 | `inst.upstream` 仅备库有效 | 中（loopback 磁盘待修） | 旧 Lima 已测，待 `barn` 复测 | 待测 |
-| `sessions` | `session.activity` | `track_activities`；别人 SQL 需 `sys_monitor` | 正常 | 低 | 旧 Lima 已测，待 `barn` 复测 | 待测 |
-| `session <pid>` | `session.activity`、`lock.list` | 同 `sessions` | 正常 | 中（跨库锁 OID 待修） | 旧 Lima 已测，待 `barn` 复测 | 待测 |
-| `locks` | `lock.list` | `wait_s` 需 `sys_monitor` | 正常 | 中（跨库锁 OID 待修） | 旧 Lima 已测，待 `barn` 复测 | 待测 |
-| `txn` | `session.activity`、`txn.prepared` | — | `txn.prepared` 为 `not_applicable` | 低 | 旧 Lima 已测，待 `barn` 复测 | 待测 |
-| `waits` | `wait.summary` | `track_activities`；需 `sys_monitor` | 正常 | 低 | 旧 Lima 已测，待 `barn` 复测 | 待测 |
-| `slots` | `slot.list` | — | 按 `sys_last_wal_replay_lsn()` 算 | 低 | 旧 Lima 已测，待 `barn` 复测 | 待测 |
-| `repl` | `repl.downstreams`、`repl.sync`、`repl.replay`、`inst.upstream` | — | 自动切换备库视角 | 低 | 旧 Lima 已测，待 `barn` 复测 | 待测 |
-| `cluster` | `cluster.nodes`、`cluster.events`、`inst.downstreams`、`cluster.sync` | `esrep` 权限 + 主库本机 `repmgr.conf` | `cluster.detached`/`sync` 仅主库判 | 低 | 旧 Lima 已测，待 `barn` 复测 | 待测 |
-| `space` | `space.disk`、`space.wal`、`inst.databases`、`space.tablespaces` | `sys_ls_waldir` 需超级用户/授权 | 正常（远程读不到盘 UNKNOWN） | 中（`next` 指 `top-objects` 待修） | 旧 Lima 已测，待 `barn` 复测 | 待测 |
-| `freeze` | `freeze.databases`、`freeze.tables`、`freeze.limits` | — | 正常（VACUUM 在主库跑） | 低（停止线需 V9 实证） | 旧 Lima 已测，待 `barn` 复测 | 待测 |
-| `vacuum` | `vacuum.tables`、`vacuum.progress`、`vacuum.settings` | `track_counts`、`autovacuum` | 表与进度 `not_applicable` | 低 | 旧 Lima 已测，待 `barn` 复测 | 待测 |
-| `archive` | `archive.status`、`archive.ready` | `archive_mode`；`archive.ready` 需目录权限 | `archive_mode=on` 不判 | 低 | 旧 Lima 已测，待 `barn` 复测 | 待测 |
-| `params` | `params.changed` | 超级用户参数与来源文件需高权限 | 正常 | 低 | 旧 Lima 已测，待 `barn` 复测 | 待测 |
-| `top-objects` | `object.tables`、`object.indexes` | — | 正常 | **高（全库逐表加锁，Gate 1 立即收敛）** | 旧 Lima 已测，待收敛 | 待测 |
-| `table <t>` | `table.info`、`table.size`、`table.stats`、`table.indexes`、`freeze.limits`、`vacuum.settings` | `track_counts` | `table.stats` 为 `not_applicable` | 低（大小与元数据已拆 probe） | 旧 Lima 已测，待 `barn` 复测 | 待测 |
-| `top` | `sql.top` | `sys_stat_statements` 扩展与 `track` | 正常 | 低 | 旧 Lima 仅测 skipped 支 | 待测 |
-| `progress` | `progress.list`、`progress.checkpoint` | 别人进度需 `sys_monitor` | 正常 | 低 | 旧 Lima 已测，待 `barn` 复测 | 待测 |
-| `checkpoint` | `checkpoint.last`、`checkpoint.stats`、`checkpoint.settings` | — | restartpoint 视角 | 低 | 旧 Lima 已测，待 `barn` 复测 | 待测 |
-| `wal` | `wal.position`、`space.wal`、`slot.list`、`archive.ready` | 同 `space`/`archive` | 回放位置 | 低 | 旧 Lima 已测，待 `barn` 复测 | 待测 |
-| `seq` | `seq.list` | 序列 SELECT/USAGE 权限 | 不判定 | 低 | 旧 Lima 已测，待 `barn` 复测 | 待测 |
-| `license` | `license.info` | PUBLIC 可调 | 主备均判 | 低（告警/过期仅 L1/L2） | 旧 Lima 已测 OK 支 | 待测 |
+| `status` | `inst.info`、`inst.downstreams`、`inst.upstream`、`inst.databases`、`inst.disk` | 本机磁盘仅 Unix socket（已修 loopback 误判） | `inst.upstream` 仅备库有效 | 低（轻量视图 + 本地 statfs） | `smoke_ok`（主备，待三权限） | `smoke_ok`（主备，待三权限） |
+| `sessions` | `session.activity` (+ 按需有界采边) | `track_activities`；别人 SQL 需 `sys_monitor` | 正常 | 低（采边上限 50 PID） | `passed`（主库 13 会话实操；待备库与三权限） | `smoke_ok`（主库，待非空 `queryid` 与三权限） |
+| `session <pid>` | `session.activity`、`lock.list` | 同 `sessions` | 正常 | 低（跨库锁 OID 已修） | `not_run`（待 Batch 1） | `not_run`（待 Batch 1） |
+| `locks` | `lock.list` | `wait_s` 需 `sys_monitor` | 正常 | 低（跨库 OID 已修；V9 用 `waitstart`） | `smoke_ok`（主备，待多库锁注入） | `smoke_ok`（主备，待 `waitstart` 注入） |
+| `txn` | `session.activity`、`txn.prepared` | — | `txn.prepared` `not_applicable` | 低（64位 xid 已兼容） | `smoke_ok`（主备） | `smoke_ok`（主备） |
+| `waits` | `wait.summary` | `track_activities`；需 `sys_monitor` | 正常 | 低 | `smoke_ok`（主备） | `smoke_ok`（主备） |
+| `slots` | `slot.list` | — | 按 `sys_last_wal_replay_lsn()` 算 | 低（64位 xid 已兼容） | `smoke_ok`（主备） | `smoke_ok`（主备） |
+| `repl` | `repl.downstreams`、`repl.sync`、`repl.replay`、`inst.upstream` | — | 自动切换备库视角 | 低 | `smoke_ok`（主备） | `smoke_ok`（主备） |
+| `cluster` | `cluster.nodes`、`cluster.events`、`inst.downstreams`、`cluster.sync` | `esrep` 权限 + 主库本机 `repmgr.conf` | `detached`/`sync` 仅主库判 | 低（无 repmgrd 主库识别待 Batch 3 修） | `smoke_ok`（备库 OK；主库无 repmgrd UNKNOWN） | `smoke_ok`（备库 OK；主库无 repmgrd UNKNOWN） |
+| `space` | `space.disk`、`space.wal`、`inst.databases`、`space.tablespaces` | `sys_ls_waldir` 需高权限；盘仅 Unix socket | 正常 | 低（`disk_full` 仅 `L1/L2_only`） | `smoke_ok`（主备） | `smoke_ok`（主备） |
+| `freeze` | `freeze.databases`、`freeze.tables`、`freeze.limits` | — | 正常（VACUUM 在主库跑） | 低（V9 64位已降级跳过 PG12 停止线） | `smoke_ok`（主备；停止线 `L1/L2_only`） | `smoke_ok`（主备；64位停止线 `L1/L2_only`） |
+| `vacuum` | `vacuum.tables`、`vacuum.progress`、`vacuum.settings` | `track_counts`、`autovacuum` | 表与进度 `not_applicable` | 中（随表数线性） | `smoke_ok`（主备） | `smoke_ok`（主备） |
+| `archive` | `archive.status`、`archive.ready` | `archive_mode`；`ready` 需目录权限 | `archive_mode=on` 不判 | 低 | `smoke_ok`（主备） | `smoke_ok`（主备） |
+| `params` | `params.changed` | 超级用户参数与来源文件需高权限 | 正常 | 低 | `smoke_ok`（主备） | `smoke_ok`（主备） |
+| `top-objects` | `object.tables`、`object.indexes` | — | 正常 | 低（**默认已改为无表锁 `relpages` 估算**；`--exact` 显式加锁） | `smoke_ok`（主备） | `smoke_ok`（主备） |
+| `table <t>` | `table.info`、`table.size`、`table.stats`、`table.indexes`、`freeze.limits`、`vacuum.settings` | `track_counts` | `table.stats` `not_applicable` | 低（单表大小与元数据已拆 probe） | `not_run`（待 Batch 4） | `not_run`（待 Batch 4） |
+| `top` | `sql.top` | `sys_stat_statements` 扩展与 `track` | 正常 | 低 | `smoke_ok`（`track=none` skipped 支） | `smoke_ok`（`track=none` skipped 支） |
+| `progress` | `progress.list`、`progress.checkpoint` | 别人进度需 `sys_monitor` | 正常 | 低 | `smoke_ok`（主备） | `smoke_ok`（主备） |
+| `checkpoint` | `checkpoint.last`、`checkpoint.stats`、`checkpoint.settings` | — | restartpoint 视角 | 低 | `smoke_ok`（主备） | `smoke_ok`（主备） |
+| `wal` | `wal.position`、`space.wal`、`slot.list`、`archive.ready` | 同 `space`/`archive` | 回放位置 | 低（64位 xid 已兼容） | `smoke_ok`（主备） | `smoke_ok`（主备） |
+| `seq` | `seq.list` | 序列 SELECT/USAGE 权限 | 不判定 | 中（随序列数线性） | `smoke_ok`（主备） | `smoke_ok`（主备） |
+| `license` | `license.info` | PUBLIC 可调 | 主备均判 | 低（告警/过期 `L1/L2_only`） | `smoke_ok`（85天 OK） | `smoke_ok`（175天 OK） |
 
 ---
 
-## 2. 计划新增与暂缓
+## 2. 计划新增（与 `docs/PLAN.md` 冻结线对齐）
 
-- **2.0 正式版新增（见 `docs/PLAN.md`）**：
-  - `check`：一键健康总览（直接组合连接、主备/repmgr 同步降级、槽、磁盘/WAL 盘、`freeze`、`archive`、`license`、长事务/锁，显式列出覆盖/缺失域）。
-  - `locks --tree`：防环、有界多级阻塞树与 DDL 阻塞识别。
-- **2.1+ 暂缓**：`kill`、`kwr`/`ksh`、`log`、`host`（`/proc`）、`bloat`、`indexes --unused|--dup`、`top --interval`、`diagnose` 全量连环。
+- **2.0 新增**：`check`（含 `--html <file>` 纯静态离线 HTML 巡检报告）、`locks --tree`、`sql <queryid>`（只读累计画像与可靠活跃关联，不做在线自动 `EXPLAIN`）。
+- **2.1 延后**：`profile 10s`（采样估计）、`/proc` 融合与 `host`/`pgkernel` 风格内核检查、`triage`、深度索引根因分析（膨胀/冗余/缺索引/自动 `EXPLAIN` 评估）。
+- **2.2 延后**：`trace <pid>`（仅无暂停 `perf`/eBPF/`wchan`，不含 `pstack`/`gdb`）、KWR/KSH 事后取证、`bundle` 脱敏取证包。
 
 ---
 
 ## 3. SQL 引入四关（所有新增或修改的 SQL 必须遵守）
 
-1. **KES 语义适配**：`sys_` 视图优先、Oracle 模式下空串/`||`/`greatest`/`least` 用 `CASE`、interval 用 `extract(epoch ...)`、时间用 `now()`。
+1. **KES 语义适配**：`sys_` 视图优先、Oracle 模式下空串/`||`/`greatest`/`least` 用 `CASE`、interval 用 `extract(epoch ...)`、时间用 `now()`、xid 用 `::text` 兼容 4/8 字节。
 2. **能力存在性核对**：按目标 KES 构建实际视图列、函数签名与参数存在性选 SQL 变体，不凭 PG 版本号猜测。
-3. **双环境实跑**：在 `barn` 的 `kes8-node1/2` 和 `kes9-node1/2`（含主备、普通账号/`sys_monitor`/超级用户）通过 L3/L4/L5 实测。
-4. **单一源记录**：SQL 只维护在代码常量/嵌入资产中，构建生成 `probe_id + 变体 + SQL hash` 清单供 `kbdiag-docs` 实战卡绑定。
+3. **双环境实跑**：在 `barn` 的 `kes8-node1/2` 和 `kes9-node1/2` 通过可注入生产场景与三档权限矩阵，不可注入分支诚实标 `L1/L2_only`。
+4. **单一源与透明输出**：SQL 只维护在代码常量/嵌入资产中，构建生成 `probe_id + 变体 + SQL hash` 清单供 `kbdiag-docs` 实战卡绑定，并通过 `--debug` 透明输出。

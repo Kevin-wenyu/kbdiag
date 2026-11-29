@@ -1,83 +1,61 @@
-# kbdiag 2.0 生产正式版重塑与打磨计划
+# kbdiag 2.0+ 生产级诊断引擎开发计划与路线图
 
-状态: active | 创建日期: 2026-11-29 | 审查状态: 已通过 Codex 独立只读审查并获用户批准（Gate 0 通过）
+状态: active | 更新日期: 2026-11-29 | 审查状态: 战略蓝图经 Codex 只读对抗审查（`task_f78d78c2d6d8`）并吸收全部 6 High + 4 Medium 完成修订
 
-> **本文职责**：指导 kbdiag 2.0 首个生产正式版（Git tag `v2.0.0`，避开旧 shell 版 `v1.0.0`）的架构审视、范围与安全预算、双版本能力识别、文档与代码绑定机制，以及 Gate 推进流程。
-
----
-
-## 已确认决策（Gate 0，2026-11-29 用户批准）
-
-- **D1（现有 22 条命令处置）**：**分风险保留**——Gate 1 立即收敛危险默认采集与危险 `next`（如 `top-objects`），致命健康摘要前置进 `check`，安全兼容的命令保留；2.0 正式版仍暴露的每条命令均须具备承诺平台的 V8/V9 兼容与降级证据，低价值命令在 Batch 5 决定精简或隐藏。
-- **D2（一命令一实战卡落点）**：实战卡放在配套仓库 `kbdiag-docs`（升级现有中英命令页为 5 节实战卡）；本仓库保留单一可执行 SQL 源、构建生成 `probe_id`/变体/SQL hash 清单、`README.md` 索引、跨仓库配对检查和 `--debug`。
-- **D3（版本与产品口径）**：统一叫 `kbdiag 2.0` / `v2.0.0`（不再并行称“1.0”，避免与已冻结的旧 shell 版 `v1.0.0` 混淆）。
+> **一句话定位**：面向 KingbaseES（V8R6 + V9，单二进制自适应）的**运维 + 内核级只读诊断工具**——在 2.0 夯实安全生产底座、核心「面 + 钻」与轻量离线 HTML 巡检报告，在 2.1/2.2 渐进扩展免开关实时采样、`perf`/eBPF 无暂停内核观测与取证包。
 
 ---
 
-## 1. 现状审视：保留与收敛
+## 1. 四条不可动摇的铁律
 
-### 1.1 保留的架构底子（不推倒重来）
-1. **单文件静态二进制 + 直连线协议**（Go + `pgx/v5`，直连 `/tmp/.s.KINGBASE.<port>`）。
-2. **清晰的包边界**：`cmd`（参数解析与组装）调用 `conn`/`probe`/`scenario`/`report`，`facts` 为共享数据类型，`rule` 为纯函数不碰数据库，`scenario` 负责跨事实组合。不盲目合包，不造泛型 DSL。
-3. **诚实契约**：区分 `ok` / `skipped` / `error` / `not_applicable` / `redacted`（权限遮蔽），绝不把没采到当 `OK`。
-4. **只读基线与实采驱动测试**：默认 `default_transaction_read_only = on` + `lock_timeout = 500ms`，验证靠真实故障注入。
-
-### 1.2 必须解决的生产级短板
-1. **已发现的 3 个生产坑（Gate 1 立即收敛）**：
-   - `top-objects` 默认对全库逐表调 `pg_total_relation_size` 加锁，且 `space.disk_full` 的 `next` 指向它；
-   - `internal/probe/lock.go` 把集群级 `sys_locks.relation` 直接 join 当前库 `sys_class`，未判 `l.database`，多库 OID 重合会误标表名；
-   - `internal/probe/inst.go` 用 loopback + 同名路径存在判本机磁盘，端口转发时可能读错机器磁盘。
-2. **致命健康覆盖面断层**：缺少统一的 `check` 健康入口；`space`（含 WAL 盘）、`freeze`、`archive`、`license` 的廉价健康摘要必须前置进 `check`。
-3. **单命令信息与交互偏克制**：以 `sessions` 为例，缺按互斥 `state` 与 `wait_event_type` 的双维汇总、缺 `backend_start`/`client_port`、文本未展 `state_age_s`、缺等锁会话阻塞关系与高频过滤（避开全局 `-U/--user`，用 `--session-user` 等明确参数）。
-4. **缺少横切基建**：KES V8/V9 按真实能力的 SQL 变体层、覆盖建连/Identify/probe 的整命令总超时与 `signal.NotifyContext` 取消闭环（N-02）、`--debug` 脱敏 SQL 透视（N-06）。
-5. **真实样板膨胀**：同一字段在 SQL/Scan/结构体/Columns/Row/文档多处手工维护；文档与代码 SQL 缺少同源校验。
+1. **设计原则：绝不对生产带来二次伤害；可验收目标：默认低干扰、有预算、可观测、可取消、超限主动降级**
+   - **Tier 0（默认只读 SQL）**：单诊断连接、`default_transaction_read_only = on`、`lock_timeout = 500ms`（受剩余总预算约束）、整命令总超时 + `signal.NotifyContext` 取消闭环、禁默认全库逐对象加锁（`top-objects` 默认无锁估算）、阻塞采边有界预算（50 PID）、禁把 `--limit` 盲目下推到判定 SQL、不用长事务包住整套巡检或采样。
+   - **Tier 1（2.1 本机 `/proc` 轻量观测）**：免 sudo，**绝不暂停目标进程**。
+   - **Tier 2（2.2 `perf`/eBPF/`wchan` 无暂停内核观测）**：**永不默认触发**，必须显式子命令 + 预算与超时；按能力探测优雅降级（`perf`/eBPF → `/proc/wchan` → DB 等待事件 → `unavailable`），**首版明确排除会 `ptrace` 暂停目标后端的 `pstack`/`gdb`**。
+2. **双版本单二进制、按能力自适应**
+   - 一个 `kbdiag` 二进制同时支持 KES V8R6 和 V9；Identify 探测完整 build、`server_version_num`、`database_mode`、`xid` 字节宽（4/8）、实际视图列与函数存在性，未知能力安全降级。
+3. **分证据等级诚实验收（基于 `barn` 2c4g 双集群真实边界）**
+   - 每条命令须覆盖**可注入的真实生产场景 + 阴性对照 + 诱饵 + 主备角色 + 权限矩阵（普通账号 / `sys_monitor` / 超级用户）**；
+   - 2c4g 实验室不可安全造出的分支（如填满共享根盘/WAL 盘、64-bit xid 回卷、临期/过期授权、万会话锁风暴/x86_64 PMU 透传）**逐项诚实标注为 `L1/L2_only` 或 `not_run` 及剩余风险**，绝不假绿。
+4. **全透明流程：SQL 透明 + 证据可追溯 + 实战卡不欠账**
+   - **`--debug` 全透明**：在 stderr 输出每条 probe（含 Identify）的 `probe_id`、`variant`、`SQL hash`、脱敏 SQL 模板、耗时、行数、SQLSTATE、跳过原因与剩余预算；**绝不输出绑定参数、DSN、结果行或可能含秘密的原始报错 detail**。
+   - **单一 SQL 源 + 实战卡同步**：每打磨完一个命令，必须同步交付 `kbdiag-docs` 的「一命令一 5 节实战卡」，绑定代码 commit + SQL hash + 完整 KES build + 权限/角色验证矩阵（区分 `passed` / `failed` / `not_run` / `not_applicable` / `L1/L2_only`）。
+   - **审查证据分层**：异构审查（Codex/Copilot/Grok）与主控兜底在记录中明确标明 reviewer、commit 与结论，不把主控自审等价为异构终审。
 
 ---
 
-## 2. 生产安全六条硬红线（可验收）
+## 2. 2.0 功能冻结线与三阶段路线
 
-1. **有预算、可观测、可取消的低干扰**：单诊断连接、`default_transaction_read_only = on`、`lock_timeout = 500ms`、2.0 不含写操作；整命令总期限覆盖建连/Identify/能力探测/全 probe，配 `signal.NotifyContext` 与有界关闭窗口；`check` 不把多 probe 包进长事务；`sys_blocking_pids()` 只对实际等锁 PID 去重采边并在 Go 建图（限定节点/边/深度预算）。
-2. **区分采集预算 / 显示上限 / 判定覆盖范围**：禁止把 `--limit` 盲目下推到判定 SQL；禁止默认扫业务表；采集截断或采样必须显式标不完整，未覆盖判定不得报 `OK`。
-3. **默认零隐性全库加锁**：Gate 1 完成全部 22 条命令及 `next` 安全分级，收敛危险默认采集与 `next`，修正本机磁盘身份判定。
-4. **按实际能力选 SQL 变体，不猜版本号**：Identify 记录完整 KES build、`server_version_num`、`database_mode`、架构、repmgr/扩展版本；按视图列/函数/参数存在性选明确变体（不在 `CASE` 中引用不存在的列）；未知能力安全降级；权限矩阵区分普通账号、`sys_monitor`、超级用户。
-5. **敏感信息边界清晰**：区分 `redacted`（权限遮蔽）与隐私脱敏；`--debug` 默认只打 SQL 模板、`probe_id`、变体、耗时、行数、SQLSTATE；不承诺“绝对完整 SQL”（受 `track_activity_query_size` 限制）。
-6. **跨库锁对象身份正确**：扩阻塞树前先修 `sys_locks` 跨库 `relation` OID，且不把多个 2PC 的 `pid=0` 误并成同一阻塞者。
+### 阶段一：kbdiag 2.0（功能已冻结，聚焦生产底座 + 核心「面 + 钻」+ 轻量离线 HTML）
 
----
+- **2.0 必须交付**：`sessions`/`session <pid>` 成对标杆、`status`/`check`（有界白名单，致命摘要优先，显式列出覆盖/缺失域）、`locks --tree`/`txn`/`waits`、`repl`/`slots`/`cluster`、`table <name>`（元数据/统计/有效性/低 HOT/顺扫/`xmin` 线索与下一步，不下自动 `DROP INDEX` 定论）、`top` + `sql <queryid>`（**仅只读累计画像与可靠活跃会话关联，不做在线自动 `EXPLAIN`**）、现有全部命令的 V8/V9 安全兼容与降级、以及 **`check --html <file>` 轻量离线静态 HTML 巡检报告**（与 `check` 复用同一份采集结果，纯静态无 JS + CSP + `html/template` 上下文转义 + 默认隐私白名单脱敏 + Unix `0600` 原子落盘）。
+- **明确切出 2.0（归入 2.1）**：自动缺索引建议、膨胀定量、等价/冗余索引判定、`xmin` 致页复用因果推断、SQL 依赖对象自动解析、在线自动 `EXPLAIN`。
 
-## 3. 分批推进范围
-
-| 批次 | 命令范围 | 目标 |
+| 批次 | 交付内容 | 状态 |
 |---|---|---|
-| **Batch 0（Gate 1）** | `barn` 摸底 + 能力识别 + N-02 总超时/取消 + `--debug` + 3 个生产坑收敛 + **`sessions` 薄切片样板** | 用 `sessions` 跑通“能力变体 + 总超时 + `--debug` + 单一 SQL 源清单 + 实战卡样板”，同时消除已知危险路径 |
-| **Batch 1** | `status` + **`check`（最小骨架 + 核心致命域）** | `check` 直接组合核心健康规则（连接、主备/repmgr 同步降级、槽、磁盘/WAL 盘、`freeze`、`archive`、`license`、长事务/锁），明确列出覆盖/缺失域 |
-| **Batch 2** | `sessions`、`txn`、`waits` | 共用 `sys_stat_activity`：双维汇总、补全字段、等锁 PID 采阻塞边、高频过滤（明确作用于展示还是判定） |
-| **Batch 3** | `locks`（`--tree` + DDL 识别）、`session <pid>` | 修跨库 OID 与 2PC 身份，建防环有界阻塞树，标注采样时刻 |
-| **Batch 4** | `repl`、`slots`、`cluster` | 理清边界不重复报警，验证 V8/V9 主备与 repmgr 差异 |
-| **Batch 5** | 其余已暴露命令（`space`、`freeze`、`vacuum`、`archive`、`top`、`table`、`params`、`license`、`wal`、`progress`、`checkpoint`、`seq`、`top-objects`） | 凡 2.0 仍暴露命令均具备 V8/V9 兼容/降级/安全证据；评估合并或隐藏低价值命令；JSON 列追加收口 |
-| **暂缓（2.1+）** | `kill`、`kwr`/`ksh`、`log`、`host`、`bloat`、`diagnose` 全量连环、AI 导出薄层（默认不含原始 query/archive_command/conninfo） | 2.0 生产稳跑后再排 |
+| **Gate 0** | 总方案 + Codex 审查 + 文档精简去 OMC/OMX 化 | ✅ 已完成 (`5f645e8`) |
+| **Gate 1A** | `barn` 双集群摸底 + 能力探测 + V9 64位 xid + 总超时/信号取消 + `--debug` + 3 项生产坑收敛（无锁 `top-objects`、跨库锁 OID、loopback 磁盘） | ✅ 已完成 (`33895b8`) |
+| **Gate 1B** | **首个标杆样板 `sessions`（面）定稿**：完成 Codex 实操审查 3 项收口 + `--debug` `probe_id`/`variant`/`SQL hash` + 纯 7-bit ASCII 4 段式层级排版（`[OVERVIEW]`/`[BLOCKING FOCUS]`/`[SESSIONS]`/`[TOP SOURCES]`/`[NEXT]`）+ TTY 16 色语义配色 + 自适应终端宽度（`TIOCGWINSZ`/`COLUMNS`）+ 第一份 `kbdiag-docs` 5 节实战卡 | ✅ 已完成 |
+| **Gate 2 · Batch 1** | **`session <pid>`（钻）**（零额外 SQL 补 `blocking`/`waiting` 对方 `app` + 紧凑 SQL 摘要、补 `client:port`/`backend`/V9 `queryid`、统一纯 ASCII 层级与自适应宽度、省略空段、补 `[NEXT]`；坚持只读且不塞 `/proc`）+ **`status` + `check` 有界健康骨架**（致命摘要优先：连接/主备/槽/盘/`freeze`/`archive`/`license`/长事务与锁，重复 probe 单次复用） | 🔄 下一阶段 |
+| **Gate 2 · Batch 2** | **`locks --tree`**（防环有界阻塞树 + DDL 队列前驱识别）+ **`txn`** + **`waits`** + 实战卡 | ⏳ 待开始 |
+| **Gate 2 · Batch 3** | **`repl` + `slots` + `cluster`**（边界清晰不重复报警 + 无 repmgrd 主库节点识别 + V8/V9 实测 + 实战卡） | ⏳ 待开始 |
+| **Gate 2 · Batch 4** | **`table <name>`（6 类线索与下一步，不自动下根因定论）+ `top` + `sql <queryid>`（只读画像与可靠活跃关联，禁自动 EXPLAIN）** + 实战卡 | ⏳ 待开始 |
+| **Gate 2 · Batch 5** | 其余已暴露命令 V8/V9 兼容、降级与实战卡补全 + **`kbdiag check --html <file>` 轻量离线静态 HTML 报告**（零 JS、CSP、默认隐私白名单、0600 落盘） | ⏳ 待开始 |
+| **Gate 3** | 全量双集群回归 + 证据矩阵核对 + 异构总审 → **用户批准发布 `v2.0.0`** | ⏳ 待开始 |
+
+### 阶段二：kbdiag 2.1（实时采样估计 + Tier 1 OS 融合 + 深度索引/SQL 关联）
+- `kbdiag profile [10s]`：1Hz 轻量采样估计（显式报告样本数/覆盖时间/缺样，不宣称精确 Oracle Time Model），起止两点算速率，串行不重叠、Ctrl-C 保留有效样本。
+- 本机 `/proc/<pid>`（带 `boot_id`/`starttime` 防 PID 复用）融入 `session <pid>`；新增 `host` 与 `pgkernel` 风格 OS 内核参数检查；跨维 `triage` 内存图关联。
+- 深度索引分析（膨胀估算、冗余/未用判定）与受控 opt-in 计划分析评估。
+
+### 阶段三：kbdiag 2.2（Tier 2 无暂停内核追踪 + 事后取证 + 脱敏取证包）
+- 显式 `trace <pid>`：仅纳入不暂停进程的后端（`perf`/eBPF → `/proc/wchan` → DB 等待事件 → `unavailable`），按内核/权限/符号表自动降级。
+- KES 原生 KWR/KSH 事后历史取证。
+- `bundle`：时间对齐、主键打通、默认按隐私白名单脱敏的 DB + OS + 栈取证包。
 
 ---
 
-## 4. 文档与代码强绑定（防漂移）
+## 3. 可把控的推进机制
 
-1. **单一 SQL 源**：执行 SQL 与实战卡 SQL 来自同一代码常量/嵌入资产。
-2. **构建清单与 CI 校验**：构建生成 `probe_id + 变体 + SQL hash` 清单；CI 校验命令/flag/help、SQL hash、`next` 目标与成本、示例 JSON 契约。
-3. **跨仓库配对**：实战卡落在 `kbdiag-docs`（5 节：什么时候敲 / 高频用法 / 背后 SQL 与生产成本 / 代表样例与验证矩阵 / 下一步），以 **代码 commit + SQL hash + 完整 KES build + 角色/权限/模式 + 实跑日期** 绑定证据。
-
----
-
-## 5. Gate 流程与多 Agent 自治 Loop
-
-### 5.1 四个把控 Gate
-- **Gate 0（已通过）**：总方案与 D1/D2/D3 确认，文档精简完成。
-- **Gate 1（进行中）**：拉起 `barn`（`kes8`+`kes9`）摸底 → 收敛 3 个生产坑 → 以 `sessions` 薄切片跑通基建与第一份实战卡样板 → **用户一次完整批准样板标准**。
-- **Gate 2**：按 Batch 1→5 推进，每批经异构 Agent 审查 + `barn` 双集群实测 → **用户按实战卡抽验确认**（新增权限/重 SQL/破坏性契约变更单独前置确认）。
-- **Gate 3**：全量双集群回归 + 跨仓库 SQL hash 配对检查 + 异构总审 → **用户批准打 `v2.0.0` 并发布手册**。
-
-### 5.2 多 Agent 分工、额度切换与 Loop
-本机可用：`codex`、`copilot`、`grok` + 主控协调者。
-
-- **分工**：主控（总方案/Gate/`barn` 实测汇总/合并/`chronicle/`）；Codex（核心代码实现 + 深度 SQL/安全对抗审查）；Copilot（并行命令切片、L1/L2 单测、`kbdiag-docs` 实战卡）；Grok（KES V8/V9 文档调研、第二视角审查、边界用例）。写手走隔离 worktree 或不同仓库，只读审查共享工作区。
-- **额度耗尽降级链**：编码/审查 `codex → copilot → grok → 主控`；文档/调研 `copilot / grok → codex → 主控`。切换前将已完成 diff、测试结果和剩余项落盘 `chronicle/` 与交接 spec，从检查点无损续跑。
-- **Gate 内 Loop**：`拆任务 → 实现/写卡 → go test + barn 双集群实测 → 异构只读审查 → 回炉修复（最多 3 轮）→ 全绿并写 chronicle`。只在到达 Gate 验收、遇到前提变化/阻塞（含全员额度耗尽）、或需推远程/打 tag 时停下来找用户。
+- **Gate 1B 样板一次完整验收**：`sessions` 收口 + 场景/权限实测 + 实战卡全部交付后由你亲自验收样板标准。
+- **Gate 2 按 Batch 推进**：每批完成“代码 + 生产场景实测 + 证据矩阵更新 + 异构审查（若额度不足则明示主控自审、待补异构终审）+ 实战卡”，由你按实战卡抽验通过后再进下一批；推远程与打 tag 一律等你批准。

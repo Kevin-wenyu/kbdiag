@@ -22,5 +22,5 @@ waiting for: 1
 blocking: 0
 
 holds: 0
-redacted: 1 row of session.activity hides state, backend_type, client_addr, ages, wait, query (insufficient_privilege; grant sys_monitor)
+redacted: 1 row of session.activity hides state, backend_type, client_addr, ages, wait, query, client_port, backend_age_s, blocking_pids (insufficient_privilege; grant sys_monitor)
 redacted: 1 row of lock.list hides wait (insufficient_privilege; grant sys_monitor)

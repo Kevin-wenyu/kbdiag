@@ -180,7 +180,7 @@ func TestSessionsLimit(t *testing.T) {
 			t.Fatal(err)
 		}
 		out := buf.String()
-		if !strings.Contains(out, "\n  3      app   test      web          local\n") {
+		if !strings.Contains(out, "\n  3      3    0    app   test  web  local\n") {
 			t.Errorf("limit %d: the summary must count every session:\n%s", x.limit, out)
 		}
 		if n := strings.Count(out, "select 1"); n != x.shown {
@@ -189,7 +189,7 @@ func TestSessionsLimit(t *testing.T) {
 		if got := strings.Contains(out, fmt.Sprintf("... %d more rows not shown (use --limit 0 to show all)", 3-x.shown)); got != x.more {
 			t.Errorf("limit %d: truncation note = %v:\n%s", x.limit, got, out)
 		}
-		if !strings.Contains(out, "not idle: 3\n") {
+		if !strings.Contains(out, "[ACTIVE & IN-TXN SESSIONS (3)]\n") {
 			t.Errorf("limit %d: header must count every not-idle session:\n%s", x.limit, out)
 		}
 	}
@@ -249,5 +249,61 @@ func TestSessionsSkipped(t *testing.T) {
 	p := rep.Data[facts.SessionActivityID]
 	if rep.Verdict != rule.VerdictUNKNOWN || p.Status != facts.StatusSkipped || *p.Reason != "track_activities=off" || len(p.Rows) != 0 {
 		t.Errorf("verdict=%s probe=%+v", rep.Verdict, p)
+	}
+}
+
+func TestSessionsPolishFeatures(t *testing.T) {
+	c, _ := prdFacts()
+	port := int32(54321)
+	a := facts.SessionActivity{
+		Status: facts.StatusOK,
+		Rows: []facts.Session{
+			// idle session that is directly blocking pid 20: must still be shown by default
+			{PID: 10, Usename: str("app"), Datname: str("test"), ApplicationName: str("order-svc"), ClientAddr: str("10.0.0.1"), ClientPort: &port,
+				BackendType: str("client backend"), State: str("idle"), XactAgeS: f64(5), QueryAgeS: f64(5), StateAgeS: f64(5),
+				BlockingPIDs: []int32{}, Query: str("select 1")},
+			// waiting session blocked by 10, shorter xact but longer query
+			{PID: 20, Usename: str("app"), Datname: str("test"), ApplicationName: str("order-svc"), ClientAddr: str("10.0.0.1"), ClientPort: &port,
+				BackendType: str("client backend"), State: str("active"), XactAgeS: f64(30), QueryAgeS: f64(120), StateAgeS: f64(30),
+				WaitEventType: str("Lock"), WaitEvent: str("relation"), BlockingPIDs: []int32{10}, Query: str("update orders\n\tset x = 1")},
+			// masked session belonging to another user
+			{PID: 30, Usename: str("other"), Datname: str("test"), Query: str("<insufficient privilege>")},
+		},
+	}
+
+	// Default compact view sorted by query: pid 20 before pid 10, pid 10 kept because blocking 1, compact SQL collapses \n/\t
+	var buf bytes.Buffer
+	rep := Sessions(c, a, SessionsOptions{Sort: "query", SQLLen: 80, Thresholds: rule.Defaults})
+	if err := rep.WriteText(&buf); err != nil {
+		t.Fatal(err)
+	}
+	out := buf.String()
+	for _, want := range []string{"blocking 1", "by 10", "update orders set x = 1", "sorted by query age", "[BLOCKING FOCUS]", "[NEXT]"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("missing %q in:\n%s", want, out)
+		}
+	}
+	if strings.Index(out, "\n  20 ") > strings.Index(out, "\n  10 ") {
+		t.Errorf("expected pid 20 (query 120s) before pid 10 (query 5s):\n%s", out)
+	}
+
+	// Identity filter --session-user app must NOT count user "other"'s hidden session
+	buf.Reset()
+	rep = Sessions(c, a, SessionsOptions{SessionUser: "app", Thresholds: rule.Defaults})
+	if err := rep.WriteText(&buf); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(buf.String(), "[MATCHING SESSIONS (user=app) (2)]\n") {
+		t.Errorf("hidden session of another user leaked into --session-user app header:\n%s", buf.String())
+	}
+
+	// --wide shows client:port and application
+	buf.Reset()
+	rep = Sessions(c, a, SessionsOptions{Wide: true, Thresholds: rule.Defaults})
+	if err := rep.WriteText(&buf); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(buf.String(), "10.0.0.1:54321") || !strings.Contains(buf.String(), "order-svc") {
+		t.Errorf("wide view missing client:port or application:\n%s", buf.String())
 	}
 }

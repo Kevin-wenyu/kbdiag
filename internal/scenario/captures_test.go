@@ -153,6 +153,7 @@ func (c capture) sessionActivity(t *testing.T) facts.SessionActivity {
 			State: cStr(m["state"]), BackendXID: cU64(m["backend_xid"]), BackendXmin: cU64(m["backend_xmin"]),
 			XactAgeS: cF64(m["xact_age_s"]), QueryAgeS: cF64(m["query_age_s"]), StateAgeS: cF64(m["state_age_s"]),
 			WaitEventType: cStr(m["wait_event_type"]), WaitEvent: cStr(m["wait_event"]), Query: cStr(m["query"]),
+			ClientPort: cI32(m["client_port"]), BackendAgeS: cF64(m["backend_age_s"]), QueryID: cStr(m["queryid"]),
 		})
 	}
 	return a

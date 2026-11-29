@@ -5,6 +5,8 @@ package probe
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -20,9 +22,10 @@ import (
 
 type debugKey struct{}
 
-// WithDebug attaches a writer to ctx so probe SQL templates, timings, row
-// counts, and status codes are logged to stderr without printing query
-// parameters or sensitive error details.
+// WithDebug attaches a writer to ctx so probe_id, SQL variant, SQL hash,
+// templates, timings, row counts, status codes, and remaining command budget
+// are logged to stderr without printing query parameters, DSNs, result rows,
+// or sensitive error details.
 func WithDebug(ctx context.Context, w io.Writer) context.Context {
 	if w == nil {
 		return ctx
@@ -35,7 +38,15 @@ func debugWriter(ctx context.Context) io.Writer {
 	return w
 }
 
-func logDebug(ctx context.Context, sql string, rows int, elapsed time.Duration, st facts.Status, err error) {
+// SQLHash returns the first 12 hex chars of SHA-256 over the whitespace-normalized SQL.
+func SQLHash(sql string) string {
+	compact := strings.Join(strings.Fields(sql), " ")
+	sum := sha256.Sum256([]byte(compact))
+	return hex.EncodeToString(sum[:6])
+}
+
+// LogDebug writes one structured debug line to stderr if debug mode is enabled.
+func LogDebug(ctx context.Context, probeID, variant, sql string, rows int, elapsed time.Duration, st facts.Status, err error) {
 	w := debugWriter(ctx)
 	if w == nil {
 		return
@@ -49,32 +60,57 @@ func logDebug(ctx context.Context, sql string, rows int, elapsed time.Duration, 
 	} else if errors.Is(err, context.Canceled) {
 		code = " reason=canceled"
 	}
+	rem := ""
+	if dl, ok := ctx.Deadline(); ok {
+		ms := time.Until(dl).Milliseconds()
+		if ms < 0 {
+			ms = 0
+		}
+		rem = fmt.Sprintf(" rem=%dms", ms)
+	}
 	compact := strings.Join(strings.Fields(sql), " ")
-	fmt.Fprintf(w, "debug: status=%s rows=%d elapsed=%dms%s sql=%s\n", st, rows, elapsed.Milliseconds(), code, compact)
+	if probeID == "" {
+		probeID = "query"
+	}
+	if variant == "" {
+		variant = "default"
+	}
+	fmt.Fprintf(w, "debug: probe=%s variant=%s hash=%s status=%s rows=%d elapsed=%dms%s%s sql=%s\n",
+		probeID, variant, SQLHash(sql), st, rows, elapsed.Milliseconds(), rem, code, compact)
 }
 
 // collect runs one probe SQL and scans every row; a failure becomes the
 // probe status, never an empty ok.
 func collect[T any](ctx context.Context, x *pgx.Conn, sql string, scan pgx.RowToFunc[T]) (facts.Status, string, []T) {
-	return collectArgs(ctx, x, sql, nil, scan)
+	return collectArgsMeta(ctx, x, "", "", sql, nil, scan)
 }
 
 // collectArgs is collect with query parameters.
 func collectArgs[T any](ctx context.Context, x *pgx.Conn, sql string, args []any, scan pgx.RowToFunc[T]) (facts.Status, string, []T) {
+	return collectArgsMeta(ctx, x, "", "", sql, args, scan)
+}
+
+// collectMeta runs one probe SQL with explicit probeID and variant metadata for --debug.
+func collectMeta[T any](ctx context.Context, x *pgx.Conn, probeID, variant, sql string, scan pgx.RowToFunc[T]) (facts.Status, string, []T) {
+	return collectArgsMeta(ctx, x, probeID, variant, sql, nil, scan)
+}
+
+// collectArgsMeta runs one parameterized probe SQL with explicit probeID and variant metadata.
+func collectArgsMeta[T any](ctx context.Context, x *pgx.Conn, probeID, variant, sql string, args []any, scan pgx.RowToFunc[T]) (facts.Status, string, []T) {
 	start := time.Now()
 	rows, err := x.Query(ctx, sql, args...)
 	if err != nil {
 		st, reason := classify(err)
-		logDebug(ctx, sql, 0, time.Since(start), st, err)
+		LogDebug(ctx, probeID, variant, sql, 0, time.Since(start), st, err)
 		return st, reason, nil
 	}
 	out, err := pgx.CollectRows(rows, scan)
 	if err != nil {
 		st, reason := classify(err)
-		logDebug(ctx, sql, 0, time.Since(start), st, err)
+		LogDebug(ctx, probeID, variant, sql, 0, time.Since(start), st, err)
 		return st, reason, nil
 	}
-	logDebug(ctx, sql, len(out), time.Since(start), facts.StatusOK, nil)
+	LogDebug(ctx, probeID, variant, sql, len(out), time.Since(start), facts.StatusOK, nil)
 	return facts.StatusOK, "", out
 }
 

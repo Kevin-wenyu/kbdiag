@@ -1,20 +1,28 @@
 sessions  UNKNOWN  (KingbaseES V008R006C009B0014, primary, system@local, 2026-09-23T21:40:05+08:00)
 
-connected: 6 client sessions (not counting kbdiag), 1 walsender, 1 hidden
-  count  user   database  application                    client
-  2      app    -         -                              local
-  1      -      -         -                              local
-  1      app    -         a\x1b[2Jb                      local
-  1      app    -         长应用名长应用名长应用名长...  local
-  1      other  -         -                              ?
-  1      用户   库        报表服务                       10.0.0.1
+[OVERVIEW]
+  connected   : 6 client sessions (not counting kbdiag), 1 walsender, 1 hidden
+  states      : active=3, aborted=1, idle=1, untracked=1, hidden=1
+  wait events : IO=1 (excl. idle Client/Activity)
 
-not idle: 5 visible, 1 hidden
-  pid  user  database  application                    client    state                          xact   query  wait             sql
-  10   用户  库        报表服务                       10.0.0.1  active                         2h 3m  1m 5s  IO:DataFileRead  select * from orders where customer_id in (select id from...
-  11   -     -         -                              local     idle in transaction (aborted)  0s     -      -                -
-  12   app   -         a\x1b[2Jb                      local     active                         0s     0s     -                select 1;\x1b[31m
-  14   app   -         长应用名长应用名长应用名长...  local     active                         1m 0s  1s     -                select 2
-  16   app   -         -                              local     disabled                       ?      ?      -                -
-redacted: 1 row of session.activity hides state, backend_type, client_addr, ages, wait, query (insufficient_privilege; grant sys_monitor)
-redacted: 1 row of session.activity hides state, ages, wait, query (track_activities_off)
+[ACTIVE & IN-TXN SESSIONS (5 visible, 1 hidden)]
+  PID  APP                  STATE     XACT   QUERY  STATE_AGE  WAIT             BLOCK
+  10   报表服务             active    2h 3m  1m 5s  1m 5s      IO:DataFileRead  ?
+    > 用户/库 | select * from orders where customer_id in (select id from customers) select * from orders where cust...
+  14   长应用名长应用名...  active    1m 0s  1s     1s         -                ?
+    > app/- | select 2
+  12   a\x1b[2Jb            active    0s     0s     0s         -                ?
+    > app/- | select 1;\x1b[31m
+  11   -                    aborted   0s     -      -          -                ?
+  16   -                    disabled  ?      ?      ?          -                ?
+
+[TOP SOURCES (6 groups)]
+  COUNT  ACT  TXN  USER  DB  APP                            CLIENT
+  2      0    0    app   -   -                              local
+  1      1    0    app   -   a\x1b[2Jb                      local
+  1      1    0    app   -   长应用名长应用名长应用名长...  local
+  1      1    0    用户  库  报表服务                       10.0.0.1
+  1      0    1    -     -   -                              local
+  ... 1 more groups (1 sessions)
+redacted: 1 row of session.activity hides state, backend_type, client_addr, ages, wait, query, client_port, backend_age_s, blocking_pids (insufficient_privilege; grant sys_monitor)
+redacted: 1 row of session.activity hides state, ages, wait, query, blocking_pids (track_activities_off)

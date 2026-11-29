@@ -3,12 +3,19 @@ sessions  WARN  (KingbaseES V008R006C009B0014, primary, system@local, 2026-09-23
 [WARN] session.idle_in_txn  session 236201 has been idle in transaction for 1830s
   verify: kbdiag session 236201  # which locks it holds, whether it blocks anyone
 
-connected: 2 client sessions (not counting kbdiag)
-  count  user    database  application          client
-  1      system  test      kbdiag_inj_idle_txn  local
-  1      system  test      ksql                 192.168.105.1
+[OVERVIEW]
+  connected   : 2 client sessions (not counting kbdiag)
+  states      : active=1, idle-in-txn=1
+  wait events : Client=1 (excl. idle Client/Activity)
 
-not idle: 2
-  pid     user    database  application          client         state                xact     query    wait  sql
-  236201  system  test      kbdiag_inj_idle_txn  local          idle in transaction  30m 30s  30m 30s  -     select txid_current();
-  236188  system  test      ksql                 192.168.105.1  active               0s       0s       -     select * from orders where id = 42
+[ACTIVE & IN-TXN SESSIONS (2)]
+  PID     APP                  STATE        XACT     QUERY    STATE_AGE  WAIT               BLOCK
+  236201  kbdiag_inj_idle_txn  idle in txn  30m 30s  30m 30s  30m 30s    Client:ClientRead  ?
+    > system/test | select txid_current();
+  236188  ksql                 active       0s       0s       0s         -                  ?
+    > system/test | select * from orders where id = 42
+
+[TOP SOURCES (2 groups)]
+  COUNT  ACT  TXN  USER    DB    APP                  CLIENT
+  1      1    0    system  test  ksql                 192.168.105.1
+  1      0    1    system  test  kbdiag_inj_idle_txn  local

@@ -3,14 +3,21 @@ sessions  WARN  (KingbaseES V008R006C009B0014, primary, system@local, 2026-09-26
 [WARN] session.idle_in_txn  session 795860 has been idle in transaction for 1s
   verify: kbdiag session 795860  # which locks it holds, whether it blocks anyone
 
-connected: 5 client sessions (not counting kbdiag), 1 walsender, 7 background
-  count  user    database  application            client
-  2      esrep   esrep     internal_rwcmgr        192.168.105.10
-  1      esrep   esrep     internal_rwcmgr        192.168.105.11
-  1      system  test      kbdiag_inj_idle_txn    local
-  1      system  test      kbdiag_inj_long_query  local
+[OVERVIEW]
+  connected   : 5 client sessions (not counting kbdiag), 1 walsender, 7 background
+  states      : active=1, idle-in-txn=1, idle=3
+  wait events : Client=1, Timeout=1 (excl. idle Client/Activity)
 
-not idle: 2
-  pid     user    database  application            client  state                xact  query  wait             sql
-  795860  system  test      kbdiag_inj_idle_txn    local   idle in transaction  3s    2s     -                select txid_current() as kbdiag_last, pg_sleep(1);
-  795975  system  test      kbdiag_inj_long_query  local   active               0s    0s     Timeout:PgSleep  select pg_sleep(3600);
+[ACTIVE & IN-TXN SESSIONS (2)]
+  PID     APP                   STATE        XACT  QUERY  STATE_AGE  WAIT               BLOCK
+  795860  kbdiag_inj_idle_txn   idle in txn  3s    2s     1s         Client:ClientRead  ?
+    > system/test | select txid_current() as kbdiag_last, pg_sleep(1);
+  795975  kbdiag_inj_long_q...  active       0s    0s     0s         Timeout:PgSleep    ?
+    > system/test | select pg_sleep(3600);
+
+[TOP SOURCES (4 groups)]
+  COUNT  ACT  TXN  USER    DB     APP                    CLIENT
+  2      0    0    esrep   esrep  internal_rwcmgr        192.168.105.10
+  1      1    0    system  test   kbdiag_inj_long_query  local
+  1      0    1    system  test   kbdiag_inj_idle_txn    local
+  1      0    0    esrep   esrep  internal_rwcmgr        192.168.105.11

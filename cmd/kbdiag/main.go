@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"os/signal"
 	"strconv"
@@ -117,7 +118,7 @@ func newRoot(stdout, stderr io.Writer) (*cobra.Command, func()) {
 	pf.DurationVar(&g.totalTimeout, "total-timeout", 30*time.Second, "overall deadline for the whole command")
 	pf.BoolVar(&g.json, "json", false, "print the report as JSON")
 	pf.BoolVar(&g.debug, "debug", false, "log probe SQL templates, timings and row counts to stderr")
-	root.AddCommand(newSessions(g, stdout), newSession(g, stdout, stderr), newLocks(g, stdout),
+	root.AddCommand(newSessions(g, stdout, stderr), newSession(g, stdout, stderr), newLocks(g, stdout),
 		newTxn(g, stdout), newWaits(g, stdout), newStatus(g, stdout), newSlots(g, stdout),
 		newSpace(g, stdout), newFreeze(g, stdout), newVacuum(g, stdout),
 		newArchive(g, stdout), newParams(g, stdout), newRepl(g, stdout),
@@ -151,21 +152,63 @@ func diagnose(ctx context.Context, g *globalFlags, stdout io.Writer, build func(
 	return write(build(x, info), g.json, stdout)
 }
 
-func newSessions(g *globalFlags, stdout io.Writer) *cobra.Command {
-	o := scenario.SessionsOptions{Thresholds: rule.Defaults}
+func newSessions(g *globalFlags, stdout, stderr io.Writer) *cobra.Command {
+	o := scenario.SessionsOptions{Thresholds: rule.Defaults, Sort: "xact", SQLLen: -1}
 	c := &cobra.Command{
 		Use:   "sessions",
-		Short: "Who holds the connections and which sessions are doing something; flag long idle-in-transaction ones",
+		Short: "Who holds the connections (by state, wait events, and top sources) and which sessions are active, waiting, blocking, or idle in transaction",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			switch o.Sort {
+			case "", "xact", "query":
+			default:
+				return fmt.Errorf("--sort must be xact or query; got %q", o.Sort)
+			}
+			switch o.State {
+			case "", "active", "idle", "idle-in-txn", "waiting":
+			default:
+				return fmt.Errorf("--state must be one of active, idle, idle-in-txn, waiting; got %q", o.State)
+			}
+			if math.IsNaN(o.MinXactAgeS) || math.IsInf(o.MinXactAgeS, 0) || o.MinXactAgeS < 0 {
+				return fmt.Errorf("--min-xact-age must be a finite non-negative number, got %v", o.MinXactAgeS)
+			}
+			if math.IsNaN(o.Thresholds.IdleInTxnWarnS) || math.IsInf(o.Thresholds.IdleInTxnWarnS, 0) || o.Thresholds.IdleInTxnWarnS < 0 {
+				return fmt.Errorf("--idle-in-txn-warn must be a finite non-negative number, got %v", o.Thresholds.IdleInTxnWarnS)
+			}
+			if o.Limit < 0 {
+				return fmt.Errorf("--limit must be non-negative (0 for all), got %d", o.Limit)
+			}
+			if cmd.Flags().Changed("sql-len") && o.SQLLen < 0 {
+				return fmt.Errorf("--sql-len must be non-negative, got %d", o.SQLLen)
+			}
+			o.SQLUnlimited = cmd.Flags().Changed("sql-len") && o.SQLLen == 0
+			if g.json {
+				fs := cmd.Flags()
+				if fs.Changed("all") || fs.Changed("wide") || fs.Changed("sort") || fs.Changed("session-user") ||
+					fs.Changed("session-db") || fs.Changed("app") || fs.Changed("state") || fs.Changed("wait-type") ||
+					fs.Changed("min-xact-age") || fs.Changed("sql-len") {
+					fmt.Fprintln(stderr, "kbdiag: note: --json outputs unfiltered rows (subject to --limit); text display filters/sort are ignored in JSON mode")
+				}
+			}
 			ctx := cmd.Context()
 			return diagnose(ctx, g, stdout, func(x *pgx.Conn, info facts.Context) *report.Report {
-				return scenario.Sessions(info, probe.SessionActivity(ctx, x), o)
+				act := probe.SessionActivity(ctx, x, info)
+				probe.AttachSessionBlockers(ctx, x, &act, probe.DefaultBlockerBudget)
+				return scenario.Sessions(info, act, o)
 			})
 		},
 	}
 	f := c.Flags()
-	f.BoolVar(&o.All, "all", false, "list every session, including idle ones and background processes")
+	f.BoolVar(&o.All, "all", false, "text-only: list every session, including idle ones and background processes")
+	f.BoolVar(&o.Wide, "wide", false, "text-only: show client:port, backend age, and queryid columns")
+	f.StringVar(&o.Sort, "sort", "xact", "text-only: sort displayed sessions by xact (transaction age) or query (current/last statement start age)")
+	f.StringVar(&o.SessionUser, "session-user", "", "text-only: filter displayed sessions by database user (summary/findings/JSON remain unfiltered)")
+	f.StringVar(&o.SessionDB, "session-db", "", "text-only: filter displayed sessions by database name (summary/findings/JSON remain unfiltered)")
+	f.StringVar(&o.App, "app", "", "text-only: filter displayed sessions by exact application_name")
+	f.StringVar(&o.State, "state", "", "text-only: filter displayed sessions: active, idle, idle-in-txn, waiting (any non-idle wait event)")
+	f.StringVar(&o.WaitType, "wait-type", "", "text-only: filter displayed sessions by wait_event_type (e.g. Lock, IO, LWLock)")
+	f.Float64Var(&o.MinXactAgeS, "min-xact-age", 0, "text-only: filter displayed sessions with transaction age >= N seconds")
+	f.IntVar(&o.SQLLen, "sql-len", -1, "text-only: max SQL width (default auto-fits terminal width; 0 for unlimited, bounded by track_activity_query_size)")
 	limitFlag(c, &o.Limit)
 	f.Float64Var(&o.Thresholds.IdleInTxnWarnS, "idle-in-txn-warn", rule.Defaults.IdleInTxnWarnS, "seconds idle in transaction before WARN")
 	return c
@@ -185,7 +228,7 @@ func newSession(g *globalFlags, stdout, stderr io.Writer) *cobra.Command {
 			o.PID = int32(pid)
 			ctx := cmd.Context()
 			return diagnose(ctx, g, stdout, func(x *pgx.Conn, info facts.Context) *report.Report {
-				rep, found := scenario.Session(info, probe.SessionActivity(ctx, x), probe.LockList(ctx, x, info), o)
+				rep, found := scenario.Session(info, probe.SessionActivity(ctx, x, info), probe.LockList(ctx, x, info), o)
 				if !found {
 					fmt.Fprintf(stderr, "kbdiag: no session with pid %d (it may have ended)\n", o.PID)
 				}
@@ -226,7 +269,7 @@ func newTxn(g *globalFlags, stdout io.Writer) *cobra.Command {
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			ctx := cmd.Context()
 			return diagnose(ctx, g, stdout, func(x *pgx.Conn, info facts.Context) *report.Report {
-				return scenario.Txn(info, probe.SessionActivity(ctx, x), probe.TxnPrepared(ctx, x, info), o)
+				return scenario.Txn(info, probe.SessionActivity(ctx, x, info), probe.TxnPrepared(ctx, x, info), o)
 			})
 		},
 	}
