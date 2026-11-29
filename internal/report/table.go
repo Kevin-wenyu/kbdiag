@@ -162,10 +162,23 @@ func (r *Report) SetTableDiagnostics(i facts.TableInfos, z facts.TableSizes, s f
 		} else {
 			h.line("+- ", "relation-local storage; partition leaves report their own heap/indexes/TOAST")
 		}
-		h.line("[NEXT] ", "kbdiag obj tables --all-schemas; inspect partition leaves separately before summing storage")
+		scope, safeScope := objScopeArgs([]string{t.Schemaname}, false)
+		if safeScope {
+			h.line("[NEXT] ", "kbdiag obj table"+scope+"; inspect partition leaves separately before summing storage")
+		} else {
+			h.line("[NEXT] ", "Inspect raw schema identifiers with --json before choosing a drilldown")
+		}
 		for _, clue := range rule.TableClues(i, s, x, l) {
 			h.section(clue.Title, clue.Detail)
-			h.line("[NEXT] ", clue.Next)
+			next := clue.Next
+			if strings.Contains(next, "kbdiag maint vacuum") {
+				if safeScope {
+					next = strings.ReplaceAll(next, "kbdiag maint vacuum", "kbdiag maint vacuum"+scope)
+				} else {
+					next = "Inspect raw schema identifiers with --json before reviewing vacuum coverage"
+				}
+			}
+			h.line("[NEXT] ", next)
 		}
 		h.section("INDEX DETAILS", "counters are cumulative, node-local; reset time is unknown")
 		if x.Status != facts.StatusOK {

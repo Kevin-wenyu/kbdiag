@@ -28,7 +28,28 @@ func ObjTables(t facts.ObjTables) Result {
 }
 
 func ObjIndexes(i facts.ObjIndexes) Result {
-	return objDisplay(i.Status, i.Partial, i.SkippedReason)
+	r := objDisplay(i.Status, i.Partial, i.SkippedReason)
+	if i.Status != facts.StatusOK {
+		return r
+	}
+	var fs []Finding
+	for _, idx := range i.Rows {
+		if idx.IsValid && idx.IsReady {
+			continue
+		}
+		fs = append(fs, Finding{
+			ID: "obj.index_invalid", Level: LevelWARN,
+			Symptom: fmt.Sprintf("index %s is invalid or not ready (valid=%t, ready=%t)", qualified(idx.Schema, idx.Name), idx.IsValid, idx.IsReady),
+			Evidence: []Evidence{{ProbeID: facts.ObjIndexesID, Fields: map[string]any{
+				"oid": idx.OID, "schema": idx.Schema, "name": idx.Name, "is_valid": idx.IsValid, "is_ready": idx.IsReady,
+			}}},
+		})
+	}
+	if len(fs) > 0 {
+		r.Findings = append(r.Findings, fs...)
+		r.Verdict = VerdictWARN
+	}
+	return r
 }
 
 func objDisplay(st facts.Status, partial bool, reason string) Result {

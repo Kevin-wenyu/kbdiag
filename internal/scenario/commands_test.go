@@ -131,7 +131,8 @@ func TestTxnMatchesPRD(t *testing.T) {
 		{PID: 5001, BackendType: str("startup")},
 	}}
 	p := facts.TxnPrepared{Status: facts.StatusNotApplicable, Reason: "a standby cannot see the primary's two-phase transactions: run kbdiag txn on the primary"}
-	rep := Txn(prdContext("standby", "system", "local", 21, 45, 0), a, p, TxnOptions{Limit: 50, Thresholds: rule.Defaults})
+	slots := facts.SlotList{Status: facts.StatusOK}
+	rep := Txn(prdContext("standby", "system", "local", 21, 45, 0), a, p, TxnOptions{Limit: 50, Thresholds: rule.Defaults, Slots: &slots})
 	assertPRD(t, "txn", rep)
 }
 

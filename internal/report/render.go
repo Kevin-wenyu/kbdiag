@@ -69,6 +69,10 @@ func (r *Report) WriteTextAt(w io.Writer, endpoint string) error {
 	}
 	parts = append(parts, escapeControl(c.CollectedAt))
 	fmt.Fprintf(w, "%s  %s  (%s)\n", r.Command, r.Verdict, strings.Join(parts, ", "))
+	if r.locks != nil && (r.locks.opts.FilterPID != 0 || r.locks.opts.FilterTable != "") {
+		fmt.Fprintln(w, "\n[GLOBAL FINDINGS]")
+		fmt.Fprintln(w, "  Verdict and findings cover all collected locks; focus filters only the chain below.")
+	}
 	// Symptoms and next steps quote server strings (relation names, gids):
 	// they are escaped like every table cell.
 	for _, f := range r.Findings {

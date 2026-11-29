@@ -26,5 +26,5 @@ top  UNKNOWN  (primary, kbdiag_ro@remote, db=, 2026-09-27T21:20:09+08:00)
   |  SQL: ?
 
 [NEXT]
-  +- kbdiag sql show --id=<queryid>; use --sql-db / --sql-user to narrow identities
+  +- Use --sql-db / --sql-user to narrow identities
 redacted: 7 rows of sql.top hide query, queryid (insufficient_privilege; grant sys_monitor)

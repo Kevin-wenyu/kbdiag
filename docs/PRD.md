@@ -290,7 +290,7 @@ Report
 
 #### 示例：txn
 
-在备库上运行：长事务部分正常；2PC 部分 `not_applicable`（实测备库看不到主库的 2PC）。
+在备库上运行：长事务与复制槽 horizon 证据均已采集；2PC 部分 `not_applicable`（实测备库看不到主库的 2PC）。未采集复制槽时不能判为 OK。
 
 ```json
 {
@@ -309,6 +309,13 @@ Report
       "status": "not_applicable",
       "reason": "a standby cannot see the primary's two-phase transactions: run kbdiag txn on the primary",
       "columns": ["gid", "owner", "database", "prepared_at", "age_s", "transaction"],
+      "rows": [],
+      "truncated": 0
+    },
+    "slot.list": {
+      "status": "ok",
+      "reason": null,
+      "columns": ["slot_name", "slot_type", "active", "active_pid", "xmin", "catalog_xmin", "xmin_age", "restart_lsn", "retained_wal_bytes"],
       "rows": [],
       "truncated": 0
     }

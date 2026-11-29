@@ -164,6 +164,10 @@ func (v *locksView) write(w io.Writer, p Probe) error {
 	if v.opts.FilterTable != "" {
 		diagnosticLine(w, pal, "  focus table : "+v.opts.FilterTable+" (connected chain)", "")
 	}
+	if v.opts.FilterPID != 0 || v.opts.FilterTable != "" {
+		diagnosticLine(w, pal, fmt.Sprintf("  scope : focused chain; global waiting sessions=%d", len(allWaiters)), "")
+		diagnosticLine(w, pal, "  verdict/findings : global snapshot (may include unrelated waits)", "")
+	}
 	if v.opts.Tree {
 		v.writeTree(w, pal, waiting)
 	} else {

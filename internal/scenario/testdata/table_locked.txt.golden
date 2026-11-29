@@ -15,11 +15,12 @@ table  WARN  (primary, system@local, db=test, 2026-09-27T22:42:52+08:00)
 [1 SIZE / STORAGE]
   +- unavailable: skipped timeout 55P03: canceling statement due to lock timeout
   +- relation-local storage; partition leaves report their own heap/indexes/TOAST
-  [NEXT] kbdiag obj tables --all-schemas; inspect partition leaves separately before summing storage
+  [NEXT] kbdiag obj table --schema 'app'; inspect partition leaves separately before summing storage
 
 [2 VACUUM / ANALYZE]
   +- unavailable: table statistics were not collected or have no row
-  [NEXT] Review kbdiag maint vacuum and table statistics on the primary; check collection and last maintenance times
+  [NEXT] Review kbdiag maint vacuum --schema 'app' and table statistics on the primary; check collection and last
+         maintenance times
 
 [3 INDEX HEALTH]
   +- q_idx: INVALID (!indisvalid), investigate interrupted build or validation; counts since unknown reset, node-local

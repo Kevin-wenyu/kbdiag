@@ -275,7 +275,12 @@ func newTxn(g *globalFlags, stdout io.Writer) *cobra.Command {
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			ctx := cmd.Context()
 			return diagnose(ctx, g, stdout, func(x *pgx.Conn, info facts.Context) *report.Report {
-				return scenario.Txn(info, probe.SessionActivity(ctx, x, info), probe.TxnPrepared(ctx, x, info), o)
+				a := probe.SessionActivity(ctx, x, info)
+				p := probe.TxnPrepared(ctx, x, info)
+				slots := probe.SlotList(ctx, x)
+				opts := o
+				opts.Slots = &slots
+				return scenario.Txn(info, a, p, opts)
 			})
 		},
 	}
@@ -645,24 +650,7 @@ func write(rep *report.Report, asJSON bool, stdout io.Writer, endpoint ...string
 		if len(endpoint) > 0 {
 			target = endpoint[0]
 		}
-		switch rep.Command {
-		case "sql.show":
-			err = report.RenderSQLShow(stdout, rep)
-		case "obj.summary":
-			err = report.RenderObjSummary(stdout, rep)
-		case "obj.tables":
-			err = report.RenderObjTables(stdout, rep)
-		case "obj.indexes":
-			err = report.RenderObjIndexes(stdout, rep)
-		case "ha.summary":
-			err = report.RenderHASummary(rep, stdout)
-		case "maint.summary":
-			err = report.RenderMaintSummary(rep, stdout)
-		case "inst.summary":
-			err = report.RenderInstSummary(rep, stdout)
-		default:
-			err = rep.WriteTextAt(stdout, target)
-		}
+		err = rep.WriteTextAt(stdout, target)
 	}
 	if err != nil {
 		return &exitError{code: 3, err: err}

@@ -10,7 +10,7 @@ type TxnOptions struct {
 	Limit      int
 	Thresholds rule.Thresholds
 	// Slots includes slot xmin/catalog_xmin in the observed vacuum horizon.
-	// nil preserves the existing collection contract and reports missing coverage.
+	// nil is incomplete coverage and cannot establish an OK verdict.
 	Slots *facts.SlotList
 }
 
@@ -19,7 +19,11 @@ type TxnOptions struct {
 // and every prepared transaction. The rules judge every row; --limit only
 // narrows the sessions shown.
 func Txn(c facts.Context, a facts.SessionActivity, p facts.TxnPrepared, o TxnOptions) *report.Report {
-	rep := report.New("txn", c, rule.Txn(a, p, o.Thresholds))
+	r := rule.Txn(a, p, o.Thresholds)
+	if o.Slots == nil || (o.Slots.Status != facts.StatusOK && o.Slots.Status != facts.StatusNotApplicable) {
+		r = rule.Merge(r, rule.Result{Verdict: rule.VerdictUNKNOWN})
+	}
+	rep := report.New("txn", c, r)
 	var shown []facts.Session
 	for _, s := range a.Rows {
 		if s.Masked() || s.Untracked() || s.XactAgeS != nil || s.BackendXID != nil || s.BackendXmin != nil {
@@ -31,6 +35,8 @@ func Txn(c facts.Context, a facts.SessionActivity, p facts.TxnPrepared, o TxnOpt
 	rep.AddRedacted(a.Redacted())
 	if o.Slots != nil {
 		rep.AddProbe(facts.SlotListID, o.Slots.Status, o.Slots.Reason, facts.SlotColumns, rows(o.Slots.Rows), 0)
+	} else {
+		rep.AddProbe(facts.SlotListID, facts.StatusSkipped, "slot horizon not collected", facts.SlotColumns, nil, 0)
 	}
 	rep.SetTxnWithSlots(a, p, o.Slots, o.Limit)
 	return rep

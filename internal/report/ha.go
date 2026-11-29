@@ -139,6 +139,10 @@ func RenderDomainText(r *Report, w io.Writer) error {
 	switch r.Command {
 	case "ha.summary":
 		drilldowns = []string{"kbdiag ha cluster", "kbdiag ha repl", "kbdiag ha slots", "kbdiag wal", "kbdiag wal archive"}
+		if p, ok := r.Data[facts.ClusterNodesID]; ok && r.Context.Database != "esrep" &&
+			p.Status != facts.StatusOK && p.Reason != nil && strings.Contains(*p.Reason, "no repmgr schema") {
+			drilldowns[0] = "kbdiag ha cluster -d esrep"
+		}
 	case "maint.summary":
 		drilldowns = []string{"kbdiag maint vacuum", "kbdiag maint freeze", "kbdiag wal checkpoint"}
 	case "inst.summary":

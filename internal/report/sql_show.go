@@ -3,6 +3,7 @@ package report
 import (
 	"fmt"
 	"io"
+	"strings"
 
 	"github.com/Kevin-wenyu/kbdiag/internal/facts"
 )
@@ -34,7 +35,7 @@ func (r *Report) SetSQLShow(s facts.SQLShow, o facts.SQLShowOptions) {
 		}
 		h.section("ACTIVE", "current active sessions; separate from cumulative counters")
 		if s.ActiveStatus != facts.StatusOK {
-			h.line("+- ", "unavailable: "+s.ActiveReason)
+			h.line("+- ", "unavailable: "+strings.TrimPrefix(s.ActiveReason, "unavailable: "))
 		} else {
 			for _, a := range s.Active {
 				h.line("+- ", fmt.Sprintf("dbid=%d userid=%d queryid=%d pid=%d age=%s wait=%s/%s", a.DBID, a.UserID, a.QueryID, a.PID, cell(a.QueryAgeS), cell(a.WaitEventType), cell(a.WaitEvent)))
@@ -43,7 +44,15 @@ func (r *Report) SetSQLShow(s facts.SQLShow, o facts.SQLShowOptions) {
 				h.line("+- ", "no matching active sessions visible in this snapshot")
 			}
 		}
-		h.section("NEXT", "kbdiag sessions; kbdiag session <pid> for a matching identity")
+		h.section("NEXT", "kbdiag sessions")
+		if s.ActiveStatus == facts.StatusOK {
+			for _, active := range s.Active {
+				if active.PID > 0 {
+					h.line("+- ", fmt.Sprintf("kbdiag session %d", active.PID))
+					break
+				}
+			}
+		}
 		h.line("+- ", "Review workload and obtain a plan in an approved environment; no online EXPLAIN is run")
 		return h.err
 	}

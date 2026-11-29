@@ -7,12 +7,13 @@ table  OK  (primary, system@local, db=test, 2026-09-27T22:42:52+08:00)
 [1 SIZE / STORAGE]
   +- total=3472 kB heap=2488 kB indexes=976 kB TOAST=8192 bytes
   +- relation-local storage; partition leaves report their own heap/indexes/TOAST
-  [NEXT] kbdiag obj tables --all-schemas; inspect partition leaves separately before summing storage
+  [NEXT] kbdiag obj table --schema 'public'; inspect partition leaves separately before summing storage
 
 [2 VACUUM / ANALYZE]
   +- dead=5000 live=10000 dead ratio=33.3%; modified since analyze=5000; vacuum=unknown/never recorded
      auto=unknown/never recorded analyze=59s ago auto=unknown/never recorded; estimates and lag alone do not prove bloat
-  [NEXT] Review kbdiag maint vacuum and table statistics on the primary; check collection and last maintenance times
+  [NEXT] Review kbdiag maint vacuum --schema 'public' and table statistics on the primary; check collection and last
+         maintenance times
 
 [3 INDEX HEALTH]
   +- kbdiag_inj_tbl_pkey: idx_scan=0; PK/UNIQUE constraint guard: may enforce integrity despite zero reads; counts since

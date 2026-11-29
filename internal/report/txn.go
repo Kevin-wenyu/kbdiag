@@ -116,7 +116,7 @@ func (v *txnView) writeOldest(w io.Writer) {
 	if v.prepared.Status != facts.StatusOK && v.prepared.Status != facts.StatusNotApplicable {
 		missing = append(missing, facts.TxnPreparedID)
 	}
-	if v.slots == nil || v.slots.Status != facts.StatusOK {
+	if v.slots == nil || (v.slots.Status != facts.StatusOK && v.slots.Status != facts.StatusNotApplicable) {
 		missing = append(missing, facts.SlotListID)
 	}
 	if len(hs) == 0 {

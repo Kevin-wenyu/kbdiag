@@ -16,4 +16,5 @@ top  OK  (primary, system@local, db=, 2026-09-27T21:20:09+08:00)
   +- 5 more profiles; use --limit 0 to show all
 
 [NEXT]
-  +- kbdiag sql show --id=<queryid>; use --sql-db / --sql-user to narrow identities
+  +- kbdiag sql show --id=1480111386685905898
+  +- Use --sql-db / --sql-user to narrow identities
