@@ -71,6 +71,7 @@ func TestNewRoutesValidateBeforeConnecting(t *testing.T) {
 		{[]string{"sql", "show", "--id=0x10"}, 64}, {[]string{"sql", "show", "--id=1_000"}, 64}, {[]string{"sql", "show", "--id=1.0"}, 64},
 		{[]string{"sql", "show", "--id= 1"}, 64}, {[]string{"sql", "show", "--json", "--", "-123"}, 69},
 		{[]string{"obj", "tabel"}, 64}, {[]string{"obj", "tables"}, 69}, {[]string{"obj", "indexes"}, 69},
+		{[]string{"obj", "index"}, 69}, {[]string{"obj", "seq"}, 69},
 		{[]string{"obj", "--schema=app", "--all-schemas"}, 64},
 		{[]string{"obj", "summary", "--schema=app", "--all-schemas"}, 64},
 		{[]string{"obj", "table", "--schema=tenant", "public.t"}, 64},
@@ -98,6 +99,29 @@ func TestNewRoutesValidateBeforeConnecting(t *testing.T) {
 	run([]string{"session", "progres"}, &out, &err)
 	if !strings.Contains(err.String(), "Did you mean?") || !strings.Contains(err.String(), "progress") {
 		t.Errorf("missing suggestions: %s", err.String())
+	}
+}
+
+// Exercise Execute as well as Find: a route must render its own help and
+// execute its handler rather than falling back to the root usage page.
+func TestObjectLeafHelpRoutes(t *testing.T) {
+	for _, leaf := range []string{"summary", "table", "tables", "index", "indexes", "seq"} {
+		t.Run(leaf, func(t *testing.T) {
+			var out, err bytes.Buffer
+			if code := run([]string{"obj", leaf, "--help"}, &out, &err); code != 0 {
+				t.Fatalf("exit %d: %s", code, err.String())
+			}
+			canonical := map[string]string{"tables": "table", "indexes": "index"}[leaf]
+			if canonical == "" {
+				canonical = leaf
+			}
+			if !strings.Contains(out.String(), "Usage:\n  kbdiag obj "+canonical) {
+				t.Fatalf("wrong help route: %s", out.String())
+			}
+			if err.Len() != 0 {
+				t.Errorf("unexpected stderr: %s", err.String())
+			}
+		})
 	}
 }
 
