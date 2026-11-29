@@ -230,7 +230,9 @@ func (v *sessionView) writeNext(w io.Writer) {
 			continue
 		}
 		quoted := "'" + strings.ReplaceAll(rel, "'", "'\\''") + "'"
-		fmt.Fprintln(w, "  "+pal.cyan("kbdiag table "+quoted)+"  # held table metadata")
+		// Relation locks also cover indexes and sequences, which the table
+		// command correctly rejects. Keep the drill-down valid for every kind.
+		fmt.Fprintln(w, "  "+pal.cyan("kbdiag lock --table "+quoted)+"  # held relation locks")
 	}
 }
 

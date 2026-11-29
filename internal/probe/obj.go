@@ -288,7 +288,7 @@ func ObjTables(ctx context.Context, x *pgx.Conn, o facts.ObjTablesOptions) facts
 	return out
 }
 
-// Partition parents have no local heap. V9 ANALYZE can populate their
+// Partition parents have no local heap. V8/V9 ANALYZE can populate their
 // relpages with descendant statistics; counting those pages as local storage
 // and then adding the leaves doubles the estimate (at every partition level).
 func setObjTableSubtrees(rows []facts.ObjTable) {
