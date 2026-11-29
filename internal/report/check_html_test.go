@@ -1,0 +1,92 @@
+package report
+
+import (
+	"bytes"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/Kevin-wenyu/kbdiag/internal/facts"
+	"github.com/Kevin-wenyu/kbdiag/internal/rule"
+)
+
+func htmlFixture() *Report {
+	r := New("check", facts.Context{Version: "V9", Role: "primary", User: "dbadmin", Location: "localhost", Database: "app", CollectedAt: time.Now()}, rule.Result{Verdict: rule.VerdictWARN})
+	r.Findings = []Finding{{ID: "disk", Level: rule.LevelWARN, Symptom: "<img src=x onerror=alert(1)>", Evidence: []Evidence{{ProbeID: "space.disk", Fields: map[string]any{"host": "<svg onload=alert(2)>"}}}, Next: []Next{{Kind: "verify", Command: "kbdiag space", Note: "inspect"}}}}
+	r.Data[CheckDomainsID] = Probe{Status: facts.StatusOK, Columns: CheckDomainColumns, Rows: [][]any{{"disk", "redacted", "WARN", "<script>alert(3)</script>", "kbdiag space"}, {"txn", "not_applicable", "OK", "none", "kbdiag txn"}}}
+	r.Data["session.activity"] = Probe{Status: facts.StatusOK, Columns: []string{"query", "application_name", "datname"}, Rows: [][]any{{"select * from t where password = 'hunter2'", "<svg onload=alert(4)>", "<script>"}}}
+	return r
+}
+
+func TestWriteCheckHTMLSecurityAndRedaction(t *testing.T) {
+	var b bytes.Buffer
+	if err := WriteCheckHTML(&b, htmlFixture(), CheckHTMLOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	s := b.String()
+	for _, v := range []string{"default-src 'none'; style-src 'unsafe-inline'; img-src 'none'; script-src 'none'", "Coverage", "Findings", "not_applicable", "[REDACTED SQL LITERAL]", "FAIL", "WARN"} {
+		if !strings.Contains(s, v) {
+			t.Errorf("missing %q", v)
+		}
+	}
+	if strings.Contains(strings.ToLower(s), "<script>") || strings.Contains(s, "<img src=x") || strings.Contains(s, "<svg onload") || strings.Contains(s, "hunter2") || strings.Contains(s, "javascript:") {
+		t.Fatalf("unsafe/unredacted HTML: %s", s)
+	}
+	if !strings.Contains(s, "&lt;img") || !strings.Contains(s, "&lt;svg") {
+		t.Fatalf("XSS payload not escaped: %s", s)
+	}
+}
+
+func TestWriteCheckHTMLIncludeRawSQLExplicit(t *testing.T) {
+	var b bytes.Buffer
+	err := WriteCheckHTML(&b, htmlFixture(), CheckHTMLOptions{IncludeRawSQL: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(b.String(), "hunter2") {
+		t.Fatal("explicit raw SQL option not applied")
+	}
+}
+
+func TestWriteCheckHTMLFilePrivateAtomicAndRejectsTargets(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "report.html")
+	if err := WriteCheckHTMLFile(path, htmlFixture(), CheckHTMLOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Mode().Perm() != 0600 {
+		t.Fatalf("mode %o", info.Mode().Perm())
+	}
+	data, err := os.ReadFile(path)
+	if err != nil || !bytes.Contains(data, []byte("Content-Security-Policy")) {
+		t.Fatalf("bad file %v", err)
+	}
+	link := filepath.Join(dir, "link.html")
+	if err := os.Symlink(path, link); err != nil {
+		t.Fatal(err)
+	}
+	if err := WriteCheckHTMLFile(link, htmlFixture(), CheckHTMLOptions{}); err == nil {
+		t.Fatal("symlink accepted")
+	}
+	if err := WriteCheckHTMLFile(dir, htmlFixture(), CheckHTMLOptions{}); err == nil {
+		t.Fatal("directory accepted")
+	}
+	if err := WriteCheckHTMLFile(filepath.Join(dir, "bad"), nil, CheckHTMLOptions{}); err == nil {
+		t.Fatal("nil report accepted")
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range entries {
+		if strings.HasPrefix(e.Name(), ".kbdiag-check-") {
+			t.Fatalf("temp file leaked: %s", e.Name())
+		}
+	}
+}
