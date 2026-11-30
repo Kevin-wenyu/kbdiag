@@ -161,7 +161,7 @@ func TestTxnHorizonSources(t *testing.T) {
 			slots := facts.SlotList{Status: facts.StatusOK, Rows: []facts.Slot{{Name: "logical", CatalogXmin: &tc.slot}}}
 			r := Txn(facts.Context{}, a, p, TxnOptions{Limit: 1, Slots: &slots, Thresholds: rule.Defaults})
 			text := batch2Body(t, r)
-			requireBatch2(t, text, tc.want, "[OPEN TRANSACTIONS]", "[PREPARED TRANSACTIONS]", "[NEXT]", "kbdiag session 7", "kbdiag ha slots")
+			requireBatch2(t, text, tc.want, "[OPEN TRANSACTIONS]", "[PREPARED TRANSACTIONS]", "[NEXT]", "kbdiag session 7", "kbdiag slots")
 			if strings.Contains(text, "incomplete") {
 				t.Errorf("complete snapshot marked partial: %s", text)
 			}

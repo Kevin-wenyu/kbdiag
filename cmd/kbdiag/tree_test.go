@@ -20,7 +20,7 @@ func TestCommandTreeAndWorkflowHelp(t *testing.T) {
 			names = append(names, c.Name())
 		}
 	}
-	want := []string{"status", "session", "lock", "txn", "sql", "obj", "space", "wal", "maint", "ha", "inst", "check"}
+	want := []string{"status", "check", "session", "lock", "txn", "progress", "sql", "space", "object", "vacuum", "freeze", "wal", "checkpoint", "repl", "slots", "cluster", "server"}
 	if !slices.Equal(names, want) {
 		t.Fatalf("visible commands %v, want %v", names, want)
 	}
@@ -36,7 +36,7 @@ func TestCommandTreeAndWorkflowHelp(t *testing.T) {
 		}
 		previous = pos
 	}
-	for _, name := range []string{"repl", "slots", "cluster", "vacuum", "freeze", "params", "license", "top", "top-objects", "seq", "archive", "checkpoint", "waits", "progress", "table"} {
+	for _, name := range []string{"maint", "ha", "inst", "params", "license", "top", "top-objects", "seq", "archive", "waits", "table"} {
 		c, rest, err := root.Find([]string{name})
 		if err != nil || len(rest) > 0 || !c.Hidden {
 			t.Errorf("missing hidden compatibility handler %s", name)
@@ -116,8 +116,8 @@ func TestNewRoutesValidateBeforeConnecting(t *testing.T) {
 		})
 	}
 	var out, err bytes.Buffer
-	run([]string{"session", "progres"}, &out, &err)
-	if !strings.Contains(err.String(), "Did you mean?") || !strings.Contains(err.String(), "progress") {
+	run([]string{"session", "wait"}, &out, &err)
+	if !strings.Contains(err.String(), "Did you mean?") || !strings.Contains(err.String(), "waits") {
 		t.Errorf("missing suggestions: %s", err.String())
 	}
 }
@@ -135,7 +135,7 @@ func TestObjectLeafHelpRoutes(t *testing.T) {
 			if canonical == "" {
 				canonical = leaf
 			}
-			if !strings.Contains(out.String(), "Usage:\n  kbdiag obj "+canonical) {
+			if !strings.Contains(out.String(), "Usage:\n  kbdiag object "+canonical) {
 				t.Fatalf("wrong help route: %s", out.String())
 			}
 			if err.Len() != 0 {

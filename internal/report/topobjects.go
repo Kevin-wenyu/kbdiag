@@ -64,6 +64,6 @@ func (r *Report) writeTopObjects(w io.Writer) error {
 // some relation is held under an exclusive lock.
 func lockHint(w io.Writer, p Probe) {
 	if strings.Contains(reasonOf(p), "55P03") {
-		fmt.Fprintln(w, "  a relation is locked exclusively (VACUUM FULL, TRUNCATE, ALTER TABLE ...): kbdiag locks shows who holds it")
+		fmt.Fprintln(w, "  a relation is locked exclusively (VACUUM FULL, TRUNCATE, ALTER TABLE ...): kbdiag lock shows who holds it")
 	}
 }

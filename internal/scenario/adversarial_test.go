@@ -40,8 +40,8 @@ func TestAdversarialConcreteNextAndEmptyTargets(t *testing.T) {
 				r    *report.Report
 				want string
 			}{
-				{ObjTables(c, tables, ObjTablesOptions{}), `kbdiag obj table '"KbAdv-Mix"."Ord-Item 1"'`},
-				{ObjIndexes(c, indexes, ObjIndexesOptions{}), `kbdiag obj table '"KbAdv-Mix"."Ord-Item 1"'`},
+				{ObjTables(c, tables, ObjTablesOptions{}), `kbdiag object table '"KbAdv-Mix"."Ord-Item 1"'`},
+				{ObjIndexes(c, indexes, ObjIndexesOptions{}), `kbdiag object table '"KbAdv-Mix"."Ord-Item 1"'`},
 				{Top(c, top, TopOptions{By: "time"}), "kbdiag sql show --id=-42"},
 				{SQLShow(c, show, SQLShowOptions{QueryID: -42}), "kbdiag session 123"},
 			} {
@@ -138,19 +138,19 @@ func TestAdversarialSchemaScopedNext(t *testing.T) {
 	c := objContext()
 	r := ObjSummary(c, facts.ObjSummary{Status: facts.StatusOK}, ObjSummaryOptions{Schemas: []string{"KbAdv-Mix", "second"}})
 	text := adversarialText(t, r)
-	for _, cmd := range []string{"kbdiag obj table", "kbdiag obj index"} {
+	for _, cmd := range []string{"kbdiag object table", "kbdiag object index"} {
 		if !strings.Contains(text, cmd+" --schema 'KbAdv-Mix' --schema 'second'") {
 			t.Fatal(text)
 		}
 	}
 	r = ObjSummary(c, facts.ObjSummary{Status: facts.StatusOK}, ObjSummaryOptions{AllSchemas: true})
-	if !strings.Contains(adversarialText(t, r), "kbdiag obj table --all-schemas") {
+	if !strings.Contains(adversarialText(t, r), "kbdiag object table --all-schemas") {
 		t.Fatal("all-schema scope lost")
 	}
 	r = report.New("table", c, rule.Result{Verdict: rule.VerdictOK})
 	r.SetTableDiagnostics(facts.TableInfos{Status: facts.StatusOK, Rows: []facts.TableInfo{{Schemaname: "KbAdv-Mix", Relname: "Ord-Item 1"}}}, facts.TableSizes{}, facts.TableStats{}, facts.TableIndexes{}, facts.FreezeLimits{}, true)
 	text = adversarialText(t, r)
-	for _, cmd := range []string{"kbdiag obj table --schema 'KbAdv-Mix'", "kbdiag maint vacuum --schema 'KbAdv-Mix'"} {
+	for _, cmd := range []string{"kbdiag object table --schema 'KbAdv-Mix'", "kbdiag vacuum --schema 'KbAdv-Mix'"} {
 		if !strings.Contains(text, cmd) {
 			t.Fatal(text)
 		}
@@ -159,9 +159,9 @@ func TestAdversarialSchemaScopedNext(t *testing.T) {
 
 func TestAdversarialHAClusterDatabaseNext(t *testing.T) {
 	for _, tc := range []struct{ db, reason, want string }{
-		{"test", "no repmgr schema in database test", "kbdiag ha cluster -d esrep"},
-		{"esrep", "no repmgr schema in database esrep", "kbdiag ha cluster  #"},
-		{"test", "insufficient_privilege", "kbdiag ha cluster  #"},
+		{"test", "no repmgr schema in database test", "kbdiag cluster -d esrep"},
+		{"esrep", "no repmgr schema in database esrep", "kbdiag cluster  #"},
+		{"test", "insufficient_privilege", "kbdiag cluster  #"},
 	} {
 		c := objContext()
 		c.Database = tc.db

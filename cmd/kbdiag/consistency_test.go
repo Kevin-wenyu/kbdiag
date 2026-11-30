@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -123,71 +124,149 @@ func commandFlags(c *cobra.Command) []string {
 	return out
 }
 
-// Historical flat-command tables remain executable compatibility documentation.
-// The current canonical tree is asserted separately in tree_test.go.
+// TestDocsListTheRealCommands compares each language independently against
+// visible Cobra routes, so compatibility aliases cannot satisfy the contract.
 func TestDocsListTheRealCommands(t *testing.T) {
 	root, cleanup := newRoot(&bytes.Buffer{}, &bytes.Buffer{})
 	defer cleanup()
-	readme, err := os.ReadFile("../../README.md")
+	var want []string
+	for _, c := range root.Commands() {
+		if !c.Hidden {
+			want = append(want, c.Name())
+		}
+	}
+	sort.Strings(want)
+	if len(want) != 17 {
+		t.Fatalf("canonical count = %d, want 17", len(want))
+	}
+	data, err := os.ReadFile("../../README.md")
 	if err != nil {
 		t.Fatal(err)
 	}
-	row := regexp.MustCompile("(?m)^\\| `([a-z-]+)(?: <[a-z]+>)?` \\|.*\\| *([^|]*)\\|$")
-	flag := regexp.MustCompile("`(--[a-z-]+)")
-	tables := 0
-	var english []string
-	for _, part := range strings.Split(string(readme), "\n## ") {
-		if !strings.HasPrefix(part, "Commands\n") && !strings.HasPrefix(part, "命令\n") {
-			continue
+	for _, heading := range []string{"Commands", "命令"} {
+		marker := "\n## " + heading + "\n"
+		_, section, ok := strings.Cut(string(data), marker)
+		if !ok {
+			t.Fatalf("missing %s", heading)
 		}
-		matches := row.FindAllStringSubmatch(part, -1)
-		if len(matches) == 0 {
-			continue
+		section, _, _ = strings.Cut(section, "\n## ")
+		var got []string
+		for _, m := range regexp.MustCompile("(?m)^\\| `([a-z-]+)` \\|").FindAllStringSubmatch(section, -1) {
+			got = append(got, m[1])
 		}
-		tables++
+		sort.Strings(got)
+		if !slices.Equal(got, want) {
+			t.Errorf("README %s commands %v, want %v", heading, got, want)
+		}
+	}
+}
+
+// CLIManifest is generated from Cobra, including hidden compatibility paths,
+// aliases, local/persistent/inherited flags, and workflow help groups.
+func CLIManifest(root *cobra.Command) []ManifestCommand {
+	var entries []ManifestCommand
+	var walk func(*cobra.Command, bool)
+	walk = func(c *cobra.Command, hidden bool) {
+		hidden = hidden || c.Hidden
+		flags := map[string]bool{}
+		for _, fs := range []*pflag.FlagSet{c.LocalNonPersistentFlags(), c.PersistentFlags(), c.InheritedFlags()} {
+			fs.VisitAll(func(f *pflag.Flag) { flags[f.Name] = true })
+		}
 		var names []string
-		for _, m := range matches {
-			names = append(names, m[1])
-			cmd, rest, err := root.Find([]string{m[1]})
-			if err != nil || cmd == root || len(rest) > 0 {
-				t.Errorf("README lists unknown command %s", m[1])
-				continue
-			}
-			for _, f := range flag.FindAllStringSubmatch(m[2], -1) {
-				if cmd.Flag(strings.TrimPrefix(f[1], "--")) == nil {
-					t.Errorf("README %s: unknown flag %s", m[1], f[1])
+		for name := range flags {
+			names = append(names, name)
+		}
+		sort.Strings(names)
+		entries = append(entries, ManifestCommand{Path: c.CommandPath(), Group: c.GroupID, Hidden: hidden, Aliases: c.Aliases, Flags: names, Operations: manifestOperations(c)})
+		for _, child := range c.Commands() {
+			walk(child, hidden)
+		}
+	}
+	walk(root, false)
+	return entries
+}
+
+type ManifestCommand struct {
+	Operations []string `json:"operations"`
+
+	Path    string   `json:"path"`
+	Group   string   `json:"group"`
+	Hidden  bool     `json:"hidden"`
+	Aliases []string `json:"aliases"`
+	Flags   []string `json:"flags"`
+}
+
+func TestCLIManifest(t *testing.T) {
+	root, cleanup := newRoot(&bytes.Buffer{}, &bytes.Buffer{})
+	defer cleanup()
+	entries := CLIManifest(root)
+	data, err := json.MarshalIndent(entries, "", "  ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if path := os.Getenv("KBDIAG_CLI_MANIFEST"); path != "" {
+		if err := os.WriteFile(path, append(data, 10), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if os.Getenv("KBDIAG_CLI_MANIFEST") == "" {
+		expected, err := os.ReadFile("testdata/cli-manifest.json")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !bytes.Equal(expected, append(data, 10)) {
+			t.Fatal("CLI manifest drift: review routes/flags and regenerate with KBDIAG_CLI_MANIFEST=testdata/cli-manifest.json go test -run TestCLIManifest")
+		}
+	}
+	for path, flags := range map[string][]string{
+		"kbdiag check": {"html"}, "kbdiag object": {"schema", "all-schemas"},
+		"kbdiag vacuum": {"schema", "all-schemas"}, "kbdiag freeze": {"schema", "all-schemas"},
+		"kbdiag sql show": {"id", "sql-db", "sql-user"}, "kbdiag lock": {"tree", "table"},
+	} {
+		found := false
+		for _, e := range entries {
+			if e.Path == path {
+				found = true
+				for _, f := range flags {
+					if !slices.Contains(e.Flags, f) {
+						t.Errorf("%s missing %s", path, f)
+					}
 				}
 			}
 		}
-		sort.Strings(names)
-		if tables == 1 {
-			english = names
-		} else if !slices.Equal(english, names) {
-			t.Error("README English/Chinese compatibility command lists differ")
+		if !found {
+			t.Errorf("missing manifest route %s", path)
 		}
 	}
-	if tables != 2 {
-		t.Errorf("found %d README command tables, want 2", tables)
+}
+
+// Operation IDs deliberately retain the v2.0 JSON vocabulary. Multiple IDs
+// describe routes whose positional argument selects a different handler.
+func manifestOperations(c *cobra.Command) []string {
+	path := strings.TrimPrefix(c.CommandPath(), "kbdiag ")
+	switch path {
+	case "object", "object summary":
+		return []string{"obj.summary"}
+	case "object table":
+		return []string{"obj.tables", "table"}
+	case "object index":
+		return []string{"obj.indexes"}
+	case "object seq":
+		return []string{"seq"}
+	case "sql", "sql top", "top":
+		return []string{"top"}
+	case "sql show":
+		return []string{"sql.show"}
+	case "session":
+		return []string{"sessions", "session"}
+	case "server", "server summary", "inst", "inst summary":
+		return []string{"inst.summary"}
+	case "ha", "ha summary":
+		return []string{"ha.summary"}
+	case "maint", "maint summary":
+		return []string{"maint.summary"}
+	case "kbdiag":
+		return nil
 	}
-	prd, err := os.ReadFile("../../docs/PRD.md")
-	if err != nil {
-		t.Fatal(err)
-	}
-	doc := string(prd)
-	start := strings.Index(doc, "**v0.1 命令清单**")
-	if start < 0 {
-		t.Fatal("PRD command table missing")
-	}
-	end := strings.Index(doc[start:], "开关感知")
-	if end < 0 {
-		t.Fatal("PRD command table end missing")
-	}
-	var listed []string
-	for _, m := range regexp.MustCompile("(?m)^\\| `([a-z-]+)").FindAllStringSubmatch(doc[start:start+end], -1) {
-		listed = append(listed, m[1])
-	}
-	sort.Strings(listed)
-	if !slices.Equal(english, listed) {
-		t.Errorf("README compatibility list %v differs from PRD %v", english, listed)
-	}
+	return []string{c.Name()}
 }

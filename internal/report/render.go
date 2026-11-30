@@ -68,7 +68,9 @@ func (r *Report) WriteTextAt(w io.Writer, endpoint string) error {
 		parts = append(parts, "db="+escapeControl(c.Database))
 	}
 	parts = append(parts, escapeControl(c.CollectedAt))
-	fmt.Fprintf(w, "%s  %s  (%s)\n", r.Command, r.Verdict, strings.Join(parts, ", "))
+	if err := domainLine(w, fmt.Sprintf("%s  %s  (%s)", r.Command, r.Verdict, strings.Join(parts, ", ")), termWidth(w)); err != nil {
+		return err
+	}
 	if r.locks != nil && (r.locks.opts.FilterPID != 0 || r.locks.opts.FilterTable != "") {
 		fmt.Fprintln(w, "\n[GLOBAL FINDINGS]")
 		fmt.Fprintln(w, "  Verdict and findings cover all collected locks; focus filters only the chain below.")

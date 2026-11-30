@@ -58,7 +58,7 @@ func connections(x facts.Info) (Finding, bool) {
 		Evidence: []Evidence{{ProbeID: facts.InstInfoID, Fields: map[string]any{
 			"connections": x.Connections, "max_connections": x.MaxConnections, "superuser_reserved_connections": x.SuperuserReserved,
 		}}},
-		Next: []Next{{Kind: "verify", Command: "kbdiag sessions", Note: "who holds the connections: the summary at the top counts them by user, database, application and client"}},
+		Next: []Next{{Kind: "verify", Command: "kbdiag session", Note: "who holds the connections: the summary at the top counts them by user, database, application and client"}},
 	}, true
 }
 

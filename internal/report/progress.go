@@ -40,7 +40,7 @@ func (v *progressView) write(w io.Writer) error {
 		if o.Phase != nil {
 			phase = escapeControl(*o.Phase)
 			if o.WaitingLockers != nil && *o.WaitingLockers > 0 {
-				phase += fmt.Sprintf(" (%d transactions left: kbdiag locks)", *o.WaitingLockers)
+				phase += fmt.Sprintf(" (%d transactions left: kbdiag lock)", *o.WaitingLockers)
 			}
 		}
 		prog := "-"

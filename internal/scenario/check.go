@@ -166,14 +166,14 @@ func Check(c facts.Context, d CheckData, th rule.Thresholds) *report.Report {
 		result      rule.Result
 	}
 	domains := []domain{
-		{"connections", "kbdiag sessions", []string{facts.InstInfoID}, rule.Status(d.Info, facts.InstDatabases{Status: na}, facts.InstDownstreams{Status: na}, facts.InstUpstream{Status: na})},
-		{"license", "kbdiag license", []string{facts.LicenseInfoID}, rule.License(d.License)},
+		{"connections", "kbdiag session", []string{facts.InstInfoID}, rule.Status(d.Info, facts.InstDatabases{Status: na}, facts.InstDownstreams{Status: na}, facts.InstUpstream{Status: na})},
+		{"license", "kbdiag server license", []string{facts.LicenseInfoID}, rule.License(d.License)},
 		{"disk", "kbdiag space", []string{facts.SpaceDiskID, facts.SpaceWALID}, rule.Space(facts.InstDatabases{Status: na}, facts.SpaceTablespaces{Status: na}, d.WAL, d.Disk)},
 		{"replication", "kbdiag repl", []string{facts.InstDownstreamsID, facts.InstUpstreamID, facts.ReplSyncID, facts.ReplReplayID}, replication},
 		{"slots", "kbdiag slots", []string{facts.SlotListID}, rule.Slots(d.Slots)},
-		{"archive", "kbdiag archive", []string{facts.ArchiveStatusID, facts.ArchiveReadyID}, rule.Archive(d.Archive, c.Role)},
+		{"archive", "kbdiag wal archive", []string{facts.ArchiveStatusID, facts.ArchiveReadyID}, rule.Archive(d.Archive, c.Role)},
 		{"freeze", "kbdiag freeze", []string{facts.FreezeDatabasesID, facts.FreezeLimitsID}, rule.Freeze(d.Databases, d.Limits, c.Role)},
-		{"locks", "kbdiag locks", []string{facts.LockListID}, rule.Locks(d.Locks, th)},
+		{"locks", "kbdiag lock", []string{facts.LockListID}, rule.Locks(d.Locks, th)},
 		{"txn", "kbdiag txn", []string{facts.SessionActivityID, facts.TxnPreparedID}, rule.Merge(rule.Txn(d.Activity, d.Prepared, th), rule.Sessions(d.Activity, th))},
 	}
 	var results []rule.Result

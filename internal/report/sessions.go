@@ -362,7 +362,7 @@ func (v *sessionsView) writeNext(w io.Writer, pal palette, blockingCounts map[in
 		}
 	}
 	fmt.Fprintf(w, "\n%s\n", pal.cyan("[NEXT]"))
-	fmt.Fprintln(w, "  - lock blocking detected (sessions verdict only judges idle-in-txn): kbdiag locks")
+	fmt.Fprintln(w, "  - lock blocking detected (sessions verdict only judges idle-in-txn): kbdiag lock")
 	if topPID > 0 {
 		fmt.Fprintf(w, "  - inspect top direct blocker: kbdiag session %d\n", topPID)
 	}

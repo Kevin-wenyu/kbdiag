@@ -91,7 +91,7 @@ func (t *tableView) write(w io.Writer) error {
 		{"rows", rows}, {"xid age", xid}, {"mxid age", mxid}, {"reloptions", opts},
 	})
 	if t.z.Status != facts.StatusOK && strings.Contains(t.z.Reason, "55P03") {
-		fmt.Fprintln(w, "  the table is locked exclusively (VACUUM FULL, TRUNCATE, ALTER TABLE ...): kbdiag locks shows who holds it")
+		fmt.Fprintln(w, "  the table is locked exclusively (VACUUM FULL, TRUNCATE, ALTER TABLE ...): kbdiag lock shows who holds it")
 	}
 	switch {
 	case st != nil:

@@ -25,7 +25,7 @@
   - 也支持：从跳板机用 host/port/user/password 远程连（此时 OS 层指标不可用，必须明示而不是静默跳过）
 - **部署约束**：单一可执行文件，目标机不装任何运行时/依赖，拷过去就能跑；不假设 sudo
 - **集群形态**：单机、repmgr 主备；备库上运行必须可用（只读、无 `sys_stat_statements` 写入等）
-- **目标版本**：KingbaseES V8R6（测试环境实测 `V008R006C009B0014`，x86_64）。其他版本（V8R3、V9）是否支持见 §9 开放问题
+- **目标版本**：KingbaseES V8R6 + V9（测试环境实测 `V008R006C009B0014`，x86_64）。V9 测试构建为 `V009R002C016`；其他版本（如 V8R3）未承诺支持
 
 ## 3. 产品原则（所有设计决策的裁判标准）
 
@@ -41,24 +41,35 @@
 
 ### 当前 2.0 CLI（Gate 2 已完成）
 
-当前规范入口是 12 个可见诊断顶层命令；旧的扁平入口仅作为隐藏兼容 wrapper，不属于顶层命令树：
+当前规范 CLI 有 17 个可见诊断顶层命令，分为六组：
 
-| 顶层命令 | 子命令 / 主要入口 | 关键选项 |
+| 命令 | 入口与选项 | 帮助分组 |
 |---|---|---|
-| `status` | — | 全局连接与输出选项 |
-| `session [pid]` | `waits`、`progress`；别名 `sessions` | session 列表与详情阈值 |
-| `lock [pid]` | —；别名 `locks` | `--tree`、`--table` |
-| `txn` | — | 事务与 prepared 事务阈值 |
-| `sql` | `top`、`show --id=<signed-int64>` | `show` 支持 `--sql-user`、`--sql-db` |
-| `obj` | `summary`、`table [name]`、`index [name]`、`seq` | 可重复 `--schema` 与 `--all-schemas` 互斥；`--exact` 查询受 `--exact-budget` 限制 |
-| `space` | — | — |
-| `wal` | `archive`、`checkpoint` | — |
-| `maint` | `vacuum`、`freeze` | — |
-| `ha` | `repl`、`slots`、`cluster` | — |
-| `inst` | `params`、`license` | — |
-| `check` | — | `--html <file>`；`--html-raw-sql` 显式允许 HTML 报告包含原始 SQL |
+| `status` | `—` | 总入口 |
+| `check` | `--html <file>; --html-raw-sql` | 总入口 |
+| `session` | `[pid]; waits; alias sessions` | 运行与并发 |
+| `lock` | `[pid]; --tree; --table; alias locks` | 运行与并发 |
+| `txn` | `—` | 运行与并发 |
+| `progress` | `—` | 运行与并发 |
+| `sql` | `top; show --id=<signed-int64>; --sql-db; --sql-user` | 工作负载 |
+| `space` | `—` | 存储与对象 |
+| `object` | `summary; table [name]; index [name]; seq [name]; --schema; --all-schemas` | 存储与对象 |
+| `vacuum` | `--schema; --all-schemas` | 存储与对象 |
+| `freeze` | `--schema; --all-schemas` | 存储与对象 |
+| `wal` | `archive` | 持久化与刷盘 |
+| `checkpoint` | `—` | 持久化与刷盘 |
+| `repl` | `—` | 复制与实例 |
+| `slots` | `—` | 复制与实例 |
+| `cluster` | `default database: esrep` | 复制与实例 |
+| `server` | `params; license` | 复制与实例 |
 
-`obj` 的 `--schema` 和 `--all-schemas` 不能同时使用；对带 schema 的单对象目标，若目标 schema 不在 `--schema` 范围内，则在连接数据库前以用法错误拒绝。隐藏兼容命令 `top-objects --exact` 每个列表最多对 50 个按目录页数估算出的候选执行精确大小函数；默认估算不逐对象加锁。
+对象、vacuum 和 freeze 支持可重复的 `--schema`；与 `--all-schemas` 互斥。带 schema 的目标必须在所选范围内。默认无锁估算；显式 `--exact` 才在预算内测量大小。
+
+兼容：`obj`（object 别名）、`maint vacuum/freeze`、`ha repl/slots/cluster`、`inst params/license` 保留。
+旧 `wal checkpoint`、`session progress` 和扁平入口 `top`、`top-objects`、`archive`、`params`、`license`、`waits`、`table`、`seq` 继续可用，兼容命令不显示在帮助中。
+JSON 的 `Report.Command`、probe_id、finding.id 与 evidence 契约保持兼容。
+
+`object` 的 `--schema` 和 `--all-schemas` 不能同时使用；对带 schema 的单对象目标，若目标 schema 不在 `--schema` 范围内，则在连接数据库前以用法错误拒绝。隐藏兼容命令 `top-objects --exact` 每个列表最多对 50 个按目录页数估算出的候选执行精确大小函数；默认估算不逐对象加锁。
 
 **v0.1 命令模型（历史）**：最初采用 `kbdiag <命令> [flags]` 扁平入口，如 `sessions`、`locks`、`txn`，因为当时只有 7 条单次查询命令。下表保留当时各场景的行为边界；当前入口以本节的 2.0 命令树为准。
 
@@ -610,7 +621,7 @@ v0.2 的命令不再逐条写 JSON 示例（形状和 5.1 相同），这里登�
 | # | 问题 | 我的建议 | 理由 |
 |---|---|---|---|
 | Q1 | MVP 范围 | **已定（2026-09-23）**：v0.1 是 7 条单次查询命令（见 §10），不做 check/diagnose；`kill` 推到 v0.2 以后 | 用户纠正"简单查询优先"（§12）；取代原先"conn+lock+check+diagnose"的建议 |
-| Q2 | 版本支持范围 | 只保证 V8R6；其他版本出现时再加 probe 版本分支 | 手头只有 V8R6 测试环境，承诺测不了的版本就是重复旧版"测试不可信"的错 |
+| Q2 | 版本支持范围 | 支持 V8R6 + V9，按能力选择 probe 变体 | barn 双版本环境验证；完整 build 与证据等级见 queries.md |
 | Q3 | 旧代码处置 | 同仓库：旧 shell 打 tag `shell-final` 后整体删除，新代码从零开始 | 保留历史可追溯，又不让旧代码继续干扰 |
 | Q4 | 输出语言 | **已定（2026-09-26）**：全部英文，不做 `--lang` | 取代原先"finding 默认中文、`--lang en` 可选"：同一屏里 help、列名、状态值都是英文，只有 finding 是中文，混排不合理；两套文案也要两套测试 |
 | Q5 | 远程模式范围 | MVP 就支持 TCP，但 `host` 族在远程模式下进 `skipped` | 直连协议天然支持远程，成本低；OS 指标在远程不可得要明说 |

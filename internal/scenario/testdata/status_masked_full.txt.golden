@@ -30,5 +30,5 @@
   inst.downstreams.state: 1 rows (insufficient_privilege)
   inst.downstreams.sync_state: 1 rows (insufficient_privilege)
 [NEXT]
-  verify: kbdiag sessions  # who holds the connections: the summary at the top counts them by user, database,
+  verify: kbdiag session  # who holds the connections: the summary at the top counts them by user, database,
     application and client

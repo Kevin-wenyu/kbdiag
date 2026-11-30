@@ -62,7 +62,7 @@ func (v *txnView) write(w io.Writer) error {
 	if v.slots != nil && v.slots.Status == facts.StatusOK {
 		for _, s := range v.slots.Rows {
 			if s.Xmin != nil || s.CatalogXmin != nil {
-				diagnosticLine(w, pal, "  - inspect slot horizon: kbdiag ha slots", "")
+				diagnosticLine(w, pal, "  - inspect slot horizon: kbdiag slots", "")
 				break
 			}
 		}

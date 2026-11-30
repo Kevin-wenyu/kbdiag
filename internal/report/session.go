@@ -217,7 +217,7 @@ func (v *sessionView) writePeer(w io.Writer, pid int32, label, detail string) {
 
 func (v *sessionView) writeNext(w io.Writer) {
 	pal := paletteFor(w)
-	fmt.Fprintf(w, "\n%s\n  %s  # global blocking picture\n  %s  # transaction horizon and prepared transactions\n", pal.bold("[NEXT]"), pal.cyan("kbdiag locks"), pal.cyan("kbdiag txn"))
+	fmt.Fprintf(w, "\n%s\n  %s  # global blocking picture\n  %s  # transaction horizon and prepared transactions\n", pal.bold("[NEXT]"), pal.cyan("kbdiag lock"), pal.cyan("kbdiag txn"))
 	seen := map[string]bool{}
 	for _, l := range v.locks.Rows {
 		if v.locks.Status != facts.StatusOK || !v.mine(l) || !l.Granted || l.Locktype != "relation" || l.Relation == nil || seen[*l.Relation] {

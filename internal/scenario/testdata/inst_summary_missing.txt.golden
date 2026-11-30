@@ -17,5 +17,5 @@
   skipped, 0 rows
   not collected: total budget exhausted, cancelled, or source unavailable
 [NEXT]
-  kbdiag inst params  # inspect full domain evidence
-  kbdiag inst license  # inspect full domain evidence
+  kbdiag server params  # inspect full domain evidence
+  kbdiag server license  # inspect full domain evidence

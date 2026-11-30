@@ -18,7 +18,7 @@
     command: CREATE INDEX CONCURRENTLY
     database: test
     relation: t
-    phase: waiting for old snapshots (2 transactions left: kbdiag locks)
+    phase: waiting for old snapshots (2 transactions left: kbdiag lock)
     progress: 0 / 0 tuples
     running: 1m 30s
   row 3

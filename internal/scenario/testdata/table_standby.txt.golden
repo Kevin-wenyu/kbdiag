@@ -7,11 +7,11 @@ table  OK  (standby, system@local, db=test, 2026-09-27T22:42:52+08:00)
 [1 SIZE / STORAGE]
   +- total=3472 kB heap=2488 kB indexes=976 kB TOAST=8192 bytes
   +- relation-local storage; partition leaves report their own heap/indexes/TOAST
-  [NEXT] kbdiag obj table --schema 'public'; inspect partition leaves separately before summing storage
+  [NEXT] kbdiag object table --schema 'public'; inspect partition leaves separately before summing storage
 
 [2 VACUUM / ANALYZE]
   +- unavailable: table statistics were not collected or have no row
-  [NEXT] Review kbdiag maint vacuum --schema 'public' and table statistics on the primary; check collection and last
+  [NEXT] Review kbdiag vacuum --schema 'public' and table statistics on the primary; check collection and last
          maintenance times
 
 [3 INDEX HEALTH]
@@ -29,8 +29,7 @@ table  OK  (standby, system@local, db=test, 2026-09-27T22:42:52+08:00)
 
 [6 FREEZE / XMIN HORIZON]
   +- frozen XID age=5; age alone does not identify the xmin holder; autovacuum_freeze_max_age=200000000
-  [NEXT] kbdiag maint freeze; kbdiag txn; inspect old transactions, prepared transactions and slot xmin before
-         remediation
+  [NEXT] kbdiag freeze; kbdiag txn; inspect old transactions, prepared transactions and slot xmin before remediation
 
 [INDEX DETAILS]
   +- counters are cumulative, node-local; reset time is unknown

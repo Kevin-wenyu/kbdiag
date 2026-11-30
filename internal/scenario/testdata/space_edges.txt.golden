@@ -14,7 +14,8 @@
   1 file, 5120 MB
   max_wal_size       1024 MB
   wal_keep_segments  0 bytes  (0 x 16 MB)
-  more than max_wal_size plus wal_keep_segments: see kbdiag slots (replication slots), kbdiag archive (failed archiving)
+  more than max_wal_size plus wal_keep_segments: see kbdiag slots (replication slots), kbdiag wal archive (failed
+    archiving)
 [DATABASES]
   0
 [TABLESPACES]
@@ -23,4 +24,4 @@
   two   /ts/two   0 bytes
 [NEXT]
   verify: kbdiag wal  # what keeps WAL here: slots, wal_keep_segments, archiving
-  verify: kbdiag top-objects  # the largest tables and indexes in this database
+  verify: kbdiag object  # the largest tables and indexes in this database

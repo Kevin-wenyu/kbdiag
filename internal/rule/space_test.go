@@ -75,7 +75,7 @@ func TestSpaceDiskFull(t *testing.T) {
 				if !reflect.DeepEqual(ev["paths"], c.paths[i]) || ev["wal_segment_bytes"] != seg {
 					t.Errorf("evidence = %v", ev)
 				}
-				if len(f.Next) != 2 || f.Next[0].Command != "kbdiag wal" || f.Next[1].Command != "kbdiag top-objects" {
+				if len(f.Next) != 2 || f.Next[0].Command != "kbdiag wal" || f.Next[1].Command != "kbdiag object" {
 					t.Errorf("next = %+v", f.Next)
 				}
 			}

@@ -116,7 +116,7 @@ func writeWAL(w io.Writer, p Probe) {
 		}
 		writeKV(w, 0, kv)
 		if len(kv) > 0 && bytes > limit {
-			fmt.Fprintln(w, "  more than max_wal_size plus wal_keep_segments: see kbdiag slots (replication slots), kbdiag archive (failed archiving)")
+			fmt.Fprintln(w, "  more than max_wal_size plus wal_keep_segments: see kbdiag slots (replication slots), kbdiag wal archive (failed archiving)")
 		}
 	}
 }

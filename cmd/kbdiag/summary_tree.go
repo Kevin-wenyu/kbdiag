@@ -39,7 +39,7 @@ func newMaintTree(g *globalFlags, w io.Writer) *cobra.Command {
 	vac.RunE = func(cmd *cobra.Command, _ []string) error {
 		ctx := cmd.Context()
 		return diagnose(ctx, g, w, func(x *pgx.Conn, i facts.Context) *report.Report {
-			return scenario.Vacuum(i, probe.VacuumTablesInSchemas(ctx, x, i, schemas, all), probe.VacuumProgress(ctx, x, i), probe.VacuumSettings(ctx, x), scenario.VacuumOptions{})
+			return scenario.Vacuum(i, probe.VacuumTablesInSchemas(ctx, x, i, schemas, all), probe.VacuumProgress(ctx, x, i), probe.VacuumSettings(ctx, x), scenario.VacuumOptions{Limit: maintenanceLimit(cmd)})
 		})
 	}
 	fr := newFreeze(g, w)
@@ -48,7 +48,7 @@ func newMaintTree(g *globalFlags, w io.Writer) *cobra.Command {
 	fr.RunE = func(cmd *cobra.Command, _ []string) error {
 		ctx := cmd.Context()
 		return diagnose(ctx, g, w, func(x *pgx.Conn, i facts.Context) *report.Report {
-			return scenario.Freeze(i, probe.FreezeDatabases(ctx, x), probe.FreezeTablesInSchemas(ctx, x, schemas, all), probe.FreezeLimits(ctx, x), scenario.FreezeOptions{})
+			return scenario.Freeze(i, probe.FreezeDatabases(ctx, x), probe.FreezeTablesInSchemas(ctx, x, schemas, all), probe.FreezeLimits(ctx, x), scenario.FreezeOptions{Limit: maintenanceLimit(cmd)})
 		})
 	}
 	var ss []string
@@ -81,3 +81,5 @@ func newInstTree(g *globalFlags, w io.Writer) *cobra.Command {
 	c.RunE = sum.RunE
 	return c
 }
+
+func maintenanceLimit(cmd *cobra.Command) int { n, _ := cmd.Flags().GetInt("limit"); return n }

@@ -33,7 +33,7 @@ func TestObjNextCommandsIncludeExecutable(t *testing.T) {
 				t.Fatal("missing NEXT section")
 			}
 			for _, line := range strings.Split(strings.TrimSpace(next), "\n") {
-				if !strings.HasPrefix(strings.TrimSpace(line), "kbdiag obj ") {
+				if !strings.HasPrefix(strings.TrimSpace(line), "kbdiag object ") {
 					t.Errorf("not an executable kbdiag command: %q", line)
 				}
 			}

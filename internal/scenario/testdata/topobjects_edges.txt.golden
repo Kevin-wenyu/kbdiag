@@ -8,4 +8,4 @@ tables in test: 3, largest first  (total = heap + indexes + TOAST)
   a partitioned table holds nothing itself: its partitions are listed on their own
 
 indexes in test: skipped  (timeout 55P03: canceling statement due to lock timeout)
-  a relation is locked exclusively (VACUUM FULL, TRUNCATE, ALTER TABLE ...): kbdiag locks shows who holds it
+  a relation is locked exclusively (VACUUM FULL, TRUNCATE, ALTER TABLE ...): kbdiag lock shows who holds it

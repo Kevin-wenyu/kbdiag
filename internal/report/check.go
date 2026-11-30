@@ -78,7 +78,7 @@ func (r *Report) writeCheck(w io.Writer) error {
 		}
 	}
 	if len(seen) == 0 {
-		fmt.Fprintln(w, "  kbdiag sessions  # inspect current activity")
+		fmt.Fprintln(w, "  kbdiag session  # inspect current activity")
 	}
 	writeRedacted(w, r.Redacted)
 	return nil

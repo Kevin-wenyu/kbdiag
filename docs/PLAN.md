@@ -15,7 +15,7 @@
 
 ---
 
-## 2. 锁定的 16 顶层命令树规格（零生造半截简写、零串味）
+## 2. 锁定的 17 顶层命令树规格（零生造半截简写、零串味）
 
 > 彻底移除 `maint`/`inst`/`obj` 等半截简写；拆开串味的 `wal checkpoint`、`session progress` 与混连 `esrep` 的 `ha`。原 `v2.0.0` 路径（`maint`/`inst`/`obj`/`ha` 及旧扁平命令）全部保留为**隐藏兼容别名**，JSON `Report.Command` 稳定 operation ID 与既有字段契约保持兼容。
 
@@ -46,7 +46,7 @@
 | 批次 | 交付内容 | 状态 |
 |---|---|---|
 | **v2.0.0 基线** | 核心只读底座、全命令 ASCII 视觉统一、`check --html`、S1–S9 压测与 8 项对抗修复，已打 tag `v2.0.0` (`5ce499d`) | ✅ 已发布 |
-| **Batch A（代码仓规格对齐 + 门面与护栏）** | 切齐 16 顶层规范命令树（保留 `maint`/`inst`/`obj`/`ha` 等隐藏兼容别名与稳定 JSON `Report.Command`）+ 导出权威 CLI Manifest + 彻底翻新中英 `README.md` 与 `docs/PRD.md`/`docs/queries.md` + 升级 `consistency_test.go` 强制校验 16 规范命令 + 收口 L1 80 列窄屏首行 | 🔄 进行中 |
-| **Batch B（文档仓整站中英翻新 + 清理旧页）** | `kbdiag-docs` 整站 7 组核心页（首页/入门/场景/`reference/_index`）全面对齐 16 规范命令（中英双语）+ 清理旧扁平页并用 Hugo `aliases` 零死链重定向 + 升级 `scripts/check-site.py` 校验 16 规范页与双语对等 + `hugo --minify` 全绿 | 🔄 并行进行中 |
+| **Batch A（代码仓规格对齐 + 门面与护栏）** | 切齐 17 顶层规范命令树（保留 `maint`/`inst`/`obj`/`ha` 等隐藏兼容别名与稳定 JSON `Report.Command`）+ 导出权威 CLI Manifest + 彻底翻新中英 `README.md` 与 `docs/PRD.md`/`docs/queries.md` + 升级 `consistency_test.go` 强制校验 17 规范命令 + 收口 L1 80 列窄屏首行 | 🔄 进行中 |
+| **Batch B（文档仓整站中英翻新 + 清理旧页）** | `kbdiag-docs` 整站 7 组核心页（首页/入门/场景/`reference/_index`）全面对齐 17 规范命令（中英双语）+ 清理旧扁平页并用 Hugo `aliases` 零死链重定向 + 升级 `scripts/check-site.py` 校验 17 规范页与双语对等 + `hugo --minify` 全绿 | 🔄 并行进行中 |
 | **Batch C（高价值 L2 深钻 + 跨域回归）** | 按 Output-First 4 态样本先拍板，依次精修 `slots <name>`、`txn --xid/--gid`、`object index <name>` + 4 条固定跨域链路回归 → 验收发 **`v2.0.1`** / **`v2.1.0`** | ⏳ 待开始 |
-| **Batch D（2.1/2.2 预览分支规格对齐）** | 将 `Kevin-wenyu/v22-adversarial` (`86d65ef`) 对齐 16 规范树（`server users/ext/jobs/host`、`object view/proc/...`、`vacuum bloat` 等）+ 输出样本复核 → 发布 `v2.1`/`v2.2` | ⏳ 待开始 |
+| **Batch D（2.1/2.2 预览分支规格对齐）** | 将 `Kevin-wenyu/v22-adversarial` (`86d65ef`) 对齐 17 规范树（`server users/ext/jobs/host`、`object view/proc/...`、`vacuum bloat` 等）+ 输出样本复核 → 发布 `v2.1`/`v2.2` | ⏳ 待开始 |

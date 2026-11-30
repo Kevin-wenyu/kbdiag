@@ -111,7 +111,7 @@ func TestStatusConnections(t *testing.T) {
 					t.Errorf("evidence missing %s", k)
 				}
 			}
-			if len(f.Next) != 1 || f.Next[0].Command != "kbdiag sessions" {
+			if len(f.Next) != 1 || f.Next[0].Command != "kbdiag session" {
 				t.Errorf("next = %+v", f.Next)
 			}
 		})

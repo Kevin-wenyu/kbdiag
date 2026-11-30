@@ -87,7 +87,7 @@ func Space(d facts.InstDatabases, t facts.SpaceTablespaces, w facts.SpaceWAL, di
 			}}},
 			Next: []Next{
 				{Kind: "verify", Command: "kbdiag wal", Note: "what keeps WAL here: slots, wal_keep_segments, archiving"},
-				{Kind: "verify", Command: "kbdiag top-objects", Note: "the largest tables and indexes in this database"},
+				{Kind: "verify", Command: "kbdiag object", Note: "the largest tables and indexes in this database"},
 			},
 		})
 	}

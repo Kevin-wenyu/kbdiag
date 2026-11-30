@@ -33,5 +33,5 @@ session  OK  (primary, system@local, 2026-09-26T19:40:48+08:00)
   virtualxid        ExclusiveLock
 
 [NEXT]
-  kbdiag locks  # global blocking picture
+  kbdiag lock  # global blocking picture
   kbdiag txn  # transaction horizon and prepared transactions

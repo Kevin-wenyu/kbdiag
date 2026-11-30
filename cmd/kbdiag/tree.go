@@ -17,30 +17,41 @@ import (
 )
 
 func addCommandTree(root *cobra.Command, g *globalFlags, stdout, stderr io.Writer) {
-	root.AddGroup(&cobra.Group{ID: "live", Title: "Live troubleshooting:"}, &cobra.Group{ID: "storage", Title: "Objects and storage:"}, &cobra.Group{ID: "operations", Title: "Maintenance and instance:"}, &cobra.Group{ID: "health", Title: "Health check:"}, &cobra.Group{ID: "tools", Title: "CLI utilities:"})
-	root.SetHelpCommandGroupID("tools")
-	root.SetCompletionCommandGroupID("tools")
-	session := newSessionTree(g, stdout, stderr)
-	lock := newLockTree(g, stdout)
+	root.AddGroup(&cobra.Group{ID: "entry", Title: "Entry:"}, &cobra.Group{ID: "runtime", Title: "Runtime & Concurrency:"}, &cobra.Group{ID: "workload", Title: "Workload:"}, &cobra.Group{ID: "storage", Title: "Storage & Objects:"}, &cobra.Group{ID: "durability", Title: "Durability & Flush:"}, &cobra.Group{ID: "server", Title: "Replication & Server:"})
+	root.SetHelpCommandGroupID("entry")
+	root.SetCompletionCommandGroupID("entry")
 	sql := newTop(g, stdout)
 	sql.Use, sql.Short = "sql", "Cumulative SQL statistics; defaults to top"
 	sql.Args = noUnknownArgs
 	sql.AddCommand(newTop(g, stdout), newSQLShow(g, stdout))
-	obj := newObjectTree(g, stdout, stderr)
+	object := newObjectTree(g, stdout, stderr)
+	object.Use, object.Aliases = "object", []string{"obj"}
 	wal := newWAL(g, stdout)
 	wal.Args = noUnknownArgs
-	wal.AddCommand(newArchive(g, stdout), newCheckpoint(g, stdout))
+	checkpointCompat := newCheckpoint(g, stdout)
+	checkpointCompat.Hidden = true
+	wal.AddCommand(newArchive(g, stdout), checkpointCompat)
+	server := newInstTree(g, stdout)
+	server.Use = "server"
+	for _, child := range server.Commands() {
+		if child.Name() == "summary" {
+			child.Hidden = true
+		}
+	}
 	maint := newMaintTree(g, stdout)
-	ha := newHATree(g, stdout)
-	inst := newInstTree(g, stdout)
+	vac, _, _ := maint.Find([]string{"vacuum"})
+	fr, _, _ := maint.Find([]string{"freeze"})
+	maint.RemoveCommand(vac, fr)
 	groups := []struct {
 		id       string
 		commands []*cobra.Command
 	}{
-		{"live", []*cobra.Command{newStatus(g, stdout), session, lock, newTxn(g, stdout), sql}},
-		{"storage", []*cobra.Command{obj, newSpace(g, stdout), wal}},
-		{"operations", []*cobra.Command{maint, ha, inst}},
-		{"health", []*cobra.Command{newCheck(g, stdout)}},
+		{"entry", []*cobra.Command{newStatus(g, stdout), newCheck(g, stdout)}},
+		{"runtime", []*cobra.Command{newSessionTree(g, stdout, stderr), newLockTree(g, stdout), newTxn(g, stdout), newProgress(g, stdout)}},
+		{"workload", []*cobra.Command{sql}},
+		{"storage", []*cobra.Command{newSpace(g, stdout), object, vac, fr}},
+		{"durability", []*cobra.Command{wal, newCheckpoint(g, stdout)}},
+		{"server", []*cobra.Command{newRepl(g, stdout), newSlots(g, stdout), newCluster(g, stdout), server}},
 	}
 	for _, group := range groups {
 		for _, cmd := range group.commands {
@@ -48,9 +59,7 @@ func addCommandTree(root *cobra.Command, g *globalFlags, stdout, stderr io.Write
 			root.AddCommand(cmd)
 		}
 	}
-	// Compatibility handlers are independent commands, never recursive Execute calls.
-	// In particular top-objects must keep both its table and index probes.
-	for _, cmd := range []*cobra.Command{newRepl(g, stdout), newSlots(g, stdout), newCluster(g, stdout), newVacuum(g, stdout), newFreeze(g, stdout), newParams(g, stdout), newLicense(g, stdout), newTop(g, stdout), newTopObjects(g, stdout), newSeq(g, stdout), newArchive(g, stdout), newCheckpoint(g, stdout), newWaits(g, stdout), newProgress(g, stdout), newTable(g, stdout, stderr)} {
+	for _, cmd := range []*cobra.Command{newMaintTree(g, stdout), newHATree(g, stdout), newInstTree(g, stdout), newParams(g, stdout), newLicense(g, stdout), newTop(g, stdout), newTopObjects(g, stdout), newSeq(g, stdout), newArchive(g, stdout), newWaits(g, stdout), newTable(g, stdout, stderr)} {
 		cmd.Hidden = true
 		root.AddCommand(cmd)
 	}
@@ -95,7 +104,7 @@ func newSessionTree(g *globalFlags, stdout, stderr io.Writer) *cobra.Command {
 	c := newSessions(g, stdout, stderr)
 	drill := newSession(g, stdout, stderr)
 	listRun := c.RunE
-	c.Use, c.Aliases, c.Short = "session [pid]", []string{"sessions"}, "List sessions or inspect one PID; waits and global operation progress"
+	c.Use, c.Aliases, c.Short = "session [pid]", []string{"sessions"}, "List sessions or inspect one PID; wait summary"
 	c.Args = positivePID
 	// Both paths share the threshold flag; the PID handler owns its own value.
 	c.Flags().AddFlag(drill.Flags().Lookup("lock-wait-warn"))
@@ -108,7 +117,9 @@ func newSessionTree(g *globalFlags, stdout, stderr io.Writer) *cobra.Command {
 		}
 		return drill.RunE(cmd, args)
 	}
-	c.AddCommand(newWaits(g, stdout), newProgress(g, stdout))
+	progress := newProgress(g, stdout)
+	progress.Hidden = true
+	c.AddCommand(newWaits(g, stdout), progress)
 	return c
 }
 
@@ -210,6 +221,14 @@ func newObjectTree(g *globalFlags, stdout, stderr io.Writer) *cobra.Command {
 
 // Shared validation runs before budget/debug setup and before any connection.
 func validateCommandFlags(cmd *cobra.Command, g *globalFlags) error {
+	if cmd.Flags().Lookup("schema") != nil {
+		schemas, _ := cmd.Flags().GetStringArray("schema")
+		all, _ := cmd.Flags().GetBool("all-schemas")
+		if err := validateObjTarget(schemas, all, ""); err != nil {
+			return err
+		}
+	}
+
 	if g.cfg.Port < 1 || g.cfg.Port > 65535 {
 		return fmt.Errorf("--port must be between 1 and 65535")
 	}

@@ -79,7 +79,7 @@ func (v *walView) write(w io.Writer) error {
 		n := v.a.Rows[0].Ready
 		line := fmt.Sprintf("%d .ready %s waiting", n, map[bool]string{true: "file", false: "files"}[n == 1])
 		if n > 0 {
-			line += "  (kbdiag archive)"
+			line += "  (kbdiag wal archive)"
 		}
 		kv = append(kv, [2]string{"archiving", line})
 	} else {

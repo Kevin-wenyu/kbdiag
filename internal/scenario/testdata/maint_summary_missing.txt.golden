@@ -35,6 +35,6 @@
   skipped, 0 rows
   not collected: total budget exhausted, cancelled, or source unavailable
 [NEXT]
-  kbdiag maint vacuum  # inspect full domain evidence
-  kbdiag maint freeze  # inspect full domain evidence
-  kbdiag wal checkpoint  # inspect full domain evidence
+  kbdiag vacuum  # inspect full domain evidence
+  kbdiag freeze  # inspect full domain evidence
+  kbdiag checkpoint  # inspect full domain evidence

@@ -8,9 +8,33 @@
 
 ## 0. 当前 CLI 路由（Gate 2 已完成）
 
-当前可见的 12 个诊断顶层命令为：`status`、`session [pid]`、`lock [pid]`、`txn`、`sql`、`obj`、`space`、`wal`、`maint`、`ha`、`inst`、`check`。`session` 下有 `waits`/`progress`，`lock` 支持 `--tree`/`--table`，`sql` 下有 `top`/`show --id=<signed-int64>`，其中 `sql show` 用 `--sql-user`/`--sql-db` 而不是全局 `-U`/`-d`；`obj` 下有 `summary`/`table [name]`/`index [name]`/`seq`，对象范围支持重复 `--schema` 或 `--all-schemas`（互斥）；`wal` 下有 `archive`/`checkpoint`，`maint` 下有 `vacuum`/`freeze`，`ha` 下有 `repl`/`slots`/`cluster`，`inst` 下有 `params`/`license`；`check --html <file>` 写静态巡检报告，原始 SQL 仅通过 `--html-raw-sql` 显式包含。
+当前规范 CLI 有 17 个可见诊断顶层命令，分为六组：
 
-本文件矩阵中的历史扁平命令名是 probe / evidence 的功能索引，不代表它们仍是可见的顶层 CLI；扁平兼容入口为隐藏 wrapper。
+| 命令 | 入口与选项 | 帮助分组 |
+|---|---|---|
+| `status` | `—` | 总入口 |
+| `check` | `--html <file>; --html-raw-sql` | 总入口 |
+| `session` | `[pid]; waits; alias sessions` | 运行与并发 |
+| `lock` | `[pid]; --tree; --table; alias locks` | 运行与并发 |
+| `txn` | `—` | 运行与并发 |
+| `progress` | `—` | 运行与并发 |
+| `sql` | `top; show --id=<signed-int64>; --sql-db; --sql-user` | 工作负载 |
+| `space` | `—` | 存储与对象 |
+| `object` | `summary; table [name]; index [name]; seq [name]; --schema; --all-schemas` | 存储与对象 |
+| `vacuum` | `--schema; --all-schemas` | 存储与对象 |
+| `freeze` | `--schema; --all-schemas` | 存储与对象 |
+| `wal` | `archive` | 持久化与刷盘 |
+| `checkpoint` | `—` | 持久化与刷盘 |
+| `repl` | `—` | 复制与实例 |
+| `slots` | `—` | 复制与实例 |
+| `cluster` | `default database: esrep` | 复制与实例 |
+| `server` | `params; license` | 复制与实例 |
+
+对象、vacuum 和 freeze 支持可重复的 `--schema`；与 `--all-schemas` 互斥。带 schema 的目标必须在所选范围内。默认无锁估算；显式 `--exact` 才在预算内测量大小。
+
+兼容：`obj`（object 别名）、`maint vacuum/freeze`、`ha repl/slots/cluster`、`inst params/license` 保留。
+旧 `wal checkpoint`、`session progress` 和扁平入口 `top`、`top-objects`、`archive`、`params`、`license`、`waits`、`table`、`seq` 继续可用，兼容命令不显示在帮助中。
+JSON 的 `Report.Command`、probe_id、finding.id 与 evidence 契约保持兼容。
 
 ---
 
@@ -46,7 +70,7 @@
 
 ## 2. 后续版本（与 `docs/PLAN.md` 冻结线对齐）
 
-- **2.0 Gate 2 已完成**：命令树与 `check --html` 已实现；Gate 3 双集群回归、证据矩阵核对与异构总审仍是发布前验收门槛。
+- **2.0 Gate 2 已完成**：命令树与 `check --html` 已实现；v2.0.0 已发布；Batch A 为规范树对齐，新增实库证据仍须单独验收。
 - **2.1 延后**：`profile 10s`（采样估计）、`/proc` 融合与 `host`/`pgkernel` 风格内核检查、`triage`、深度索引根因分析（膨胀/冗余/缺索引/自动 `EXPLAIN` 评估）。
 - **2.2 延后**：`trace <pid>`（仅无暂停 `perf`/eBPF/`wchan`，不含 `pstack`/`gdb`）、KWR/KSH 事后取证、`bundle` 脱敏取证包。
 
@@ -58,3 +82,15 @@
 2. **能力存在性核对**：按目标 KES 构建实际视图列、函数签名与参数存在性选 SQL 变体，不凭 PG 版本号猜测。
 3. **双环境实跑**：在 `barn` 的 `kes8-node1/2` 和 `kes9-node1/2` 通过可注入生产场景与三档权限矩阵，不可注入分支诚实标 `L1/L2_only`。
 4. **单一源与透明输出**：SQL 只维护在代码常量/嵌入资产中，构建生成 `probe_id + 变体 + SQL hash` 清单供 `kbdiag-docs` 实战卡绑定，并通过 `--debug` 透明输出。
+
+## 4. 2.0 新增 probe 注册（稳定 ID）
+
+| 规范入口 | probe_id | 策略与证据状态 |
+|---|---|---|
+| object summary | obj.summary | 目录汇总；默认估算，显式 exact 有预算；双版本完整矩阵 not_run |
+| object table | obj.tables；table.info；table.size；table.stats；table.indexes | 列表估算 / 单表定点；双版本完整矩阵 not_run |
+| object index | obj.indexes | 目录估算，目标过滤；完整矩阵 not_run |
+| object seq | seq.list | 按 schema/目标过滤；权限缺失明确报告 |
+| sql show | sql.show；sql.show.active | 累计画像与活跃关联，不自动 EXPLAIN；完整矩阵 not_run |
+| server（兼容 inst） | inst.info；params.changed；license.info | 复用既有 probe，operation ID inst.summary 稳定；完整矩阵 not_run |
+| check | check.domains（派生） | 复用 §1 白名单 probe，零重复注册；完整矩阵 not_run |

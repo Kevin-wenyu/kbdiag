@@ -16,7 +16,7 @@ session.activity: skipped  (track_activities=off)
   transactionid  ExclusiveLock
 
 [NEXT]
-  kbdiag locks  # global blocking picture
+  kbdiag lock  # global blocking picture
   kbdiag txn  # transaction horizon and prepared transactions
   kbdiag lock --table 'public.t'  # held relation locks
 redacted: 1 row of lock.list hides wait (insufficient_privilege; grant sys_monitor)

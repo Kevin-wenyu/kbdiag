@@ -87,7 +87,7 @@ func Seq(l facts.SeqList, role string) Result {
 func seqFix(s facts.Sequence) Next {
 	name, note := qualified(s.Schemaname, s.Sequencename), ""
 	if hasControl(s.Schemaname + s.Sequencename) {
-		name, note = "<sequence>", "the name has control characters and is shown escaped: take it from kbdiag seq --json; "
+		name, note = "<sequence>", "the name has control characters and is shown escaped: take it from kbdiag object seq --json; "
 	}
 	lo, hi := typeBounds(s.DataType)
 	own := s.IncrementBy > 0 && s.MaxValue < hi || s.IncrementBy < 0 && s.MinValue > lo

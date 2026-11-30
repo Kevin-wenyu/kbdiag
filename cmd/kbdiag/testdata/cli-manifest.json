@@ -1,0 +1,1080 @@
+[
+  {
+    "operations": null,
+    "path": "kbdiag",
+    "group": "",
+    "hidden": false,
+    "aliases": null,
+    "flags": [
+      "dbname",
+      "debug",
+      "host",
+      "json",
+      "port",
+      "timeout",
+      "total-timeout",
+      "user"
+    ]
+  },
+  {
+    "operations": [
+      "status"
+    ],
+    "path": "kbdiag status",
+    "group": "entry",
+    "hidden": false,
+    "aliases": null,
+    "flags": [
+      "dbname",
+      "debug",
+      "host",
+      "json",
+      "port",
+      "timeout",
+      "total-timeout",
+      "user"
+    ]
+  },
+  {
+    "operations": [
+      "check"
+    ],
+    "path": "kbdiag check",
+    "group": "entry",
+    "hidden": false,
+    "aliases": null,
+    "flags": [
+      "dbname",
+      "debug",
+      "host",
+      "html",
+      "html-raw-sql",
+      "json",
+      "port",
+      "timeout",
+      "total-timeout",
+      "user"
+    ]
+  },
+  {
+    "operations": [
+      "sessions",
+      "session"
+    ],
+    "path": "kbdiag session",
+    "group": "runtime",
+    "hidden": false,
+    "aliases": [
+      "sessions"
+    ],
+    "flags": [
+      "all",
+      "app",
+      "dbname",
+      "debug",
+      "host",
+      "idle-in-txn-warn",
+      "json",
+      "limit",
+      "lock-wait-warn",
+      "min-xact-age",
+      "port",
+      "session-db",
+      "session-user",
+      "sort",
+      "sql-len",
+      "state",
+      "timeout",
+      "total-timeout",
+      "user",
+      "wait-type",
+      "wide"
+    ]
+  },
+  {
+    "operations": [
+      "waits"
+    ],
+    "path": "kbdiag session waits",
+    "group": "",
+    "hidden": false,
+    "aliases": null,
+    "flags": [
+      "dbname",
+      "debug",
+      "host",
+      "json",
+      "port",
+      "timeout",
+      "total-timeout",
+      "user"
+    ]
+  },
+  {
+    "operations": [
+      "progress"
+    ],
+    "path": "kbdiag session progress",
+    "group": "",
+    "hidden": true,
+    "aliases": null,
+    "flags": [
+      "dbname",
+      "debug",
+      "host",
+      "json",
+      "port",
+      "timeout",
+      "total-timeout",
+      "user"
+    ]
+  },
+  {
+    "operations": [
+      "lock"
+    ],
+    "path": "kbdiag lock",
+    "group": "runtime",
+    "hidden": false,
+    "aliases": [
+      "locks"
+    ],
+    "flags": [
+      "dbname",
+      "debug",
+      "host",
+      "json",
+      "limit",
+      "lock-wait-warn",
+      "port",
+      "table",
+      "timeout",
+      "total-timeout",
+      "tree",
+      "user"
+    ]
+  },
+  {
+    "operations": [
+      "txn"
+    ],
+    "path": "kbdiag txn",
+    "group": "runtime",
+    "hidden": false,
+    "aliases": null,
+    "flags": [
+      "dbname",
+      "debug",
+      "host",
+      "json",
+      "limit",
+      "port",
+      "prepared-warn",
+      "timeout",
+      "total-timeout",
+      "user",
+      "xact-warn"
+    ]
+  },
+  {
+    "operations": [
+      "progress"
+    ],
+    "path": "kbdiag progress",
+    "group": "runtime",
+    "hidden": false,
+    "aliases": null,
+    "flags": [
+      "dbname",
+      "debug",
+      "host",
+      "json",
+      "port",
+      "timeout",
+      "total-timeout",
+      "user"
+    ]
+  },
+  {
+    "operations": [
+      "top"
+    ],
+    "path": "kbdiag sql",
+    "group": "workload",
+    "hidden": false,
+    "aliases": null,
+    "flags": [
+      "by",
+      "dbname",
+      "debug",
+      "host",
+      "json",
+      "limit",
+      "port",
+      "sql-db",
+      "sql-user",
+      "timeout",
+      "total-timeout",
+      "user"
+    ]
+  },
+  {
+    "operations": [
+      "top"
+    ],
+    "path": "kbdiag sql top",
+    "group": "",
+    "hidden": false,
+    "aliases": null,
+    "flags": [
+      "by",
+      "dbname",
+      "debug",
+      "host",
+      "json",
+      "limit",
+      "port",
+      "sql-db",
+      "sql-user",
+      "timeout",
+      "total-timeout",
+      "user"
+    ]
+  },
+  {
+    "operations": [
+      "sql.show"
+    ],
+    "path": "kbdiag sql show",
+    "group": "",
+    "hidden": false,
+    "aliases": null,
+    "flags": [
+      "dbname",
+      "debug",
+      "host",
+      "id",
+      "json",
+      "port",
+      "sql-db",
+      "sql-user",
+      "timeout",
+      "total-timeout",
+      "user"
+    ]
+  },
+  {
+    "operations": [
+      "space"
+    ],
+    "path": "kbdiag space",
+    "group": "storage",
+    "hidden": false,
+    "aliases": null,
+    "flags": [
+      "dbname",
+      "debug",
+      "host",
+      "json",
+      "port",
+      "timeout",
+      "total-timeout",
+      "user"
+    ]
+  },
+  {
+    "operations": [
+      "obj.summary"
+    ],
+    "path": "kbdiag object",
+    "group": "storage",
+    "hidden": false,
+    "aliases": [
+      "obj"
+    ],
+    "flags": [
+      "all-schemas",
+      "dbname",
+      "debug",
+      "exact",
+      "exact-budget",
+      "host",
+      "json",
+      "port",
+      "schema",
+      "timeout",
+      "total-timeout",
+      "user"
+    ]
+  },
+  {
+    "operations": [
+      "obj.summary"
+    ],
+    "path": "kbdiag object summary",
+    "group": "",
+    "hidden": false,
+    "aliases": null,
+    "flags": [
+      "all-schemas",
+      "dbname",
+      "debug",
+      "exact",
+      "exact-budget",
+      "host",
+      "json",
+      "port",
+      "schema",
+      "timeout",
+      "total-timeout",
+      "user"
+    ]
+  },
+  {
+    "operations": [
+      "obj.tables",
+      "table"
+    ],
+    "path": "kbdiag object table",
+    "group": "",
+    "hidden": false,
+    "aliases": [
+      "tables"
+    ],
+    "flags": [
+      "all-schemas",
+      "by",
+      "dbname",
+      "debug",
+      "exact",
+      "exact-budget",
+      "host",
+      "json",
+      "limit",
+      "partitioned",
+      "port",
+      "schema",
+      "timeout",
+      "total-timeout",
+      "user"
+    ]
+  },
+  {
+    "operations": [
+      "obj.indexes"
+    ],
+    "path": "kbdiag object index",
+    "group": "",
+    "hidden": false,
+    "aliases": [
+      "indexes"
+    ],
+    "flags": [
+      "all-schemas",
+      "by",
+      "dbname",
+      "debug",
+      "exact",
+      "exact-budget",
+      "host",
+      "invalid",
+      "json",
+      "limit",
+      "port",
+      "schema",
+      "timeout",
+      "total-timeout",
+      "unused",
+      "user"
+    ]
+  },
+  {
+    "operations": [
+      "seq"
+    ],
+    "path": "kbdiag object seq",
+    "group": "",
+    "hidden": false,
+    "aliases": null,
+    "flags": [
+      "all-schemas",
+      "dbname",
+      "debug",
+      "host",
+      "json",
+      "limit",
+      "port",
+      "schema",
+      "timeout",
+      "total-timeout",
+      "user"
+    ]
+  },
+  {
+    "operations": [
+      "vacuum"
+    ],
+    "path": "kbdiag vacuum",
+    "group": "storage",
+    "hidden": false,
+    "aliases": null,
+    "flags": [
+      "all-schemas",
+      "dbname",
+      "debug",
+      "host",
+      "json",
+      "limit",
+      "port",
+      "schema",
+      "timeout",
+      "total-timeout",
+      "user"
+    ]
+  },
+  {
+    "operations": [
+      "freeze"
+    ],
+    "path": "kbdiag freeze",
+    "group": "storage",
+    "hidden": false,
+    "aliases": null,
+    "flags": [
+      "all-schemas",
+      "dbname",
+      "debug",
+      "host",
+      "json",
+      "limit",
+      "port",
+      "schema",
+      "timeout",
+      "total-timeout",
+      "user"
+    ]
+  },
+  {
+    "operations": [
+      "wal"
+    ],
+    "path": "kbdiag wal",
+    "group": "durability",
+    "hidden": false,
+    "aliases": null,
+    "flags": [
+      "dbname",
+      "debug",
+      "host",
+      "json",
+      "port",
+      "timeout",
+      "total-timeout",
+      "user"
+    ]
+  },
+  {
+    "operations": [
+      "archive"
+    ],
+    "path": "kbdiag wal archive",
+    "group": "",
+    "hidden": false,
+    "aliases": null,
+    "flags": [
+      "dbname",
+      "debug",
+      "host",
+      "json",
+      "port",
+      "timeout",
+      "total-timeout",
+      "user"
+    ]
+  },
+  {
+    "operations": [
+      "checkpoint"
+    ],
+    "path": "kbdiag wal checkpoint",
+    "group": "",
+    "hidden": true,
+    "aliases": null,
+    "flags": [
+      "dbname",
+      "debug",
+      "host",
+      "json",
+      "port",
+      "timeout",
+      "total-timeout",
+      "user"
+    ]
+  },
+  {
+    "operations": [
+      "checkpoint"
+    ],
+    "path": "kbdiag checkpoint",
+    "group": "durability",
+    "hidden": false,
+    "aliases": null,
+    "flags": [
+      "dbname",
+      "debug",
+      "host",
+      "json",
+      "port",
+      "timeout",
+      "total-timeout",
+      "user"
+    ]
+  },
+  {
+    "operations": [
+      "repl"
+    ],
+    "path": "kbdiag repl",
+    "group": "server",
+    "hidden": false,
+    "aliases": null,
+    "flags": [
+      "dbname",
+      "debug",
+      "host",
+      "json",
+      "port",
+      "timeout",
+      "total-timeout",
+      "user"
+    ]
+  },
+  {
+    "operations": [
+      "slots"
+    ],
+    "path": "kbdiag slots",
+    "group": "server",
+    "hidden": false,
+    "aliases": null,
+    "flags": [
+      "dbname",
+      "debug",
+      "host",
+      "json",
+      "port",
+      "timeout",
+      "total-timeout",
+      "user"
+    ]
+  },
+  {
+    "operations": [
+      "cluster"
+    ],
+    "path": "kbdiag cluster",
+    "group": "server",
+    "hidden": false,
+    "aliases": null,
+    "flags": [
+      "dbname",
+      "debug",
+      "host",
+      "json",
+      "port",
+      "timeout",
+      "total-timeout",
+      "user"
+    ]
+  },
+  {
+    "operations": [
+      "inst.summary"
+    ],
+    "path": "kbdiag server",
+    "group": "server",
+    "hidden": false,
+    "aliases": null,
+    "flags": [
+      "dbname",
+      "debug",
+      "host",
+      "json",
+      "port",
+      "timeout",
+      "total-timeout",
+      "user"
+    ]
+  },
+  {
+    "operations": [
+      "inst.summary"
+    ],
+    "path": "kbdiag server summary",
+    "group": "",
+    "hidden": true,
+    "aliases": null,
+    "flags": [
+      "dbname",
+      "debug",
+      "host",
+      "json",
+      "port",
+      "timeout",
+      "total-timeout",
+      "user"
+    ]
+  },
+  {
+    "operations": [
+      "params"
+    ],
+    "path": "kbdiag server params",
+    "group": "",
+    "hidden": false,
+    "aliases": null,
+    "flags": [
+      "dbname",
+      "debug",
+      "host",
+      "json",
+      "port",
+      "timeout",
+      "total-timeout",
+      "user"
+    ]
+  },
+  {
+    "operations": [
+      "license"
+    ],
+    "path": "kbdiag server license",
+    "group": "",
+    "hidden": false,
+    "aliases": null,
+    "flags": [
+      "dbname",
+      "debug",
+      "host",
+      "json",
+      "port",
+      "timeout",
+      "total-timeout",
+      "user"
+    ]
+  },
+  {
+    "operations": [
+      "maint.summary"
+    ],
+    "path": "kbdiag maint",
+    "group": "",
+    "hidden": true,
+    "aliases": null,
+    "flags": [
+      "dbname",
+      "debug",
+      "host",
+      "json",
+      "port",
+      "timeout",
+      "total-timeout",
+      "user"
+    ]
+  },
+  {
+    "operations": [
+      "maint.summary"
+    ],
+    "path": "kbdiag maint summary",
+    "group": "",
+    "hidden": true,
+    "aliases": null,
+    "flags": [
+      "all-schemas",
+      "dbname",
+      "debug",
+      "host",
+      "json",
+      "port",
+      "schema",
+      "timeout",
+      "total-timeout",
+      "user"
+    ]
+  },
+  {
+    "operations": [
+      "vacuum"
+    ],
+    "path": "kbdiag maint vacuum",
+    "group": "",
+    "hidden": true,
+    "aliases": null,
+    "flags": [
+      "all-schemas",
+      "dbname",
+      "debug",
+      "host",
+      "json",
+      "limit",
+      "port",
+      "schema",
+      "timeout",
+      "total-timeout",
+      "user"
+    ]
+  },
+  {
+    "operations": [
+      "freeze"
+    ],
+    "path": "kbdiag maint freeze",
+    "group": "",
+    "hidden": true,
+    "aliases": null,
+    "flags": [
+      "all-schemas",
+      "dbname",
+      "debug",
+      "host",
+      "json",
+      "limit",
+      "port",
+      "schema",
+      "timeout",
+      "total-timeout",
+      "user"
+    ]
+  },
+  {
+    "operations": [
+      "ha.summary"
+    ],
+    "path": "kbdiag ha",
+    "group": "",
+    "hidden": true,
+    "aliases": null,
+    "flags": [
+      "dbname",
+      "debug",
+      "host",
+      "json",
+      "port",
+      "timeout",
+      "total-timeout",
+      "user"
+    ]
+  },
+  {
+    "operations": [
+      "ha.summary"
+    ],
+    "path": "kbdiag ha summary",
+    "group": "",
+    "hidden": true,
+    "aliases": null,
+    "flags": [
+      "dbname",
+      "debug",
+      "host",
+      "json",
+      "port",
+      "timeout",
+      "total-timeout",
+      "user"
+    ]
+  },
+  {
+    "operations": [
+      "repl"
+    ],
+    "path": "kbdiag ha repl",
+    "group": "",
+    "hidden": true,
+    "aliases": null,
+    "flags": [
+      "dbname",
+      "debug",
+      "host",
+      "json",
+      "port",
+      "timeout",
+      "total-timeout",
+      "user"
+    ]
+  },
+  {
+    "operations": [
+      "slots"
+    ],
+    "path": "kbdiag ha slots",
+    "group": "",
+    "hidden": true,
+    "aliases": null,
+    "flags": [
+      "dbname",
+      "debug",
+      "host",
+      "json",
+      "port",
+      "timeout",
+      "total-timeout",
+      "user"
+    ]
+  },
+  {
+    "operations": [
+      "cluster"
+    ],
+    "path": "kbdiag ha cluster",
+    "group": "",
+    "hidden": true,
+    "aliases": null,
+    "flags": [
+      "dbname",
+      "debug",
+      "host",
+      "json",
+      "port",
+      "timeout",
+      "total-timeout",
+      "user"
+    ]
+  },
+  {
+    "operations": [
+      "inst.summary"
+    ],
+    "path": "kbdiag inst",
+    "group": "",
+    "hidden": true,
+    "aliases": null,
+    "flags": [
+      "dbname",
+      "debug",
+      "host",
+      "json",
+      "port",
+      "timeout",
+      "total-timeout",
+      "user"
+    ]
+  },
+  {
+    "operations": [
+      "inst.summary"
+    ],
+    "path": "kbdiag inst summary",
+    "group": "",
+    "hidden": true,
+    "aliases": null,
+    "flags": [
+      "dbname",
+      "debug",
+      "host",
+      "json",
+      "port",
+      "timeout",
+      "total-timeout",
+      "user"
+    ]
+  },
+  {
+    "operations": [
+      "params"
+    ],
+    "path": "kbdiag inst params",
+    "group": "",
+    "hidden": true,
+    "aliases": null,
+    "flags": [
+      "dbname",
+      "debug",
+      "host",
+      "json",
+      "port",
+      "timeout",
+      "total-timeout",
+      "user"
+    ]
+  },
+  {
+    "operations": [
+      "license"
+    ],
+    "path": "kbdiag inst license",
+    "group": "",
+    "hidden": true,
+    "aliases": null,
+    "flags": [
+      "dbname",
+      "debug",
+      "host",
+      "json",
+      "port",
+      "timeout",
+      "total-timeout",
+      "user"
+    ]
+  },
+  {
+    "operations": [
+      "params"
+    ],
+    "path": "kbdiag params",
+    "group": "",
+    "hidden": true,
+    "aliases": null,
+    "flags": [
+      "dbname",
+      "debug",
+      "host",
+      "json",
+      "port",
+      "timeout",
+      "total-timeout",
+      "user"
+    ]
+  },
+  {
+    "operations": [
+      "license"
+    ],
+    "path": "kbdiag license",
+    "group": "",
+    "hidden": true,
+    "aliases": null,
+    "flags": [
+      "dbname",
+      "debug",
+      "host",
+      "json",
+      "port",
+      "timeout",
+      "total-timeout",
+      "user"
+    ]
+  },
+  {
+    "operations": [
+      "top"
+    ],
+    "path": "kbdiag top",
+    "group": "",
+    "hidden": true,
+    "aliases": null,
+    "flags": [
+      "by",
+      "dbname",
+      "debug",
+      "host",
+      "json",
+      "limit",
+      "port",
+      "sql-db",
+      "sql-user",
+      "timeout",
+      "total-timeout",
+      "user"
+    ]
+  },
+  {
+    "operations": [
+      "top-objects"
+    ],
+    "path": "kbdiag top-objects",
+    "group": "",
+    "hidden": true,
+    "aliases": null,
+    "flags": [
+      "dbname",
+      "debug",
+      "exact",
+      "host",
+      "json",
+      "limit",
+      "port",
+      "timeout",
+      "total-timeout",
+      "user"
+    ]
+  },
+  {
+    "operations": [
+      "seq"
+    ],
+    "path": "kbdiag seq",
+    "group": "",
+    "hidden": true,
+    "aliases": null,
+    "flags": [
+      "dbname",
+      "debug",
+      "host",
+      "json",
+      "limit",
+      "port",
+      "timeout",
+      "total-timeout",
+      "user"
+    ]
+  },
+  {
+    "operations": [
+      "archive"
+    ],
+    "path": "kbdiag archive",
+    "group": "",
+    "hidden": true,
+    "aliases": null,
+    "flags": [
+      "dbname",
+      "debug",
+      "host",
+      "json",
+      "port",
+      "timeout",
+      "total-timeout",
+      "user"
+    ]
+  },
+  {
+    "operations": [
+      "waits"
+    ],
+    "path": "kbdiag waits",
+    "group": "",
+    "hidden": true,
+    "aliases": null,
+    "flags": [
+      "dbname",
+      "debug",
+      "host",
+      "json",
+      "port",
+      "timeout",
+      "total-timeout",
+      "user"
+    ]
+  },
+  {
+    "operations": [
+      "table"
+    ],
+    "path": "kbdiag table",
+    "group": "",
+    "hidden": true,
+    "aliases": null,
+    "flags": [
+      "dbname",
+      "debug",
+      "host",
+      "json",
+      "port",
+      "timeout",
+      "total-timeout",
+      "user"
+    ]
+  }
+]

@@ -89,12 +89,12 @@ func writeObjSummary(w io.Writer, r *Report, s facts.ObjSummary, o facts.ObjSumm
 		return nil
 	}
 	if s.Status != facts.StatusOK {
-		fmt.Fprintln(w, "  kbdiag obj summary"+scope+"  # retry after restoring coverage")
+		fmt.Fprintln(w, "  kbdiag object summary"+scope+"  # retry after restoring coverage")
 	} else if s.Partial {
-		fmt.Fprintln(w, "  kbdiag obj summary"+scope+" --exact --exact-budget 50  # raise budget only if the database can accept the bounded locks")
+		fmt.Fprintln(w, "  kbdiag object summary"+scope+" --exact --exact-budget 50  # raise budget only if the database can accept the bounded locks")
 	} else {
-		fmt.Fprintln(w, "  kbdiag obj table"+scope+"  # drill tables and partition leaves")
-		fmt.Fprintln(w, "  kbdiag obj index"+scope+"  # drill indexes")
+		fmt.Fprintln(w, "  kbdiag object table"+scope+"  # drill tables and partition leaves")
+		fmt.Fprintln(w, "  kbdiag object index"+scope+"  # drill indexes")
 	}
 	_ = width
 	_ = pal
@@ -110,7 +110,7 @@ func writeObjTables(w io.Writer, r *Report, t facts.ObjTables, o facts.ObjTables
 		writeNotOKAs(w, "obj.tables", t.Status, t.Reason)
 		fmt.Fprintln(w, "\n[NEXT]")
 		if scope, safe := objScopeArgs(o.Schemas, o.AllSchemas); safe {
-			fmt.Fprintln(w, "  kbdiag obj summary"+scope+"  # verify catalog coverage")
+			fmt.Fprintln(w, "  kbdiag object summary"+scope+"  # verify catalog coverage")
 		}
 		return nil
 	}
@@ -148,12 +148,12 @@ func writeObjTables(w io.Writer, r *Report, t facts.ObjTables, o facts.ObjTables
 	fmt.Fprintln(w, "\n[NEXT]")
 	for _, table := range shown {
 		if target := tableTarget(table.Schema, table.Name); target != "" {
-			fmt.Fprintln(w, "  kbdiag obj table "+target+"  # drill one table")
+			fmt.Fprintln(w, "  kbdiag object table "+target+"  # drill one table")
 			break
 		}
 	}
 	if scope, safe := objScopeArgs(o.Schemas, o.AllSchemas); safe {
-		fmt.Fprintln(w, "  kbdiag obj index"+scope+"  # inspect indexes")
+		fmt.Fprintln(w, "  kbdiag object index"+scope+"  # inspect indexes")
 	}
 	_ = width
 	_ = pal
@@ -168,7 +168,7 @@ func writeObjIndexes(w io.Writer, r *Report, i facts.ObjIndexes, o facts.ObjInde
 		writeNotOKAs(w, "obj.indexes", i.Status, i.Reason)
 		fmt.Fprintln(w, "\n[NEXT]")
 		if scope, safe := objScopeArgs(o.Schemas, o.AllSchemas); safe {
-			fmt.Fprintln(w, "  kbdiag obj summary"+scope+"  # verify catalog coverage")
+			fmt.Fprintln(w, "  kbdiag object summary"+scope+"  # verify catalog coverage")
 		}
 		return nil
 	}
@@ -228,12 +228,12 @@ func writeObjIndexes(w io.Writer, r *Report, i facts.ObjIndexes, o facts.ObjInde
 	fmt.Fprintln(w, "\n[NEXT]")
 	for _, index := range shown {
 		if target := tableTarget(index.TableSchema, index.TableName); target != "" {
-			fmt.Fprintln(w, "  kbdiag obj table "+target+"  # inspect the owning table")
+			fmt.Fprintln(w, "  kbdiag object table "+target+"  # inspect the owning table")
 			break
 		}
 	}
 	if scope, safe := objScopeArgs(o.Schemas, o.AllSchemas); safe {
-		fmt.Fprintln(w, "  kbdiag obj summary"+scope+"  # review the database object scope")
+		fmt.Fprintln(w, "  kbdiag object summary"+scope+"  # review the database object scope")
 	}
 	_ = width
 	writeRedacted(w, r.Redacted)

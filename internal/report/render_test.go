@@ -32,7 +32,7 @@ func TestHeaderContextMatrixPreservesJSON(t *testing.T) {
 			if err := rep.WriteTextAt(&text, "[::1]:54322"); err != nil {
 				t.Fatal(err)
 			}
-			header := strings.SplitN(text.String(), "\n", 2)[0]
+			header := strings.SplitN(text.String(), "\n\n", 2)[0]
 			if strings.Contains(header, version) != tc.version {
 				t.Errorf("version visibility: %s", header)
 			}
@@ -77,5 +77,30 @@ func TestCheckEndpointPreservesOverviewAndJSON(t *testing.T) {
 	}
 	if !bytes.Equal(before.Bytes(), after.Bytes()) {
 		t.Error("check text changed JSON context")
+	}
+}
+
+func TestNarrowHeaderPreservesContext(t *testing.T) {
+	t.Setenv("COLUMNS", "80")
+	rep := New("obj.summary", facts.Context{Version: "KES V9", Role: "primary", User: strings.Repeat("u", 90), Database: "app", Location: "remote", CollectedAt: time.Unix(0, 0)}, rule.Result{Verdict: rule.VerdictOK})
+	var text, before, after bytes.Buffer
+	rep.WriteJSON(&before)
+	if err := rep.WriteTextAt(&text, "db.example:54321"); err != nil {
+		t.Fatal(err)
+	}
+	for _, line := range strings.Split(text.String(), "\n") {
+		if displayWidth(line) > 80 {
+			t.Errorf("header exceeds 80 columns: %q", line)
+		}
+	}
+	flat := strings.ReplaceAll(text.String(), "\n    ", "")
+	for _, want := range []string{strings.Repeat("u", 90), "db=app", "endpoint=db.example:54321"} {
+		if !strings.Contains(flat, want) {
+			t.Errorf("lost metadata %q: %s", want, text.String())
+		}
+	}
+	rep.WriteJSON(&after)
+	if !bytes.Equal(before.Bytes(), after.Bytes()) {
+		t.Fatal("header changed JSON")
 	}
 }

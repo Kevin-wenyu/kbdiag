@@ -164,16 +164,16 @@ func (r *Report) SetTableDiagnostics(i facts.TableInfos, z facts.TableSizes, s f
 		}
 		scope, safeScope := objScopeArgs([]string{t.Schemaname}, false)
 		if safeScope {
-			h.line("[NEXT] ", "kbdiag obj table"+scope+"; inspect partition leaves separately before summing storage")
+			h.line("[NEXT] ", "kbdiag object table"+scope+"; inspect partition leaves separately before summing storage")
 		} else {
 			h.line("[NEXT] ", "Inspect raw schema identifiers with --json before choosing a drilldown")
 		}
 		for _, clue := range rule.TableClues(i, s, x, l) {
 			h.section(clue.Title, clue.Detail)
 			next := clue.Next
-			if strings.Contains(next, "kbdiag maint vacuum") {
+			if strings.Contains(next, "kbdiag vacuum") {
 				if safeScope {
-					next = strings.ReplaceAll(next, "kbdiag maint vacuum", "kbdiag maint vacuum"+scope)
+					next = strings.ReplaceAll(next, "kbdiag vacuum", "kbdiag vacuum"+scope)
 				} else {
 					next = "Inspect raw schema identifiers with --json before reviewing vacuum coverage"
 				}

@@ -19,7 +19,7 @@ func TestSessionNextSupportsIndexRelationLocks(t *testing.T) {
 	if !strings.Contains(out.String(), "kbdiag lock --table 'kb_s1.target_pkey'") {
 		t.Fatalf("missing relation lock drill-down: %s", &out)
 	}
-	if strings.Contains(out.String(), "kbdiag table ") {
+	if strings.Contains(out.String(), "kbdiag object table ") {
 		t.Fatalf("table command cannot inspect an index: %s", &out)
 	}
 }
