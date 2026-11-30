@@ -17,7 +17,7 @@ import (
 )
 
 func addCommandTree(root *cobra.Command, g *globalFlags, stdout, stderr io.Writer) {
-	root.AddGroup(&cobra.Group{ID: "entry", Title: "Entry:"}, &cobra.Group{ID: "runtime", Title: "Runtime & Concurrency:"}, &cobra.Group{ID: "workload", Title: "Workload:"}, &cobra.Group{ID: "storage", Title: "Storage & Objects:"}, &cobra.Group{ID: "durability", Title: "Durability & Flush:"}, &cobra.Group{ID: "server", Title: "Replication & Server:"})
+	root.AddGroup(&cobra.Group{ID: "entry", Title: "Entry:"}, &cobra.Group{ID: "runtime", Title: "Runtime & Concurrency:"}, &cobra.Group{ID: "workload", Title: "Workload:"}, &cobra.Group{ID: "storage", Title: "Storage & Objects:"}, &cobra.Group{ID: "durability", Title: "Durability & Flush:"}, &cobra.Group{ID: "server", Title: "Replication & Server:"}, &cobra.Group{ID: "patrol", Title: "Health Check:"})
 	root.SetHelpCommandGroupID("entry")
 	root.SetCompletionCommandGroupID("entry")
 	sql := newTop(g, stdout)
@@ -46,12 +46,13 @@ func addCommandTree(root *cobra.Command, g *globalFlags, stdout, stderr io.Write
 		id       string
 		commands []*cobra.Command
 	}{
-		{"entry", []*cobra.Command{newStatus(g, stdout), newCheck(g, stdout)}},
+		{"entry", []*cobra.Command{newStatus(g, stdout)}},
 		{"runtime", []*cobra.Command{newSessionTree(g, stdout, stderr), newLockTree(g, stdout), newTxn(g, stdout), newProgress(g, stdout)}},
 		{"workload", []*cobra.Command{sql}},
 		{"storage", []*cobra.Command{newSpace(g, stdout), object, vac, fr}},
 		{"durability", []*cobra.Command{wal, newCheckpoint(g, stdout)}},
 		{"server", []*cobra.Command{newRepl(g, stdout), newSlots(g, stdout), newCluster(g, stdout), server}},
+		{"patrol", []*cobra.Command{newCheck(g, stdout)}},
 	}
 	for _, group := range groups {
 		for _, cmd := range group.commands {

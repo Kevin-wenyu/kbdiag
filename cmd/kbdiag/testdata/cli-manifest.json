@@ -37,27 +37,6 @@
   },
   {
     "operations": [
-      "check"
-    ],
-    "path": "kbdiag check",
-    "group": "entry",
-    "hidden": false,
-    "aliases": null,
-    "flags": [
-      "dbname",
-      "debug",
-      "host",
-      "html",
-      "html-raw-sql",
-      "json",
-      "port",
-      "timeout",
-      "total-timeout",
-      "user"
-    ]
-  },
-  {
-    "operations": [
       "sessions",
       "session"
     ],
@@ -656,6 +635,27 @@
       "dbname",
       "debug",
       "host",
+      "json",
+      "port",
+      "timeout",
+      "total-timeout",
+      "user"
+    ]
+  },
+  {
+    "operations": [
+      "check"
+    ],
+    "path": "kbdiag check",
+    "group": "patrol",
+    "hidden": false,
+    "aliases": null,
+    "flags": [
+      "dbname",
+      "debug",
+      "host",
+      "html",
+      "html-raw-sql",
       "json",
       "port",
       "timeout",

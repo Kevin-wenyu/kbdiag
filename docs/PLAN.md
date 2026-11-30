@@ -21,12 +21,13 @@
 
 | 帮助页分组 | 规范顶层命令 | 面（L1）→ 钻（L2） | 作用域 |
 |---|---|---|---|
-| **总入口（L0）** | `status`<br>`check` | `status`（登机第一眼）<br>`check [--html <file>]`（9 域有界健康巡检 + 离线 HTML） | instance + local disk |
+| **总入口（L0）** | `status` | `status`（登机第一眼） | instance + local disk |
 | **1. 运行与并发** | `session`<br>`lock`<br>`txn`<br>`progress` | `session` → `session <pid>` / `session waits`<br>`lock`（`--tree`）→ `lock <pid>` / `lock --table <t>`<br>`txn` → `txn --xid=<id>` / `txn --gid=<gid>`<br>`progress`（正在跑的 `VACUUM`/`CREATE INDEX`/`CLUSTER`/`CHECKPOINT` 进度） | instance（锁对象名按连接库解析） |
 | **2. 工作负载** | `sql` | `sql`（同 `sql top`）→ `sql show --id=<int64>`（`--sql-db`/`--sql-user`）<br>*(2.1: `sql temp`、`sql plan`)* | instance（累计统计，按 `dbid`/`userid` 区分） |
 | **3. 存储与对象** | `space`<br>`object`<br>`vacuum`<br>`freeze` | `space`（文件系统/WAL/库/表空间总账）<br>`object`（汇总）→ `object table [name]` / `object index [name]` / `object seq [name]`（统一 `--schema`/`--all-schemas`）<br>`vacuum`（当前库死元组与 autovacuum，支持 `--schema`）<br>`freeze`（分段标全实例库龄 + 当前库/schema 表龄，跨库生成 `-d B` 命令） | `space`=instance+local；`object`/`vacuum`=database；`freeze`=instance+database |
 | **4. 持久化与刷盘** | `wal`<br>`checkpoint` | `wal`（WAL 位置/体积/保留原因）→ `wal archive`<br>`checkpoint`（检查点频率 + checkpointer/bgwriter/后端写脏页分布） | instance |
 | **5. 复制与实例** | `repl`<br>`slots`<br>`cluster`<br>`server` | `repl`（本节点内核流复制/同步/延迟）<br>`slots` → `slots <name>`（单槽深钻：WAL + `xmin`/`catalog_xmin` + 消费者）<br>`cluster`（repmgr 外部拓扑，默认连 `esrep`，不与原生复制混连）<br>`server`（摘要）→ `server params` / `server license` *(2.1: `users`/`ext`/`jobs`/`host`)* | `repl`/`slots`/`server`=instance；`cluster`=`esrep` |
+| **6. 综合巡检（压轴）** | `check` | `check [--html <file>]`（9 域有界健康巡检 + 离线 HTML） | instance + local disk |
 
 *(2.1/2.2 扩展位：`profile`、`trace <pid>`、`bundle`、`triage`、`history` + `object view`/`proc`/`package`/`trigger`/`foreign`/`invalid` + `vacuum bloat` / `server users`/`ext`/`jobs`/`host` + `sql temp`/`plan`。)*
 

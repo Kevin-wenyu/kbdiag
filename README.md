@@ -37,12 +37,11 @@ echo $?                  # 0 OK, 1 WARN, 2 FAIL, 3 UNKNOWN
 
 ## Commands
 
-The canonical CLI has 17 visible diagnostic top-level commands in six help sections:
+The canonical CLI has 17 visible diagnostic top-level commands in seven help sections:
 
 | Command | Routes and options | Help section |
 |---|---|---|
 | `status` | `—` | Entry |
-| `check` | `--html <file>; --html-raw-sql` | Entry |
 | `session` | `[pid]; waits; alias sessions` | Runtime & Concurrency |
 | `lock` | `[pid]; --tree; --table; alias locks` | Runtime & Concurrency |
 | `txn` | `—` | Runtime & Concurrency |
@@ -58,6 +57,7 @@ The canonical CLI has 17 visible diagnostic top-level commands in six help secti
 | `slots` | `—` | Replication & Server |
 | `cluster` | `default database: esrep` | Replication & Server |
 | `server` | `params; license` | Replication & Server |
+| `check` | `--html <file>; --html-raw-sql` | Health Check |
 
 Object, vacuum and freeze scopes accept repeatable `--schema`, mutually exclusive with `--all-schemas`. Qualified targets must match the selected schemas. Sizes use lock-free estimates by default; explicit `--exact` measures within a bounded budget.
 
@@ -157,12 +157,11 @@ echo $?                  # 0 OK，1 WARN，2 FAIL，3 UNKNOWN
 
 ## 命令
 
-当前规范 CLI 有 17 个可见诊断顶层命令，分为六组：
+当前规范 CLI 有 17 个可见诊断顶层命令，分为七组：
 
 | 命令 | 入口与选项 | 帮助分组 |
 |---|---|---|
 | `status` | `—` | 总入口 |
-| `check` | `--html <file>; --html-raw-sql` | 总入口 |
 | `session` | `[pid]; waits; alias sessions` | 运行与并发 |
 | `lock` | `[pid]; --tree; --table; alias locks` | 运行与并发 |
 | `txn` | `—` | 运行与并发 |
@@ -178,6 +177,7 @@ echo $?                  # 0 OK，1 WARN，2 FAIL，3 UNKNOWN
 | `slots` | `—` | 复制与实例 |
 | `cluster` | `default database: esrep` | 复制与实例 |
 | `server` | `params; license` | 复制与实例 |
+| `check` | `--html <file>; --html-raw-sql` | 综合巡检 |
 
 对象、vacuum 和 freeze 支持可重复的 `--schema`；与 `--all-schemas` 互斥。带 schema 的目标必须在所选范围内。默认无锁估算；显式 `--exact` 才在预算内测量大小。
 
