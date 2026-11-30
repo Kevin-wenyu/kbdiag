@@ -1,8 +1,18 @@
-[OVERVIEW]
-  UNKNOWN | ha.summary
-  primary | reader@remote | 2026-09-27T21:20:09+08:00
-[FINDINGS]
-  No WARN/FAIL findings in collected evidence; check probe coverage below.
+ha.summary  UNKNOWN  (primary, reader@remote, 2026-09-27T21:20:09+08:00)
+
+[COVERAGE]
+  archive.ready: skipped (not collected: total budget exhausted, cancelled, or source unavailable)
+  archive.status: skipped (not collected: total budget exhausted, cancelled, or source unavailable)
+  cluster.events: skipped (not collected: total budget exhausted, cancelled, or source unavailable)
+  cluster.nodes: skipped (not collected: total budget exhausted, cancelled, or source unavailable)
+  cluster.sync: skipped (not collected: total budget exhausted, cancelled, or source unavailable)
+  inst.upstream: skipped (not collected: total budget exhausted, cancelled, or source unavailable)
+  repl.downstreams: skipped (not collected: total budget exhausted, cancelled, or source unavailable)
+  repl.replay: skipped (not collected: total budget exhausted, cancelled, or source unavailable)
+  repl.sync: skipped (not collected: total budget exhausted, cancelled, or source unavailable)
+  slot.list: skipped (not collected: total budget exhausted, cancelled, or source unavailable)
+  space.wal: skipped (not collected: total budget exhausted, cancelled, or source unavailable)
+  wal.position: skipped (not collected: total budget exhausted, cancelled, or source unavailable)
 [ARCHIVE.READY]
   skipped, 0 rows
   not collected: total budget exhausted, cancelled, or source unavailable

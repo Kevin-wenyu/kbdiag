@@ -44,16 +44,15 @@ func (r *Report) SetSQLShow(s facts.SQLShow, o facts.SQLShowOptions) {
 				h.line("+- ", "no matching active sessions visible in this snapshot")
 			}
 		}
-		h.section("NEXT", "kbdiag session")
 		if s.ActiveStatus == facts.StatusOK {
 			for _, active := range s.Active {
 				if active.PID > 0 {
+					h.section("NEXT", "")
 					h.line("+- ", fmt.Sprintf("kbdiag session %d", active.PID))
 					break
 				}
 			}
 		}
-		h.line("+- ", "Review workload and obtain a plan in an approved environment; no online EXPLAIN is run")
 		return h.err
 	}
 }

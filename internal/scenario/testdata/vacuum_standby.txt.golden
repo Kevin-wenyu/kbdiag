@@ -1,8 +1,4 @@
-[OVERVIEW]
-  OK | vacuum
-  standby | system@local | 2026-09-27T21:20:09+08:00 | db=test
-[FINDINGS]
-  No WARN/FAIL findings in collected evidence; check probe coverage below.
+vacuum  OK  (standby, system@local, db=test, 2026-09-27T21:20:09+08:00)
 [SETTINGS]
   autovacuum    on  (3 workers, naptime 1m 0s)
   track_counts  on
@@ -11,5 +7,3 @@
   not_applicable  (standby: autovacuum does not run here; run on the primary)
 [TABLES IN TEST]
   not_applicable  (standby: table statistics are local to each node and stay 0 here; run on the primary)
-[NEXT]
-  Repeat this command to compare evidence; restore skipped/error probe coverage before judging health.

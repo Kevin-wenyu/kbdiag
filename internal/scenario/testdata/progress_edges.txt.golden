@@ -1,8 +1,7 @@
-[OVERVIEW]
-  UNKNOWN | progress
-  primary | kbdiag_ro@remote | 2026-09-27T21:20:09+08:00 | db=
-[FINDINGS]
-  No WARN/FAIL findings in collected evidence; check probe coverage below.
+progress  UNKNOWN  (primary, kbdiag_ro@remote, db=, 2026-09-27T21:20:09+08:00)
+
+[REDACTED]
+  progress.list.phase: 1 rows (insufficient_privilege)
 [RUNNING]
   7
   row 1
@@ -61,7 +60,3 @@
     phase: flushing\x1b[2J
     progress: 10 / 16384 buffers (0%)
     running: 1s
-[REDACTED]
-  progress.list.phase: 1 rows (insufficient_privilege)
-[NEXT]
-  Repeat this command to compare evidence; restore skipped/error probe coverage before judging health.

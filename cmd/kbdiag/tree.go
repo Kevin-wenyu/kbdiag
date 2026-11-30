@@ -157,7 +157,7 @@ func lockTreeOptions(cmd *cobra.Command, args []string) scenario.LocksOptions {
 func newSQLShow(g *globalFlags, stdout io.Writer) *cobra.Command {
 	var id string
 	var sqlDB, sqlUser string
-	c := &cobra.Command{Use: "show", Short: "Inspect cumulative SQL profile by signed queryid"}
+	c := &cobra.Command{Use: "show [signed-int64]", Long: "Inspect cumulative SQL profile using --id=<signed-int64> or one positional signed decimal int64 (including 0). Use -- before a negative positional ID. The two forms are mutually exclusive.", Example: "  kbdiag sql show --id=-123\n  kbdiag sql show -- -123", Short: "Inspect cumulative SQL profile by signed queryid"}
 	c.Flags().StringVar(&id, "id", "", "signed decimal int64 query ID (including 0)")
 	c.Flags().StringVar(&sqlDB, "sql-db", "", "filter by statement database")
 	c.Flags().StringVar(&sqlUser, "sql-user", "", "filter by statement user")
@@ -252,7 +252,7 @@ func validateCommandFlags(cmd *cobra.Command, g *globalFlags) error {
 			return fmt.Errorf("--%s must be one of %s, got %q", name, strings.Join(allowed, ", "), value)
 		}
 	}
-	for _, name := range []string{"limit", "sql-len"} {
+	for _, name := range []string{"limit", "sql-len", "events-limit"} {
 		if f := cmd.Flags().Lookup(name); f != nil {
 			n, _ := cmd.Flags().GetInt(name)
 			if n < 0 && (name != "sql-len" || f.Changed) {

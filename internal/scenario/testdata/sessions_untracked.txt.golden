@@ -1,5 +1,13 @@
 sessions  UNKNOWN  (primary, system@local, 2026-09-26T19:43:16+08:00)
 
+[REDACTED]
+  session.activity.state: 1 rows (track_activities_off)
+  session.activity.state_age_s: 1 rows (track_activities_off)
+  session.activity.wait_event_type: 1 rows (track_activities_off)
+  session.activity.wait_event: 1 rows (track_activities_off)
+  session.activity.blocking_pids: 1 rows (track_activities_off)
+  session.activity.query: 1 rows (track_activities_off)
+
 [OVERVIEW]
   connected   : 4 client sessions (not counting kbdiag), 1 walsender, 7 background
   states      : idle=3, untracked=1
@@ -13,4 +21,3 @@ sessions  UNKNOWN  (primary, system@local, 2026-09-26T19:43:16+08:00)
   2      0    0    esrep   esrep  internal_rwcmgr       192.168.105.10
   1      0    0    esrep   esrep  internal_rwcmgr       192.168.105.11
   1      0    0    system  test   kbdiag_inj_untracked  local
-redacted: 1 row of session.activity hides state, ages, wait, query, blocking_pids (track_activities_off)

@@ -72,7 +72,7 @@ func TestCheckEndpointPreservesOverviewAndJSON(t *testing.T) {
 		t.Fatal(err)
 	}
 	rep.WriteJSON(&after)
-	if !strings.HasPrefix(text.String(), "[OVERVIEW]") || !strings.Contains(text.String(), "KES build") || !strings.Contains(text.String(), "endpoint=/tmp/.s.KINGBASE.54322") {
+	if !strings.HasPrefix(text.String(), "check  UNKNOWN") || !strings.Contains(text.String(), "KES build") || !strings.Contains(text.String(), "endpoint=/tmp/.s.KINGBASE.54322") {
 		t.Error(text.String())
 	}
 	if !bytes.Equal(before.Bytes(), after.Bytes()) {

@@ -11,12 +11,13 @@ import (
 )
 
 type Report struct {
-	Command  string           `json:"command"`
-	Verdict  rule.Verdict     `json:"verdict"`
-	Context  Context          `json:"context"`
-	Data     map[string]Probe `json:"data"`
-	Findings []Finding        `json:"findings"`
-	Redacted []Redacted       `json:"redacted"`
+	clusterEventsLimit *int
+	Command            string           `json:"command"`
+	Verdict            rule.Verdict     `json:"verdict"`
+	Context            Context          `json:"context"`
+	Data               map[string]Probe `json:"data"`
+	Findings           []Finding        `json:"findings"`
+	Redacted           []Redacted       `json:"redacted"`
 
 	// text layouts that need more than Data; not part of JSON
 	sessions *sessionsView

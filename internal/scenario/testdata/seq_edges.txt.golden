@@ -1,6 +1,4 @@
-[OVERVIEW]
-  FAIL | seq
-  primary | system@local | 2026-09-27T21:20:09+08:00 | db=test
+seq  FAIL  (primary, system@local, db=test, 2026-09-27T21:20:09+08:00)
 [FINDINGS]
   FAIL seq.exhausted: sequence app.Capped\x1b[2J (bigint) is at 100, its limit is 100: nextval fails, so inserts that
     use it fail

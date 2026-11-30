@@ -1,6 +1,4 @@
-[OVERVIEW]
-  WARN | archive
-  primary | system@local | 2026-09-27T21:20:09+08:00
+archive  WARN  (primary, system@local, 2026-09-27T21:20:09+08:00)
 [FINDINGS]
   WARN archive.failing: archiving is failing: the last attempt failed (00000001\u202e0001, 20m 9s ago) and it never
     succeeded; 3 failures since the statistics reset. WAL that is not archived stays in sys_wal and is missing from the

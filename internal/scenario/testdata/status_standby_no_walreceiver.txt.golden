@@ -1,6 +1,5 @@
-[OVERVIEW]
-  WARN | status
-  KingbaseES V008R006C009B0014 | standby | system@remote | 2026-09-26T18:28:10+08:00
+status  WARN  (KingbaseES V008R006C009B0014, standby, system@remote,
+    2026-09-26T18:28:10+08:00)
 [FINDINGS]
   WARN inst.upstream: the standby has no WAL receiver and is not receiving WAL from the primary: if the primary fails
     now, no standby can take over

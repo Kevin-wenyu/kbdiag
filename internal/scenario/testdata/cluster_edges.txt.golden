@@ -1,6 +1,7 @@
-[OVERVIEW]
-  WARN | cluster
-  primary | system@local | 2026-09-27T21:20:09+08:00 | db=esrep
+cluster  WARN  (primary, system@local, db=esrep, 2026-09-27T21:20:09+08:00)
+
+[COVERAGE]
+  cluster.sync: skipped (this node is not identified in repmgr.nodes, so its repmgr.conf is unknown)
 [FINDINGS]
   WARN cluster.primaries: repmgr lists 2 active primaries (node1, node2): its metadata says split brain; whether both
     accept writes shows only on each node
@@ -16,7 +17,7 @@
 [SYNCHRONOUS]
   skipped  (this node is not identified in repmgr.nodes, so its repmgr.conf is unknown)
 [EVENTS]
-  1  (the latest, at most 20)
+  showing 1 of 1 collected (latest first; --events-limit 0 shows all collected)
   row 1
     time: 2026-09-27 21:18:39
     node: 9

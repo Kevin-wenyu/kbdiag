@@ -1,8 +1,8 @@
-[OVERVIEW]
-  UNKNOWN | space
-  primary | system@local | 2026-09-27T21:20:09+08:00
-[FINDINGS]
-  No WARN/FAIL findings in collected evidence; check probe coverage below.
+space  UNKNOWN  (primary, system@local, 2026-09-27T21:20:09+08:00)
+
+[COVERAGE]
+  inst.databases: error (XX000: boom)
+  space.disk: error (statfs /data: input/output error)
 [DISK]
   error  (statfs /data: input/output error)
 [WAL]
@@ -11,5 +11,3 @@
   error  (XX000: boom)
 [TABLESPACES]
   0
-[NEXT]
-  Repeat this command to compare evidence; restore skipped/error probe coverage before judging health.

@@ -1,9 +1,7 @@
-[OVERVIEW]
-  UNKNOWN | license
-  KingbaseES V008R006C009B0014 | primary | system@local | 2026-09-27T21:20:09+08:00
-[FINDINGS]
-  No WARN/FAIL findings in collected evidence; check probe coverage below.
+license  UNKNOWN  (KingbaseES V008R006C009B0014, primary, system@local,
+    2026-09-27T21:20:09+08:00)
+
+[COVERAGE]
+  license.info: error (undefined_function)
 [LICENSE]
   error  (undefined_function)
-[NEXT]
-  Repeat this command to compare evidence; restore skipped/error probe coverage before judging health.

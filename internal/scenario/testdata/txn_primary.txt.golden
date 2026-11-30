@@ -1,5 +1,8 @@
 txn  WARN  (primary, system@local, 2026-09-26T19:41:17+08:00)
 
+[COVERAGE]
+  slot.list: skipped (slot horizon not collected)
+
 [WARN] txn.long  session 801150 has had a transaction open for 16s, now idle in transaction
   verify: kbdiag session 801150  # what it is running, which locks it holds, whether it blocks anyone
 
@@ -21,10 +24,7 @@ txn  WARN  (primary, system@local, 2026-09-26T19:41:17+08:00)
   +- PID 801314 | active | xact 14s
      > xid=- xmin=6170 | system/test
      > select pg_sleep(3600);
-
-[PREPARED TRANSACTIONS]
-  prepared : 0
+  No prepared transactions observed
 
 [NEXT]
   - inspect horizon/transaction: kbdiag session 801314
-  - inspect lock impact: kbdiag lock --tree

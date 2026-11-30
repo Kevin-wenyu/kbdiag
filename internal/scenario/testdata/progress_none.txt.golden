@@ -1,10 +1,2 @@
-[OVERVIEW]
-  OK | progress
-  standby | system@local | 2026-09-27T21:20:09+08:00 | db=
-[FINDINGS]
-  No WARN/FAIL findings in collected evidence; check probe coverage below.
-[RUNNING]
-  0  (VACUUM, CREATE INDEX, CLUSTER and VACUUM FULL, CHECKPOINT; ANALYZE and base backups have no progress view in this
-    version)
-[NEXT]
-  Repeat this command to compare evidence; restore skipped/error probe coverage before judging health.
+progress  OK  (standby, system@local, db=, 2026-09-27T21:20:09+08:00)
+  No running operations observed (collected progress views only)

@@ -1,6 +1,5 @@
-[OVERVIEW]
-  FAIL | license
-  KingbaseES V008R006C009B0014 | standby | system@local | 2026-09-27T21:20:09+08:00
+license  FAIL  (KingbaseES V008R006C009B0014, standby, system@local,
+    2026-09-27T21:20:09+08:00)
 [FINDINGS]
   FAIL license.expired: the license has expired: the instance keeps running, but it will not start again after a restart
 [LICENSE]

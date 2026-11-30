@@ -34,12 +34,17 @@ func (r *Report) SetLocksView(rows []facts.Lock, opts LocksViewOptions) {
 	r.locks = &locksView{rows: rows, opts: opts}
 }
 
-type lockObject struct{ locktype, relation string }
+type lockObject struct{ locktype, relation, xid string }
 
-func objectOf(l facts.Lock) lockObject { return lockObject{l.Locktype, deref(l.Relation)} }
+func objectOf(l facts.Lock) lockObject {
+	return lockObject{l.Locktype, deref(l.Relation), deref(l.XID)}
+}
 func (o lockObject) label() string {
 	switch {
 	case o.relation == "":
+		if o.xid != "" {
+			return o.locktype + " xid=" + o.xid
+		}
 		return o.locktype
 	case o.locktype != "relation":
 		return o.relation + " (" + o.locktype + ")"
@@ -147,7 +152,6 @@ func (v *locksView) write(w io.Writer, p Probe) error {
 	for _, l := range waiting {
 		waiters[*l.PID] = true
 	}
-	diagnosticLine(w, pal, fmt.Sprintf("  waiting : %d sessions, %d lock requests", len(waiters), len(waiting)), "")
 	allWaiters := map[int32]bool{}
 	for _, l := range v.rows {
 		if !l.Granted && l.PID != nil {
@@ -168,6 +172,14 @@ func (v *locksView) write(w io.Writer, p Probe) error {
 		diagnosticLine(w, pal, fmt.Sprintf("  scope : focused chain; global waiting sessions=%d", len(allWaiters)), "")
 		diagnosticLine(w, pal, "  verdict/findings : global snapshot (may include unrelated waits)", "")
 	}
+	if len(waiting) == 0 {
+		if v.opts.FilterPID != 0 || v.opts.FilterTable != "" {
+			diagnosticLine(w, pal, "  waiting : 0 sessions, 0 lock requests", "")
+		}
+		diagnosticLine(w, pal, "  No lock waits observed", "")
+		return nil
+	}
+	diagnosticLine(w, pal, fmt.Sprintf("  waiting : %d sessions, %d lock requests", len(waiters), len(waiting)), "")
 	if v.opts.Tree {
 		v.writeTree(w, pal, waiting)
 	} else {
@@ -175,10 +187,6 @@ func (v *locksView) write(w io.Writer, p Probe) error {
 	}
 	v.writeWaiting(w, pal, waiting)
 	diagnosticSection(w, pal, "NEXT")
-	if len(waiting) == 0 {
-		diagnosticLine(w, pal, "  - refresh lock snapshot: kbdiag lock --tree", "")
-		return nil
-	}
 	var pids []int32
 	prepared := false
 	for _, l := range waiting {
@@ -227,6 +235,7 @@ func (v *locksView) writeBlockers(w io.Writer, pal palette, waiting []facts.Lock
 	for _, pid := range pids {
 		diagnosticLine(w, pal, fmt.Sprintf("  +- PID %s | blocks %d sessions", blockerName(pid), len(victims[pid])), "1;33")
 		diagnosticLine(w, pal, "     > "+v.holds(pid, wanted[pid]), "")
+		v.writeIdentity(w, pal, pid)
 	}
 	if len(pids) == 0 {
 		diagnosticLine(w, pal, "  (none observed)", "2")
@@ -240,6 +249,9 @@ func (v *locksView) holds(b int32, wanted map[lockObject]bool) string {
 			continue
 		}
 		s := objectOf(l).label() + " " + l.Mode
+		if l.GID != nil {
+			s += " gid=" + cell(l.GID)
+		}
 		if l.Granted {
 			if !slices.Contains(held, s) {
 				held = append(held, s)
@@ -285,9 +297,7 @@ func (v *locksView) writeWaiting(w io.Writer, pal palette, waiting []facts.Lock)
 	if len(shown) < len(waiting) {
 		diagnosticLine(w, pal, fmt.Sprintf("  ... %d more requests (--limit 0)", len(waiting)-len(shown)), "2")
 	}
-	if len(waiting) == 0 {
-		diagnosticLine(w, pal, "  (none observed)", "2")
-	}
+
 }
 func (v *locksView) writeTree(w io.Writer, pal palette, waiting []facts.Lock) {
 	diagnosticSection(w, pal, "BLOCKING TREE")
@@ -362,6 +372,7 @@ func (v *locksView) writeTree(w io.Writer, pal palette, waiting []facts.Lock) {
 		}
 		if len(wanted) > 0 {
 			diagnosticLine(w, pal, "     > "+v.holds(pid, wanted), "")
+			v.writeIdentity(w, pal, pid)
 		}
 		for _, child := range children[pid] {
 			visit(child, depth+1)
@@ -384,5 +395,23 @@ func (v *locksView) writeTree(w io.Writer, pal palette, waiting []facts.Lock) {
 	}
 	if len(nodes) == 0 {
 		diagnosticLine(w, pal, "  (none observed)", "2")
+	}
+}
+
+func (v *locksView) writeIdentity(w io.Writer, pal palette, pid int32) {
+	if pid == facts.PreparedBlocker {
+		return
+	}
+	for _, l := range v.rows {
+		if l.PID == nil || *l.PID != pid {
+			continue
+		}
+		if l.Masked {
+			diagnosticLine(w, pal, "     > user/app/SQL: redacted (insufficient privilege)", "")
+			return
+		}
+		diagnosticLine(w, pal, "     > user="+cell(l.User)+" app="+cell(l.App), "")
+		diagnosticLine(w, pal, "     > SQL: "+cell(l.Query), "2")
+		return
 	}
 }

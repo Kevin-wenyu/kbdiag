@@ -1,5 +1,20 @@
 session  UNKNOWN  (primary, kbdiag_ro@remote, 2026-09-26T19:41:46+08:00)
 
+[REDACTED]
+  session.activity.client_addr: 1 rows (insufficient_privilege)
+  session.activity.client_port: 1 rows (insufficient_privilege)
+  session.activity.backend_type: 1 rows (insufficient_privilege)
+  session.activity.backend_age_s: 1 rows (insufficient_privilege)
+  session.activity.state: 1 rows (insufficient_privilege)
+  session.activity.xact_age_s: 1 rows (insufficient_privilege)
+  session.activity.query_age_s: 1 rows (insufficient_privilege)
+  session.activity.state_age_s: 1 rows (insufficient_privilege)
+  session.activity.wait_event_type: 1 rows (insufficient_privilege)
+  session.activity.wait_event: 1 rows (insufficient_privilege)
+  session.activity.blocking_pids: 1 rows (insufficient_privilege)
+  session.activity.query: 1 rows (insufficient_privilege)
+  lock.list.wait_s: 1 rows (insufficient_privilege)
+
 [SESSION 803890]
   user         system
   database     test
@@ -24,5 +39,3 @@ session  UNKNOWN  (primary, kbdiag_ro@remote, 2026-09-26T19:41:46+08:00)
 [NEXT]
   kbdiag lock  # global blocking picture
   kbdiag txn  # transaction horizon and prepared transactions
-redacted: 1 row of session.activity hides state, backend_type, client_addr, ages, wait, query, client_port, backend_age_s, blocking_pids (insufficient_privilege; grant sys_monitor)
-redacted: 1 row of lock.list hides wait (insufficient_privilege; grant sys_monitor)

@@ -1,11 +1,5 @@
-[OVERVIEW]
-  OK | slots
-  primary | system@local | 2026-09-26T19:40:55+08:00
-[FINDINGS]
-  No WARN/FAIL findings in collected evidence; check probe coverage below.
+slots  OK  (primary, system@local, 2026-09-26T19:40:55+08:00)
 [SLOTS]
   1
   name           type      active            retained  xmin  xmin age  restart_lsn
   repmgr_slot_2  physical  yes (pid 784848)  0 bytes   6170  0         0/A41AF7B8
-[NEXT]
-  Repeat this command to compare evidence; restore skipped/error probe coverage before judging health.

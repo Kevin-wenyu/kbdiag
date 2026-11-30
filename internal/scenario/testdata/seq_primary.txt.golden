@@ -1,8 +1,4 @@
-[OVERVIEW]
-  OK | seq
-  primary | system@local | 2026-09-27T21:20:09+08:00 | db=test
-[FINDINGS]
-  No WARN/FAIL findings in collected evidence; check probe coverage below.
+seq  OK  (primary, system@local, db=test, 2026-09-27T21:20:09+08:00)
 [SEQUENCES IN TEST]
   16, most used first
   sequence                                type     last     limit                used   left
@@ -22,5 +18,3 @@
   kdb_schedule.kdb_schedule_scid_seq      integer  -        2147483647           -      no value yet
   sys_catalog.global_chain_seq            bigint   -        9223372036854775807  -      no value yet
   sys_hm.hm_run_t_run_id_seq              integer  -        2147483647           -      no value yet
-[NEXT]
-  Repeat this command to compare evidence; restore skipped/error probe coverage before judging health.

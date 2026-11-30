@@ -1,8 +1,4 @@
-[OVERVIEW]
-  OK | cluster
-  primary | system@local | 2026-09-27T21:20:09+08:00 | db=test
-[FINDINGS]
-  No WARN/FAIL findings in collected evidence; check probe coverage below.
+cluster  OK  (primary, system@local, db=test, 2026-09-27T21:20:09+08:00)
 [IDENTIFICATION]
   no repmgr schema in database test: not a repmgr cluster, or its metadata is in another database (use -d)
 [NODES]
@@ -11,5 +7,3 @@
 [EVENTS]
   not_applicable  (no repmgr schema in database test: not a repmgr cluster, or its metadata is in another database (use
     -d))
-[NEXT]
-  Repeat this command to compare evidence; restore skipped/error probe coverage before judging health.

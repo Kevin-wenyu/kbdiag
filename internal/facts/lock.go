@@ -10,14 +10,15 @@ var LockColumns = []string{"pid", "locktype", "relation", "mode", "granted", "wa
 
 // Lock is one row of sys_locks.
 type Lock struct {
-	PID       *int32 // NULL for locks held by a prepared (2PC) transaction
-	Locktype  string
-	Relation  *string // schema.name; the oid when it is in another database
-	Mode      string
-	Granted   bool
-	WaitS     *float64 // waiting rows only; see probe.LockList for what it measures
-	BlockedBy []int32  // waiting rows only; 0 stands for a prepared transaction
-	Masked    bool     // the holder's sys_stat_activity row is hidden from us
+	User, App, Query, GID, XID *string // Text context only; Row preserves the public evidence contract.
+	PID                        *int32  // NULL for locks held by a prepared (2PC) transaction
+	Locktype                   string
+	Relation                   *string // schema.name; the oid when it is in another database
+	Mode                       string
+	Granted                    bool
+	WaitS                      *float64 // waiting rows only; see probe.LockList for what it measures
+	BlockedBy                  []int32  // waiting rows only; 0 stands for a prepared transaction
+	Masked                     bool     // the holder's sys_stat_activity row is hidden from us
 }
 
 func (l Lock) Row() []any {

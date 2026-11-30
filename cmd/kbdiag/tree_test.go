@@ -79,12 +79,12 @@ func TestNewRoutesValidateBeforeConnecting(t *testing.T) {
 		{[]string{"session"}, 69}, {[]string{"sessions"}, 69}, {[]string{"session", "2147483647"}, 69},
 		{[]string{"session", "0"}, 64}, {[]string{"session", "2147483648"}, 64}, {[]string{"session", "wait"}, 64}, {[]string{"session", "progres"}, 64},
 		{[]string{"session", "1", "--sort=bad"}, 64}, {[]string{"session", "1", "--state=bad"}, 64},
-		{[]string{"session", "waits", "1"}, 64}, {[]string{"session", "progress"}, 69},
+		{[]string{"session", "waits"}, 69}, {[]string{"session", "waits", "1"}, 64}, {[]string{"session", "progress"}, 69},
 		{[]string{"lock"}, 69}, {[]string{"locks", "123"}, 69}, {[]string{"lock", "0"}, 64}, {[]string{"lock", "--limit=-1"}, 64},
 		{[]string{"lock", "--lock-wait-warn=NaN"}, 64}, {[]string{"txn", "--xact-warn=Inf"}, 64},
 		{[]string{"sql"}, 69}, {[]string{"sql", "top", "--by=mean", "--sql-db=app", "--sql-user=reader", "-d", "test", "-U", "system"}, 69},
 		{[]string{"sql", "--by=wrong"}, 64}, {[]string{"sql", "to"}, 64}, {[]string{"sql", "show"}, 64},
-		{[]string{"sql", "show", "--id=0"}, 69}, {[]string{"sql", "show", "--id=-9223372036854775808"}, 69},
+		{[]string{"cluster", "--events-limit=-1"}, 64}, {[]string{"cluster", "--events-limit=0"}, 69}, {[]string{"sql", "show", "--id=0"}, 69}, {[]string{"sql", "show", "--id=-9223372036854775808"}, 69},
 		{[]string{"sql", "show", "--id=9223372036854775807", "--json", "--debug"}, 69},
 		{[]string{"sql", "show", "--id=9223372036854775808"}, 64}, {[]string{"sql", "show", "--id=-9223372036854775809"}, 64},
 		{[]string{"sql", "show", "--id=0", "1"}, 64}, {[]string{"sql", "show", "--id="}, 64},
@@ -223,5 +223,17 @@ func TestSQLScopeFiltersRowsWithoutChangingSource(t *testing.T) {
 	}
 	if len(rows) != 4 || rows[1].Calls != 2 {
 		t.Error("filter changed original rows")
+	}
+}
+
+func TestSQLShowHelpDocumentsBothIDForms(t *testing.T) {
+	var out, err bytes.Buffer
+	if code := run([]string{"sql", "show", "--help"}, &out, &err); code != 0 {
+		t.Fatal(code, err.String())
+	}
+	for _, want := range []string{"--id", "signed-int64", "positional", "kbdiag sql show -- -123", "mutually exclusive"} {
+		if !strings.Contains(out.String(), want) {
+			t.Fatalf("help missing %q: %s", want, out.String())
+		}
 	}
 }

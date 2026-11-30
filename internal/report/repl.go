@@ -105,11 +105,11 @@ func (v *replView) writeDownstreams(w io.Writer) error {
 		writeNotOKAs(w, "downstreams", v.d.Status, v.d.Reason)
 		return nil
 	}
-	fmt.Fprintf(w, "\ndownstreams: %d", len(v.d.Rows))
 	if len(v.d.Rows) == 0 {
-		fmt.Fprintln(w)
+		fmt.Fprintln(w, "\nNo downstream replicas observed")
 		return nil
 	}
+	fmt.Fprintf(w, "\ndownstreams: %d", len(v.d.Rows))
 	fmt.Fprintln(w, "  (bytes behind this node's current WAL position)")
 	var rows [][]string
 	for _, x := range v.d.Rows {

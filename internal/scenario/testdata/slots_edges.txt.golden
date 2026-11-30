@@ -1,6 +1,4 @@
-[OVERVIEW]
-  WARN | slots
-  primary | system@local | 2026-09-26T19:40:48+08:00
+slots  WARN  (primary, system@local, 2026-09-26T19:40:48+08:00)
 [FINDINGS]
   WARN slot.inactive: replication slot b_logical is inactive, retaining 3072 MB WAL, catalog_xmin 90 holding back the
     system catalogs' horizon

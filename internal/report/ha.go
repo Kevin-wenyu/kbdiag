@@ -17,6 +17,13 @@ func RenderHASummary(r *Report, w io.Writer) error { return RenderDomainText(r, 
 // commands. Existing layouts retain their derived values and ordering. Wide
 // lines wrap without discarding evidence; JSON remains independent of text.
 func RenderDomainText(r *Report, w io.Writer) error {
+	if err := writeTextHeader(r, w, ""); err != nil {
+		return err
+	}
+	return renderDomainBody(r, w)
+}
+
+func renderDomainBody(r *Report, w io.Writer) error {
 	p := paletteFor(w)
 	width := termWidth(w)
 	line := func(s string) error { return domainLine(w, s, width) }
@@ -32,27 +39,8 @@ func RenderDomainText(r *Report, w io.Writer) error {
 		}
 		return nil
 	}
-	if err := section("OVERVIEW"); err != nil {
-		return err
-	}
-	if _, err := fmt.Fprintf(w, "  %s | %s\n", p.verdict(string(r.Verdict)), r.Command); err != nil {
-		return err
-	}
-	metadata := r.Context.Role + " | " + r.Context.User + "@" + r.Context.Location + " | " + r.Context.CollectedAt
-	if versionSensitive(r.Command) {
-		metadata = r.Context.Version + " | " + metadata
-	}
-	if databaseScoped(r.Command) || r.Command == "maint.summary" {
-		metadata += " | db=" + r.Context.Database
-	}
-	if err := line("  " + metadata); err != nil {
-		return err
-	}
-	if err := section("FINDINGS"); err != nil {
-		return err
-	}
-	if len(r.Findings) == 0 {
-		if err := line("  No WARN/FAIL findings in collected evidence; check probe coverage below."); err != nil {
+	if len(r.Findings) > 0 {
+		if err := section("FINDINGS"); err != nil {
 			return err
 		}
 	}
@@ -89,8 +77,18 @@ func RenderDomainText(r *Report, w io.Writer) error {
 		if s == "" {
 			continue
 		}
+		if strings.HasPrefix(s, "No ") {
+			if err := line("  " + s); err != nil {
+				return err
+			}
+			continue
+		}
 		if !strings.HasPrefix(s, " ") {
-			title, rest, found := strings.Cut(s, ":")
+			title, rest, found := strings.Cut(s, ": ")
+			if !found && strings.HasSuffix(s, ":") {
+				title = strings.TrimSuffix(s, ":")
+				found = true
+			}
 			if err := section(strings.ToUpper(domainASCII(title))); err != nil {
 				return err
 			}
@@ -103,19 +101,6 @@ func RenderDomainText(r *Report, w io.Writer) error {
 			return err
 		}
 	}
-	if len(r.Redacted) > 0 {
-		if err := section("REDACTED"); err != nil {
-			return err
-		}
-		for _, x := range r.Redacted {
-			if err := line(fmt.Sprintf("  %s.%s: %d rows (%s)", x.ProbeID, x.Field, x.RowsAffected, x.Reason)); err != nil {
-				return err
-			}
-		}
-	}
-	if err := section("NEXT"); err != nil {
-		return err
-	}
 	seen := map[string]bool{}
 	for _, f := range r.Findings {
 		for _, n := range f.Next {
@@ -124,7 +109,12 @@ func RenderDomainText(r *Report, w io.Writer) error {
 				action = n.SQL
 			}
 			s := n.Kind + ": " + action + "  # " + n.Note
-			if !seen[s] {
+			if action != "" && !seen[s] && len(seen) < 3 {
+				if len(seen) == 0 {
+					if err := section("NEXT"); err != nil {
+						return err
+					}
+				}
 				if strings.HasSuffix(r.Command, ".summary") && len(seen) == 8 {
 					break
 				}
@@ -148,6 +138,11 @@ func RenderDomainText(r *Report, w io.Writer) error {
 	case "inst.summary":
 		drilldowns = []string{"kbdiag server params", "kbdiag server license"}
 	}
+	if len(drilldowns) > 0 && len(seen) == 0 {
+		if err := section("NEXT"); err != nil {
+			return err
+		}
+	}
 	for _, cmd := range drilldowns {
 		if err := line("  " + cmd + "  # inspect full domain evidence"); err != nil {
 			return err
@@ -155,9 +150,6 @@ func RenderDomainText(r *Report, w io.Writer) error {
 	}
 	if len(drilldowns) > 0 {
 		return nil
-	}
-	if len(seen) == 0 {
-		return line("  Repeat this command to compare evidence; restore skipped/error probe coverage before judging health.")
 	}
 	return nil
 }
@@ -171,6 +163,9 @@ type domainLayoutBuffer struct {
 // they do not. This avoids silently clipping a lag, LSN or relation name on a
 // narrow terminal. The outer renderer applies ASCII escaping and colors.
 func domainTable(w io.Writer, indent string, headers []string, rows [][]string) error {
+	if len(rows) == 0 {
+		return domainLine(w, indent+"No rows observed", termWidth(w))
+	}
 	width := termWidth(w)
 	if b, ok := w.(*domainLayoutBuffer); ok {
 		width = b.width
@@ -270,6 +265,9 @@ func domainSummaryBody(r *Report, w io.Writer) error {
 			for j, value := range row {
 				if j < len(p.Columns) {
 					text := cell(value)
+					if strings.HasSuffix(p.Columns[j], "_bytes") {
+						text = bytesCell(value)
+					}
 					if id == "inst.identity" || id == "maint.scope" {
 						text = fmt.Sprint(value)
 					}

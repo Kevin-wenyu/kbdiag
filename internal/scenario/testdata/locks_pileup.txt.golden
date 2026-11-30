@@ -1,5 +1,8 @@
 locks  WARN  (primary, system@local, db=, 2026-09-26T19:40:48+08:00)
 
+[REDACTED]
+  lock.list.wait_s: 1 rows (insufficient_privilege)
+
 [WARN] lock.waiting  session 101 has waited 120s for RowExclusiveLock on public.orders, blocked by 100
   verify: kbdiag session 100  # what the blocking session is doing
 
@@ -13,8 +16,12 @@ locks  WARN  (primary, system@local, db=, 2026-09-26T19:40:48+08:00)
 [BLOCKERS]
   +- PID 100 | blocks 3 sessions
      > public.orders AccessExclusiveLock
+     > user=- app=-
+     > SQL: -
   +- PID 101 | blocks 2 sessions
      > queued ahead for public.orders RowExclusiveLock
+     > user=- app=-
+     > SQL: -
   +- PID 2PC | blocks 1 sessions
      > public.\u957f\u8868\u540d ShareLock
 
@@ -31,4 +38,3 @@ locks  WARN  (primary, system@local, db=, 2026-09-26T19:40:48+08:00)
   - inspect blocker: kbdiag session 100
   - inspect prepared blocker: kbdiag txn
   - inspect full chain: kbdiag lock --tree
-redacted: 1 row of lock.list hides wait (insufficient_privilege; grant sys_monitor)

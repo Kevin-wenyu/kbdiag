@@ -1,8 +1,8 @@
-[OVERVIEW]
-  UNKNOWN | wal
-  primary | kbdiag_ro@remote | 2026-09-27T21:20:09+08:00
-[FINDINGS]
-  No WARN/FAIL findings in collected evidence; check probe coverage below.
+wal  UNKNOWN  (primary, kbdiag_ro@remote, 2026-09-27T21:20:09+08:00)
+
+[COVERAGE]
+  archive.ready: skipped (insufficient_privilege 42501: permission denied for function sys_ls_archive_statusdir)
+  space.wal: skipped (insufficient_privilege 42501: permission denied for function sys_ls_waldir)
 [POSITION]
   lsn   0/A9128C08
   file  0000000300000000000000A9
@@ -11,5 +11,3 @@
 [WHAT KEEPS WAL HERE]
   slots      none
   archiving  ? (skipped)
-[NEXT]
-  Repeat this command to compare evidence; restore skipped/error probe coverage before judging health.

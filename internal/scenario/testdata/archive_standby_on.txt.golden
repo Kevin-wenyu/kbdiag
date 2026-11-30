@@ -1,8 +1,4 @@
-[OVERVIEW]
-  OK | archive
-  standby | system@local | 2026-09-27T21:20:09+08:00
-[FINDINGS]
-  No WARN/FAIL findings in collected evidence; check probe coverage below.
+archive  OK  (standby, system@local, 2026-09-27T21:20:09+08:00)
 [SETTINGS]
   archive_mode     on  (a standby archives only with always)
   archive_command  (empty)
@@ -12,5 +8,3 @@
   failed    3  last 00000001\u202e0001  20m 9s ago
 [WAITING]
   250 .ready, 0 .done  (oldest .ready 1d 1h)
-[NEXT]
-  Repeat this command to compare evidence; restore skipped/error probe coverage before judging health.

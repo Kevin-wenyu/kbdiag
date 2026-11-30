@@ -1,13 +1,9 @@
-[OVERVIEW]
-  OK | checkpoint
-  standby | system@local | 2026-09-27T22:50:00+08:00
-[FINDINGS]
-  No WARN/FAIL findings in collected evidence; check probe coverage below.
+checkpoint  OK  (standby, system@local, 2026-09-27T22:50:00+08:00)
 [CHECKPOINT RECORD THE LAST RESTARTPOINT STARTED FROM (WRITTEN BY THE PRIMARY)]
-  time  2026-09-27 22:47:34  (2m 26s ago)
+  time  2026-09-27T22:47:34+08:00  (2m 26s ago)
   redo  0/A5DCFF18  (0000000300000000000000A5)
-[SINCE THE STATISTICS RESET 2026-09-23 15]
-  44:59 (4d 7h ago)
+[STATISTICS]
+  stats_reset=2026-09-23T15:44:59+08:00 (4d 7h ago)
   checkpoints        15917 timed, 0 requested restartpoint attempts (a standby counts every try, one every 15s while no
     new checkpoint record has arrived)
   write, sync time   2m 31s, 184 ms
@@ -15,11 +11,11 @@
   buffers allocated  3862
   backend fsyncs     9
   bgwriter stopped   0 times at bgwriter_lru_maxpages
+  window average rates  0.043 restartpoint attempts/s; 0.043 timed/s; 0.000 requested/s
+  buffer rates          0.01 blocks/s written (checkpoint 0.00, bgwriter 0.00, backend 0.01); 0.01 blocks/s allocated
 [SETTINGS]
   checkpoint_timeout            5m 0s
   max_wal_size                  1024 MB
   checkpoint_completion_target  0.5
   checkpoint_warning            30s
   log_checkpoints               on
-[NEXT]
-  Repeat this command to compare evidence; restore skipped/error probe coverage before judging health.

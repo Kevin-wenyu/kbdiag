@@ -121,7 +121,7 @@ func TestLocksTreeBudgetAndFilters(t *testing.T) {
 		requireBatch2(t, text, "PID 1 [root holder]")
 	}
 	_, text = batch2Locks(t, l, LocksOptions{Tree: true, FilterPID: 999})
-	requireBatch2(t, text, "waiting : 0 sessions", "(none observed)")
+	requireBatch2(t, text, "waiting : 0 sessions", "No lock waits observed")
 	_, text = batch2Locks(t, l, LocksOptions{Tree: true, FilterPID: 35, FilterTable: "other"})
 	requireBatch2(t, text, "waiting : 0 sessions")
 }

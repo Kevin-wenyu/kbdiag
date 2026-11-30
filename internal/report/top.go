@@ -58,13 +58,14 @@ func (v *topView) write(w io.Writer) error {
 	if len(v.t.Rows) > len(shown) {
 		h.line("+- ", fmt.Sprintf("%d more profiles; use --limit 0 to show all", len(v.t.Rows)-len(shown)))
 	}
-	h.section("NEXT", "")
+
 	for _, statement := range shown {
 		if statement.QueryID != nil {
+			h.section("NEXT", "")
 			h.line("+- ", fmt.Sprintf("kbdiag sql show --id=%d", *statement.QueryID))
 			break
 		}
 	}
-	h.line("+- ", "Use --sql-db / --sql-user to narrow identities")
+
 	return h.err
 }

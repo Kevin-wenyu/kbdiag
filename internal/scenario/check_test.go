@@ -119,7 +119,7 @@ func TestCheckVerdictCoverage(t *testing.T) {
 				t.Fatal(err)
 			}
 			last := -1
-			for _, title := range []string{"[OVERVIEW]", "[FINDINGS]", "[DOMAIN MATRIX]", "[NEXT]"} {
+			for _, title := range []string{"check  ", "[SUMMARY]", "[DOMAIN MATRIX]"} {
 				i := strings.Index(out.String(), title)
 				if i <= last {
 					t.Fatalf("section %s missing or misplaced", title)

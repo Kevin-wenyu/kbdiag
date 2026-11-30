@@ -14,14 +14,15 @@ import (
 // repmgr's nodes, how this node compares with them, then repmgr's latest
 // events.
 type clusterView struct {
-	n facts.ClusterNodes
-	e facts.ClusterEvents
-	d facts.InstDownstreams
-	s facts.ClusterSyncs
+	n           facts.ClusterNodes
+	e           facts.ClusterEvents
+	d           facts.InstDownstreams
+	s           facts.ClusterSyncs
+	eventsLimit int
 }
 
 func (r *Report) SetCluster(n facts.ClusterNodes, e facts.ClusterEvents, d facts.InstDownstreams, s facts.ClusterSyncs) {
-	v := &clusterView{n: n, e: e, d: d, s: s}
+	v := &clusterView{n: n, e: e, d: d, s: s, eventsLimit: 5}
 	r.layout = func(r *Report, w io.Writer) error { return v.write(r, w) }
 }
 
@@ -43,12 +44,21 @@ func (v *clusterView) write(r *Report, w io.Writer) error {
 		writeNotOKAs(w, "events", v.e.Status, v.e.Reason)
 		return nil
 	}
-	fmt.Fprintf(w, "\nevents: %d  (the latest, at most %d)\n", len(v.e.Rows), facts.ClusterEventLimit)
 	if len(v.e.Rows) == 0 {
+		fmt.Fprintln(w, "\nNo historical events observed")
 		return nil
 	}
+	events := v.e.Rows
+	limit := v.eventsLimit
+	if r.clusterEventsLimit != nil {
+		limit = *r.clusterEventsLimit
+	}
+	if limit > 0 && len(events) > limit {
+		events = events[:limit]
+	}
+	fmt.Fprintf(w, "\nevents: showing %d of %d collected (latest first; --events-limit 0 shows all collected)\n", len(events), len(v.e.Rows))
 	var rows [][]string
-	for _, x := range v.e.Rows {
+	for _, x := range events {
 		node, ok := names[x.NodeID]
 		if !ok {
 			node = fmt.Sprint(x.NodeID)
@@ -137,3 +147,6 @@ func (v *clusterView) writeSync(w io.Writer) {
 		{"synchronous_standby_names", names},
 	})
 }
+
+// SetClusterEventsLimit changes text presentation only, preserving JSON evidence.
+func (r *Report) SetClusterEventsLimit(limit int) { r.clusterEventsLimit = &limit }

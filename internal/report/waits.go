@@ -78,7 +78,9 @@ func (v *waitsView) write(w io.Writer) error {
 		return cell(a.State) < cell(b.State)
 	})
 	diagnosticLine(w, pal, fmt.Sprintf("  active/waiting : %d sessions", busy), "")
-	diagnosticSection(w, pal, "ACTIVE / WAITING")
+	if len(shown) > 0 {
+		diagnosticSection(w, pal, "ACTIVE / WAITING")
+	}
 	if len(shown) > 0 {
 		for _, g := range shown {
 			state := cell(g.State)
@@ -93,7 +95,7 @@ func (v *waitsView) write(w io.Writer) error {
 			diagnosticLine(w, pal, "     > PIDs: "+pidList(g.PIDs), "")
 		}
 	} else {
-		diagnosticLine(w, pal, "  (none observed)", "2")
+		diagnosticLine(w, pal, "  No active or waiting sessions observed", "2")
 	}
 	var parts []string
 	if idle > 0 {
@@ -109,23 +111,29 @@ func (v *waitsView) write(w io.Writer) error {
 	if untracked > 0 {
 		parts = append(parts, fmt.Sprintf("%d untracked (state unknown)", untracked))
 	}
-	diagnosticSection(w, pal, "COUNTED ONLY")
+	if len(parts) > 0 {
+		diagnosticSection(w, pal, "COUNTED ONLY")
+	}
 	if len(parts) > 0 {
 		for _, part := range parts {
 			diagnosticLine(w, pal, "  - "+part, "2")
 		}
-	} else {
-		diagnosticLine(w, pal, "  (none)", "2")
 	}
-	diagnosticSection(w, pal, "NEXT")
+
 	for _, g := range shown {
 		if len(g.PIDs) > 0 && g.Masked == 0 {
+			diagnosticSection(w, pal, "NEXT")
 			diagnosticLine(w, pal, fmt.Sprintf("  - inspect session: kbdiag session %d", g.PIDs[0]), "")
+			for _, group := range shown {
+				if group.WaitEventType != nil && *group.WaitEventType == "Lock" {
+					diagnosticLine(w, pal, "  - inspect lock queues: kbdiag lock --tree", "")
+					break
+				}
+			}
 			break
 		}
 	}
-	diagnosticLine(w, pal, "  - inspect sessions: kbdiag session", "")
-	diagnosticLine(w, pal, "  - inspect lock queues: kbdiag lock --tree", "")
+
 	return nil
 }
 

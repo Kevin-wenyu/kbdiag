@@ -558,6 +558,7 @@
     "flags": [
       "dbname",
       "debug",
+      "events-limit",
       "host",
       "json",
       "port",
@@ -834,6 +835,7 @@
     "flags": [
       "dbname",
       "debug",
+      "events-limit",
       "host",
       "json",
       "port",

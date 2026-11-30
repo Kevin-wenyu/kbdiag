@@ -1,6 +1,4 @@
-[OVERVIEW]
-  WARN | vacuum
-  primary | system@local | 2026-09-27T21:20:09+08:00 | db=test
+vacuum  WARN  (primary, system@local, db=test, 2026-09-27T21:20:09+08:00)
 [FINDINGS]
   WARN vacuum.table_disabled: table public.kbdiag_inj_dead has 5000 dead tuples, past its autovacuum threshold 2050,
     but autovacuum is off for it (autovacuum_enabled=off): nothing will clean it
@@ -8,8 +6,7 @@
   autovacuum    on  (3 workers, naptime 1m 0s)
   track_counts  on
   threshold     50 + 0.2 x reltuples
-[RUNNING]
-  0
+  No running vacuum operations observed
 [TABLES IN TEST]
   99, most dead tuples first
   table                             dead  live  threshold  due  autovacuum  last autovacuum  last vacuum

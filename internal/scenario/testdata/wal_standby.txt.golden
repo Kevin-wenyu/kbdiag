@@ -1,8 +1,4 @@
-[OVERVIEW]
-  OK | wal
-  standby | system@local | 2026-09-27T21:20:09+08:00
-[FINDINGS]
-  No WARN/FAIL findings in collected evidence; check probe coverage below.
+wal  OK  (standby, system@local, 2026-09-27T21:20:09+08:00)
 [POSITION]
   replayed  0/A9128C08
 [SYS_WAL]
@@ -12,5 +8,3 @@
   wal_keep_segments  8192 MB  (512 x 16 MB)
   slot cascade       3072 MB  (inactive: kbdiag slots)
   archiving          1 .ready file waiting  (kbdiag wal archive)
-[NEXT]
-  Repeat this command to compare evidence; restore skipped/error probe coverage before judging health.

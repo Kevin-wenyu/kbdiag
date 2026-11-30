@@ -1,6 +1,5 @@
-[OVERVIEW]
-  WARN | status
-  KingbaseES V008R006C009B0014 | standby | system@local | 2026-09-26T18:28:10+08:00
+status  WARN  (KingbaseES V008R006C009B0014, standby, system@local,
+    2026-09-26T18:28:10+08:00)
 [FINDINGS]
   WARN inst.upstream: the standby's WAL receiver shows streaming, but nothing has come from the primary for 47s, longer
     than wal_receiver_timeout (30s), after which a working receiver reconnects: it is stuck (stopped or blocked), so it

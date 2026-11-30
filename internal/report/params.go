@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"io"
 	"path/filepath"
+	"strconv"
+	"strings"
 
 	"github.com/Kevin-wenyu/kbdiag/internal/facts"
 )
@@ -25,7 +27,7 @@ func (v *paramsView) write(w io.Writer) error {
 	var pending [][]string
 	for _, x := range v.p.Rows {
 		if x.PendingRestart {
-			pending = append(pending, []string{escapeControl(x.Name), paramValue(x.Setting), paramFile(x)})
+			pending = append(pending, []string{escapeControl(x.Name), paramDisplay(x), paramFile(x)})
 		}
 	}
 	fmt.Fprintf(w, "\npending restart: %d\n", len(pending))
@@ -41,9 +43,9 @@ func (v *paramsView) write(w io.Writer) error {
 	}
 	var rows [][]string
 	for _, x := range v.p.Rows {
-		rows = append(rows, []string{escapeControl(x.Name), paramValue(x.Setting), cell(x.Unit), escapeControl(x.Source), paramFile(x)})
+		rows = append(rows, []string{escapeControl(x.Name), paramDisplay(x), escapeControl(x.Source), paramFile(x)})
 	}
-	if err := domainTable(w, "  ", []string{"name", "setting", "unit", "source", "file"}, rows); err != nil {
+	if err := domainTable(w, "  ", []string{"name", "setting", "source", "file"}, rows); err != nil {
 		return err
 	}
 	if len(v.p.Redacted()) > 0 {
@@ -74,4 +76,39 @@ func paramValue(s *string) string {
 		return "''"
 	}
 	return cell(s)
+}
+
+// Parameter storage units are multipliers (e.g. 32768 * 8kB), not bytes.
+func paramDisplay(x facts.Param) string {
+	value := paramValue(x.Setting)
+	if x.Unit == nil || x.Setting == nil {
+		return value
+	}
+	unit := *x.Unit
+	for _, suffix := range []struct {
+		name  string
+		bytes float64
+	}{{"kB", 1024}, {"MB", 1 << 20}, {"GB", 1 << 30}, {"B", 1}} {
+		if !strings.HasSuffix(unit, suffix.name) {
+			continue
+		}
+		prefix := strings.TrimSuffix(unit, suffix.name)
+		mult := 1.0
+		if prefix != "" {
+			v, err := strconv.ParseFloat(prefix, 64)
+			if err != nil {
+				break
+			}
+			mult = v
+		}
+		n, err := strconv.ParseFloat(*x.Setting, 64)
+		if err == nil {
+			return size(n * mult * suffix.bytes)
+		}
+		break
+	}
+	if unit != "" {
+		return value + " " + cell(unit)
+	}
+	return value
 }

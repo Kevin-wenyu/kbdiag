@@ -95,7 +95,7 @@ func TestObjReportHierarchyAndAscii(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := buf.String()
-	for _, section := range []string{"[OVERVIEW]", "[OBJECTS]", "[NEXT]"} {
+	for _, section := range []string{"obj.summary  OK", "[SCOPE]", "[OBJECTS]", "[NEXT]"} {
 		if !strings.Contains(text, section) {
 			t.Errorf("missing %s in:\n%s", section, text)
 		}

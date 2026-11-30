@@ -1,5 +1,9 @@
 top  UNKNOWN  (primary, kbdiag_ro@remote, db=, 2026-09-27T21:20:09+08:00)
 
+[REDACTED]
+  sql.top.query: 7 rows (insufficient_privilege)
+  sql.top.queryid: 7 rows (insufficient_privilege)
+
 [STATEMENTS]
   +- 7 profiles, by total execution time; cumulative since last reset (time unknown); read/temp in blocks
   +- track=none: retained profiles were collected earlier or under other role/database settings
@@ -24,7 +28,3 @@ top  UNKNOWN  (primary, kbdiag_ro@remote, db=, 2026-09-27T21:20:09+08:00)
   +- queryid=- user=system database=test
   |  total=0.09 ms share=0.0% calls=1 mean=0.09 ms rows=0 read=0 temp=0
   |  SQL: ?
-
-[NEXT]
-  +- Use --sql-db / --sql-user to narrow identities
-redacted: 7 rows of sql.top hide query, queryid (insufficient_privilege; grant sys_monitor)

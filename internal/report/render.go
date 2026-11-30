@@ -29,6 +29,9 @@ func (r *Report) WriteText(w io.Writer) error { return r.WriteTextAt(w, "") }
 // WriteTextAt adds a credential-free transport target to text only. The JSON
 // context and stable operation ID remain independent of the CLI route.
 func (r *Report) WriteTextAt(w io.Writer, endpoint string) error {
+	if err := writeTextHeader(r, w, endpoint); err != nil {
+		return err
+	}
 	switch r.Command {
 	case "repl", "slots", "cluster", "wal", "archive", "checkpoint", "vacuum", "freeze", "params", "license", "status", "space", "progress", "seq", "ha.summary", "maint.summary", "inst.summary":
 		statusReady := r.Command == "status" &&
@@ -42,34 +45,12 @@ func (r *Report) WriteTextAt(w io.Writer, endpoint string) error {
 			if statusReady && text.layout == nil {
 				text.layout = func(r *Report, w io.Writer) error { return r.writeStatus(w) }
 			}
-			if endpoint != "" {
-				text.Context.Location += " endpoint=" + endpoint
-			}
-			return RenderDomainText(&text, w)
+			return renderDomainBody(&text, w)
 		}
 	}
 	if r.Command == "check" && r.layout != nil {
 		text := *r
-		if endpoint != "" {
-			text.Context.Location += " endpoint=" + endpoint
-		}
 		return text.layout(&text, w)
-	}
-	c := r.Context
-	parts := []string{}
-	if versionSensitive(r.Command) {
-		parts = append(parts, escapeControl(c.Version))
-	}
-	parts = append(parts, escapeControl(c.Role), escapeControl(c.User)+"@"+escapeControl(c.Location))
-	if endpoint != "" {
-		parts = append(parts, "endpoint="+escapeControl(endpoint))
-	}
-	if databaseScoped(r.Command) {
-		parts = append(parts, "db="+escapeControl(c.Database))
-	}
-	parts = append(parts, escapeControl(c.CollectedAt))
-	if err := domainLine(w, fmt.Sprintf("%s  %s  (%s)", r.Command, r.Verdict, strings.Join(parts, ", ")), termWidth(w)); err != nil {
-		return err
 	}
 	if r.locks != nil && (r.locks.opts.FilterPID != 0 || r.locks.opts.FilterTable != "") {
 		fmt.Fprintln(w, "\n[GLOBAL FINDINGS]")
@@ -95,43 +76,43 @@ func (r *Report) WriteTextAt(w io.Writer, endpoint string) error {
 		if err := r.sessions.write(w, r.Data[facts.SessionActivityID]); err != nil {
 			return err
 		}
-		writeRedacted(w, r.Redacted)
+		// Redactions are shown with coverage above.
 		return nil
 	case r.slots != nil:
 		if err := r.slots.write(w); err != nil {
 			return err
 		}
-		writeRedacted(w, r.Redacted)
+		// Redactions are shown with coverage above.
 		return nil
 	case r.waits != nil:
 		if err := r.waits.write(w); err != nil {
 			return err
 		}
-		writeRedacted(w, r.Redacted)
+		// Redactions are shown with coverage above.
 		return nil
 	case r.txn != nil:
 		if err := r.txn.write(w); err != nil {
 			return err
 		}
-		writeRedacted(w, r.Redacted)
+		// Redactions are shown with coverage above.
 		return nil
 	case r.session != nil:
 		if err := r.session.write(w); err != nil {
 			return err
 		}
-		writeRedacted(w, r.Redacted)
+		// Redactions are shown with coverage above.
 		return nil
 	case r.locks != nil:
 		if err := r.locks.write(w, r.Data[facts.LockListID]); err != nil {
 			return err
 		}
-		writeRedacted(w, r.Redacted)
+		// Redactions are shown with coverage above.
 		return nil
 	case r.layout != nil:
 		if err := r.layout(r, w); err != nil {
 			return err
 		}
-		writeRedacted(w, r.Redacted)
+		// Redactions are shown with coverage above.
 		return nil
 	case r.Command == "status":
 		if err := r.writeStatus(w); err != nil {
@@ -141,12 +122,6 @@ func (r *Report) WriteTextAt(w io.Writer, endpoint string) error {
 		if err := r.writeTables(w); err != nil {
 			return err
 		}
-	}
-	for _, x := range r.Redacted {
-		fmt.Fprintf(w, "\nredacted: %s.%s in %d rows (%s)", x.ProbeID, x.Field, x.RowsAffected, x.Reason)
-	}
-	if len(r.Redacted) > 0 {
-		fmt.Fprintln(w)
 	}
 	return nil
 }
@@ -182,6 +157,10 @@ func (r *Report) writeTables(w io.Writer) error {
 			fmt.Fprintf(w, "\n%s: %s  %s\n", id, p.Status, escapeControl(reason))
 			continue
 		}
+		if len(p.Rows) == 0 {
+			fmt.Fprintf(w, "\n%s: No rows observed\n", id)
+			continue
+		}
 		fmt.Fprintf(w, "\n%s: %d rows\n", id, len(p.Rows))
 		tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
 		fmt.Fprintln(tw, strings.Join(p.Columns, "\t"))
@@ -189,6 +168,9 @@ func (r *Report) writeTables(w io.Writer) error {
 			cells := make([]string, len(row))
 			for i, v := range row {
 				cells[i] = cell(v)
+				if i < len(p.Columns) && strings.HasSuffix(p.Columns[i], "_bytes") {
+					cells[i] = bytesCell(v)
+				}
 			}
 			fmt.Fprintln(tw, strings.Join(cells, "\t"))
 		}
@@ -268,4 +250,62 @@ func databaseScoped(operation string) bool {
 		return true
 	}
 	return strings.HasPrefix(operation, "obj.")
+}
+
+func writeTextHeader(r *Report, w io.Writer, endpoint string) error {
+	c := r.Context
+	parts := []string{}
+	if versionSensitive(r.Command) {
+		parts = append(parts, escapeControl(c.Version))
+	}
+	parts = append(parts, escapeControl(c.Role), escapeControl(c.User)+"@"+escapeControl(c.Location))
+	if endpoint != "" {
+		parts = append(parts, "endpoint="+escapeControl(endpoint))
+	}
+	if databaseScoped(r.Command) {
+		parts = append(parts, "db="+escapeControl(c.Database))
+	}
+	parts = append(parts, escapeControl(c.CollectedAt))
+	if err := domainLine(w, fmt.Sprintf("%s  %s  (%s)", r.Command, r.Verdict, strings.Join(parts, ", ")), min(80, termWidth(w))); err != nil {
+		return err
+	}
+	return writeCoverage(r, w)
+}
+
+func writeCoverage(r *Report, w io.Writer) error {
+	ids := make([]string, 0)
+	for id, p := range r.Data {
+		if p.Status == facts.StatusSkipped || p.Status == facts.StatusError {
+			ids = append(ids, id)
+		}
+	}
+	sort.Strings(ids)
+	if len(ids) == 0 && len(r.Redacted) == 0 && r.Verdict == "UNKNOWN" {
+		if _, err := fmt.Fprintln(w, "\n[COVERAGE]"); err != nil {
+			return err
+		}
+		if err := domainLine(w, "  Incomplete evidence: some fields cannot be judged; inspect probe details below.", termWidth(w)); err != nil {
+			return err
+		}
+	}
+	if len(ids) > 0 {
+		if _, err := fmt.Fprintln(w, "\n[COVERAGE]"); err != nil {
+			return err
+		}
+	}
+	for _, id := range ids {
+		p := r.Data[id]
+		if err := domainLine(w, "  "+id+": "+string(p.Status)+" ("+reasonOf(p)+")", termWidth(w)); err != nil {
+			return err
+		}
+	}
+	if len(r.Redacted) > 0 {
+		fmt.Fprintln(w, "\n[REDACTED]")
+	}
+	for _, x := range r.Redacted {
+		if err := domainLine(w, fmt.Sprintf("  %s.%s: %d rows (%s)", x.ProbeID, x.Field, x.RowsAffected, x.Reason), termWidth(w)); err != nil {
+			return err
+		}
+	}
+	return nil
 }

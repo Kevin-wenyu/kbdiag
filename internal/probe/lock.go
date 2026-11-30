@@ -38,7 +38,9 @@ select l.pid,
        case when not l.granted
             then round(extract(epoch from now() - a.state_change)::numeric, 1)::float8 end as wait_s,
        case when l.granted then '{}'::int[] else coalesce(b.blocked_by, '{}'::int[]) end as blocked_by,
-       coalesce(a.query = '<insufficient privilege>', false) as masked
+       coalesce(a.query = '<insufficient privilege>', false) as masked,
+       a.usename::text, a.application_name::text, left(a.query, 240),
+       (select px.gid::text from sys_prepared_xacts px where px.transaction = l.transactionid limit 1) as gid, l.transactionid::text
 from sys_locks l
 left join blocking b on b.pid = l.pid
 left join sys_stat_activity a on a.pid = l.pid
@@ -63,7 +65,9 @@ select l.pid,
        case when not l.granted
             then round(extract(epoch from now() - coalesce(l.waitstart, a.state_change))::numeric, 1)::float8 end as wait_s,
        case when l.granted then '{}'::int[] else coalesce(b.blocked_by, '{}'::int[]) end as blocked_by,
-       coalesce(a.query = '<insufficient privilege>', false) as masked
+       coalesce(a.query = '<insufficient privilege>', false) as masked,
+       a.usename::text, a.application_name::text, left(a.query, 240),
+       (select px.gid::text from sys_prepared_xacts px where px.transaction = l.transactionid limit 1) as gid, l.transactionid::text
 from sys_locks l
 left join blocking b on b.pid = l.pid
 left join sys_stat_activity a on a.pid = l.pid
@@ -83,7 +87,7 @@ func LockList(ctx context.Context, x *pgx.Conn, c facts.Context) facts.LockList 
 	}
 	st, reason, out := collectMeta(ctx, x, facts.LockListID, variant, q, func(r pgx.CollectableRow) (facts.Lock, error) {
 		var l facts.Lock
-		err := r.Scan(&l.PID, &l.Locktype, &l.Relation, &l.Mode, &l.Granted, &l.WaitS, &l.BlockedBy, &l.Masked)
+		err := r.Scan(&l.PID, &l.Locktype, &l.Relation, &l.Mode, &l.Granted, &l.WaitS, &l.BlockedBy, &l.Masked, &l.User, &l.App, &l.Query, &l.GID, &l.XID)
 		return l, err
 	})
 	return facts.LockList{Status: st, Reason: reason, Rows: out}

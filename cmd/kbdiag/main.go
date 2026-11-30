@@ -432,7 +432,8 @@ func newRepl(g *globalFlags, stdout io.Writer) *cobra.Command {
 const repmgrDB = "esrep"
 
 func newCluster(g *globalFlags, stdout io.Writer) *cobra.Command {
-	return &cobra.Command{
+	var eventsLimit int
+	c := &cobra.Command{
 		Use:   "cluster",
 		Short: "repmgr's view of the cluster (nodes, roles, upstreams, latest events), checked against this node; connects to database esrep unless -d is given",
 		Args:  cobra.NoArgs,
@@ -451,7 +452,9 @@ func newCluster(g *globalFlags, stdout io.Writer) *cobra.Command {
 						e = facts.ClusterEvents{Status: facts.StatusSkipped, Reason: skip}
 					}
 					s := probe.ClusterSync(ctx, x, info, n, g.cfg.Local(), g.cfg.Loopback())
-					return scenario.Cluster(info, n, e, probe.InstDownstreams(ctx, x), s)
+					rep := scenario.Cluster(info, n, e, probe.InstDownstreams(ctx, x), s)
+					rep.SetClusterEventsLimit(eventsLimit)
+					return rep
 				}
 			}
 			if f := cmd.Flag("dbname"); f != nil && f.Changed {
@@ -475,6 +478,8 @@ func newCluster(g *globalFlags, stdout io.Writer) *cobra.Command {
 			return diagnose(ctx, &cg, stdout, build("", false))
 		},
 	}
+	c.Flags().IntVar(&eventsLimit, "events-limit", 5, "maximum collected historical events to display (0 shows all collected events)")
+	return c
 }
 
 func newTopObjects(g *globalFlags, stdout io.Writer) *cobra.Command {

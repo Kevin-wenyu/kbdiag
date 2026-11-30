@@ -1,5 +1,11 @@
 session  UNKNOWN  (primary, system@local, 2026-09-26T19:40:48+08:00)
 
+[COVERAGE]
+  session.activity: skipped (track_activities=off)
+
+[REDACTED]
+  lock.list.wait_s: 1 rows (insufficient_privilege)
+
 [SESSION 7]
 
 session.activity: skipped  (track_activities=off)
@@ -19,4 +25,3 @@ session.activity: skipped  (track_activities=off)
   kbdiag lock  # global blocking picture
   kbdiag txn  # transaction horizon and prepared transactions
   kbdiag lock --table 'public.t'  # held relation locks
-redacted: 1 row of lock.list hides wait (insufficient_privilege; grant sys_monitor)

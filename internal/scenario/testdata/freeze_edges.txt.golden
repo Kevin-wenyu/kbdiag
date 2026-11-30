@@ -1,6 +1,9 @@
-[OVERVIEW]
-  FAIL | freeze
-  KingbaseES V008R006C009B0014 | primary | system@local | 2026-09-27T21:20:09+08:00 | db=
+freeze  FAIL  (KingbaseES V008R006C009B0014, primary, system@local, db=,
+    2026-09-27T21:20:09+08:00)
+
+[COVERAGE]
+  freeze.limits: error (XX000: boom)
+  freeze.tables: skipped (timeout 57014: canceling statement due to statement timeout)
 [FINDINGS]
   FAIL freeze.database_age: database template0 is 2146483652 xids old, at or past the stop limit 2146483647: the server
     refuses new transaction IDs or multixacts, so writes fail
@@ -21,5 +24,3 @@
   verify: kbdiag slots  # a replication slot's xmin holds it back too
   verify: kbdiag freeze --json  # the database name has control characters and the text shows it escaped: take the raw
     name from the JSON, then run kbdiag -d <name> freeze
-  fix: VACUUM (FREEZE, VERBOSE) <table>  # connected to that database, oldest tables first; past the stop limit a PG12
-    kernel only runs it in single-user mode: follow the KES manual on transaction ID wraparound

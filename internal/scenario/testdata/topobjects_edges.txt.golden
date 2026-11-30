@@ -1,4 +1,8 @@
-top-objects  UNKNOWN  (primary, system@local, db=test, 2026-09-27T21:20:09+08:00)
+top-objects  UNKNOWN  (primary, system@local, db=test,
+    2026-09-27T21:20:09+08:00)
+
+[COVERAGE]
+  object.indexes: skipped (timeout 55P03: canceling statement due to lock timeout)
 
 tables in test: 3, largest first  (total = heap + indexes + TOAST)
   table                 kind         total    heap     indexes  toast    rows (est.)

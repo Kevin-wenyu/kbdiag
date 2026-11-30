@@ -1,5 +1,19 @@
 sessions  UNKNOWN  (primary, kbdiag_ro@remote, 2026-09-26T19:26:46+08:00)
 
+[REDACTED]
+  session.activity.client_addr: 12 rows (insufficient_privilege)
+  session.activity.client_port: 12 rows (insufficient_privilege)
+  session.activity.backend_type: 12 rows (insufficient_privilege)
+  session.activity.backend_age_s: 12 rows (insufficient_privilege)
+  session.activity.state: 12 rows (insufficient_privilege)
+  session.activity.xact_age_s: 12 rows (insufficient_privilege)
+  session.activity.query_age_s: 12 rows (insufficient_privilege)
+  session.activity.state_age_s: 12 rows (insufficient_privilege)
+  session.activity.wait_event_type: 12 rows (insufficient_privilege)
+  session.activity.wait_event: 12 rows (insufficient_privilege)
+  session.activity.blocking_pids: 12 rows (insufficient_privilege)
+  session.activity.query: 12 rows (insufficient_privilege)
+
 [OVERVIEW]
   connected   : 1 walsender, 12 hidden
   states      : hidden=12
@@ -14,4 +28,3 @@ sessions  UNKNOWN  (primary, kbdiag_ro@remote, 2026-09-26T19:26:46+08:00)
   1      0    0    -      -      check pointer     ?
   1      0    0    -      -      wal flush         ?
   ... 5 more groups (5 sessions)
-redacted: 12 rows of session.activity hide state, backend_type, client_addr, ages, wait, query, client_port, backend_age_s, blocking_pids (insufficient_privilege; grant sys_monitor)

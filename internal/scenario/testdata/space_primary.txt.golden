@@ -1,8 +1,4 @@
-[OVERVIEW]
-  OK | space
-  primary | system@local | 2026-09-27T21:20:09+08:00
-[FINDINGS]
-  No WARN/FAIL findings in collected evidence; check probe coverage below.
+space  OK  (primary, system@local, 2026-09-27T21:20:09+08:00)
 [DISK]
   1 filesystem
   holds                used   size    free    use
@@ -24,5 +20,3 @@
   sys_default  (in data_directory)  411 MB
   sys_global   (in data_directory)  735 kB
   sysaudit     (in data_directory)  24 kB
-[NEXT]
-  Repeat this command to compare evidence; restore skipped/error probe coverage before judging health.

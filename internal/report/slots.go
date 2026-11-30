@@ -20,10 +20,11 @@ func (v *slotsView) write(w io.Writer) error {
 		writeNotOKAs(w, facts.SlotListID, v.list.Status, v.list.Reason)
 		return nil
 	}
-	fmt.Fprintf(w, "\nslots: %d\n", len(v.list.Rows))
 	if len(v.list.Rows) == 0 {
+		fmt.Fprintln(w, "\nNo replication slots observed")
 		return nil
 	}
+	fmt.Fprintf(w, "\nslots: %d\n", len(v.list.Rows))
 	rows := append([]facts.Slot(nil), v.list.Rows...)
 	sort.SliceStable(rows, func(i, j int) bool {
 		a, b := rows[i], rows[j]

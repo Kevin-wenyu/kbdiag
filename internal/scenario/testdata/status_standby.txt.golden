@@ -1,8 +1,5 @@
-[OVERVIEW]
-  OK | status
-  KingbaseES V008R006C009B0014 | standby | system@local | 2026-09-26T18:28:10+08:00
-[FINDINGS]
-  No WARN/FAIL findings in collected evidence; check probe coverage below.
+status  OK  (KingbaseES V008R006C009B0014, standby, system@local,
+    2026-09-26T18:28:10+08:00)
 [INST.INFO]
   version         V008R006C009B0014
   data_directory  /home/kingbase/cluster/install/kingbase/data
@@ -26,5 +23,3 @@
 [INST.DISK  (FILESYSTEM OF DATA_DIRECTORY)]
   used   12 GB / 199 GB  (6%)
   free  187 GB
-[NEXT]
-  Repeat this command to compare evidence; restore skipped/error probe coverage before judging health.

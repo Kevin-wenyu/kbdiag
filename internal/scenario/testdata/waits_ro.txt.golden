@@ -1,16 +1,14 @@
 waits  UNKNOWN  (primary, kbdiag_ro@remote, 2026-09-26T19:41:35+08:00)
 
+[REDACTED]
+  wait.summary.wait_event_type: 12 rows (insufficient_privilege)
+  wait.summary.wait_event: 12 rows (insufficient_privilege)
+  wait.summary.state: 12 rows (insufficient_privilege)
+
 [OVERVIEW]
   active/waiting : 0 sessions
-
-[ACTIVE / WAITING]
-  (none observed)
+  No active or waiting sessions observed
 
 [COUNTED ONLY]
   - 1 background
   - 12 hidden (state unknown)
-
-[NEXT]
-  - inspect sessions: kbdiag session
-  - inspect lock queues: kbdiag lock --tree
-redacted: 12 rows of wait.summary hide wait, state (insufficient_privilege; grant sys_monitor)

@@ -1,5 +1,8 @@
 locks  UNKNOWN  (primary, system@local, db=, 2026-09-26T19:40:48+08:00)
 
+[COVERAGE]
+  lock.list: error (57014: canceling statement due to statement timeout)
+
 [OVERVIEW]
 
 lock.list: error  (57014: canceling statement due to statement timeout)

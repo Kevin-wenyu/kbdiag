@@ -1,0 +1,147 @@
+package report
+
+import (
+	"bytes"
+	"fmt"
+	"io"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/Kevin-wenyu/kbdiag/internal/facts"
+	"github.com/Kevin-wenyu/kbdiag/internal/rule"
+)
+
+func TestUnifiedDomainCoverageAndCleanOutput(t *testing.T) {
+	t.Setenv("COLUMNS", "80")
+	for _, op := range []string{"status", "space", "progress", "vacuum", "freeze", "wal", "checkpoint", "repl", "slots", "cluster", "params", "license", "ha.summary", "maint.summary", "inst.summary", "sessions", "locks", "txn", "waits", "top", "sql.show", "obj.summary", "check"} {
+		for _, status := range []facts.Status{facts.StatusOK, facts.StatusSkipped, facts.StatusError} {
+			t.Run(op+"/"+string(status), func(t *testing.T) {
+				r := New(op, facts.Context{Role: "primary", User: "reader", Location: "local", CollectedAt: time.Unix(0, 0)}, rule.Result{Verdict: rule.VerdictOK})
+				r.AddProbe("test.probe", status, "coverage unavailable", []string{}, [][]any{}, 0)
+				r.layout = func(_ *Report, w io.Writer) error { _, err := fmt.Fprintln(w, "\nevidence: observed"); return err }
+				var before, after, out bytes.Buffer
+				r.WriteJSON(&before)
+				if err := r.WriteTextAt(&out, "db:54321"); err != nil {
+					t.Fatal(err)
+				}
+				r.WriteJSON(&after)
+				if !bytes.Equal(before.Bytes(), after.Bytes()) {
+					t.Fatal("text changed JSON")
+				}
+				text := out.String()
+				if !strings.HasPrefix(text, op+"  OK  (") {
+					t.Fatal(text)
+				}
+				if strings.Contains(text, "Repeat this command") || strings.Contains(text, "No WARN/FAIL") || strings.Contains(text, "[FINDINGS]") {
+					t.Fatal(text)
+				}
+				if status != facts.StatusOK {
+					i := strings.Index(text, "[COVERAGE]")
+					if i < 0 || i > strings.Index(text, "observed") {
+						t.Fatal(text)
+					}
+				}
+				for _, line := range strings.Split(strings.Split(text, "\n\n")[0], "\n") {
+					if len(line) > 80 {
+						t.Fatalf("wide header %q", line)
+					}
+				}
+			})
+		}
+	}
+}
+
+func TestClusterEventsLimitPreservesJSON(t *testing.T) {
+	r := New("cluster", facts.Context{}, rule.Result{Verdict: rule.VerdictOK})
+	e := facts.ClusterEvents{Status: facts.StatusOK}
+	for i := 0; i < 8; i++ {
+		e.Rows = append(e.Rows, facts.ClusterEvent{Event: fmt.Sprintf("event_%d", i)})
+	}
+	r.SetCluster(facts.ClusterNodes{Status: facts.StatusOK}, e, facts.InstDownstreams{}, facts.ClusterSyncs{Status: facts.StatusNotApplicable})
+	var before, after, limited, all bytes.Buffer
+	r.WriteJSON(&before)
+	r.WriteText(&limited)
+	r.SetClusterEventsLimit(0)
+	r.WriteText(&all)
+	r.WriteJSON(&after)
+	if strings.Contains(limited.String(), "event_5") || !strings.Contains(all.String(), "event_7") {
+		t.Fatal(limited.String(), all.String())
+	}
+	if !bytes.Equal(before.Bytes(), after.Bytes()) {
+		t.Fatal("display limit changed JSON")
+	}
+}
+
+func TestCheckpointRatesAndResetWindow(t *testing.T) {
+	at := time.Date(2026, 11, 30, 8, 0, 0, 0, time.UTC)
+	age := 100.0
+	for _, window := range []*float64{&age, nil} {
+		r := New("checkpoint", facts.Context{}, rule.Result{Verdict: rule.VerdictOK})
+		r.SetCheckpoint(facts.CheckpointStats{Status: facts.StatusOK, Rows: []facts.BGWriter{{StatsReset: &at, StatsResetAgeS: window, CheckpointsTimed: 100, BuffersCheckpoint: 200}}}, facts.CheckpointLast{}, facts.CheckpointSettings{})
+		var out bytes.Buffer
+		r.WriteText(&out)
+		text := out.String()
+		if !strings.Contains(text, "stats_reset=2026-11-30T08:00:00Z") {
+			t.Fatal(text)
+		}
+		if window != nil && (!strings.Contains(text, "1.000 checkpoints/s") || !strings.Contains(text, "2.00 blocks/s")) {
+			t.Fatal(text)
+		}
+		if window == nil && !strings.Contains(text, "rates unavailable") {
+			t.Fatal(text)
+		}
+	}
+}
+
+func TestLockBlockerIdentityRedactionAndPreparedGID(t *testing.T) {
+	pid := int32(1)
+	waiter := int32(2)
+	user, app, query, gid := "alice", "batch", "select secret", "prepared-7"
+	for _, masked := range []bool{false, true} {
+		r := New("locks", facts.Context{}, rule.Result{Verdict: rule.VerdictOK})
+		r.AddProbe(facts.LockListID, facts.StatusOK, "", facts.LockColumns, [][]any{}, 0)
+		r.SetLocksView([]facts.Lock{{PID: &pid, Granted: true, User: &user, App: &app, Query: &query, Masked: masked}, {PID: &waiter, BlockedBy: []int32{1}}}, LocksViewOptions{Tree: true})
+		var out bytes.Buffer
+		r.WriteText(&out)
+		if masked && strings.Contains(out.String(), query) {
+			t.Fatal("masked SQL leaked")
+		}
+		if !masked && (!strings.Contains(out.String(), "user=alice app=batch") || !strings.Contains(out.String(), query)) {
+			t.Fatal(out.String())
+		}
+	}
+	r := New("locks", facts.Context{}, rule.Result{Verdict: rule.VerdictOK})
+	r.AddProbe(facts.LockListID, facts.StatusOK, "", facts.LockColumns, [][]any{}, 0)
+	r.SetLocks([]facts.Lock{{Granted: true, GID: &gid, Locktype: "transactionid"}, {PID: &waiter, Locktype: "transactionid", BlockedBy: []int32{0}}}, 0)
+	var out bytes.Buffer
+	r.WriteText(&out)
+	if !strings.Contains(out.String(), "gid=prepared-7") {
+		t.Fatal(out.String())
+	}
+}
+
+func TestRedactionsPrecedeEvidenceAndPreserveJSON(t *testing.T) {
+	r := New("space", facts.Context{}, rule.Result{Verdict: rule.VerdictUNKNOWN})
+	r.AddRedacted([]facts.Redaction{{ProbeID: "space.disk", Field: "path", RowsAffected: 1, Reason: "insufficient privilege"}})
+	r.layout = func(_ *Report, w io.Writer) error { _, err := fmt.Fprintln(w, "\nevidence: observed"); return err }
+	var out, before, after bytes.Buffer
+	r.WriteJSON(&before)
+	r.WriteText(&out)
+	r.WriteJSON(&after)
+	if !bytes.Equal(before.Bytes(), after.Bytes()) {
+		t.Fatal("redaction rendering changed JSON")
+	}
+	if i := strings.Index(out.String(), "[REDACTED]"); i < 0 || i > strings.Index(out.String(), "observed") {
+		t.Fatal(out.String())
+	}
+}
+
+func TestParameterByteUnits(t *testing.T) {
+	for _, tc := range []struct{ value, unit, want string }{{"32768", "8kB", "256 MB"}, {"80", "kB", "80 kB"}, {"500", "ms", "500 ms"}} {
+		value, unit := tc.value, tc.unit
+		if got := paramDisplay(facts.Param{Setting: &value, Unit: &unit}); got != tc.want {
+			t.Fatalf("%s %s: got %s want %s", value, unit, got, tc.want)
+		}
+	}
+}

@@ -30,7 +30,7 @@ func (v *progressView) write(w io.Writer) error {
 		ops = append(ops, p.l.Rows...)
 	}
 	if len(ops) == 0 {
-		fmt.Fprintln(w, "\nrunning: 0  (VACUUM, CREATE INDEX, CLUSTER and VACUUM FULL, CHECKPOINT; ANALYZE and base backups have no progress view in this version)")
+		fmt.Fprintln(w, "\nNo running operations observed (collected progress views only)")
 		return nil
 	}
 	fmt.Fprintf(w, "\nrunning: %d\n", len(ops))

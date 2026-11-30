@@ -47,6 +47,10 @@ func (v *vacuumView) write(r *Report, w io.Writer) error {
 		writeNotOKAs(w, title, v.tables.Status, v.tables.Reason)
 		return nil
 	}
+	if len(v.tables.Rows) == 0 {
+		fmt.Fprintf(w, "\nNo matching %s observed\n", title)
+		return nil
+	}
 	fmt.Fprintf(w, "\n%s: %d, most dead tuples first\n", title, len(v.tables.Rows))
 	shown := v.tables.Rows
 	if v.limit > 0 && len(shown) > v.limit {
@@ -83,10 +87,11 @@ func writeVacuumRuns(w io.Writer, p Probe) error {
 		writeNotOKAs(w, "running", p.Status, reasonOf(p))
 		return nil
 	}
-	fmt.Fprintf(w, "\nrunning: %d\n", len(p.Rows))
 	if len(p.Rows) == 0 {
+		fmt.Fprintln(w, "\nNo running vacuum operations observed")
 		return nil
 	}
+	fmt.Fprintf(w, "\nrunning: %d\n", len(p.Rows))
 	var rows [][]string
 	for _, row := range p.rows() {
 		kind := "?"

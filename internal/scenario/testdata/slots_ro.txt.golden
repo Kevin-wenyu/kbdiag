@@ -1,6 +1,4 @@
-[OVERVIEW]
-  WARN | slots
-  primary | kbdiag_ro@remote | 2026-09-26T19:44:00+08:00
+slots  WARN  (primary, kbdiag_ro@remote, 2026-09-26T19:44:00+08:00)
 [FINDINGS]
   WARN slot.inactive: replication slot repmgr_slot_2 is inactive, retaining 0 bytes WAL, xmin 6178 holding back the
     vacuum horizon

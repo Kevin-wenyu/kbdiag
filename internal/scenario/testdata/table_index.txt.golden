@@ -1,4 +1,7 @@
 table  UNKNOWN  (primary, system@local, db=test, 2026-09-27T22:42:52+08:00)
 
+[COVERAGE]
+  Incomplete evidence: some fields cannot be judged; inspect probe details below.
+
 [TABLE]
   +- not found or not a table

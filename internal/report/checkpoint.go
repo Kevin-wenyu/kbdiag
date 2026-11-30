@@ -36,7 +36,7 @@ func (v *checkpointView) write(r *Report, w io.Writer) error {
 		l := v.l.Rows[0]
 		at := "-"
 		if l.Time != nil {
-			at = l.Time.Format(time.DateTime)
+			at = l.Time.Format(time.RFC3339)
 			if l.AgeS != nil {
 				at += "  (" + duration(*l.AgeS) + " ago)"
 			}
@@ -52,9 +52,9 @@ func (v *checkpointView) write(r *Report, w io.Writer) error {
 		writeNotOKAs(w, "statistics", v.s.Status, v.s.Reason)
 	} else {
 		b := v.s.Rows[0]
-		since := "since the statistics reset"
+		since := "stats_reset unknown; rates unavailable"
 		if b.StatsReset != nil {
-			since += " " + b.StatsReset.Format(time.DateTime)
+			since = "stats_reset=" + b.StatsReset.Format(time.RFC3339)
 			if b.StatsResetAgeS != nil {
 				since += " (" + duration(*b.StatsResetAgeS) + " ago)"
 			}
@@ -69,7 +69,7 @@ func (v *checkpointView) write(r *Report, w io.Writer) error {
 		if standby {
 			checkpoints = fmt.Sprintf("%d timed, %d requested restartpoint attempts (a standby counts every try, one every 15s while no new checkpoint record has arrived)", b.CheckpointsTimed, b.CheckpointsReq)
 		}
-		fmt.Fprintf(w, "\n%s\n", since)
+		fmt.Fprintf(w, "\nstatistics: %s\n", since)
 		writeKV(w, 0, [][2]string{
 			{"checkpoints", checkpoints},
 			{"write, sync time", execTime(b.CheckpointWriteS) + ", " + execTime(b.CheckpointSyncS)},
@@ -81,6 +81,17 @@ func (v *checkpointView) write(r *Report, w io.Writer) error {
 			{"backend fsyncs", fmt.Sprint(b.BuffersBackendFsync)},
 			{"bgwriter stopped", fmt.Sprintf("%d times at bgwriter_lru_maxpages", b.MaxwrittenClean)},
 		})
+		if b.StatsReset != nil && b.StatsResetAgeS != nil && *b.StatsResetAgeS > 0 {
+			seconds := *b.StatsResetAgeS
+			rateUnit := "checkpoints/s"
+			if standby {
+				rateUnit = "restartpoint attempts/s"
+			}
+			writeKV(w, 0, [][2]string{{"window average rates", fmt.Sprintf("%.3f %s; %.3f timed/s; %.3f requested/s", float64(total)/seconds, rateUnit, float64(b.CheckpointsTimed)/seconds, float64(b.CheckpointsReq)/seconds)}, {"buffer rates", fmt.Sprintf("%.2f blocks/s written (checkpoint %.2f, bgwriter %.2f, backend %.2f); %.2f blocks/s allocated", float64(written)/seconds, float64(b.BuffersCheckpoint)/seconds, float64(b.BuffersClean)/seconds, float64(b.BuffersBackend)/seconds, float64(b.BuffersAlloc)/seconds)}})
+		} else {
+			fmt.Fprintln(w, "  rates unavailable: statistics reset window unknown or non-positive")
+		}
+
 	}
 	if v.set.Status != facts.StatusOK || len(v.set.Rows) == 0 {
 		writeNotOKAs(w, "settings", v.set.Status, v.set.Reason)

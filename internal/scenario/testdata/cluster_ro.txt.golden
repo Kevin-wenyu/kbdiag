@@ -1,8 +1,12 @@
-[OVERVIEW]
-  UNKNOWN | cluster
-  primary | kbdiag_ro@remote | 2026-09-27T21:20:09+08:00 | db=esrep
-[FINDINGS]
-  No WARN/FAIL findings in collected evidence; check probe coverage below.
+cluster  UNKNOWN  (primary, kbdiag_ro@remote, db=esrep,
+    2026-09-27T21:20:09+08:00)
+
+[COVERAGE]
+  cluster.events: skipped (insufficient_privilege 42501: permission denied for schema repmgr (grant USAGE on schema
+    repmgr and SELECT on its tables))
+  cluster.nodes: skipped (insufficient_privilege 42501: permission denied for schema repmgr (grant USAGE on schema
+    repmgr and SELECT on its tables))
+  cluster.sync: skipped (cluster.nodes was not collected)
 [IDENTIFICATION]
   insufficient_privilege 42501: permission denied for schema repmgr (grant USAGE on schema repmgr and SELECT on its
     tables)
@@ -12,5 +16,3 @@
 [EVENTS]
   skipped  (insufficient_privilege 42501: permission denied for schema repmgr (grant USAGE on schema repmgr and SELECT
     on its tables))
-[NEXT]
-  Repeat this command to compare evidence; restore skipped/error probe coverage before judging health.

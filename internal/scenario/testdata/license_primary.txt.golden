@@ -1,8 +1,5 @@
-[OVERVIEW]
-  OK | license
-  KingbaseES V008R006C009B0014 | primary | system@local | 2026-09-27T21:20:09+08:00
-[FINDINGS]
-  No WARN/FAIL findings in collected evidence; check probe coverage below.
+license  OK  (KingbaseES V008R006C009B0014, primary, system@local,
+    2026-09-27T21:20:09+08:00)
 [LICENSE]
   left             permanent
   file             /home/kingbase/cluster/install/kingbase/bin/../../license.dat
@@ -15,5 +12,3 @@
   mac              00:00:00:00:00:00
   max connections  0
   KES checks the license only when the instance starts
-[NEXT]
-  Repeat this command to compare evidence; restore skipped/error probe coverage before judging health.

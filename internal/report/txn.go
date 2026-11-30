@@ -40,7 +40,13 @@ func (v *txnView) write(w io.Writer) error {
 	if err := v.writePrepared(w); err != nil {
 		return err
 	}
-	diagnosticSection(w, pal, "NEXT")
+	nextStarted := false
+	next := func() {
+		if !nextStarted {
+			diagnosticSection(w, pal, "NEXT")
+			nextStarted = true
+		}
+	}
 	rows := append([]facts.Session(nil), v.activity.Rows...)
 	sort.SliceStable(rows, func(i, j int) bool {
 		// xmin holders have priority, independent of --limit.
@@ -55,6 +61,7 @@ func (v *txnView) write(w io.Writer) error {
 	})
 	for _, s := range rows {
 		if v.activity.Status == facts.StatusOK && (s.BackendXID != nil || s.BackendXmin != nil || s.XactAgeS != nil) {
+			next()
 			diagnosticLine(w, pal, fmt.Sprintf("  - inspect horizon/transaction: kbdiag session %d", s.PID), "")
 			break
 		}
@@ -62,15 +69,17 @@ func (v *txnView) write(w io.Writer) error {
 	if v.slots != nil && v.slots.Status == facts.StatusOK {
 		for _, s := range v.slots.Rows {
 			if s.Xmin != nil || s.CatalogXmin != nil {
+				next()
 				diagnosticLine(w, pal, "  - inspect slot horizon: kbdiag slots", "")
 				break
 			}
 		}
 	}
 	if len(v.prepared.Rows) > 0 && v.prepared.Status == facts.StatusOK {
+		next()
 		diagnosticLine(w, pal, "  - verify 2PC owner and outcome: kbdiag txn --json", "")
 	}
-	diagnosticLine(w, pal, "  - inspect lock impact: kbdiag lock --tree", "")
+
 	return nil
 }
 func (v *txnView) writeOldest(w io.Writer) {
@@ -142,7 +151,6 @@ func (v *txnView) writeOldest(w io.Writer) {
 }
 func (v *txnView) writeOpen(w io.Writer) error {
 	pal := paletteFor(w)
-	diagnosticSection(w, pal, "OPEN TRANSACTIONS")
 	if v.activity.Status != facts.StatusOK {
 		diagnosticStatus(w, facts.SessionActivityID, v.activity.Status, v.activity.Reason)
 		return nil
@@ -172,6 +180,11 @@ func (v *txnView) writeOpen(w io.Writer) error {
 		}
 		return shown[i].PID < shown[j].PID
 	})
+	if len(shown) == 0 && hidden == 0 {
+		diagnosticLine(w, pal, "  No open transactions observed", "")
+		return nil
+	}
+	diagnosticSection(w, pal, "OPEN TRANSACTIONS")
 	diagnosticLine(w, pal, fmt.Sprintf("  open : %d | hidden/untracked without visible xid : %d", len(shown), hidden), "")
 	total := len(shown)
 	if v.limit > 0 && len(shown) > v.limit {
@@ -203,11 +216,15 @@ func (v *txnView) writeOpen(w io.Writer) error {
 }
 func (v *txnView) writePrepared(w io.Writer) error {
 	pal := paletteFor(w)
-	diagnosticSection(w, pal, "PREPARED TRANSACTIONS")
 	if v.prepared.Status != facts.StatusOK {
 		diagnosticStatus(w, facts.TxnPreparedID, v.prepared.Status, v.prepared.Reason)
 		return nil
 	}
+	if len(v.prepared.Rows) == 0 {
+		diagnosticLine(w, pal, "  No prepared transactions observed", "")
+		return nil
+	}
+	diagnosticSection(w, pal, "PREPARED TRANSACTIONS")
 	diagnosticLine(w, pal, fmt.Sprintf("  prepared : %d", len(v.prepared.Rows)), "")
 	for _, p := range v.prepared.Rows {
 		diagnosticLine(w, pal, fmt.Sprintf("  +- 2PC | xid %d | age %s", p.Transaction, duration(p.AgeS)), "1;33")

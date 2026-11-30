@@ -1,8 +1,5 @@
-[OVERVIEW]
-  OK | freeze
-  KingbaseES V008R006C009B0014 | primary | system@local | 2026-09-27T21:20:09+08:00 | db=test
-[FINDINGS]
-  No WARN/FAIL findings in collected evidence; check probe coverage below.
+freeze  OK  (KingbaseES V008R006C009B0014, primary, system@local, db=test,
+    2026-09-27T21:20:09+08:00)
 [LIMITS]
   autovacuum_freeze_max_age            200000000
   autovacuum_multixact_freeze_max_age  400000000
@@ -41,5 +38,3 @@
   pg_catalog._coll            table  5364     0         88 kB
   pg_catalog._con             table  5364     0         184 kB
   ... 8 more not shown (--limit 0 shows all)
-[NEXT]
-  Repeat this command to compare evidence; restore skipped/error probe coverage before judging health.

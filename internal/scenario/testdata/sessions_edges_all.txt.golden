@@ -1,5 +1,25 @@
 sessions  UNKNOWN  (primary, system@local, 2026-09-23T21:40:05+08:00)
 
+[REDACTED]
+  session.activity.client_addr: 1 rows (insufficient_privilege)
+  session.activity.client_port: 1 rows (insufficient_privilege)
+  session.activity.backend_type: 1 rows (insufficient_privilege)
+  session.activity.backend_age_s: 1 rows (insufficient_privilege)
+  session.activity.state: 1 rows (insufficient_privilege)
+  session.activity.xact_age_s: 1 rows (insufficient_privilege)
+  session.activity.query_age_s: 1 rows (insufficient_privilege)
+  session.activity.state_age_s: 1 rows (insufficient_privilege)
+  session.activity.wait_event_type: 1 rows (insufficient_privilege)
+  session.activity.wait_event: 1 rows (insufficient_privilege)
+  session.activity.blocking_pids: 1 rows (insufficient_privilege)
+  session.activity.query: 1 rows (insufficient_privilege)
+  session.activity.state: 1 rows (track_activities_off)
+  session.activity.state_age_s: 1 rows (track_activities_off)
+  session.activity.wait_event_type: 1 rows (track_activities_off)
+  session.activity.wait_event: 1 rows (track_activities_off)
+  session.activity.blocking_pids: 1 rows (track_activities_off)
+  session.activity.query: 1 rows (track_activities_off)
+
 [OVERVIEW]
   connected   : 6 client sessions (not counting kbdiag), 1 walsender, 1 hidden
   states      : active=3, aborted=1, idle=1, untracked=1, hidden=1
@@ -32,5 +52,3 @@ sessions  UNKNOWN  (primary, system@local, 2026-09-23T21:40:05+08:00)
   1      1    0    用户   库  报表服务                       10.0.0.1
   1      0    1    -      -   -                              local
   1      0    0    other  -   -                              ?
-redacted: 1 row of session.activity hides state, backend_type, client_addr, ages, wait, query, client_port, backend_age_s, blocking_pids (insufficient_privilege; grant sys_monitor)
-redacted: 1 row of session.activity hides state, ages, wait, query, blocking_pids (track_activities_off)

@@ -2,14 +2,8 @@ waits  OK  (primary, system@local, 2026-09-26T19:40:53+08:00)
 
 [OVERVIEW]
   active/waiting : 0 sessions
-
-[ACTIVE / WAITING]
-  (none observed)
+  No active or waiting sessions observed
 
 [COUNTED ONLY]
   - 3 idle
   - 8 background
-
-[NEXT]
-  - inspect sessions: kbdiag session
-  - inspect lock queues: kbdiag lock --tree

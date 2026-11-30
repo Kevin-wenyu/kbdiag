@@ -1,8 +1,15 @@
-[OVERVIEW]
-  UNKNOWN | maint.summary
-  primary | reader@remote | 2026-09-27T21:20:09+08:00 | db=
-[FINDINGS]
-  No WARN/FAIL findings in collected evidence; check probe coverage below.
+maint.summary  UNKNOWN  (primary, reader@remote, 2026-09-27T21:20:09+08:00)
+
+[COVERAGE]
+  checkpoint.last: skipped (not collected: total budget exhausted, cancelled, or source unavailable)
+  checkpoint.settings: skipped (not collected: total budget exhausted, cancelled, or source unavailable)
+  checkpoint.stats: skipped (not collected: total budget exhausted, cancelled, or source unavailable)
+  freeze.databases: skipped (not collected: total budget exhausted, cancelled, or source unavailable)
+  freeze.limits: skipped (not collected: total budget exhausted, cancelled, or source unavailable)
+  freeze.tables: skipped (not collected: total budget exhausted, cancelled, or source unavailable)
+  vacuum.progress: skipped (not collected: total budget exhausted, cancelled, or source unavailable)
+  vacuum.settings: skipped (not collected: total budget exhausted, cancelled, or source unavailable)
+  vacuum.tables: skipped (not collected: total budget exhausted, cancelled, or source unavailable)
 [CHECKPOINT.LAST]
   skipped, 0 rows
   not collected: total budget exhausted, cancelled, or source unavailable

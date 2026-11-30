@@ -16,4 +16,3 @@ top  OK  (primary, system@local, db=, 2026-09-27T21:20:09+08:00)
 
 [NEXT]
   +- kbdiag sql show --id=5152014867410234633
-  +- Use --sql-db / --sql-user to narrow identities

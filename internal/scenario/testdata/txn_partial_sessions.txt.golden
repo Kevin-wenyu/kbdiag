@@ -1,12 +1,14 @@
 txn  UNKNOWN  (primary, system@local, 2026-09-26T19:40:48+08:00)
 
+[COVERAGE]
+  session.activity: skipped (track_activities=off)
+  slot.list: skipped (slot horizon not collected)
+
 [OVERVIEW]
   oldest observed xid/xmin : 100
   +- horizon holder : 2PC g
   incomplete : session.activity, slot.list not collected
   > an older horizon holder may exist
-
-[OPEN TRANSACTIONS]
   session.activity: skipped
   > track_activities=off
 
@@ -17,4 +19,3 @@ txn  UNKNOWN  (primary, system@local, 2026-09-26T19:40:48+08:00)
 
 [NEXT]
   - verify 2PC owner and outcome: kbdiag txn --json
-  - inspect lock impact: kbdiag lock --tree

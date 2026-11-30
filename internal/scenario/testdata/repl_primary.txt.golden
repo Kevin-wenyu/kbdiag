@@ -1,8 +1,4 @@
-[OVERVIEW]
-  OK | repl
-  primary | system@local | 2026-09-27T21:23:05+08:00
-[FINDINGS]
-  No WARN/FAIL findings in collected evidence; check probe coverage below.
+repl  OK  (primary, system@local, 2026-09-27T21:23:05+08:00)
 [SYNC]
   synchronous_standby_names  ANY 1( node2)  (any 1 of node2 must confirm)
   synchronous_commit         remote_apply
@@ -11,5 +7,3 @@
   1  (bytes behind this node's current WAL position)
   name   address         state      sync    sent     flushed  replayed  replay lag  last reply
   node2  192.168.105.11  streaming  quorum  0 bytes  0 bytes  0 bytes   -           1s ago
-[NEXT]
-  Repeat this command to compare evidence; restore skipped/error probe coverage before judging health.

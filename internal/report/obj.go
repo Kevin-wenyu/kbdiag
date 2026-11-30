@@ -46,11 +46,7 @@ func objScopeText(db string, schemas []string, all bool) string {
 }
 
 func writeObjOverview(w io.Writer, r *Report, scope string) {
-	pal := paletteFor(w)
-	fmt.Fprintf(w, "[OVERVIEW]\n")
-	fmt.Fprintf(w, "  verdict %s\n", pal.verdict(string(r.Verdict)))
-	fmt.Fprintf(w, "  %s\n", scope)
-	fmt.Fprintf(w, "  user=%s  location=%s\n", escapeControl(r.Context.User), escapeControl(r.Context.Location))
+	fmt.Fprintf(w, "\n[SCOPE]\n  %s\n", scope)
 }
 
 func writeObjSummary(w io.Writer, r *Report, s facts.ObjSummary, o facts.ObjSummaryOptions) error {
