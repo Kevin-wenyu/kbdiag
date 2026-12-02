@@ -7,21 +7,15 @@ status  UNKNOWN  (KingbaseES V008R006C009B0014, standby, system@local,
 
 [REDACTED]
   inst.upstream.status: 1 rows (insufficient_privilege)
-[INST.INFO]
-  error  (42P01: relation does not exist)
-[INST.UPSTREAM]
-  status    -
-  upstream  -
-  slot      -
-  last_msg  -
-[INST.DOWNSTREAMS]
-  0
-[INST.DATABASES]
-  5, total 382 MB
-  test      325 MB
-  esrep     15 MB
-  kingbase  14 MB
-  mydb      14 MB
-  security  14 MB
-[INST.DISK]
-  skipped  (inst.info was not collected, so data_directory is unknown)
+[INSTANCE]
+  instance     unavailable (42P01: relation does not exist)
+  activity     0 active, 0 waiting, 0 idle-in-txn
+  license      permanent
+[REPLICATION]
+  upstream     - from -:- (slot -, msg unavailable)
+  replay       active, lag 0 bytes
+  downstreams  0
+[STORAGE]
+  databases    5, total 382 MB  (largest: test 325 MB)
+  data_disk    unavailable (inst.info was not collected, so data_directory is
+    unknown)

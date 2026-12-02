@@ -30,12 +30,13 @@ type Report struct {
 }
 
 type Context struct {
-	Version     string `json:"version"`
-	Role        string `json:"role"`
-	Location    string `json:"location"`
-	User        string `json:"user"`
-	Database    string `json:"database,omitempty"`
-	CollectedAt string `json:"collected_at"`
+	Version      string `json:"version"`
+	DatabaseMode string `json:"database_mode,omitempty"`
+	Role         string `json:"role"`
+	Location     string `json:"location"`
+	User         string `json:"user"`
+	Database     string `json:"database,omitempty"`
+	CollectedAt  string `json:"collected_at"`
 }
 
 type Probe struct {
@@ -79,12 +80,13 @@ func New(command string, c facts.Context, r rule.Result) *Report {
 		Command: command,
 		Verdict: r.Verdict,
 		Context: Context{
-			Version:     c.Version,
-			Role:        c.Role,
-			Location:    c.Location,
-			User:        c.User,
-			Database:    c.Database,
-			CollectedAt: c.CollectedAt.Truncate(time.Second).Format(time.RFC3339),
+			Version:      c.Version,
+			DatabaseMode: c.Caps.DatabaseMode,
+			Role:         c.Role,
+			Location:     c.Location,
+			User:         c.User,
+			Database:     c.Database,
+			CollectedAt:  c.CollectedAt.Truncate(time.Second).Format(time.RFC3339),
 		},
 		Data:     map[string]Probe{},
 		Findings: []Finding{},

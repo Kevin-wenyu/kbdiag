@@ -32,7 +32,7 @@ func TestHeaderContextMatrixPreservesJSON(t *testing.T) {
 			if err := rep.WriteTextAt(&text, "[::1]:54322"); err != nil {
 				t.Fatal(err)
 			}
-			header := strings.SplitN(text.String(), "\n\n", 2)[0]
+			header := strings.SplitN(strings.SplitN(text.String(), "\n\n", 2)[0], "\n[", 2)[0]
 			if strings.Contains(header, version) != tc.version {
 				t.Errorf("version visibility: %s", header)
 			}

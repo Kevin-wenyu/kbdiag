@@ -140,7 +140,7 @@ func TestStatusReasonEscaped(t *testing.T) {
 	if err := r.WriteText(&buf); err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(buf.String(), "\x1b") || !strings.Contains(buf.String(), `inst.info: error  (XX000: \x1b[2J)`) {
+	if strings.Contains(buf.String(), "\x1b") || !strings.Contains(buf.String(), `inst.info: error (XX000: \x1b[2J)`) {
 		t.Errorf("text = %q", buf.String())
 	}
 }

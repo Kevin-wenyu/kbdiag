@@ -15,6 +15,9 @@ func TestExitCodesWithoutDatabase(t *testing.T) {
 		out  bool // anything on stdout
 	}{
 		{"help", []string{"--help"}, 0, true},
+		{"status help", []string{"status", "--help"}, 0, true},
+		{"host shorthand", []string{"-h", sock, "status"}, 69, false},
+		{"host shorthand after command", []string{"status", "-h", sock}, 69, false},
 		{"unknown command", []string{"nosuch"}, 64, false},
 		{"unknown flag", []string{"sessions", "--nosuch"}, 64, false},
 		{"bad flag value", []string{"sessions", "--limit", "x"}, 64, false},

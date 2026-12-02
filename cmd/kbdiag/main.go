@@ -119,7 +119,8 @@ func newRoot(stdout, stderr io.Writer) (*cobra.Command, func()) {
 		},
 	}
 	pf := root.PersistentFlags()
-	pf.StringVar(&g.cfg.Host, "host", "", "server host, or socket directory (default /tmp)")
+	pf.Bool("help", false, "help for kbdiag")
+	pf.StringVarP(&g.cfg.Host, "host", "h", "", "server host, or socket directory (default /tmp)")
 	pf.IntVarP(&g.cfg.Port, "port", "p", 54321, "server port")
 	pf.StringVarP(&g.cfg.User, "user", "U", "system", "database user (password from PGPASSWORD or ~/.pgpass)")
 	pf.StringVarP(&g.cfg.DBName, "dbname", "d", "test", "database to connect to")
@@ -314,8 +315,9 @@ func newStatus(g *globalFlags, stdout io.Writer) *cobra.Command {
 			ctx := cmd.Context()
 			return diagnose(ctx, g, stdout, func(x *pgx.Conn, info facts.Context) *report.Report {
 				i := probe.InstInfo(ctx, x)
-				return scenario.Status(info, i, probe.InstDatabases(ctx, x), probe.InstDownstreams(ctx, x),
-					probe.InstUpstream(ctx, x, info), probe.InstDisk(i, g.cfg.Local(), g.cfg.Loopback()))
+				return scenario.Status(info, i, probe.InstDatabases(ctx, x), probe.ReplDownstreams(ctx, x),
+					probe.InstUpstream(ctx, x, info), probe.InstDisk(i, g.cfg.Local(), g.cfg.Loopback()),
+					probe.LicenseInfo(ctx, x), probe.ReplReplay(ctx, x, info), probe.WaitSummary(ctx, x))
 			})
 		},
 	}

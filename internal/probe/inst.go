@@ -83,7 +83,7 @@ func InstInfo(ctx context.Context, x *pgx.Conn) facts.InstInfo {
 }
 
 func InstDatabases(ctx context.Context, x *pgx.Conn) facts.InstDatabases {
-	st, reason, out := collect(ctx, x, instDatabasesSQL, func(r pgx.CollectableRow) (facts.Database, error) {
+	st, reason, out := collectMeta(ctx, x, facts.InstDatabasesID, "default", instDatabasesSQL, func(r pgx.CollectableRow) (facts.Database, error) {
 		var d facts.Database
 		err := r.Scan(&d.Datname, &d.SizeBytes)
 		return d, err
@@ -121,7 +121,7 @@ var statfs = statfsOS
 // when kbdiag runs on the database host over a local Unix socket. A TCP
 // loopback connection may be port-forwarded to another machine with the same
 // data_directory path, so loopback is treated as not_applicable rather than
-// risking a false local disk reading. Nothing is judged on it.
+// risking a false local disk reading.
 func InstDisk(i facts.InstInfo, socket, loopback bool) facts.InstDisk {
 	if !socket {
 		if loopback {

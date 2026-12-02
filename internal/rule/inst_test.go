@@ -240,3 +240,18 @@ func TestSlots(t *testing.T) {
 		})
 	}
 }
+
+func TestStatusDiskThresholds(t *testing.T) {
+	for _, tc := range []struct {
+		used, avail uint64
+		want        Verdict
+	}{
+		{89, 11, VerdictOK}, {90, 10, VerdictWARN}, {94, 6, VerdictWARN}, {95, 5, VerdictFAIL}, {100, 0, VerdictFAIL}, {0, 0, VerdictUNKNOWN},
+	} {
+		// Total includes reserved blocks; the threshold must use used + avail.
+		r := StatusDisk(facts.InstDisk{Status: facts.StatusOK, Rows: []facts.Disk{{TotalBytes: 200, UsedBytes: tc.used, AvailBytes: tc.avail}}})
+		if r.Verdict != tc.want {
+			t.Errorf("used=%d avail=%d: %s, want %s", tc.used, tc.avail, r.Verdict, tc.want)
+		}
+	}
+}

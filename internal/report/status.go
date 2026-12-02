@@ -3,7 +3,6 @@ package report
 import (
 	"fmt"
 	"io"
-	"math"
 	"reflect"
 	"sort"
 	"time"
@@ -11,84 +10,170 @@ import (
 	"github.com/Kevin-wenyu/kbdiag/internal/units"
 )
 
-// writeStatus lays status out for a person (plan 2026-09-24-polish-status §1):
-// single rows as key/value, sizes and durations in readable units, sections
-// in the order the questions come up. JSON keeps the raw units.
+// writeStatus keeps the summary bounded; full database lists belong in space.
 func (r *Report) writeStatus(w io.Writer) error {
-	order := []string{"inst.info", "inst.downstreams", "inst.upstream", "inst.databases", "inst.disk"}
+	fmt.Fprintln(w, "INSTANCE")
+	info := r.Data["inst.info"]
+	if info.Status == "ok" {
+		for _, row := range info.rows() {
+			start := cell(row["start_time"])
+			if t, err := time.Parse(time.RFC3339, start); err == nil {
+				start = t.Format(time.DateTime)
+			}
+			up, _ := number(row["uptime_s"])
+			writeKV(w, 11, [][2]string{
+				{"uptime", duration(up) + "  (since " + start + ")"},
+				{"data_dir", cell(row["data_directory"]) + "  (port " + cell(row["port"]) + ")"},
+				{"connections", fmt.Sprintf("%s / %s  (max %s, reserved %s)", cell(row["connections"]), cell(row["usable_connections"]), cell(row["max_connections"]), cell(row["superuser_reserved_connections"]))},
+			})
+		}
+	} else {
+		writeKV(w, 11, [][2]string{{"instance", statusUnavailable(info)}})
+	}
+	activity := statusUnavailable(r.Data["wait.summary"])
+	if p := r.Data["wait.summary"]; p.Status == "ok" {
+		active, waiting, idle := 0, 0, 0
+		for _, row := range p.rows() {
+			if cell(row["wait_event_type"]) == "Activity" {
+				continue
+			}
+			n, _ := number(row["sessions"])
+			switch cell(row["state"]) {
+			case "active":
+				active += int(n)
+				if !isNil(row["wait_event_type"]) {
+					waiting += int(n)
+				}
+			case "idle in transaction", "idle in transaction (aborted)":
+				idle += int(n)
+			}
+		}
+		activity = fmt.Sprintf("%d active, %d waiting, %d idle-in-txn", active, waiting, idle)
+		for _, red := range r.Redacted {
+			if red.ProbeID == "wait.summary" {
+				activity += "  (masked/redacted; visible sessions only)"
+				break
+			}
+		}
+	}
+	license := statusUnavailable(r.Data["license.info"])
+	if p := r.Data["license.info"]; p.Status == "ok" {
+		for _, row := range p.rows() {
+			if days, ok := number(row["valid_days"]); ok {
+				license = fmt.Sprintf("%.0fd remaining", days)
+				if days == -2 {
+					license = "permanent"
+				} else if days < 0 {
+					license = "expired"
+				}
+			}
+		}
+	}
+	writeKV(w, 11, [][2]string{{"activity", activity}, {"license", license}})
+	fmt.Fprintln(w, "REPLICATION")
 	if r.Context.Role == "standby" {
-		order[1], order[2] = order[2], order[1]
+		p := r.Data["inst.upstream"]
+		upstream := statusUnavailable(p)
+		if p.Status == "ok" {
+			upstream = "no WAL receiver"
+			for _, row := range p.rows() {
+				msg := "unavailable"
+				if age, ok := number(row["last_msg_age_s"]); ok {
+					msg = duration(age) + " ago"
+				}
+				upstream = fmt.Sprintf("%s from %s:%s (slot %s, msg %s)", cell(row["status"]), cell(row["sender_host"]), cell(row["sender_port"]), cell(row["slot_name"]), msg)
+			}
+		}
+		replay := statusUnavailable(r.Data["repl.replay"])
+		if p := r.Data["repl.replay"]; p.Status == "ok" {
+			for _, row := range p.rows() {
+				state := "active"
+				if row["replay_paused"] == true {
+					state = "paused"
+				}
+				lag := "unavailable"
+				if n, ok := number(row["replay_gap_bytes"]); ok {
+					lag = size(max(0, n))
+				}
+				replay = state + ", lag " + lag
+			}
+		}
+		writeKV(w, 11, [][2]string{{"upstream", upstream}, {"replay", replay}})
 	}
-	for _, id := range order {
-		p, ok := r.Data[id]
-		if !ok {
-			continue
+	down := r.Data["inst.downstreams"]
+	if down.Status != "ok" {
+		writeKV(w, 11, [][2]string{{"downstreams", statusUnavailable(down)}})
+	} else {
+		writeKV(w, 11, [][2]string{{"downstreams", fmt.Sprint(len(down.Rows))}})
+		var table [][]string
+		lagRows := r.Data["repl.downstreams"].rows()
+		for j, row := range down.rows() {
+			lag := "unavailable"
+			if j < len(lagRows) {
+				if n, ok := number(lagRows[j]["replay_lag_bytes"]); ok {
+					lag = size(max(0, n))
+				}
+			}
+			table = append(table, []string{cell(row["application_name"]), cell(row["client_addr"]), cell(row["state"]), cell(row["sync_state"]), lag})
 		}
-		if p.Status != "ok" {
-			writeNotOK(w, id, p)
-			continue
-		}
-		var err error
-		switch id {
-		case "inst.info":
-			err = writeInfo(w, p)
-		case "inst.downstreams":
-			err = writeDownstreams(w, p)
-		case "inst.upstream":
-			err = writeUpstream(w, p)
-		case "inst.databases":
-			err = writeDatabases(w, p, "inst.databases")
-		case "inst.disk":
-			err = writeDisk(w, p)
-		}
-		if err != nil {
-			return err
+		if len(table) > 0 {
+			if err := domainTable(w, "  ", []string{"name", "address", "state", "sync", "replay_lag"}, table); err != nil {
+				return err
+			}
 		}
 	}
+	fmt.Fprintln(w, "STORAGE")
+	dbs := r.Data["inst.databases"]
+	summary := statusUnavailable(dbs)
+	if dbs.Status == "ok" {
+		total, largest := float64(0), float64(-1)
+		name, hidden := "", 0
+		for _, row := range dbs.rows() {
+			if n, ok := number(row["size_bytes"]); ok {
+				total += n
+				if n > largest {
+					largest, name = n, cell(row["datname"])
+				}
+			} else {
+				hidden++
+			}
+		}
+		summary = fmt.Sprintf("%d, total %s", len(dbs.Rows), size(total))
+		if largest >= 0 {
+			summary += fmt.Sprintf("  (largest: %s %s)", name, size(largest))
+		}
+		if hidden > 0 {
+			summary += fmt.Sprintf("  (%d sizes unavailable; partial total)", hidden)
+		}
+	}
+	disk := r.Data["inst.disk"]
+	diskText := statusUnavailable(disk)
+	if disk.Status == "ok" {
+		for _, row := range disk.rows() {
+			used, _ := number(row["used_bytes"])
+			avail, _ := number(row["avail_bytes"])
+			total, _ := number(row["total_bytes"])
+			pct := "unavailable"
+			if used+avail > 0 {
+				pct = fmt.Sprintf("%.0f%%", used*100/(used+avail))
+			}
+			diskText = fmt.Sprintf("%s / %s used (%s), %s free", size(used), size(total), pct, size(avail))
+		}
+	}
+	writeKV(w, 11, [][2]string{{"databases", summary}, {"data_disk", diskText}})
 	return nil
 }
 
-func writeInfo(w io.Writer, p Probe) error {
-	fmt.Fprintln(w, "\ninst.info")
-	for _, row := range p.rows() {
-		start := cell(row["start_time"])
-		if t, err := time.Parse(time.RFC3339, start); err == nil {
-			start = t.Format(time.DateTime)
-		}
-		if up, ok := number(row["uptime_s"]); ok {
-			start += "  (up " + duration(up) + ")"
-		}
-		conns := fmt.Sprintf("%s / %s  (max_connections %s - superuser_reserved %s)", cell(row["connections"]),
-			cell(row["usable_connections"]), cell(row["max_connections"]), cell(row["superuser_reserved_connections"]))
-		writeKV(w, 0, [][2]string{
-			{"version", cell(row["version"])},
-			{"data_directory", cell(row["data_directory"])},
-			{"port", cell(row["port"])},
-			{"start_time", start},
-			{"connections", conns},
-		})
+func statusUnavailable(p Probe) string {
+	reason := string(p.Status)
+	if p.Reason != nil {
+		reason = *p.Reason
 	}
-	return nil
+	if reason == "" || reason == "ok" {
+		reason = "no data"
+	}
+	return "unavailable (" + escapeControl(reason) + ")"
 }
-
-func writeDownstreams(w io.Writer, p Probe) error {
-	fmt.Fprintf(w, "\ninst.downstreams: %d\n", len(p.Rows))
-	if len(p.Rows) == 0 {
-		return nil
-	}
-	var rows [][]string
-	for _, row := range p.rows() {
-		rows = append(rows, []string{
-			domainASCII(cell(row["application_name"])),
-			domainASCII(cell(row["client_addr"])),
-			domainASCII(cell(row["state"])),
-			domainASCII(cell(row["sync_state"])),
-		})
-	}
-	return domainTable(w, "  ", []string{"name", "address", "state", "sync"}, rows)
-}
-
-func writeUpstream(w io.Writer, p Probe) error { return writeUpstreamAs(w, p, "inst.upstream") }
 
 func writeUpstreamAs(w io.Writer, p Probe, title string) error {
 	fmt.Fprintln(w, "\n"+title)
@@ -158,26 +243,6 @@ func writeDatabases(w io.Writer, p Probe, title string) error {
 		rows = append(rows, []string{domainASCII(d.name), domainASCII(sz)})
 	}
 	return domainTable(w, "  ", nil, rows)
-}
-
-// writeDisk follows df: the percentage is of what non-root users can fill
-// (used + avail), not of total, which also counts root's reserve.
-func writeDisk(w io.Writer, p Probe) error {
-	fmt.Fprintln(w, "\ninst.disk  (filesystem of data_directory)")
-	for _, row := range p.rows() {
-		total, _ := number(row["total_bytes"])
-		used, _ := number(row["used_bytes"])
-		avail, _ := number(row["avail_bytes"])
-		u, f := size(used), size(avail)
-		width := max(len(u), len(f))
-		line := fmt.Sprintf("  used  %*s / %s", width, u, size(total))
-		if used+avail > 0 {
-			line += fmt.Sprintf("  (%.0f%%)", math.Round(used*100/(used+avail)))
-		}
-		fmt.Fprintln(w, line)
-		fmt.Fprintf(w, "  free  %*s\n", width, f)
-	}
-	return nil
 }
 
 // writeKV aligns values after the widest key, or after width if wider.

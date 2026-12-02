@@ -34,12 +34,7 @@ func (r *Report) WriteTextAt(w io.Writer, endpoint string) error {
 	}
 	switch r.Command {
 	case "repl", "slots", "cluster", "wal", "archive", "checkpoint", "vacuum", "freeze", "params", "license", "status", "space", "progress", "seq", "ha.summary", "maint.summary", "inst.summary":
-		statusReady := r.Command == "status" &&
-			hasProbe(r, facts.InstInfoID) &&
-			hasProbe(r, facts.InstDatabasesID) &&
-			hasProbe(r, facts.InstDownstreamsID) &&
-			hasProbe(r, facts.InstUpstreamID) &&
-			hasProbe(r, facts.InstDiskID)
+		statusReady := r.Command == "status"
 		if statusReady || r.layout != nil || r.slots != nil || strings.HasSuffix(r.Command, ".summary") {
 			text := *r
 			if statusReady && text.layout == nil {
@@ -258,7 +253,11 @@ func writeTextHeader(r *Report, w io.Writer, endpoint string) error {
 	if versionSensitive(r.Command) {
 		parts = append(parts, escapeControl(c.Version))
 	}
-	parts = append(parts, escapeControl(c.Role), escapeControl(c.User)+"@"+escapeControl(c.Location))
+	parts = append(parts, escapeControl(c.Role))
+	if r.Command == "status" && c.DatabaseMode != "" {
+		parts = append(parts, escapeControl(c.DatabaseMode))
+	}
+	parts = append(parts, escapeControl(c.User)+"@"+escapeControl(c.Location))
 	if endpoint != "" {
 		parts = append(parts, "endpoint="+escapeControl(endpoint))
 	}
@@ -275,7 +274,8 @@ func writeTextHeader(r *Report, w io.Writer, endpoint string) error {
 func writeCoverage(r *Report, w io.Writer) error {
 	ids := make([]string, 0)
 	for id, p := range r.Data {
-		if p.Status == facts.StatusSkipped || p.Status == facts.StatusError {
+		if p.Status == facts.StatusSkipped || p.Status == facts.StatusError ||
+			(r.Command == "status" && id == facts.InstDiskID && p.Status == facts.StatusNotApplicable) {
 			ids = append(ids, id)
 		}
 	}
@@ -295,7 +295,14 @@ func writeCoverage(r *Report, w io.Writer) error {
 	}
 	for _, id := range ids {
 		p := r.Data[id]
-		if err := domainLine(w, "  "+id+": "+string(p.Status)+" ("+reasonOf(p)+")", termWidth(w)); err != nil {
+		note := reasonOf(p)
+		if r.Command == "status" && id == facts.InstDiskID && p.Status == facts.StatusNotApplicable {
+			if note != "" {
+				note += "; "
+			}
+			note += "local disk was not inspected"
+		}
+		if err := domainLine(w, "  "+id+": "+string(p.Status)+" ("+note+")", termWidth(w)); err != nil {
 			return err
 		}
 	}

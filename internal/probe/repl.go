@@ -55,7 +55,7 @@ select sys_last_wal_receive_lsn()::text, sys_last_wal_replay_lsn()::text,
        sys_is_wal_replay_paused()`
 
 func ReplDownstreams(ctx context.Context, x *pgx.Conn) facts.ReplDownstreams {
-	st, reason, out := collect(ctx, x, replDownstreamsSQL, func(r pgx.CollectableRow) (facts.Replica, error) {
+	st, reason, out := collectMeta(ctx, x, facts.ReplDownstreamsID, "default", replDownstreamsSQL, func(r pgx.CollectableRow) (facts.Replica, error) {
 		var d facts.Replica
 		err := r.Scan(&d.PID, &d.ApplicationName, &d.ClientAddr, &d.State, &d.SyncState, &d.SyncPriority, &d.SentLSN, &d.WriteLSN, &d.FlushLSN, &d.ReplayLSN,
 			&d.SentLagBytes, &d.FlushLagBytes, &d.ReplayLagBytes, &d.WriteLagS, &d.FlushLagS, &d.ReplayLagS, &d.ReplyAgeS)

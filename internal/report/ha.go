@@ -26,6 +26,9 @@ func RenderDomainText(r *Report, w io.Writer) error {
 func renderDomainBody(r *Report, w io.Writer) error {
 	p := paletteFor(w)
 	width := termWidth(w)
+	if r.Command == "status" {
+		width = min(width, 80)
+	}
 	line := func(s string) error { return domainLine(w, s, width) }
 	section := func(s string) error {
 		var label bytes.Buffer

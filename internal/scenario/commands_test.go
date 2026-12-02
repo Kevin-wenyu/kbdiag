@@ -38,6 +38,13 @@ func assertPRD(t *testing.T, name string, rep *report.Report) {
 	if err := json.Unmarshal(buf.Bytes(), &got); err != nil {
 		t.Fatal(err)
 	}
+	// Status adds probes while preserving every historical field and value.
+	if strings.HasPrefix(name, "status") {
+		data := got.(map[string]any)["data"].(map[string]any)
+		for _, id := range []string{"license.info", "repl.replay", "wait.summary", "repl.downstreams"} {
+			delete(data, id)
+		}
+	}
 	if want := prdExample(t, name); !reflect.DeepEqual(got, want) {
 		w, _ := json.MarshalIndent(want, "", "  ")
 		t.Errorf("JSON differs from PRD §5.1 %s example\n got: %s\nwant: %s", name, buf.String(), w)
@@ -193,12 +200,25 @@ func statusFacts(role string) (facts.Context, facts.InstInfo, facts.InstDatabase
 	return c, facts.InstInfo{Status: facts.StatusOK, Rows: []facts.Info{info}}, d, n, u, facts.InstDisk{Status: facts.StatusOK, Rows: []facts.Disk{disk}}
 }
 
+// statusReport extends the historical captures with healthy vital signals.
+func statusReport(c facts.Context, i facts.InstInfo, d facts.InstDatabases, n facts.InstDownstreams, u facts.InstUpstream, disk facts.InstDisk) *report.Report {
+	down := facts.ReplDownstreams{Status: n.Status, Reason: n.Reason}
+	for _, row := range n.Rows {
+		down.Rows = append(down.Rows, facts.Replica{ApplicationName: row.ApplicationName, ClientAddr: row.ClientAddr, State: row.State, SyncState: row.SyncState, ReplayLagBytes: i64(0)})
+	}
+	replay := facts.ReplReplay{Status: facts.StatusNotApplicable, Reason: "primary"}
+	if c.Role == "standby" {
+		replay = facts.ReplReplay{Status: facts.StatusOK, Rows: []facts.Replay{{ReplayGapBytes: i64(0)}}}
+	}
+	return Status(c, i, d, down, u, disk, facts.LicenseInfo{Status: facts.StatusOK, Rows: []facts.License{{ValidDays: i64(-2)}}}, replay, facts.WaitSummary{Status: facts.StatusOK})
+}
+
 func TestStatusMatchesPRD(t *testing.T) {
-	assertPRD(t, "status", Status(statusFacts("primary")))
+	assertPRD(t, "status", statusReport(statusFacts("primary")))
 }
 
 func TestStatusStandbyMatchesPRD(t *testing.T) {
-	assertPRD(t, "status（备库）", Status(statusFacts("standby")))
+	assertPRD(t, "status（备库）", statusReport(statusFacts("standby")))
 }
 
 func assertGolden(t *testing.T, name string, rep *report.Report) {
@@ -225,12 +245,12 @@ func assertGolden(t *testing.T, name string, rep *report.Report) {
 
 // The first three goldens are the drafts the user confirmed on 2026-09-26.
 func TestStatusText(t *testing.T) {
-	t.Run("primary", func(t *testing.T) { assertGolden(t, "status_primary", Status(statusFacts("primary"))) })
-	t.Run("standby", func(t *testing.T) { assertGolden(t, "status_standby", Status(statusFacts("standby"))) })
+	t.Run("primary", func(t *testing.T) { assertGolden(t, "status_primary", statusReport(statusFacts("primary"))) })
+	t.Run("standby", func(t *testing.T) { assertGolden(t, "status_standby", statusReport(statusFacts("standby"))) })
 	t.Run("standby without walreceiver, remote", func(t *testing.T) {
 		c, i, d, n, _, _ := statusFacts("standby")
 		c.Location = "remote"
-		rep := Status(c, i, d, n, facts.InstUpstream{Status: facts.StatusOK}, facts.InstDisk{Status: facts.StatusNotApplicable, Reason: "remote connection"})
+		rep := statusReport(c, i, d, n, facts.InstUpstream{Status: facts.StatusOK}, facts.InstDisk{Status: facts.StatusNotApplicable, Reason: "remote connection"})
 		if rep.Verdict != rule.VerdictWARN {
 			t.Errorf("verdict = %s", rep.Verdict)
 		}
@@ -241,7 +261,7 @@ func TestStatusText(t *testing.T) {
 	t.Run("standby with a stuck walreceiver", func(t *testing.T) {
 		c, i, d, n, u, disk := statusFacts("standby")
 		u.Rows[0].LastMsgAgeS = f64(47.3)
-		rep := Status(c, i, d, n, u, disk)
+		rep := statusReport(c, i, d, n, u, disk)
 		if rep.Verdict != rule.VerdictWARN || len(rep.Findings) != 1 || rep.Findings[0].ID != "inst.upstream" {
 			t.Errorf("verdict=%s findings=%+v", rep.Verdict, rep.Findings)
 		}
@@ -255,7 +275,7 @@ func TestStatusText(t *testing.T) {
 		i.Rows[0].Connections, i.Rows[0].DataDirectory = 99, nil
 		d.Rows[0].SizeBytes = nil
 		n := facts.InstDownstreams{Status: facts.StatusOK, Rows: []facts.Downstream{{ApplicationName: str("node2")}}}
-		rep := Status(c, i, d, n, facts.InstUpstream{Status: facts.StatusNotApplicable, Reason: "primary"},
+		rep := statusReport(c, i, d, n, facts.InstUpstream{Status: facts.StatusNotApplicable, Reason: "primary"},
 			facts.InstDisk{Status: facts.StatusSkipped, Reason: "insufficient_privilege: data_directory is not visible"})
 		if rep.Verdict != rule.VerdictFAIL {
 			t.Errorf("verdict = %s", rep.Verdict)
@@ -265,7 +285,7 @@ func TestStatusText(t *testing.T) {
 	t.Run("standby, status hidden, info error", func(t *testing.T) {
 		c, _, d, n, _, _ := statusFacts("standby")
 		u := facts.InstUpstream{Status: facts.StatusOK, Rows: []facts.Upstream{{}}}
-		rep := Status(c, facts.InstInfo{Status: facts.StatusError, Reason: "42P01: relation does not exist"}, d, n, u,
+		rep := statusReport(c, facts.InstInfo{Status: facts.StatusError, Reason: "42P01: relation does not exist"}, d, n, u,
 			facts.InstDisk{Status: facts.StatusSkipped, Reason: "inst.info was not collected, so data_directory is unknown"})
 		if rep.Verdict != rule.VerdictUNKNOWN {
 			t.Errorf("verdict = %s", rep.Verdict)
@@ -278,7 +298,7 @@ func TestStatusRedacted(t *testing.T) {
 	c, i, _, _, u, disk := statusFacts("primary")
 	d := facts.InstDatabases{Status: facts.StatusOK, Rows: []facts.Database{{Datname: "secret"}}}
 	n := facts.InstDownstreams{Status: facts.StatusOK, Rows: []facts.Downstream{{ApplicationName: str("node2")}}}
-	rep := Status(c, i, d, n, u, disk)
+	rep := statusReport(c, i, d, n, u, disk)
 	var fields []string
 	for _, x := range rep.Redacted {
 		fields = append(fields, x.ProbeID+"."+x.Field)
@@ -288,18 +308,22 @@ func TestStatusRedacted(t *testing.T) {
 		t.Errorf("verdict=%s redacted=%v, want OK %v", rep.Verdict, fields, want)
 	}
 	c.Role = "standby"
-	rep = Status(c, i, facts.InstDatabases{Status: facts.StatusOK}, facts.InstDownstreams{Status: facts.StatusOK},
+	rep = statusReport(c, i, facts.InstDatabases{Status: facts.StatusOK}, facts.InstDownstreams{Status: facts.StatusOK},
 		facts.InstUpstream{Status: facts.StatusOK, Rows: []facts.Upstream{{}}}, disk)
 	if rep.Verdict != rule.VerdictUNKNOWN || len(rep.Redacted) != 1 || rep.Redacted[0].ProbeID+"."+rep.Redacted[0].Field != "inst.upstream.status" {
 		t.Errorf("standby: verdict=%s redacted=%+v", rep.Verdict, rep.Redacted)
 	}
 }
 
-// inst.disk is shown, never judged: however it ends, the verdict stays OK.
-func TestStatusDiskNotJudged(t *testing.T) {
+// Missing disk collection is UNKNOWN; remote disk is explicitly not applicable.
+func TestStatusDiskCoverage(t *testing.T) {
 	c, i, d, n, u, _ := statusFacts("primary")
 	for _, st := range []facts.Status{facts.StatusError, facts.StatusSkipped, facts.StatusNotApplicable} {
-		if rep := Status(c, i, d, n, u, facts.InstDisk{Status: st, Reason: "x"}); rep.Verdict != rule.VerdictOK {
+		want := rule.VerdictUNKNOWN
+		if st == facts.StatusNotApplicable {
+			want = rule.VerdictOK
+		}
+		if rep := statusReport(c, i, d, n, u, facts.InstDisk{Status: st, Reason: "x"}); rep.Verdict != want {
 			t.Errorf("disk %s: verdict = %s", st, rep.Verdict)
 		}
 	}

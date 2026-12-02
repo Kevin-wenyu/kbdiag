@@ -9,29 +9,24 @@ status  FAIL  (KingbaseES V008R006C009B0014, primary, kbdiag_ro@local,
   inst.downstreams.state: 1 rows (insufficient_privilege)
   inst.downstreams.sync_state: 1 rows (insufficient_privilege)
 [FINDINGS]
-  FAIL inst.connections: 99 connections in use, reaching the 97 ordinary users may open (max_connections 100 minus 3
-    reserved for superusers): ordinary users can no longer connect
-[INST.INFO]
-  version         V008R006C009B0014
-  data_directory  -
-  port            54321
-  start_time      2026-09-20 22:19:13  (up 5d 20h)
-  connections     99 / 97  (max_connections 100 - superuser_reserved 3)
-[INST.DOWNSTREAMS]
-  1
-  name   address  state  sync
-  node2  -        -      -
-[INST.UPSTREAM]
-  not_applicable  (primary)
-[INST.DATABASES]
-  5, total 367 MB  (size of 1 not visible)
-  test      325 MB
-  kingbase  14 MB
-  mydb      14 MB
-  security  14 MB
-  esrep     -
-[INST.DISK]
-  skipped  (insufficient_privilege: data_directory is not visible)
+  FAIL inst.connections: 99 connections in use, reaching the 97 ordinary users
+    may open (max_connections 100 minus 3 reserved for superusers): ordinary
+    users can no longer connect
+[INSTANCE]
+  uptime       5d 20h  (since 2026-09-20 22:19:13)
+  data_dir     -  (port 54321)
+  connections  99 / 97  (max 100, reserved 3)
+  activity     0 active, 0 waiting, 0 idle-in-txn
+  license      permanent
+[REPLICATION]
+  downstreams  1
+  name   address  state  sync  replay_lag
+  node2  -        -      -     0 bytes
+[STORAGE]
+  databases    5, total 367 MB  (largest: test 325 MB)  (1 sizes unavailable;
+    partial total)
+  data_disk    unavailable (insufficient_privilege: data_directory is not
+    visible)
 [NEXT]
-  verify: kbdiag session  # who holds the connections: the summary at the top counts them by user, database,
-    application and client
+  verify: kbdiag session  # who holds the connections: the summary at the top
+    counts them by user, database, application and client

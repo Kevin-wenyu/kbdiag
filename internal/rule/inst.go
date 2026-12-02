@@ -17,10 +17,7 @@ func Waits(w facts.WaitSummary) Result {
 	return Result{Verdict: verdictOf(nil, unknown)}
 }
 
-// Status judges two things: ordinary users can no longer connect (FAIL), and
-// a standby is not receiving WAL (WARN). Everything else it shows is not
-// judged: a database size or downstream state we may not read is redacted
-// but does not make the verdict UNKNOWN, and inst.disk is not an input.
+// Status preserves the connection and upstream checks shared by instance summaries.
 func Status(i facts.InstInfo, d facts.InstDatabases, n facts.InstDownstreams, u facts.InstUpstream) Result {
 	judge, unknown := collected(i.Status)
 	for _, st := range []facts.Status{d.Status, n.Status} {
@@ -151,6 +148,38 @@ func Slots(l facts.SlotList) Result {
 			}}},
 			Next: []Next{{Kind: "verify", Command: "kbdiag status", Note: "run on this slot's downstream node (usually a standby): if it cannot connect, the node is down; inst.upstream warns when it has no receiver, the receiver is not streaming, or nothing has come for longer than wal_receiver_timeout"}},
 		})
+	}
+	return Result{Verdict: verdictOf(fs, unknown), Findings: fs}
+}
+
+// StatusDisk uses df's non-root capacity, including the filesystem reserve.
+func StatusDisk(d facts.InstDisk) Result {
+	judge, unknown := collected(d.Status)
+	var fs []Finding
+	if judge {
+		if len(d.Rows) == 0 {
+			unknown = true
+		}
+		for _, row := range d.Rows {
+			capacity := float64(row.UsedBytes) + float64(row.AvailBytes)
+			if capacity <= 0 {
+				unknown = true
+				continue
+			}
+			pct := float64(row.UsedBytes) * 100 / capacity
+			if pct < 90 {
+				continue
+			}
+			level := LevelWARN
+			if pct >= 95 {
+				level = LevelFAIL
+			}
+			fs = append(fs, Finding{ID: "inst.disk", Level: level,
+				Symptom:  fmt.Sprintf("data filesystem is %.1f%% used: running out of disk space can stop database writes", pct),
+				Evidence: []Evidence{{ProbeID: facts.InstDiskID, Fields: map[string]any{"used_bytes": row.UsedBytes, "avail_bytes": row.AvailBytes, "total_bytes": row.TotalBytes}}},
+				Next:     []Next{{Kind: "verify", Command: "kbdiag space", Note: "inspect disk, WAL and database usage before reclaiming space"}},
+			})
+		}
 	}
 	return Result{Verdict: verdictOf(fs, unknown), Findings: fs}
 }
