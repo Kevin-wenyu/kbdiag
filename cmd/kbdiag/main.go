@@ -11,7 +11,6 @@ import (
 	"os"
 	"os/signal"
 	"strconv"
-	"strings"
 	"syscall"
 	"time"
 
@@ -509,32 +508,7 @@ func newTable(g *globalFlags, stdout, stderr io.Writer) *cobra.Command {
 		Short: "One table: size, rows, vacuum and analyze, freeze age, access, indexes (the name follows SQL rules: unquoted folds to lower case)",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			name := args[0]
-			if strings.TrimSpace(name) == "" {
-				return fmt.Errorf("table name must not be empty")
-			}
-			ctx := cmd.Context()
-			return diagnose(ctx, g, stdout, func(x *pgx.Conn, info facts.Context) *report.Report {
-				i := probe.TableInfo(ctx, x, name)
-				st, reason := scenario.TableAfter(i)
-				z := facts.TableSizes{Status: st, Reason: reason}
-				s := facts.TableStats{Status: st, Reason: reason}
-				ix := facts.TableIndexes{Status: st, Reason: reason}
-				if i.Status == facts.StatusOK && len(i.Rows) == 1 && scenario.TableKinds[i.Rows[0].Relkind] {
-					oid := i.Rows[0].OID
-					z, s = probe.TableSize(ctx, x, oid), probe.TableStats(ctx, x, info, oid)
-					ix = probe.TableIndexes(ctx, x, oid, z.Status == facts.StatusOK)
-				}
-				rep, found := scenario.Table(info, i, z, s, ix, probe.FreezeLimits(ctx, x), probe.VacuumSettings(ctx, x))
-				switch {
-				case found:
-				case len(i.Rows) == 0:
-					fmt.Fprintf(stderr, "kbdiag: no table %q in database %q (unquoted names fold to lower case; quote them as in SQL: '\"Name\"'; use -d for another database)\n", name, info.Database)
-				default:
-					fmt.Fprintf(stderr, "kbdiag: %q is not a table (relkind %s)\n", name, i.Rows[0].Relkind)
-				}
-				return rep
-			})
+			return runTableLookup(cmd.Context(), g, stdout, stderr, args[0], nil)
 		},
 	}
 }

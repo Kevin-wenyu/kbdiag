@@ -1,6 +1,7 @@
 package scenario
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/Kevin-wenyu/kbdiag/internal/facts"
@@ -54,5 +55,29 @@ func TestSeqTextEdges(t *testing.T) {
 	assertGolden(t, "seq_edges", rep)
 	if rep.Verdict != rule.VerdictFAIL || len(rep.Findings) != 3 {
 		t.Errorf("verdict=%s findings=%+v", rep.Verdict, rep.Findings)
+	}
+}
+
+func TestSeqNotFoundIsUnknownAndWrapped(t *testing.T) {
+	t.Setenv("COLUMNS", "80")
+	c := v02Context("standby", "system", "local")
+	c.Database = "test"
+	rep := Seq(c, facts.SeqList{Status: facts.StatusOK}, SeqOptions{Limit: 20, Target: "public.missing_seq"})
+	if rep.Verdict != rule.VerdictUNKNOWN {
+		t.Fatalf("expected UNKNOWN for missing sequence, got %s %+v", rep.Verdict, rep.Findings)
+	}
+	var out string
+	var b strings.Builder
+	if err := rep.WriteText(&b); err != nil {
+		t.Fatal(err)
+	}
+	out = b.String()
+	if !strings.Contains(strings.Join(strings.Fields(out), " "), "no matching sequence in the searched schema scope") {
+		t.Fatalf("missing sequence message absent:\n%s", out)
+	}
+	for _, line := range strings.Split(out, "\n") {
+		if len(line) > 80 {
+			t.Fatalf("seq line exceeded 80 cols (%d): %q\n%s", len(line), line, out)
+		}
 	}
 }

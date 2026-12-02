@@ -72,9 +72,29 @@ left join sys_stat_user_indexes s on s.indexrelid = i.indexrelid
 where i.indrelid = $1::oid
 order by 1`
 
+const tableInfoInSchemasSQL = `
+select c.oid, n.nspname::text, c.relname::text, c.relkind::text, c.relpersistence::text, c.reltuples, c.relpages,
+       c.reloptions::text[],
+       case when c.relfrozenxid::text <> '0' then age(c.relfrozenxid)::bigint end,
+       case when c.relminmxid::text <> '0' then mxid_age(c.relminmxid)::bigint end
+from sys_class c join pg_catalog.pg_namespace n on n.oid = c.relnamespace
+where c.relname = $1::text and n.nspname = any($2::text[])
+order by n.nspname, c.oid`
+
 // TableInfo resolves the name; no row means no such relation.
 func TableInfo(ctx context.Context, x *pgx.Conn, name string) facts.TableInfos {
 	st, reason, out := collectArgsMeta(ctx, x, facts.TableInfoID, "catalog", tableInfoSQL, []any{name}, func(r pgx.CollectableRow) (facts.TableInfo, error) {
+		var t facts.TableInfo
+		err := r.Scan(&t.OID, &t.Schemaname, &t.Relname, &t.Relkind, &t.Relpersistence, &t.Reltuples, &t.Relpages, &t.Reloptions, &t.XIDAge, &t.MXIDAge)
+		return t, err
+	})
+	return facts.TableInfos{Status: st, Reason: reason, Rows: out}
+}
+
+// TableInfoInSchemas resolves an unqualified relation name strictly within
+// the requested schema set without relying on search_path.
+func TableInfoInSchemas(ctx context.Context, x *pgx.Conn, relname string, schemas []string) facts.TableInfos {
+	st, reason, out := collectArgsMeta(ctx, x, facts.TableInfoID, "catalog-schemas", tableInfoInSchemasSQL, []any{relname, schemas}, func(r pgx.CollectableRow) (facts.TableInfo, error) {
 		var t facts.TableInfo
 		err := r.Scan(&t.OID, &t.Schemaname, &t.Relname, &t.Relkind, &t.Relpersistence, &t.Reltuples, &t.Relpages, &t.Reloptions, &t.XIDAge, &t.MXIDAge)
 		return t, err

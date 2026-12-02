@@ -8,7 +8,12 @@ import (
 	"github.com/Kevin-wenyu/kbdiag/internal/rule"
 )
 
-type SeqOptions struct{ Limit int }
+type SeqOptions struct {
+	Limit      int
+	Target     string
+	Schemas    []string
+	AllSchemas bool
+}
 
 // Seq judges every sequence; the rows are ordered by how much of their
 // range is used (never used and unreadable last), and --limit cuts them.
@@ -30,9 +35,13 @@ func Seq(c facts.Context, l facts.SeqList, o SeqOptions) *report.Report {
 		return rs[i].Schemaname+"."+rs[i].Sequencename < rs[j].Schemaname+"."+rs[j].Sequencename
 	})
 	l.Rows = rs
-	rep := report.New("seq", c, rule.Seq(l, c.Role))
+	r := rule.Seq(l, c.Role)
+	if o.Target != "" && l.Status == facts.StatusOK && len(l.Rows) == 0 {
+		r.Verdict = rule.VerdictUNKNOWN
+	}
+	rep := report.New("seq", c, r)
 	rep.AddProbe(facts.SeqListID, l.Status, l.Reason, facts.SeqColumns, rows(l.Rows), o.Limit)
 	rep.AddRedacted(l.Redacted())
-	rep.SetSeq(l, o.Limit)
+	rep.SetSeqScope(l, o.Limit, o.Target)
 	return rep
 }

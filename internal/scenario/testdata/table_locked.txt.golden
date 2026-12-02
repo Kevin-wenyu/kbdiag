@@ -3,16 +3,19 @@ table  WARN  (primary, system@local, db=test, 2026-09-27T22:42:52+08:00)
 [COVERAGE]
   table.size: skipped (timeout 55P03: canceling statement due to lock timeout)
 
-[WARN] freeze.table_age  table app.Q\x1b[2J is 250000000 xids old, past autovacuum_freeze_max_age 200000000 (1896483647 xids left before new transaction IDs are refused): the anti-wraparound autovacuum is due or cannot finish
+[WARN] freeze.table_age  table app.Q\x1b[2J is 250000000 xids old, past autovacuum_freeze_max_age 200000000 (1896483647
+  xids left before new transaction IDs are refused): the anti-wraparound autovacuum is due or cannot finish
   verify: kbdiag txn  # the oldest transaction or 2PC holding back freezing
   verify: kbdiag slots  # a replication slot's xmin holds it back too
-  fix: VACUUM (FREEZE, VERBOSE) <table>  # the name has control characters and is shown escaped: use it as you gave it; on the primary, connected to database test
+  fix: VACUUM (FREEZE, VERBOSE) <table>  # the name has control characters and is shown escaped: use it as you gave it;
+    on the primary, connected to database test
 
-[WARN] vacuum.disabled  autovacuum=off, track_counts=on: no table is vacuumed automatically any more (only the anti-wraparound vacuum still runs), so dead tuples pile up
+[WARN] vacuum.disabled  autovacuum=off, track_counts=on: no table is vacuumed automatically any more (only the
+  anti-wraparound vacuum still runs), so dead tuples pile up
   fix: ALTER SYSTEM SET autovacuum = on  # then SELECT sys_reload_conf(); unless it was turned off on purpose
 
 [TABLE]
-  +- app.Q\x1b[2J (table, u)
+  +- app.Q\x1b[2J (table, unlogged)
   |  oid=0 estimated rows=1e+06 pages=0 reloptions=autovacuum_enabled=false,fillfactor=70
 
 [1 SIZE / STORAGE]

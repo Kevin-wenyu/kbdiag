@@ -47,3 +47,16 @@ func TestObjTableSubtreeDoesNotCountParentCatalogPages(t *testing.T) {
 		}
 	}
 }
+
+func TestMarkExactBudgetOverrunAccumulatesSkipped(t *testing.T) {
+	partial := true
+	skipped := 1
+	reason := "some exact table sizes were skipped"
+	markExactBudgetOverrun(&partial, &skipped, &reason, 5, 2)
+	if !partial || skipped != 4 {
+		t.Fatalf("expected skipped=4 (1 failed + 3 unattempted), got partial=%v skipped=%d", partial, skipped)
+	}
+	if reason == "" {
+		t.Fatal("expected non-empty reason")
+	}
+}

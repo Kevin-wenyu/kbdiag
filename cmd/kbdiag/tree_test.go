@@ -237,3 +237,29 @@ func TestSQLShowHelpDocumentsBothIDForms(t *testing.T) {
 		}
 	}
 }
+
+func TestParseAndMatchSQLTargetAndSeqExclusions(t *testing.T) {
+	if s, n, hs, ok := parseSQLTarget(`"App"."Orders""1"`); !ok || !hs || s != "App" || n != `Orders"1` {
+		t.Fatalf("quoted parse got (%q,%q,%v,%v)", s, n, hs, ok)
+	}
+	if s, n, hs, ok := parseSQLTarget("App.Orders"); !ok || !hs || s != "app" || n != "orders" {
+		t.Fatalf("unquoted fold got (%q,%q,%v,%v)", s, n, hs, ok)
+	}
+	if !matchSQLTarget("app", "idx_a", "App.IDX_A") || matchSQLTarget("other", "idx_a", "app.idx_a") {
+		t.Fatal("matchSQLTarget SQL identifier fold failed")
+	}
+	if !matchSQLTarget("app", "MixIdx", `app."MixIdx"`) || matchSQLTarget("app", "mixidx", `app."MixIdx"`) {
+		t.Fatal("matchSQLTarget quoted case preservation failed")
+	}
+	if !defaultExcludedSchema("pg_catalog") || !defaultExcludedSchema("sys") || !defaultExcludedSchema("pg_temp_3") || defaultExcludedSchema("public") {
+		t.Fatal("defaultExcludedSchema unexpected classification")
+	}
+	amb := facts.TableInfos{Status: facts.StatusOK, Rows: []facts.TableInfo{{Schemaname: "a", Relname: "t"}, {Schemaname: "b", Relname: "t"}}}
+	if oos, matched := applyTableScope(&amb, []string{"a", "b"}); oos || len(amb.Rows) != 0 || len(matched) != 2 {
+		t.Fatalf("expected ambiguity clear, got oos=%v matched=%v rows=%d", oos, matched, len(amb.Rows))
+	}
+	wrong := facts.TableInfos{Status: facts.StatusOK, Rows: []facts.TableInfo{{Schemaname: "public", Relname: "t"}}}
+	if oos, _ := applyTableScope(&wrong, []string{"a", "b"}); !oos || len(wrong.Rows) != 0 {
+		t.Fatalf("expected outOfScope clear, got oos=%v rows=%d", oos, len(wrong.Rows))
+	}
+}

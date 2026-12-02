@@ -163,15 +163,22 @@ func ObjSummary(ctx context.Context, x *pgx.Conn, o facts.ObjSummaryOptions) fac
 	sortObjSummary(out.Rows)
 
 	if o.Exact {
+		eligible := 0
 		for _, v := range objects {
-			if out.ExactComputed >= out.ExactBudget {
-				out.Partial = true
-				out.SkippedCount = len(objects) - out.ExactComputed
-				break
+			if v.Relkind != "p" && v.Relkind != "S" {
+				eligible++
 			}
+		}
+		attempted := 0
+		for _, v := range objects {
 			if v.Relkind == "p" || v.Relkind == "S" {
 				continue
 			}
+			if out.ExactComputed >= out.ExactBudget {
+				markExactBudgetOverrun(&out.Partial, &out.SkippedCount, &out.SkippedReason, eligible, attempted)
+				break
+			}
+			attempted++
 			q := "select pg_relation_size($1::oid)"
 			if v.Relkind == "r" {
 				q = "select pg_table_size($1::oid)"
@@ -257,16 +264,22 @@ func ObjTables(ctx context.Context, x *pgx.Conn, o facts.ObjTablesOptions) facts
 	setObjTableSubtrees(out.Rows)
 
 	if o.Exact {
+		eligible := 0
+		for _, row := range out.Rows {
+			if row.Relkind != "p" {
+				eligible++
+			}
+		}
+		attempted := 0
 		for i := range out.Rows {
 			if out.Rows[i].Relkind == "p" {
 				continue
 			}
 			if out.ExactComputed >= out.ExactBudget {
-				out.Partial = true
-				out.SkippedCount = len(out.Rows) - out.ExactComputed
-				out.SkippedReason = "exact size budget exceeded"
+				markExactBudgetOverrun(&out.Partial, &out.SkippedCount, &out.SkippedReason, eligible, attempted)
 				break
 			}
+			attempted++
 			est, _, exact := collectArgsMeta(ctx, x, facts.ObjTablesID, "exact-budget",
 				"select pg_table_size($1::oid)", []any{out.Rows[i].OID},
 				func(r pgx.CollectableRow) (int64, error) {
@@ -347,13 +360,13 @@ func ObjIndexes(ctx context.Context, x *pgx.Conn, o facts.ObjIndexesOptions) fac
 		return out
 	}
 	if o.Exact {
+		attempted := 0
 		for i := range out.Rows {
 			if out.ExactComputed >= out.ExactBudget {
-				out.Partial = true
-				out.SkippedCount = len(out.Rows) - out.ExactComputed
-				out.SkippedReason = "exact size budget exceeded"
+				markExactBudgetOverrun(&out.Partial, &out.SkippedCount, &out.SkippedReason, len(out.Rows), attempted)
 				break
 			}
+			attempted++
 			est, _, exact := collectArgsMeta(ctx, x, facts.ObjIndexesID, "exact-budget",
 				"select pg_relation_size($1::oid)", []any{out.Rows[i].OID},
 				func(r pgx.CollectableRow) (int64, error) {
@@ -373,4 +386,14 @@ func ObjIndexes(ctx context.Context, x *pgx.Conn, o facts.ObjIndexesOptions) fac
 		}
 	}
 	return out
+}
+
+func markExactBudgetOverrun(partial *bool, skippedCount *int, skippedReason *string, eligible, attempted int) {
+	*partial = true
+	if unattempted := eligible - attempted; unattempted > 0 {
+		*skippedCount += unattempted
+	}
+	if *skippedReason == "" {
+		*skippedReason = "exact size budget exceeded"
+	}
 }

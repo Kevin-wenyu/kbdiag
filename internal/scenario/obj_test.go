@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/Kevin-wenyu/kbdiag/internal/facts"
+	"github.com/Kevin-wenyu/kbdiag/internal/report"
 	"github.com/Kevin-wenyu/kbdiag/internal/rule"
 )
 
@@ -106,5 +107,50 @@ func TestObjReportHierarchyAndAscii(t *testing.T) {
 			// hierarchy itself is ASCII; this test is for the required literals.
 			continue
 		}
+	}
+}
+
+func TestObjNarrowWidthAndNotFound(t *testing.T) {
+	t.Setenv("COLUMNS", "80")
+	c := objContext()
+	// Missing targeted index must return UNKNOWN instead of OK.
+	missing := ObjIndexes(c, facts.ObjIndexes{Status: facts.StatusOK}, ObjIndexesOptions{Target: "public.missing_idx"})
+	if missing.Verdict != rule.VerdictUNKNOWN {
+		t.Fatalf("expected UNKNOWN for missing target index, got verdict=%s findings=%+v", missing.Verdict, missing.Findings)
+	}
+	var mb strings.Builder
+	_ = missing.WriteText(&mb)
+	if !strings.Contains(strings.Join(strings.Fields(mb.String()), " "), `no index matching "public.missing_idx"`) {
+		t.Fatalf("missing index message absent:\n%s", mb.String())
+	}
+
+	// Narrow 80-col output across obj.summary, obj.tables (standby), and obj.indexes (unused + findings).
+	sumRep := ObjSummary(c, facts.ObjSummary{Status: facts.StatusOK, Exact: true, ExactBudget: 2, Partial: true, SkippedCount: 3, SkippedReason: "exact size budget exceeded", Rows: []facts.ObjSummaryRow{
+		{Schema: "very_long_application_schema_name", ObjectType: "table", PartitionRole: "none", Objects: 5, EstimatedBytes: 65536},
+	}}, ObjSummaryOptions{Exact: true, ExactBudget: 2})
+	tblRep := ObjTables(facts.Context{Role: "standby", Database: "test"}, facts.ObjTables{Status: facts.StatusOK, Rows: []facts.ObjTable{
+		{Schema: "kb_obj_day3", Name: "orders_partition_2026", Relkind: "r", PartitionRole: "none", EstimatedBytes: 65536, SubtreeBytes: 65536, EstimatedRows: 500, LiveTuples: i64Obj(500), DeadTuples: i64Obj(250), SeqScan: i64Obj(3)},
+	}}, ObjTablesOptions{Partitioned: false})
+	idxRep := ObjIndexes(facts.Context{Role: "standby", Database: "test"}, facts.ObjIndexes{Status: facts.StatusOK, Standby: true, Rows: []facts.ObjIndex{
+		{OID: 1, Schema: "kb_obj_day3", Name: "idx_orders_note_long", TableSchema: "kb_obj_day3", TableName: "orders", EstimatedBytes: 73728, IdxScan: i64Obj(0), IsValid: true, IsReady: true},
+	}}, ObjIndexesOptions{Unused: true})
+	for _, tc := range []struct {
+		name string
+		rep  *report.Report
+	}{{"summary", sumRep}, {"tables", tblRep}, {"indexes", idxRep}} {
+		var b bytes.Buffer
+		if err := tc.rep.WriteText(&b); err != nil {
+			t.Fatal(err)
+		}
+		for _, line := range strings.Split(b.String(), "\n") {
+			if len(line) > 80 {
+				t.Fatalf("%s line exceeded 80 cols (%d): %q\n%s", tc.name, len(line), line, b.String())
+			}
+		}
+	}
+	var tb strings.Builder
+	_ = tblRep.WriteText(&tb)
+	if !strings.Contains(strings.Join(strings.Fields(tb.String()), " "), "do not reflect primary workload") {
+		t.Fatalf("standby table note missing:\n%s", tb.String())
 	}
 }

@@ -12,12 +12,17 @@ import (
 // seqView is the seq text layout (plan 2026-09-27 appendix B.15): the
 // sequences that used the most of their range first.
 type seqView struct {
-	l     facts.SeqList
-	limit int
+	l      facts.SeqList
+	limit  int
+	target string
 }
 
 func (r *Report) SetSeq(l facts.SeqList, limit int) {
-	v := &seqView{l: l, limit: limit}
+	r.SetSeqScope(l, limit, "")
+}
+
+func (r *Report) SetSeqScope(l facts.SeqList, limit int, target string) {
+	v := &seqView{l: l, limit: limit, target: target}
 	r.layout = func(r *Report, w io.Writer) error { return v.write(r, w) }
 }
 
@@ -30,15 +35,21 @@ func (v *seqView) write(r *Report, w io.Writer) error {
 		writeNotOKAs(w, title, v.l.Status, v.l.Reason)
 		return nil
 	}
+	width := max(20, termWidth(w))
 	fmt.Fprintf(w, "\n%s: %d, most used first\n", title, len(v.l.Rows))
 	if r.Context.Role == "standby" {
-		fmt.Fprintln(w, "  on a standby a sequence reads up to 32 values ahead of the primary (and is not judged): run on the primary")
+		if err := domainLine(w, "  on a standby a sequence reads up to 32 values ahead of the primary (and is not judged): run on the primary", width); err != nil {
+			return err
+		}
 	}
 	shown := v.l.Rows
 	if v.limit > 0 && len(shown) > v.limit {
 		shown = shown[:v.limit]
 	}
 	if len(shown) == 0 {
+		if v.target != "" {
+			return domainLine(w, "  no matching sequence in the searched schema scope", width)
+		}
 		return nil
 	}
 	var rows [][]string

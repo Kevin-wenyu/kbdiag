@@ -144,6 +144,9 @@ func ObjIndexes(c facts.Context, i facts.ObjIndexes, o ObjIndexesOptions) *repor
 			Symptom: "unused index statistics are not reliable on a standby",
 		}}}
 	}
+	if o.Target != "" && i.Status == facts.StatusOK && len(i.Rows) == 0 {
+		r.Verdict = rule.VerdictUNKNOWN
+	}
 	rep := report.New("obj.indexes", c, r)
 	rep.AddProbe(facts.ObjIndexesID, i.Status, i.Reason, facts.ObjIndexColumns, rows(i.Rows), o.Limit)
 	rep.SetObjIndexes(i, o)

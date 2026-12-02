@@ -148,7 +148,11 @@ func (r *Report) SetTableDiagnostics(i facts.TableInfos, z facts.TableSizes, s f
 			return h.err
 		}
 		t := i.Rows[0]
-		h.line("+- ", t.Schemaname+"."+t.Relname+" ("+relkind(t.Relkind)+", "+t.Relpersistence+")")
+		persist := map[string]string{"p": "permanent", "u": "unlogged", "t": "temporary"}[t.Relpersistence]
+		if persist == "" {
+			persist = cell(t.Relpersistence)
+		}
+		h.line("+- ", t.Schemaname+"."+t.Relname+" ("+relkind(t.Relkind)+", "+persist+")")
 		h.line("|  ", fmt.Sprintf("oid=%d estimated rows=%g pages=%d reloptions=%s", t.OID, t.Reltuples, t.Relpages, strings.Join(t.Reloptions, ",")))
 		h.section("1 SIZE / STORAGE", "")
 		if z.Status == facts.StatusOK && len(z.Rows) > 0 {

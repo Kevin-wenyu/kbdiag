@@ -43,6 +43,7 @@ type ObjIndexesOptions struct {
 	By          string
 	Unused      bool
 	Invalid     bool
+	Target      string
 }
 
 type ObjSummaryRow struct {

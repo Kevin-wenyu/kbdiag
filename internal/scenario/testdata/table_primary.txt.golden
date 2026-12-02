@@ -1,7 +1,7 @@
 table  OK  (primary, system@local, db=test, 2026-09-27T22:42:52+08:00)
 
 [TABLE]
-  +- public.kbdiag_inj_tbl (table, p)
+  +- public.kbdiag_inj_tbl (table, permanent)
   |  oid=117580 estimated rows=15000 pages=308 reloptions=
 
 [1 SIZE / STORAGE]
