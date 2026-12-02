@@ -1,6 +1,8 @@
 package scenario
 
 import (
+	"bytes"
+	"strings"
 	"testing"
 	"time"
 
@@ -129,5 +131,39 @@ func TestReplTextEdges(t *testing.T) {
 	// the receiver has heard nothing for 95s, past wal_receiver_timeout: stuck
 	if rep.Verdict != rule.VerdictWARN || len(rep.Findings) != 2 || rep.Findings[0].ID != "inst.upstream" || rep.Findings[1].ID != "repl.replay_paused" {
 		t.Errorf("verdict=%s findings=%+v", rep.Verdict, rep.Findings)
+	}
+}
+
+func TestReplNarrow80ColsCompactDownstreamsAndRedacted(t *testing.T) {
+	t.Setenv("COLUMNS", "80")
+	c := v02Context("primary", "kbdiag_ro", "local")
+	d := facts.ReplDownstreams{Status: facts.StatusOK, Rows: []facts.Replica{
+		{PID: 1, ApplicationName: str("node2"), ClientAddr: str("192.168.105.11"), State: str("streaming"), SyncState: str("quorum"),
+			SentLagBytes: i64(0), FlushLagBytes: i64(1024), ReplayLagBytes: i64(4096), ReplayLagS: f64(1.2), ReplyAgeS: f64(0.5)},
+		{PID: 2},
+	}}
+	names := "ANY 1 (node2)"
+	s := facts.ReplSync{Status: facts.StatusOK, Rows: []facts.SyncSetting{{StandbyNames: &names, Commit: "remote_apply"}}}
+	rep := Repl(c, d, s, facts.InstUpstream{Status: facts.StatusNotApplicable}, facts.ReplReplay{Status: facts.StatusNotApplicable})
+	if rep.Verdict != rule.VerdictUNKNOWN || len(rep.Redacted) != 1 || rep.Redacted[0].ProbeID != facts.ReplDownstreamsID {
+		t.Fatalf("expected UNKNOWN + repl.downstreams redaction, got verdict=%s redacted=%+v", rep.Verdict, rep.Redacted)
+	}
+	var buf bytes.Buffer
+	if err := rep.WriteText(&buf); err != nil {
+		t.Fatal(err)
+	}
+	out := buf.String()
+	for _, want := range []string{"[REDACTED]", "repl.downstreams.sync_state", "node2  addr=192.168.105.11  state=streaming  sync=quorum", "behind: sent=0 bytes"} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("missing %q in narrow repl output:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "row 1") {
+		t.Fatalf("expected compact 2-line downstream cards instead of row 1 dump:\n%s", out)
+	}
+	for _, line := range strings.Split(strings.TrimSuffix(out, "\n"), "\n") {
+		if len(line) > 80 {
+			t.Fatalf("line exceeds 80 columns (%d): %q", len(line), line)
+		}
 	}
 }

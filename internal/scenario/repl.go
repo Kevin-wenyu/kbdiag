@@ -13,6 +13,7 @@ func Repl(c facts.Context, d facts.ReplDownstreams, s facts.ReplSync, u facts.In
 	rep.AddProbe(facts.ReplReplayID, r.Status, r.Reason, facts.ReplReplayColumns, rows(r.Rows), 0)
 	rep.AddProbe(facts.ReplDownstreamsID, d.Status, d.Reason, facts.ReplDownstreamColumns, rows(d.Rows), 0)
 	rep.AddRedacted(u.Redacted())
+	rep.AddRedacted(d.Redacted())
 	rep.SetRepl(d)
 	return rep
 }

@@ -48,6 +48,20 @@ type ReplDownstreams struct {
 	Rows   []Replica
 }
 
+// Redacted reports replicas whose replication state is masked to this account.
+func (d ReplDownstreams) Redacted() []Redaction {
+	n := 0
+	for _, r := range d.Rows {
+		if r.State == nil && r.SyncState == nil {
+			n++
+		}
+	}
+	if n == 0 {
+		return nil
+	}
+	return []Redaction{{ProbeID: ReplDownstreamsID, Field: "sync_state", Reason: ReasonInsufficientPrivilege, RowsAffected: n}}
+}
+
 type SyncSetting struct {
 	StandbyNames *string // NULL or '' (Oracle mode): no synchronous replication
 	Commit       string

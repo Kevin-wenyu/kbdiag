@@ -26,6 +26,10 @@ func TestParseSyncNames(t *testing.T) {
 		"a,,b":                  "?",
 		`"unterminated`:         "?",
 		"FIRST x":               "?",
+		"0 (a)":                 "?",
+		"FIRST 0 (a)":           "?",
+		"ANY 0 (a)":             "?",
+		"ANY 1 (\r\na,\tb)":     "1 [a b]",
 	}
 	for in, want := range cases {
 		n, names, ok := parseSyncNames(in)
@@ -85,6 +89,8 @@ func TestRepl(t *testing.T) {
 			facts.InstUpstream{Status: facts.StatusOK, Rows: []facts.Upstream{{Status: sp("streaming")}}}, facts.ReplReplay{Status: facts.StatusOK, Rows: []facts.Replay{{ReplayPaused: true}}}, VerdictWARN, "repl.replay_paused"},
 		{"standby without a receiver", facts.ReplDownstreams{Status: facts.StatusOK}, facts.ReplSync{Status: facts.StatusNotApplicable},
 			facts.InstUpstream{Status: facts.StatusOK}, facts.ReplReplay{Status: facts.StatusOK, Rows: []facts.Replay{{}}}, VerdictWARN, "inst.upstream"},
+		{"async primary with failed downstreams is unknown", facts.ReplDownstreams{Status: facts.StatusSkipped}, names("", "on"), na, naReplay, VerdictUNKNOWN, ""},
+		{"masked downstreams sync_state yields unknown without false sync_short", down(facts.Replica{PID: 42}), names("ANY 1 (node2)", "on"), na, naReplay, VerdictUNKNOWN, ""},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

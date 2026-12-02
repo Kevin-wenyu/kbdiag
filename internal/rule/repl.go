@@ -37,6 +37,11 @@ func Repl(d facts.ReplDownstreams, s facts.ReplSync, u facts.InstUpstream, r fac
 			}
 		}
 	}
+	_, dUnknown := collected(d.Status)
+	unknown = unknown || dUnknown
+	if len(d.Redacted()) > 0 {
+		unknown = true
+	}
 	f, ok, x := syncShort(d, s)
 	unknown = unknown || x
 	if ok {
@@ -78,6 +83,10 @@ func syncShort(d facts.ReplDownstreams, s facts.ReplSync) (f Finding, found, unk
 	judge, unknown = collected(d.Status)
 	if !judge {
 		return Finding{}, false, unknown
+	}
+	if len(d.Redacted()) > 0 {
+		// Masked sys_stat_replication rows hide sync_state; never falsely warn sync_short.
+		return Finding{}, false, true
 	}
 	_ = list
 	streaming := SyncStreaming(d)
@@ -137,7 +146,7 @@ func parseSyncNames(s string) (need int, names []string, ok bool) {
 		i = 1
 	}
 	if n, err := strconv.Atoi(toks[i].s); err == nil && !toks[i].quoted && i+1 < len(toks) && toks[i+1].s == "(" && !toks[i+1].quoted {
-		if n < 0 || toks[len(toks)-1].s != ")" || toks[len(toks)-1].quoted {
+		if n <= 0 || toks[len(toks)-1].s != ")" || toks[len(toks)-1].quoted {
 			return 0, nil, false
 		}
 		need, toks = n, toks[i+2:len(toks)-1]
@@ -173,7 +182,7 @@ func syncTokens(s string) ([]syncToken, bool) {
 	for i := 0; i < len(rs); {
 		r := rs[i]
 		switch {
-		case r == ' ' || r == '\t' || r == '\n':
+		case r == ' ' || r == '\t' || r == '\n' || r == '\r':
 			i++
 		case r == ',' || r == '(' || r == ')':
 			out = append(out, syncToken{s: string(r)})
@@ -200,7 +209,7 @@ func syncTokens(s string) ([]syncToken, bool) {
 			out = append(out, syncToken{s: b.String(), quoted: true})
 		default:
 			j := i
-			for j < len(rs) && !strings.ContainsRune(" \t\n,()\"", rs[j]) {
+			for j < len(rs) && !strings.ContainsRune(" \t\n\r,()\"", rs[j]) {
 				j++
 			}
 			out = append(out, syncToken{s: string(rs[i:j])})

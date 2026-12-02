@@ -9,4 +9,6 @@ repl  OK  (standby, system@local, 2026-09-27T21:23:11+08:00)
   replayed                   0/A43590F8  (caught up with what was received)
   last replayed transaction  7h 23m ago
   paused                     no
+[DOWNSTREAMS]
+  0
   No downstream replicas observed

@@ -7,6 +7,8 @@ repl  WARN  (primary, system@local, 2026-09-27T21:25:40+08:00)
   synchronous_standby_names  ANY 1( node2)  (any 1 of node2 must confirm)
   synchronous_commit         remote_apply
   synchronous now            0
+[DOWNSTREAMS]
+  0
   No downstream replicas observed
 [NEXT]
   verify: kbdiag slots  # whether the missing standby's slot is inactive

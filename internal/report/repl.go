@@ -106,7 +106,8 @@ func (v *replView) writeDownstreams(w io.Writer) error {
 		return nil
 	}
 	if len(v.d.Rows) == 0 {
-		fmt.Fprintln(w, "\nNo downstream replicas observed")
+		fmt.Fprintln(w, "\ndownstreams: 0")
+		fmt.Fprintln(w, "  No downstream replicas observed")
 		return nil
 	}
 	fmt.Fprintf(w, "\ndownstreams: %d", len(v.d.Rows))
@@ -124,5 +125,13 @@ func (v *replView) writeDownstreams(w io.Writer) error {
 		rows = append(rows, []string{name(x.ApplicationName), cell(x.ClientAddr), cell(x.State), cell(x.SyncState),
 			behind(x.SentLagBytes), behind(x.FlushLagBytes), behind(x.ReplayLagBytes), lag, reply})
 	}
-	return domainTable(w, "  ", []string{"name", "address", "state", "sync", "sent", "flushed", "replayed", "replay lag", "last reply"}, rows)
+	headers := []string{"name", "address", "state", "sync", "sent", "flushed", "replayed", "replay lag", "last reply"}
+	if tableFitsWidth("  ", headers, rows, layoutWidth(w)) {
+		return domainTable(w, "  ", headers, rows)
+	}
+	for _, row := range rows {
+		fmt.Fprintf(w, "  %s  addr=%s  state=%s  sync=%s\n", row[0], row[1], row[2], row[3])
+		fmt.Fprintf(w, "    behind: sent=%s  flushed=%s  replayed=%s  lag=%s  reply=%s\n", row[4], row[5], row[6], row[7], row[8])
+	}
+	return nil
 }
