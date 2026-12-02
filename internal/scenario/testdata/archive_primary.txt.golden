@@ -8,7 +8,7 @@ archive  WARN  (primary, system@local, 2026-09-27T21:22:49+08:00)
   archive_command  export TZ=Asia/Shanghai;/home/kingbase/cluster/install/kingbase/bin/sys_rman --config
     /rman/kbbr_repo/sys_rman.conf --stanza=kingbase archive-push %p
   archive_timeout  0 (off)
-[ARCHIVER  (COUNTING SINCE 2026-09-15 23:12:34)]
+[ARCHIVER  (COUNTING SINCE 2026-09-15T23:12:34+08:00)]
   archived  35     last 0000000300000000000000A2  11d 7h ago
   failed    17961  last 0000000300000000000000A3  43s ago
 [WAITING]

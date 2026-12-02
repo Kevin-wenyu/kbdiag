@@ -3,6 +3,7 @@ package report
 import (
 	"fmt"
 	"io"
+	"strings"
 	"time"
 
 	"github.com/Kevin-wenyu/kbdiag/internal/facts"
@@ -46,12 +47,22 @@ func (v *archiveView) write(r *Report, w io.Writer) error {
 		writeKV(w, 0, kv)
 		since := ""
 		if a.StatsReset != nil {
-			since = "  (counting since " + a.StatsReset.Format(time.DateTime) + ")"
+			since = "  (counting since " + a.StatsReset.Format(time.RFC3339) + ")"
 		}
 		fmt.Fprintf(w, "\narchiver%s\n", since)
 		rows := [][]string{archiverRow("archived", a.ArchivedCount, a.LastArchivedWAL, a.LastArchivedAgeS), archiverRow("failed", a.FailedCount, a.LastFailedWAL, a.LastFailedAgeS)}
-		if err := domainTable(w, "  ", nil, rows); err != nil {
-			return err
+		if tableFitsWidth("  ", nil, rows, layoutWidth(w)) {
+			if err := domainTable(w, "  ", nil, rows); err != nil {
+				return err
+			}
+		} else {
+			for _, row := range rows {
+				if len(row) >= 4 {
+					fmt.Fprintf(w, "  %s: count=%s  last=%s (%s)\n", row[0], row[1], strings.TrimPrefix(row[2], "last "), row[3])
+				} else {
+					fmt.Fprintf(w, "  %s: count=%s\n", row[0], row[1])
+				}
+			}
 		}
 	}
 	p := r.Data[facts.ArchiveReadyID]

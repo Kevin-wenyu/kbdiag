@@ -1,6 +1,8 @@
 package scenario
 
 import (
+	"bytes"
+	"strings"
 	"testing"
 
 	"github.com/Kevin-wenyu/kbdiag/internal/facts"
@@ -52,5 +54,33 @@ func TestWALTextEdges(t *testing.T) {
 	assertGolden(t, "wal_ro", ro)
 	if ro.Verdict != rule.VerdictUNKNOWN {
 		t.Errorf("verdict = %s", ro.Verdict)
+	}
+}
+
+func TestWALNarrow80ColsLongSlotAndNext(t *testing.T) {
+	t.Setenv("COLUMNS", "80")
+	p, w, _, a := walFacts(t)
+	s := facts.SlotList{Status: facts.StatusOK, Rows: []facts.Slot{
+		{Name: "very_long_logical_replication_slot_name_exceeding_45_chars", Type: "logical", Active: false, RetainedWALBytes: i64(2 << 30)},
+		{Name: "standby_b", Type: "physical", Active: false, RetainedWALBytes: i64(1 << 20)},
+	}}
+	rep := WAL(v02Context("primary", "system", "local"), p, w, s, a)
+	var buf bytes.Buffer
+	if err := rep.WriteText(&buf); err != nil {
+		t.Fatal(err)
+	}
+	out := buf.String()
+	for _, want := range []string{"max_wal_size       1024 MB", "slots (2):", "very_long_logical_replication_slot_name_exceeding_45_chars:", "[NEXT]", "kbdiag slots", "kbdiag wal archive"} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("missing %q in narrow WAL output:\n%s", want, out)
+		}
+	}
+	if strings.Count(out, "kbdiag slots") != 1 {
+		t.Fatalf("expected deduplicated kbdiag slots in [NEXT]:\n%s", out)
+	}
+	for _, line := range strings.Split(strings.TrimSuffix(out, "\n"), "\n") {
+		if len(line) > 80 {
+			t.Fatalf("line exceeds 80 columns (%d): %q", len(line), line)
+		}
 	}
 }

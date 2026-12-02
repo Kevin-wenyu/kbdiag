@@ -5,7 +5,10 @@ wal  OK  (primary, system@local, 2026-09-27T21:20:09+08:00)
 [SYS_WAL]
   179 files, 2688 MB
 [WHAT KEEPS WAL HERE]
-  max_wal_size        1024 MB
-  wal_keep_segments   8192 MB  (512 x 16 MB)
-  slot repmgr_slot_2  0 bytes  (active)
-  archiving           1 .ready file waiting  (kbdiag wal archive)
+  max_wal_size       1024 MB
+  wal_keep_segments  8192 MB  (512 x 16 MB)
+  archiving          1 .ready file waiting
+  slots (1):
+    repmgr_slot_2: 0 bytes (active)
+[NEXT]
+  kbdiag wal archive  # inspect pending .ready WAL archive files

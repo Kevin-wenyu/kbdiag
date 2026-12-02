@@ -57,10 +57,33 @@ func (v *walView) write(w io.Writer) error {
 			kv = append(kv, [2]string{"wal_keep_segments", keep})
 		}
 	}
-	if v.s.Status == facts.StatusOK {
-		if len(v.s.Rows) == 0 {
-			kv = append(kv, [2]string{"slots", "none"})
+	var hasSlots bool
+	var hasInactiveSlot bool
+	if v.s.Status != facts.StatusOK {
+		kv = append(kv, [2]string{"slots", "? (" + string(v.s.Status) + ")"})
+	} else if len(v.s.Rows) == 0 {
+		kv = append(kv, [2]string{"slots", "none"})
+	} else {
+		hasSlots = true
+		for _, s := range v.s.Rows {
+			if !s.Active {
+				hasInactiveSlot = true
+				break
+			}
 		}
+	}
+	var readyWaiting int64
+	if v.a.Status == facts.StatusOK && len(v.a.Rows) > 0 {
+		readyWaiting = v.a.Rows[0].Ready
+		line := fmt.Sprintf("%d .ready %s waiting", readyWaiting, map[bool]string{true: "file", false: "files"}[readyWaiting == 1])
+		kv = append(kv, [2]string{"archiving", line})
+	} else {
+		kv = append(kv, [2]string{"archiving", "? (" + string(v.a.Status) + ")"})
+	}
+	fmt.Fprintln(w, "\nwhat keeps WAL here")
+	writeKV(w, 0, kv)
+	if hasSlots {
+		fmt.Fprintf(w, "  slots (%d):\n", len(v.s.Rows))
 		for _, s := range v.s.Rows {
 			kept := "-"
 			if s.RetainedWALBytes != nil {
@@ -68,24 +91,23 @@ func (v *walView) write(w io.Writer) error {
 			}
 			state := "active"
 			if !s.Active {
-				state = "inactive: kbdiag slots"
+				state = "inactive"
 			}
-			kv = append(kv, [2]string{"slot " + escapeControl(s.Name), kept + "  (" + state + ")"})
+			fmt.Fprintf(w, "    %s: %s (%s)\n", escapeControl(s.Name), kept, state)
 		}
-	} else {
-		kv = append(kv, [2]string{"slots", "? (" + string(v.s.Status) + ")"})
 	}
-	if v.a.Status == facts.StatusOK && len(v.a.Rows) > 0 {
-		n := v.a.Rows[0].Ready
-		line := fmt.Sprintf("%d .ready %s waiting", n, map[bool]string{true: "file", false: "files"}[n == 1])
-		if n > 0 {
-			line += "  (kbdiag wal archive)"
+	var nextLines []string
+	if hasInactiveSlot {
+		nextLines = append(nextLines, "kbdiag slots  # inspect inactive replication slot retaining WAL")
+	}
+	if readyWaiting > 0 {
+		nextLines = append(nextLines, "kbdiag wal archive  # inspect pending .ready WAL archive files")
+	}
+	if len(nextLines) > 0 {
+		fmt.Fprintf(w, "next: %s\n", nextLines[0])
+		for _, n := range nextLines[1:] {
+			fmt.Fprintf(w, "  %s\n", n)
 		}
-		kv = append(kv, [2]string{"archiving", line})
-	} else {
-		kv = append(kv, [2]string{"archiving", "? (" + string(v.a.Status) + ")"})
 	}
-	fmt.Fprintln(w, "\nwhat keeps WAL here")
-	writeKV(w, 0, kv)
 	return nil
 }

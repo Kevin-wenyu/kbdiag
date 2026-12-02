@@ -1,6 +1,8 @@
 package scenario
 
 import (
+	"bytes"
+	"strings"
 	"testing"
 	"time"
 
@@ -105,5 +107,33 @@ func TestArchiveTextEdges(t *testing.T) {
 	rep = Archive(c, facts.ArchiveStatus{Status: facts.StatusError, Reason: "XX000: boom"}, facts.ArchiveReady{Status: facts.StatusError, Reason: "XX000: boom"})
 	if rep.Verdict != rule.VerdictUNKNOWN {
 		t.Errorf("not collected: %s", rep.Verdict)
+	}
+}
+
+func TestArchiveNarrowAndStatsResetTimezone(t *testing.T) {
+	t.Setenv("COLUMNS", "80")
+	c := v02Context("primary", "system", "local")
+	reset := time.Date(2026, 11, 29, 9, 11, 20, 0, time.UTC)
+	okT := time.Date(2026, 12, 2, 15, 0, 0, 0, time.UTC)
+	st := facts.ArchiveStatus{Status: facts.StatusOK, Rows: []facts.Archiver{{
+		Mode: "always", Command: str("export PG=/data && sys_rman archive-push %p"),
+		TimeoutS: 0, ArchivedCount: 123456, LastArchivedWAL: str("00000001000000100000003F_0123456789ABCDEF_VERY_LONG_SEGMENT_SUFFIX"),
+		LastArchivedTime: &okT, LastArchivedAgeS: f64(310), FailedCount: 0, StatsReset: &reset,
+	}}}
+	rep := Archive(c, st, facts.ArchiveReady{Status: facts.StatusOK, Rows: []facts.ArchiveQueue{{Ready: 0, Done: 2}}})
+	var buf bytes.Buffer
+	if err := rep.WriteText(&buf); err != nil {
+		t.Fatal(err)
+	}
+	out := buf.String()
+	for _, want := range []string{"2026-11-29T09:11:20Z", "archived: count=123456  last=00000001"} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("missing %q in archive output:\n%s", want, out)
+		}
+	}
+	for _, line := range strings.Split(strings.TrimSuffix(out, "\n"), "\n") {
+		if len(line) > 80 {
+			t.Fatalf("line exceeds 80 columns (%d): %q", len(line), line)
+		}
 	}
 }

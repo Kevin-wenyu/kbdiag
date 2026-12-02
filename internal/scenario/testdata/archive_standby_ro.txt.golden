@@ -7,7 +7,7 @@ archive  OK  (standby, kbdiag_ro@remote, 2026-09-27T21:22:51+08:00)
   archive_command  export TZ=Asia/Shanghai;/home/kingbase/cluster/install/kingbase/bin/sys_rman --config
     /rman/kbbr_repo/sys_rman.conf --stanza=kingbase archive-push %p
   archive_timeout  0 (off)
-[ARCHIVER  (COUNTING SINCE 2026-09-23 15:44:59)]
+[ARCHIVER  (COUNTING SINCE 2026-09-23T15:44:59+08:00)]
   archived  1  last 0000000300000000000000A3  4d 5h ago
   failed    0
 [WAITING]
