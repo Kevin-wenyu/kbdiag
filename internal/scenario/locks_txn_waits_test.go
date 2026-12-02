@@ -175,6 +175,94 @@ func TestTxnMissingSlotsIsExplicit(t *testing.T) {
 	text := batch2Body(t, Txn(facts.Context{}, facts.SessionActivity{Status: facts.StatusOK}, facts.TxnPrepared{Status: facts.StatusOK}, TxnOptions{}))
 	requireBatch2(t, text, "slot.list not collected", "an older horizon holder may exist")
 }
+
+func TestTxnPolishAudit(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		rows []facts.Session
+		want int32
+	}{
+		{"shared xmin with lower PID", []facts.Session{
+			{PID: 1, BackendXmin: xid(100), XactAgeS: f64(700), State: str("active")},
+			{PID: 90, BackendXID: xid(100), State: str("idle in transaction"), XactAgeS: f64(600)},
+			{PID: 2, BackendXmin: xid(100), XactAgeS: f64(490)},
+		}, 90},
+		{"wraparound", []facts.Session{{PID: 1, BackendXID: xid(10)}, {PID: 90, BackendXID: xid(0xfffffff0)}}, 90},
+		{"wide xid", []facts.Session{{PID: 1, BackendXID: xid(1<<40 + 10)}, {PID: 90, BackendXID: xid(1 << 40)}}, 90},
+		{"xmin fallback", []facts.Session{{PID: 1, BackendXmin: xid(101)}, {PID: 90, BackendXmin: xid(100)}}, 90},
+		{"transaction age fallback", []facts.Session{{PID: 1, XactAgeS: f64(10)}, {PID: 90, XactAgeS: f64(600)}}, 90},
+		{"ignore stale untracked age", []facts.Session{{PID: 1, State: str("disabled"), XactAgeS: f64(999)}, {PID: 90, XactAgeS: f64(600)}}, 90},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			a := facts.SessionActivity{Status: facts.StatusOK, Rows: tc.rows}
+			slots := facts.SlotList{Status: facts.StatusOK}
+			r := Txn(facts.Context{}, a, facts.TxnPrepared{Status: facts.StatusOK}, TxnOptions{Limit: 1, Slots: &slots, Thresholds: rule.Defaults})
+			var before, after bytes.Buffer
+			r.WriteJSON(&before)
+			text := batch2Body(t, r)
+			r.WriteJSON(&after)
+			if !bytes.Equal(before.Bytes(), after.Bytes()) {
+				t.Fatal("text mutated JSON")
+			}
+			next := strings.Split(text, "[NEXT]")[1]
+			requireBatch2(t, next, fmt.Sprintf("kbdiag session %d", tc.want))
+			openSec := strings.Split(strings.Split(text, "[OPEN TRANSACTIONS]")[1], "[NEXT]")[0]
+			requireBatch2(t, openSec, fmt.Sprintf("PID %d |", tc.want))
+			if tc.name == "shared xmin with lower PID" {
+				owner := strings.Index(text, "backend PID 90 xid (transaction owner)")
+				snapshot := strings.Index(text, "backend PID 1 xmin (snapshot horizon)")
+				if owner < 0 || snapshot < owner {
+					t.Fatal(text)
+				}
+			}
+		})
+	}
+
+	t.Run("untracked stale row alone emits no session NEXT", func(t *testing.T) {
+		a := facts.SessionActivity{Status: facts.StatusOK, Rows: []facts.Session{{PID: 1, State: str("disabled"), XactAgeS: f64(999)}}}
+		slots := facts.SlotList{Status: facts.StatusOK}
+		text := batch2Body(t, Txn(facts.Context{}, a, facts.TxnPrepared{Status: facts.StatusOK}, TxnOptions{Slots: &slots, Thresholds: rule.Defaults}))
+		if strings.Contains(text, "kbdiag session 1") {
+			t.Fatalf("stale untracked PID recommended in NEXT:\n%s", text)
+		}
+	})
+
+	t.Run("2PC requires coordinator check and wraps cleanly at 80 and 120 cols", func(t *testing.T) {
+		p := facts.TxnPrepared{Status: facts.StatusOK, Rows: []facts.Prepared{{GID: "kb_very_long_prepared_gid_for_width_check", Owner: "system", Database: "test_db", Transaction: 90, AgeS: 3600}}}
+		a := facts.SessionActivity{Status: facts.StatusOK, Rows: []facts.Session{{PID: 42, BackendXID: xid(99), State: str("idle in transaction"), XactAgeS: f64(1200)}}}
+		slots := facts.SlotList{Status: facts.StatusOK}
+		for _, width := range []int{80, 120} {
+			t.Setenv("COLUMNS", fmt.Sprint(width))
+			r := Txn(facts.Context{Version: "KingbaseES V9", Role: "primary", Location: "local", User: "system", Database: "test_db"}, a, p, TxnOptions{Slots: &slots, Thresholds: rule.Defaults})
+			var out bytes.Buffer
+			if err := r.WriteText(&out); err != nil {
+				t.Fatal(err)
+			}
+			full := out.String()
+			for _, line := range strings.Split(full, "\n") {
+				if len(line) > width {
+					t.Fatalf("width %d exceeded (%d): %q\n%s", width, len(line), line, full)
+				}
+			}
+			norm := strings.Join(strings.Fields(full), " ")
+			requireBatch2(t, norm, "prepared xid owner", "Check the 2PC coordinator", "before commit/rollback")
+			if strings.Contains(full, "ROLLBACK PREPARED 'kb_") {
+				t.Fatalf("unsafe direct ROLLBACK PREPARED recipe still emitted:\n%s", full)
+			}
+		}
+		// rule.Txn used by check must also avoid recommending direct ROLLBACK PREPARED SQL.
+		rr := rule.Txn(a, p, rule.Defaults)
+		for _, f := range rr.Findings {
+			if f.ID == "txn.prepared" {
+				for _, n := range f.Next {
+					if n.SQL != "" || !strings.Contains(n.Note, "coordinator") {
+						t.Fatalf("rule.Txn should require coordinator check, got %+v", n)
+					}
+				}
+			}
+		}
+	})
+}
 func TestWaitsSeparateCountedOnly(t *testing.T) {
 	t.Setenv("COLUMNS", "120")
 	rows := []facts.Wait{

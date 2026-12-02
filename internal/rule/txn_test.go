@@ -81,11 +81,11 @@ func TestTxn(t *testing.T) {
 func TestTxnPreparedFix(t *testing.T) {
 	r := Txn(ok(), preps(prep("it's; drop table x", 1000)), tth)
 	f := r.Findings[0]
-	if f.Next[0].Kind != "fix" || f.Next[0].SQL != "ROLLBACK PREPARED 'it''s; drop table x'" {
+	if f.Next[0].Kind != "verify" || f.Next[0].Command != "kbdiag txn --json" || f.Next[0].SQL != "" {
 		t.Errorf("next = %+v", f.Next)
 	}
-	if !strings.Contains(f.Next[0].Note, "test") {
-		t.Errorf("note must name the database: %q", f.Next[0].Note)
+	if !strings.Contains(f.Next[0].Note, "coordinator") || !strings.Contains(f.Next[0].Note, "test") {
+		t.Errorf("note must require coordinator check and name the database: %q", f.Next[0].Note)
 	}
 	for _, k := range []string{"gid", "owner", "database", "age_s", "transaction"} {
 		if _, ok := f.Evidence[0].Fields[k]; !ok {
@@ -110,11 +110,11 @@ func TestTxnLongContent(t *testing.T) {
 // would not match, so the next step sends the reader to the JSON.
 func TestTxnPreparedControlGID(t *testing.T) {
 	r := Txn(ok(), preps(prep("g\x1b", 1000)), tth)
-	if len(r.Findings) != 1 || r.Findings[0].Next[0].Kind != "verify" || r.Findings[0].Next[0].Command != "kbdiag txn --json" {
+	if len(r.Findings) != 1 || r.Findings[0].Next[0].Kind != "verify" || r.Findings[0].Next[0].Command != "kbdiag txn --json" || !strings.Contains(r.Findings[0].Next[0].Note, "control characters") {
 		t.Errorf("findings = %+v", r.Findings)
 	}
 	r = Txn(ok(), preps(prep("it's", 1000)), tth)
-	if n := r.Findings[0].Next[0]; n.Kind != "fix" || n.SQL != "ROLLBACK PREPARED 'it''s'" {
+	if n := r.Findings[0].Next[0]; n.Kind != "verify" || n.Command != "kbdiag txn --json" || n.SQL != "" || !strings.Contains(n.Note, "coordinator") {
 		t.Errorf("next = %+v", n)
 	}
 }

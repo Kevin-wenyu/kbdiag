@@ -5,8 +5,8 @@ txn  UNKNOWN  (primary, system@local, 2026-09-26T19:43:05+08:00)
 
 [OVERVIEW]
   oldest observed xid/xmin : 6175
-  +- horizon holder : 2PC kbdiag_inj_2pc
-  +- horizon holder : backend PID 807225 xmin
+  +- horizon holder : 2PC kbdiag_inj_2pc (prepared xid owner)
+  +- horizon holder : backend PID 807225 xmin (snapshot horizon)
   incomplete : slot.list not collected
   > an older horizon holder may exist
 
@@ -18,9 +18,10 @@ txn  UNKNOWN  (primary, system@local, 2026-09-26T19:43:05+08:00)
 
 [PREPARED TRANSACTIONS]
   prepared : 1
+  Check the 2PC coordinator before deciding to commit or roll back.
   +- 2PC | xid 6175 | age 14s
      > gid=kbdiag_inj_2pc | system/test
 
 [NEXT]
   - inspect horizon/transaction: kbdiag session 807225
-  - verify 2PC owner and outcome: kbdiag txn --json
+  - check 2PC coordinator before commit/rollback: kbdiag txn --json

@@ -58,13 +58,12 @@ func prepared(p facts.TxnPrepared, th Thresholds) Result {
 		if x.AgeS < th.PreparedWarnS {
 			continue
 		}
-		gid := strings.ReplaceAll(x.GID, "'", "''")
-		fix := Next{Kind: "fix", SQL: fmt.Sprintf("ROLLBACK PREPARED '%s'", gid),
-			Note: fmt.Sprintf("check with the application whether to commit (COMMIT PREPARED) or roll back; run it connected to database %s, outside a transaction block", x.Database)}
+		note := fmt.Sprintf("check the 2PC coordinator in database %s for the intended outcome before COMMIT PREPARED or ROLLBACK PREPARED", x.Database)
 		if strings.IndexFunc(x.GID, unicode.IsControl) >= 0 {
-			// the printed text is escaped, so pasting it would not match
-			fix = Next{Kind: "verify", Command: "kbdiag txn --json", Note: "the gid has control characters and the text shows it escaped: take the raw gid from the JSON before committing or rolling back"}
+			// the printed text is escaped, so pasting the gid directly would not match
+			note = "the gid has control characters and the text shows it escaped: take the raw gid from JSON and check the 2PC coordinator before commit or rollback"
 		}
+		fix := Next{Kind: "verify", Command: "kbdiag txn --json", Note: note}
 		fs = append(fs, Finding{
 			ID:      "txn.prepared",
 			Level:   LevelWARN,

@@ -14,12 +14,13 @@ txn  WARN  (primary, system@local, 2026-09-26T19:40:48+08:00)
   verify: kbdiag session 2  # what it is running, which locks it holds, whether it blocks anyone
 
 [WARN] txn.prepared  two-phase transaction g'\x1b1 prepared 3600s ago and not finished, holding back the vacuum horizon
-  verify: kbdiag txn --json  # the gid has control characters and the text shows it escaped: take the raw gid from the JSON before committing or rolling back
+  verify: kbdiag txn --json  # the gid has control characters and the text shows it escaped: take the raw gid from JSON
+    and check the 2PC coordinator before commit or rollback
 
 [OVERVIEW]
   oldest observed xid/xmin : 4294967290
-  +- horizon holder : backend PID 1 xid
-  +- horizon holder : backend PID 2 xmin
+  +- horizon holder : backend PID 1 xid (transaction owner)
+  +- horizon holder : backend PID 2 xmin (snapshot horizon)
   incomplete : slot.list not collected
   > an older horizon holder may exist
 
@@ -35,9 +36,10 @@ txn  WARN  (primary, system@local, 2026-09-26T19:40:48+08:00)
 
 [PREPARED TRANSACTIONS]
   prepared : 1
+  Check the 2PC coordinator before deciding to commit or roll back.
   +- 2PC | xid 4294967291 | age 1h 0m
      > gid=g'\x1b1 | app/test
 
 [NEXT]
-  - inspect horizon/transaction: kbdiag session 2
-  - verify 2PC owner and outcome: kbdiag txn --json
+  - inspect horizon/transaction: kbdiag session 1
+  - check 2PC coordinator before commit/rollback: kbdiag txn --json

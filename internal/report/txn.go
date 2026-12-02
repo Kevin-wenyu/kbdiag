@@ -48,19 +48,9 @@ func (v *txnView) write(w io.Writer) error {
 		}
 	}
 	rows := append([]facts.Session(nil), v.activity.Rows...)
-	sort.SliceStable(rows, func(i, j int) bool {
-		// xmin holders have priority, independent of --limit.
-		a, b := rows[i].BackendXmin, rows[j].BackendXmin
-		if (a == nil) != (b == nil) {
-			return a != nil
-		}
-		if a != nil && *a != *b {
-			return olderXID(*a, *b)
-		}
-		return rows[i].PID < rows[j].PID
-	})
+	sort.SliceStable(rows, func(i, j int) bool { return txnPriorityLess(rows[i], rows[j]) })
 	for _, s := range rows {
-		if v.activity.Status == facts.StatusOK && (s.BackendXID != nil || s.BackendXmin != nil || s.XactAgeS != nil) {
+		if v.activity.Status == facts.StatusOK && (s.BackendXID != nil || s.BackendXmin != nil || (!s.Masked() && !s.Untracked() && s.XactAgeS != nil)) {
 			next()
 			diagnosticLine(w, pal, fmt.Sprintf("  - inspect horizon/transaction: kbdiag session %d", s.PID), "")
 			break
@@ -77,10 +67,60 @@ func (v *txnView) write(w io.Writer) error {
 	}
 	if len(v.prepared.Rows) > 0 && v.prepared.Status == facts.StatusOK {
 		next()
-		diagnosticLine(w, pal, "  - verify 2PC owner and outcome: kbdiag txn --json", "")
+		diagnosticLine(w, pal, "  - check 2PC coordinator before commit/rollback: kbdiag txn --json", "")
 	}
 
 	return nil
+}
+
+func sessionHorizon(s facts.Session) (id uint64, hasID, isXID bool) {
+	switch {
+	case s.BackendXID != nil && s.BackendXmin != nil:
+		if olderXID(*s.BackendXmin, *s.BackendXID) {
+			return *s.BackendXmin, true, false
+		}
+		return *s.BackendXID, true, true
+	case s.BackendXID != nil:
+		return *s.BackendXID, true, true
+	case s.BackendXmin != nil:
+		return *s.BackendXmin, true, false
+	default:
+		return 0, false, false
+	}
+}
+
+// txnPriorityLess ranks sessions by oldest vacuum horizon first, breaking ties
+// in favor of actual backend_xid transaction owners over snapshot-only xmin
+// retainers, then non-masked/tracked transaction age descending.
+func txnPriorityLess(si, sj facts.Session) bool {
+	idI, hasI, isXIDI := sessionHorizon(si)
+	idJ, hasJ, isXIDJ := sessionHorizon(sj)
+	if hasI != hasJ {
+		return hasI
+	}
+	if hasI && idI != idJ {
+		return olderXID(idI, idJ)
+	}
+	if isXIDI != isXIDJ {
+		return isXIDI
+	}
+	if (si.BackendXID != nil) != (sj.BackendXID != nil) {
+		return si.BackendXID != nil
+	}
+	x, y := si.XactAgeS, sj.XactAgeS
+	if si.Masked() || si.Untracked() {
+		x = nil
+	}
+	if sj.Masked() || sj.Untracked() {
+		y = nil
+	}
+	if (x == nil) != (y == nil) {
+		return x != nil
+	}
+	if x != nil && *x != *y {
+		return *x > *y
+	}
+	return si.PID < sj.PID
 }
 func (v *txnView) writeOldest(w io.Writer) {
 	pal := paletteFor(w)
@@ -91,7 +131,7 @@ func (v *txnView) writeOldest(w io.Writer) {
 	var hs []holder
 	if v.prepared.Status == facts.StatusOK {
 		for _, p := range v.prepared.Rows {
-			hs = append(hs, holder{p.Transaction, "2PC " + p.GID})
+			hs = append(hs, holder{p.Transaction, "2PC " + p.GID + " (prepared xid owner)"})
 		}
 	}
 	if v.activity.Status == facts.StatusOK {
@@ -99,10 +139,12 @@ func (v *txnView) writeOldest(w io.Writer) {
 		sort.SliceStable(rows, func(i, j int) bool { return rows[i].PID < rows[j].PID })
 		for _, s := range rows {
 			if s.BackendXID != nil {
-				hs = append(hs, holder{*s.BackendXID, fmt.Sprintf("backend PID %d xid", s.PID)})
+				hs = append(hs, holder{*s.BackendXID, fmt.Sprintf("backend PID %d xid (transaction owner)", s.PID)})
 			}
-			if s.BackendXmin != nil {
-				hs = append(hs, holder{*s.BackendXmin, fmt.Sprintf("backend PID %d xmin", s.PID)})
+		}
+		for _, s := range rows {
+			if s.BackendXmin != nil && (s.BackendXID == nil || *s.BackendXID != *s.BackendXmin) {
+				hs = append(hs, holder{*s.BackendXmin, fmt.Sprintf("backend PID %d xmin (snapshot horizon)", s.PID)})
 			}
 		}
 	}
@@ -171,14 +213,7 @@ func (v *txnView) writeOpen(w io.Writer) error {
 		}
 	}
 	sort.SliceStable(shown, func(i, j int) bool {
-		a, b := shown[i].XactAgeS, shown[j].XactAgeS
-		if (a == nil) != (b == nil) {
-			return a != nil
-		}
-		if a != nil && *a != *b {
-			return *a > *b
-		}
-		return shown[i].PID < shown[j].PID
+		return txnPriorityLess(shown[i], shown[j])
 	})
 	if len(shown) == 0 && hidden == 0 {
 		diagnosticLine(w, pal, "  No open transactions observed", "")
@@ -226,6 +261,7 @@ func (v *txnView) writePrepared(w io.Writer) error {
 	}
 	diagnosticSection(w, pal, "PREPARED TRANSACTIONS")
 	diagnosticLine(w, pal, fmt.Sprintf("  prepared : %d", len(v.prepared.Rows)), "")
+	diagnosticLine(w, pal, "  Check the 2PC coordinator before deciding to commit or roll back.", "1;33")
 	for _, p := range v.prepared.Rows {
 		diagnosticLine(w, pal, fmt.Sprintf("  +- 2PC | xid %d | age %s", p.Transaction, duration(p.AgeS)), "1;33")
 		diagnosticLine(w, pal, "     > gid="+p.GID+" | "+p.Owner+"/"+p.Database, "")

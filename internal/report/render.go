@@ -55,14 +55,25 @@ func (r *Report) WriteTextAt(w io.Writer, endpoint string) error {
 	// Symptoms and next steps quote server strings (relation names, gids):
 	// they are escaped like every table cell.
 	for _, f := range r.Findings {
-		if r.locks != nil {
+		if r.locks != nil || r.txn != nil {
 			fmt.Fprintln(w)
 			line := fmt.Sprintf("[%s] %s  %s", f.Level, f.ID, sanitizeDiagnostic(escapeControl(f.Symptom), false))
 			writeWrappedLine(w, pal, line, "  ", "")
 			if f.Cause != nil {
 				writeWrappedLine(w, pal, "  cause: "+sanitizeDiagnostic(escapeControl(*f.Cause), false), "    ", "")
 			}
-			// Locks deduplicates and prioritizes actionable drilldowns once in [NEXT].
+			if r.locks != nil {
+				// Locks deduplicates and prioritizes actionable drilldowns once in [NEXT].
+				continue
+			}
+			for _, n := range f.Next {
+				action := n.Command
+				if action == "" {
+					action = n.SQL
+				}
+				nLine := fmt.Sprintf("  %s: %s  # %s", n.Kind, sanitizeDiagnostic(escapeControl(action), false), sanitizeDiagnostic(escapeControl(n.Note), false))
+				writeWrappedLine(w, pal, nLine, "    ", "")
+			}
 			continue
 		}
 		fmt.Fprintf(w, "\n[%s] %s  %s\n", f.Level, f.ID, escapeControl(f.Symptom))
