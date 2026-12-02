@@ -4,18 +4,8 @@ txn  WARN  (primary, system@local, 2026-09-26T19:40:48+08:00)
   slot.list: skipped (slot horizon not collected)
 
 [REDACTED]
-  session.activity.client_addr: 1 rows (insufficient_privilege)
-  session.activity.client_port: 1 rows (insufficient_privilege)
-  session.activity.backend_type: 1 rows (insufficient_privilege)
-  session.activity.backend_age_s: 1 rows (insufficient_privilege)
-  session.activity.state: 1 rows (insufficient_privilege)
-  session.activity.xact_age_s: 1 rows (insufficient_privilege)
-  session.activity.query_age_s: 1 rows (insufficient_privilege)
-  session.activity.state_age_s: 1 rows (insufficient_privilege)
-  session.activity.wait_event_type: 1 rows (insufficient_privilege)
-  session.activity.wait_event: 1 rows (insufficient_privilege)
-  session.activity.blocking_pids: 1 rows (insufficient_privilege)
-  session.activity.query: 1 rows (insufficient_privilege)
+  session.activity: 1 rows, 12 fields masked (insufficient_privilege: client_addr, client_port, backend_type,
+    backend_age_s, state, xact_age_s, query_age_s, state_age_s, wait_event_type, wait_event, blocking_pids, query)
 
 [WARN] txn.long  session 1 has had a transaction open for 7200s, now active
   verify: kbdiag session 1  # what it is running, which locks it holds, whether it blocks anyone

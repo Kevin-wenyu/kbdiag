@@ -12,14 +12,15 @@ session  WARN  (primary, system@local, 2026-09-26T19:41:42+08:00)
   state        idle in transaction  (for 16s)
   xact         16s
   query        16s
-  wait         -
+  wait         Client:ClientRead  (waiting for client; SQL ended, txn open)
   xid / xmin   6172 / -
 
 [LAST SQL]
   lock table kbdiag_inj_lock in access exclusive mode;
 
 [BLOCKING (1)]
-  PID 803890 | APP ? | public.kbdiag_inj_lock | AccessShareLock | waited 16s
+  PID 803890 | APP ? | waited 16s
+    lock: public.kbdiag_inj_lock (AccessShareLock)
     > ?/? | ?
 
 [HOLDS (1)]
@@ -27,6 +28,6 @@ session  WARN  (primary, system@local, 2026-09-26T19:41:42+08:00)
   public.kbdiag_inj_lock  AccessExclusiveLock
 
 [NEXT]
-  kbdiag lock  # global blocking picture
+  kbdiag lock --tree  # global blocking picture
   kbdiag txn  # transaction horizon and prepared transactions
   kbdiag lock --table 'public.kbdiag_inj_lock'  # held relation locks

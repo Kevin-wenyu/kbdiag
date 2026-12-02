@@ -11,9 +11,11 @@ session  UNKNOWN  (primary, system@local, 2026-09-26T19:40:48+08:00)
 session.activity: skipped  (track_activities=off)
 
 [BLOCKING (2)]
-  PID 8 | APP ? | transactionid | ShareLock | waited 3s
+  PID 8 | APP ? | waited 3s
+    lock: transactionid (ShareLock)
     > ?/? | ?
-  PID 9 | APP ? | public.t | AccessExclusiveLock | waited ?
+  PID 9 | APP ? | waited ?
+    lock: public.t (AccessExclusiveLock)
     > ?/? | ?
 
 [HOLDS (2)]
@@ -22,6 +24,6 @@ session.activity: skipped  (track_activities=off)
   transactionid  ExclusiveLock
 
 [NEXT]
-  kbdiag lock  # global blocking picture
+  kbdiag lock --tree  # global blocking picture
   kbdiag txn  # transaction horizon and prepared transactions
   kbdiag lock --table 'public.t'  # held relation locks

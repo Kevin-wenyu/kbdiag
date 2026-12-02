@@ -71,7 +71,7 @@ func (v *sessionsView) write(w io.Writer, p Probe) error {
 	pal := paletteFor(w)
 	blockingCounts, waitersByBlocker, pcBlocked := directBlockingMap(v.rows)
 
-	v.writeOverview(w, pal)
+	v.writeOverview(w, pal, blockingCounts, waitersByBlocker, pcBlocked)
 	v.writeBlockingFocus(w, pal, blockingCounts, waitersByBlocker, pcBlocked)
 	if err := v.writeList(w, pal, blockingCounts, pcBlocked); err != nil {
 		return err
@@ -114,7 +114,7 @@ func rawGroupKey(s facts.Session) groupKey {
 
 const maxSummaryGroups = 5
 
-func (v *sessionsView) writeOverview(w io.Writer, pal palette) {
+func (v *sessionsView) writeOverview(w io.Writer, pal palette, blockingCounts map[int32]int, waitersByBlocker map[int32][]int32, pcBlocked int) {
 	var n [4]int
 	stateCounts := map[string]int{}
 	waitCounts := map[string]int{}
@@ -201,6 +201,26 @@ func (v *sessionsView) writeOverview(w io.Writer, pal palette) {
 		}
 		fmt.Fprintf(w, "  wait events : %s (excl. idle Client/Activity)\n", strings.Join(wp, ", "))
 	}
+	if len(blockingCounts) > 0 || pcBlocked > 0 || v.opts.BlockersPartial {
+		waiters := map[int32]bool{}
+		for _, ws := range waitersByBlocker {
+			for _, wp := range ws {
+				waiters[wp] = true
+			}
+		}
+		var bparts []string
+		if len(blockingCounts) > 0 {
+			bparts = append(bparts, fmt.Sprintf("%s -> %s", plural(len(blockingCounts), "direct blocker", "direct blockers"), plural(len(waiters), "waiting session", "waiting sessions")))
+		}
+		if pcBlocked > 0 {
+			bparts = append(bparts, fmt.Sprintf("%s waiting on 2PC", plural(pcBlocked, "session", "sessions")))
+		}
+		if v.opts.BlockersPartial {
+			bparts = append(bparts, "blocker lookup partial")
+		}
+		fmt.Fprintf(w, "  blocking    : %s\n", pal.yellow(strings.Join(bparts, "; ")))
+		fmt.Fprintln(w, "                (sessions verdict judges idle-in-txn only)")
+	}
 }
 
 func (v *sessionsView) writeBlockingFocus(w io.Writer, pal palette, blockingCounts map[int32]int, waitersByBlocker map[int32][]int32, pcBlocked int) {
@@ -269,7 +289,7 @@ func (v *sessionsView) writeSources(w io.Writer, pal palette) error {
 	groups := map[groupKey]*groupStat{}
 	for _, s := range v.rows {
 		k := kindOf(s)
-		if k != kindClient && k != kindHidden {
+		if k != kindClient {
 			continue
 		}
 		gk := rawGroupKey(s)
@@ -331,12 +351,20 @@ func (v *sessionsView) writeSources(w io.Writer, pal palette) error {
 	}
 
 	fmt.Fprintf(w, "\n%s\n", pal.cyan(fmt.Sprintf("[TOP SOURCES (%d groups)]", totalGroups)))
+	narrow := !v.opts.Wide && termWidth(w) < 100
 	rows := make([][]string, len(keys))
 	for i, k := range keys {
 		g := groups[k]
+		u, d, a, cl := name(g.sample.Usename), name(g.sample.Datname), name(g.sample.ApplicationName), clientAddrOnly(g.sample)
+		if narrow {
+			u = fitWidthSafe(u, 10)
+			d = fitWidthSafe(d, 12)
+			a = fitWidthSafe(a, 16)
+			cl = fitWidthSafe(cl, 15)
+		}
 		rows[i] = []string{
 			fmt.Sprint(g.total), fmt.Sprint(g.active), fmt.Sprint(g.idleInTxn),
-			name(g.sample.Usename), name(g.sample.Datname), name(g.sample.ApplicationName), clientAddrOnly(g.sample),
+			u, d, a, cl,
 		}
 	}
 	if err := writeTable(w, "  ", []string{"COUNT", "ACT", "TXN", "USER", "DB", "APP", "CLIENT"}, rows); err != nil {
@@ -362,7 +390,7 @@ func (v *sessionsView) writeNext(w io.Writer, pal palette, blockingCounts map[in
 		}
 	}
 	fmt.Fprintf(w, "\n%s\n", pal.cyan("[NEXT]"))
-	fmt.Fprintln(w, "  - lock blocking detected (sessions verdict only judges idle-in-txn): kbdiag lock")
+	fmt.Fprintln(w, "  - inspect full lock blocking tree: kbdiag lock --tree")
 	if topPID > 0 {
 		fmt.Fprintf(w, "  - inspect top direct blocker: kbdiag session %d\n", topPID)
 	}
@@ -535,7 +563,7 @@ func (v *sessionsView) writeList(w io.Writer, pal palette, blockingCounts map[in
 			if k != kindClient {
 				continue
 			}
-			if !filtered {
+			if !v.opts.All && v.opts.State != "idle" {
 				isIdle := s.State != nil && *s.State == "idle"
 				if isIdle && blockingCounts[s.PID] == 0 {
 					continue
@@ -557,6 +585,9 @@ func (v *sessionsView) writeList(w io.Writer, pal palette, blockingCounts map[in
 	}
 	sortSessions(shown, sortMode)
 
+	if len(shown) == 0 && hidden == 0 && !filtered {
+		return nil
+	}
 	section := "ACTIVE & IN-TXN SESSIONS"
 	if v.opts.All {
 		section = "ALL SESSIONS"
@@ -589,18 +620,26 @@ func (v *sessionsView) writeList(w io.Writer, pal palette, blockingCounts map[in
 	}
 
 	width := termWidth(w)
+	narrow := !v.opts.Wide && width < 100
 	explicitSQLLen := v.opts.SQLLen > 0
 
 	// Build main rows first so column alignment stays crisp, then interleave the
 	// indented SQL/context sub-line beneath each session row.
 	var header []string
-	if v.opts.Wide {
+	switch {
+	case v.opts.Wide:
 		header = []string{"PID", "APP", "CLIENT"}
 		if v.opts.All {
 			header = append(header, "TYPE")
 		}
 		header = append(header, "STATE", "XACT", "QUERY", "STATE_AGE", "BACKEND", "WAIT", "BLOCK", "QID")
-	} else {
+	case narrow:
+		header = []string{"PID"}
+		if v.opts.All {
+			header = append(header, "TYPE")
+		}
+		header = append(header, "STATE", "XACT", "QUERY", "WAIT", "BLOCK")
+	default:
 		header = []string{"PID", "APP"}
 		if v.opts.All {
 			header = append(header, "TYPE")
@@ -636,7 +675,8 @@ func (v *sessionsView) writeList(w io.Writer, pal palette, blockingCounts map[in
 		stCol := shortState(s)
 
 		var row []string
-		if v.opts.Wide {
+		switch {
+		case v.opts.Wide:
 			row = []string{fmt.Sprint(s.PID), fitWidthSafe(name(s.ApplicationName), 20), client(s)}
 			if v.opts.All {
 				row = append(row, masked(s.BackendType))
@@ -648,7 +688,13 @@ func (v *sessionsView) writeList(w io.Writer, pal palette, blockingCounts map[in
 				qid = *s.QueryID
 			}
 			row = append(row, stCol, age(s.XactAgeS), age(s.QueryAgeS), age(s.StateAgeS), age(s.BackendAgeS), wait, blockCol, qid)
-		} else {
+		case narrow:
+			row = []string{fmt.Sprint(s.PID)}
+			if v.opts.All {
+				row = append(row, masked(s.BackendType))
+			}
+			row = append(row, stCol, age(s.XactAgeS), age(s.QueryAgeS), wait, blockCol)
+		default:
 			row = []string{fmt.Sprint(s.PID), fitWidthSafe(name(s.ApplicationName), 20)}
 			if v.opts.All {
 				row = append(row, masked(s.BackendType))
@@ -657,9 +703,18 @@ func (v *sessionsView) writeList(w io.Writer, pal palette, blockingCounts map[in
 		}
 		mainRows[i] = row
 
-		// Compact secondary line: "    > user/db | sql..." with adaptive width
-		// filling the terminal cleanly without wrapping.
-		prefix := fmt.Sprintf("    > %s/%s | ", name(s.Usename), name(s.Datname))
+		// Compact secondary line: "    > user/db | sql..." (or user/db (app) | sql...
+		// on narrow <=99-col terminals) filling the terminal cleanly without wrapping.
+		var base string
+		if narrow {
+			uName := fitWidthSafe(name(s.Usename), 12)
+			dName := fitWidthSafe(name(s.Datname), 12)
+			appName := fitWidthSafe(name(s.ApplicationName), 18)
+			base = fitWidthSafe(fmt.Sprintf("    > %s/%s (%s)", uName, dName, appName), width)
+		} else {
+			base = fmt.Sprintf("    > %s/%s", name(s.Usename), name(s.Datname))
+		}
+		prefix := base + " | "
 		sql := "-"
 		if s.Masked() {
 			sql = "?"
@@ -672,16 +727,16 @@ func (v *sessionsView) writeList(w io.Writer, pal palette, blockingCounts map[in
 				sql = fitWidthSafe(oneLine, v.opts.SQLLen)
 			default:
 				avail := width - displayWidth(prefix) - 1
-				if avail < 40 {
-					avail = 40
+				if avail < 4 {
+					avail = 4
 				}
 				sql = fitWidthSafe(oneLine, avail)
 			}
 		}
 		if sql != "-" {
 			subLines[i] = prefix + sql
-		} else if v.opts.All {
-			subLines[i] = fmt.Sprintf("    > %s/%s", name(s.Usename), name(s.Datname))
+		} else if v.opts.All || narrow {
+			subLines[i] = base
 		}
 	}
 

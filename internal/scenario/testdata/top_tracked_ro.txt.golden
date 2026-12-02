@@ -1,8 +1,7 @@
 top  UNKNOWN  (primary, kbdiag_ro@remote, db=, 2026-09-27T21:20:09+08:00)
 
 [REDACTED]
-  sql.top.query: 7 rows (insufficient_privilege)
-  sql.top.queryid: 7 rows (insufficient_privilege)
+  sql.top: 7 rows, 2 fields masked (insufficient_privilege: query, queryid)
 
 [STATEMENTS]
   +- 7 profiles, by total execution time; cumulative since last reset (time unknown); read/temp in blocks

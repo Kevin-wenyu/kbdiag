@@ -93,8 +93,11 @@ func (v *sessionView) writeActivity(w io.Writer, s facts.Session) {
 	wait := "-"
 	if s.Masked() {
 		wait = "?"
-	} else if s.State != nil && *s.State == "active" && s.WaitEventType != nil {
+	} else if isNonIdleWait(s) {
 		wait = cell(s.WaitEventType) + ":" + cell(s.WaitEvent)
+		if *s.WaitEventType == "Client" && s.State != nil && (*s.State == "idle in transaction" || *s.State == "idle in transaction (aborted)") {
+			wait += "  (waiting for client; SQL ended, txn open)"
+		}
 	}
 	backend := hidden(s.BackendAgeS)
 	if !s.Masked() && s.BackendAgeS != nil {
@@ -166,7 +169,7 @@ func (v *sessionView) writeWaitingFor(w io.Writer) error {
 	for _, l := range waits {
 		fmt.Fprintf(w, "  %s | %s | waited %s\n", objectName(l), escapeControl(l.Mode), waited(l))
 		for _, pid := range l.Blockers() {
-			v.writePeer(w, pid, "blocked by", "")
+			v.writePeer(w, pid, "blocked by", "", "")
 		}
 	}
 	return nil
@@ -190,12 +193,12 @@ func (v *sessionView) writeBlocking(w io.Writer) error {
 	}
 	fmt.Fprintf(w, "\n%s\n", paletteFor(w).yellow(fmt.Sprintf("[BLOCKING (%d)]", len(waits))))
 	for _, l := range waits {
-		v.writePeer(w, *l.PID, "PID", objectName(l)+" | "+escapeControl(l.Mode)+" | waited "+waited(l))
+		v.writePeer(w, *l.PID, "PID", "waited "+waited(l), objectName(l)+" ("+escapeControl(l.Mode)+")")
 	}
 	return nil
 }
 
-func (v *sessionView) writePeer(w io.Writer, pid int32, label, detail string) {
+func (v *sessionView) writePeer(w io.Writer, pid int32, label, suffix, lockDetail string) {
 	s, ok := v.peers[pid]
 	app, identity, sql := "?", "?/?", "?"
 	if ok {
@@ -206,33 +209,84 @@ func (v *sessionView) writePeer(w io.Writer, pid int32, label, detail string) {
 		}
 	}
 	line := fmt.Sprintf("%s %s | APP %s", label, blockerName(pid), app)
-	if detail != "" {
-		line += " | " + detail
+	if suffix != "" {
+		line += " | " + suffix
 	}
-	fmt.Fprintln(w, "  "+fitWidth(line, max(1, termWidth(w)-2)))
+	width := termWidth(w)
+	fmt.Fprintln(w, "  "+fitWidth(line, max(1, width-2)))
+	if lockDetail != "" {
+		fmt.Fprintln(w, "    lock: "+fitWidth(lockDetail, max(1, width-10)))
+	}
 	if pid != facts.PreparedBlocker {
-		fmt.Fprintln(w, "    "+paletteFor(w).dim(fitWidth("> "+identity+" | "+sql, max(1, termWidth(w)-4))))
+		fmt.Fprintln(w, "    "+paletteFor(w).dim(fitWidth("> "+identity+" | "+sql, max(1, width-4))))
 	}
 }
 
 func (v *sessionView) writeNext(w io.Writer) {
 	pal := paletteFor(w)
-	fmt.Fprintf(w, "\n%s\n  %s  # global blocking picture\n  %s  # transaction horizon and prepared transactions\n", pal.bold("[NEXT]"), pal.cyan("kbdiag lock"), pal.cyan("kbdiag txn"))
-	seen := map[string]bool{}
+	fmt.Fprintf(w, "\n%s\n", pal.bold("[NEXT]"))
+	seenBlocker := map[int32]bool{}
+	emittedBlockers := 0
+	has2PC := false
 	for _, l := range v.locks.Rows {
-		if v.locks.Status != facts.StatusOK || !v.mine(l) || !l.Granted || l.Locktype != "relation" || l.Relation == nil || seen[*l.Relation] {
+		if v.locks.Status != facts.StatusOK || !v.mine(l) || l.Granted {
 			continue
 		}
-		seen[*l.Relation] = true
-		rel := *l.Relation
+		for _, pid := range l.Blockers() {
+			if pid == facts.PreparedBlocker {
+				has2PC = true
+				continue
+			}
+			if pid == v.pid || seenBlocker[pid] {
+				continue
+			}
+			seenBlocker[pid] = true
+			if emittedBlockers < 2 {
+				fmt.Fprintf(w, "  %s  # inspect upstream blocker\n", pal.cyan(fmt.Sprintf("kbdiag session %d", pid)))
+				emittedBlockers++
+			}
+		}
+	}
+	fmt.Fprintf(w, "  %s  # global blocking picture\n", pal.cyan("kbdiag lock --tree"))
+	if has2PC {
+		fmt.Fprintf(w, "  %s  # inspect blocking prepared transaction (2PC) and horizon\n", pal.cyan("kbdiag txn"))
+	} else {
+		fmt.Fprintf(w, "  %s  # transaction horizon and prepared transactions\n", pal.cyan("kbdiag txn"))
+	}
+	contested := map[string]bool{}
+	for _, l := range v.locks.Rows {
+		if v.locks.Status == facts.StatusOK && !l.Granted && l.Locktype == "relation" && l.Relation != nil {
+			contested[*l.Relation] = true
+		}
+	}
+	emitTable := func(rel string) {
 		if escapeControl(rel) != rel {
 			fmt.Fprintln(w, "  kbdiag session "+fmt.Sprint(v.pid)+" --json  # retrieve the raw relation name")
-			continue
+			return
 		}
 		quoted := "'" + strings.ReplaceAll(rel, "'", "'\\''") + "'"
-		// Relation locks also cover indexes and sequences, which the table
-		// command correctly rejects. Keep the drill-down valid for every kind.
 		fmt.Fprintln(w, "  "+pal.cyan("kbdiag lock --table "+quoted)+"  # held relation locks")
+	}
+	seen := map[string]bool{}
+	emittedTables := 0
+	for _, pass := range []bool{true, false} {
+		for _, l := range v.locks.Rows {
+			if v.locks.Status != facts.StatusOK || !v.mine(l) || !l.Granted || l.Locktype != "relation" || l.Relation == nil || seen[*l.Relation] {
+				continue
+			}
+			if pass && !contested[*l.Relation] {
+				continue
+			}
+			if !pass && (emittedTables > 0 || len(contested) > 0) {
+				break
+			}
+			seen[*l.Relation] = true
+			emitTable(*l.Relation)
+			emittedTables++
+			if (pass && emittedTables >= 2) || (!pass && emittedTables >= 1) {
+				break
+			}
+		}
 	}
 }
 

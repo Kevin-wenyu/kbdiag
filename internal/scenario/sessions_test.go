@@ -306,4 +306,41 @@ func TestSessionsPolishFeatures(t *testing.T) {
 	if !strings.Contains(buf.String(), "10.0.0.1:54321") || !strings.Contains(buf.String(), "order-svc") {
 		t.Errorf("wide view missing client:port or application:\n%s", buf.String())
 	}
+
+	// Identity filters (--app) must keep ordinary idle sessions hidden unless --state idle or --all is passed.
+	aIdle := facts.SessionActivity{Status: facts.StatusOK, Rows: []facts.Session{
+		{PID: 100, Usename: str("app"), Datname: str("test"), ApplicationName: str("order-svc"), BackendType: str("client backend"), State: str("active"), XactAgeS: f64(3), Query: str("select 1")},
+		{PID: 101, Usename: str("app"), Datname: str("test"), ApplicationName: str("order-svc"), BackendType: str("client backend"), State: str("idle"), Query: str("select 0")},
+	}}
+	buf.Reset()
+	_ = Sessions(c, aIdle, SessionsOptions{App: "order-svc", Thresholds: rule.Defaults}).WriteText(&buf)
+	if !strings.Contains(buf.String(), "100") || strings.Contains(buf.String(), "101") {
+		t.Errorf("--app unexpectedly pulled in idle session:\n%s", buf.String())
+	}
+	buf.Reset()
+	_ = Sessions(c, aIdle, SessionsOptions{App: "order-svc", State: "idle", Thresholds: rule.Defaults}).WriteText(&buf)
+	if !strings.Contains(buf.String(), "101") {
+		t.Errorf("--app --state idle did not show idle session:\n%s", buf.String())
+	}
+
+	// 80-column narrow layout keeps every table and subline within 80 columns and retains APP, even with long names.
+	t.Setenv("COLUMNS", "80")
+	a80 := facts.SessionActivity{Status: facts.StatusOK, Rows: []facts.Session{
+		{PID: 90740, Usename: str("system"), Datname: str("test"), ApplicationName: str("kbdiag_day2_holder"),
+			BackendType: str("client backend"), State: str("idle in transaction"), XactAgeS: f64(2), QueryAgeS: f64(2), StateAgeS: f64(2),
+			WaitEventType: str("Client"), WaitEvent: str("ClientRead"), BlockingPIDs: []int32{}, Query: str("UPDATE public.kb_sess_day2 SET val='hold' WHERE id=1;")},
+		{PID: 90743, Usename: str("long_user_name_123"), Datname: str("very_long_database_name"), ApplicationName: str("very_long_app_name_12345"),
+			BackendType: str("client backend"), State: str("active"), XactAgeS: f64(2), QueryAgeS: f64(2), StateAgeS: f64(2),
+			WaitEventType: str("Lock"), WaitEvent: str("transactionid"), BlockingPIDs: []int32{90740}, Query: str("UPDATE public.kb_sess_day2 SET val='wait' WHERE id=1;")},
+	}}
+	buf.Reset()
+	_ = Sessions(c, a80, SessionsOptions{Thresholds: rule.Defaults}).WriteText(&buf)
+	for _, line := range strings.Split(buf.String(), "\n") {
+		if len(line) > 80 {
+			t.Errorf("80-col line overflow (%d): %s", len(line), line)
+		}
+	}
+	if !strings.Contains(buf.String(), "(kbdiag_day2_holder)") || !strings.Contains(buf.String(), "blocking    : 1 direct blocker -> 1 waiting session") {
+		t.Errorf("missing narrow app or blocking overview:\n%s", buf.String())
+	}
 }

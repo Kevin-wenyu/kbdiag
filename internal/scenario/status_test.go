@@ -86,7 +86,7 @@ func TestStatusVitalSignals(t *testing.T) {
 					}
 				}
 			}
-			if tc.masked && (len(rep.Redacted) != 3 || !strings.Contains(text.String(), "[COVERAGE]") || !strings.Contains(text.String(), "inst.disk:") || !strings.Contains(text.String(), "[REDACTED]") || !strings.Contains(text.String(), "wait.summary.state: 3 rows") || !strings.Contains(text.String(), "masked/redacted")) {
+			if tc.masked && (len(rep.Redacted) != 3 || !strings.Contains(text.String(), "[COVERAGE]") || !strings.Contains(text.String(), "inst.disk:") || !strings.Contains(text.String(), "[REDACTED]") || !strings.Contains(text.String(), "wait.summary: 3 rows, 3 fields masked") || !strings.Contains(text.String(), "masked/redacted")) {
 				t.Error(text.String())
 			}
 		})

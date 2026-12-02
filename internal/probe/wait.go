@@ -25,7 +25,9 @@ select wait_event_type,
        array_agg(pid order by pid) as pids,
        count(*) filter (where query = '<insufficient privilege>')::int as masked,
        array_agg(pid order by pid) filter (where backend_type not in ('client backend', 'parallel worker')
-                                            and query is distinct from '<insufficient privilege>') as background
+                                            and query is distinct from '<insufficient privilege>') as background,
+       array_agg(pid order by pid) filter (where backend_type = 'walsender'
+                                            and query is distinct from '<insufficient privilege>') as walsenders
 from sys_stat_activity
 where pid <> sys_backend_pid()
 group by wait_event_type, wait_event, state
@@ -37,7 +39,7 @@ func WaitSummary(ctx context.Context, x *pgx.Conn) facts.WaitSummary {
 	}
 	st, reason, out := collectMeta(ctx, x, facts.WaitSummaryID, "default", waitSummarySQL, func(r pgx.CollectableRow) (facts.Wait, error) {
 		var w facts.Wait
-		err := r.Scan(&w.WaitEventType, &w.WaitEvent, &w.State, &w.Sessions, &w.PIDs, &w.Masked, &w.Background)
+		err := r.Scan(&w.WaitEventType, &w.WaitEvent, &w.State, &w.Sessions, &w.PIDs, &w.Masked, &w.Background, &w.Walsenders)
 		return w, err
 	})
 	return facts.WaitSummary{Status: st, Reason: reason, Rows: out}

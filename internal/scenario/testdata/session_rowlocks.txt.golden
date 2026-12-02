@@ -19,11 +19,14 @@ session  OK  (primary, system@local, 2026-09-26T19:40:48+08:00)
    where x = '\x1b[2J'
 
 [BLOCKING (3)]
-  PID 8 | APP ? | public.t (tuple) | ExclusiveLock | waited 4s
+  PID 8 | APP ? | waited 4s
+    lock: public.t (tuple) (ExclusiveLock)
     > ?/? | ?
-  PID 10 | APP ? | transactionid | ShareLock | waited 2s
+  PID 10 | APP ? | waited 2s
+    lock: transactionid (ShareLock)
     > ?/? | ?
-  PID 11 | APP ? | virtualxid | ShareLock | waited 1s
+  PID 11 | APP ? | waited 1s
+    lock: virtualxid (ShareLock)
     > ?/? | ?
 
 [HOLDS (3)]
@@ -33,5 +36,5 @@ session  OK  (primary, system@local, 2026-09-26T19:40:48+08:00)
   virtualxid        ExclusiveLock
 
 [NEXT]
-  kbdiag lock  # global blocking picture
+  kbdiag lock --tree  # global blocking picture
   kbdiag txn  # transaction horizon and prepared transactions

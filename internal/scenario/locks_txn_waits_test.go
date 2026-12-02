@@ -185,10 +185,29 @@ func TestWaitsSeparateCountedOnly(t *testing.T) {
 		{Sessions: 2, Masked: 2, PIDs: []int32{40, 41}},
 	}
 	text := batch2Body(t, Waits(facts.Context{}, facts.WaitSummary{Status: facts.StatusOK, Rows: rows}))
-	requireBatch2(t, text, "active/waiting : 2 sessions", "[ACTIVE / WAITING]", "Lock:relation", "PIDs: 7 8", "[COUNTED ONLY]", "4 idle", "3 background", "2 hidden", "1 untracked", "[NEXT]", "kbdiag session 7", "kbdiag lock --tree")
+	requireBatch2(t, text, "active/waiting : 2 visible (3 unknown: masked or untracked)", "[ACTIVE / WAITING]", "Lock:relation", "PIDs: 7 8", "[COUNTED ONLY]", "4 idle", "3 background", "2 hidden", "1 untracked", "[NEXT]", "kbdiag session 7", "kbdiag lock --tree")
 	active := strings.Split(strings.Split(text, "[ACTIVE / WAITING]")[1], "[COUNTED ONLY]")[0]
 	if strings.Contains(active, "10") || strings.Contains(active, "20") || strings.Contains(active, "40") {
 		t.Errorf("counted-only PIDs leaked: %s", active)
+	}
+}
+
+func TestWaitsWalsenderAndMaskedHonesty(t *testing.T) {
+	t.Setenv("COLUMNS", "80")
+	// Walsender idling in Activity is counted separately from generic background.
+	text := batch2Body(t, Waits(facts.Context{Role: "primary"}, facts.WaitSummary{Status: facts.StatusOK, Rows: []facts.Wait{
+		{WaitEventType: str("Activity"), WaitEvent: str("WalSenderMain"), State: str("active"), Sessions: 1, PIDs: []int32{50}, Background: []int32{50}, Walsenders: []int32{50}},
+		{WaitEventType: str("Activity"), WaitEvent: str("CheckpointerMain"), Sessions: 2, PIDs: []int32{20, 21}, Background: []int32{20, 21}},
+	}}))
+	requireBatch2(t, text, "1 walsender (idle/main loop)", "2 background", "No active or waiting sessions observed")
+
+	// Masked sessions must not print "No active or waiting sessions observed".
+	masked := batch2Body(t, Waits(facts.Context{Role: "primary"}, facts.WaitSummary{Status: facts.StatusOK, Rows: []facts.Wait{
+		{Sessions: 4, Masked: 4, PIDs: []int32{1, 2, 3, 4}},
+	}}))
+	requireBatch2(t, masked, "active/waiting : 0 visible (4 unknown: masked or untracked)", "No visible active or waiting sessions (4 hidden/untracked; state unknown)")
+	if strings.Contains(masked, "No active or waiting sessions observed") {
+		t.Fatalf("misleading empty message when sessions are masked:\n%s", masked)
 	}
 }
 func TestBatch2HierarchyASCIIAndAdaptiveWidth(t *testing.T) {

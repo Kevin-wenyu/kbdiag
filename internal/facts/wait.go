@@ -17,8 +17,10 @@ type Wait struct {
 	// Background lists the group's background processes (not client
 	// backends or parallel workers). Not in the JSON: it only tells the
 	// text a background process running with no wait event from a busy
-	// client (stage 9, the KES ksh writer).
+	// client (stage 9, the KES ksh writer). Walsenders is the subset of
+	// background processes with backend_type = 'walsender'.
 	Background []int32
+	Walsenders []int32
 }
 
 func (w Wait) Row() []any {

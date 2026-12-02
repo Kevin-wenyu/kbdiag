@@ -34,7 +34,7 @@ func TestSessionReusesPeerActivity(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := out.String()
-	for _, s := range []string{"[SESSION 7]", "[SQL]", "[WAITING FOR (1)]", "[BLOCKING (1)]", "[HOLDS (1)]", "[NEXT]", "[2001:db8::7]:54321", "backend      1h", "queryid  9223372036854775808", "APP blocked-app", "APP blocking-app", "> reader/db | select", "> writer/db | update", "  select 1;\n  select 2;", "kbdiag lock --table 'public.t'"} {
+	for _, s := range []string{"[SESSION 7]", "[SQL]", "[WAITING FOR (1)]", "[BLOCKING (1)]", "[HOLDS (1)]", "[NEXT]", "[2001:db8::7]:54321", "backend      1h", "queryid  9223372036854775808", "APP blocked-app", "APP blocking-app", "> reader/db | select", "> writer/db | update", "  select 1;\n  select 2;", "kbdiag session 9", "kbdiag lock --tree", "kbdiag lock --table 'public.t'"} {
 		if !strings.Contains(text, s) {
 			t.Errorf("missing %q in:\n%s", s, text)
 		}
@@ -96,5 +96,52 @@ func TestSessionTableNextEscapesHostileNames(t *testing.T) {
 		if rel == "public.a'b" && !strings.Contains(out.String(), "kbdiag lock --table 'public.a'\\''b'") {
 			t.Fatalf("bad shell quoting: %s", out.String())
 		}
+	}
+}
+
+func TestSessionIdleInTxnWaitAndNarrowPeer(t *testing.T) {
+	t.Setenv("COLUMNS", "80")
+	a := facts.SessionActivity{Status: facts.StatusOK, Rows: []facts.Session{
+		{PID: 10, Usename: str("system"), Datname: str("test"), ApplicationName: str("kbdiag_day2_holder"),
+			BackendType: str("client backend"), State: str("idle in transaction"), StateAgeS: f64(2),
+			WaitEventType: str("Client"), WaitEvent: str("ClientRead"), Query: str("update t set x = 1")},
+		{PID: 20, Usename: str("system"), Datname: str("test"), ApplicationName: str("kbdiag_day2_waiter"),
+			BackendType: str("client backend"), State: str("active"), Query: str("update t set x = 2")},
+	}}
+	l := facts.LockList{Status: facts.StatusOK, Rows: []facts.Lock{
+		{PID: i32(20), Locktype: "transactionid", Mode: "ShareLock", BlockedBy: []int32{10}, WaitS: f64(2)},
+		{PID: i32(10), Locktype: "relation", Relation: str("public.t1"), Mode: "RowExclusiveLock", Granted: true},
+		{PID: i32(10), Locktype: "relation", Relation: str("public.t1_idx1"), Mode: "RowExclusiveLock", Granted: true},
+		{PID: i32(10), Locktype: "relation", Relation: str("public.t1_idx2"), Mode: "RowExclusiveLock", Granted: true},
+	}}
+	rep, found := Session(facts.Context{Role: "primary"}, a, l, SessionOptions{PID: 10, Thresholds: rule.Defaults})
+	if !found {
+		t.Fatal("missing pid")
+	}
+	var out bytes.Buffer
+	_ = rep.WriteText(&out)
+	text := out.String()
+	for _, want := range []string{"Client:ClientRead  (waiting for client; SQL ended, txn open)", "waited 2s", "lock: transactionid (ShareLock)"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("missing %q in:\n%s", want, text)
+		}
+	}
+	if strings.Contains(text, "w...") {
+		t.Errorf("truncated waited time in:\n%s", text)
+	}
+	if strings.Count(text, "kbdiag lock --table") > 1 {
+		t.Errorf("uncontested relation locks spammed NEXT:\n%s", text)
+	}
+
+	// fastpath function call waiting on Lock must NOT be labeled as waiting for client / SQL ended.
+	afp := facts.SessionActivity{Status: facts.StatusOK, Rows: []facts.Session{
+		{PID: 30, Usename: str("app"), Datname: str("db"), BackendType: str("client backend"),
+			State: str("fastpath function call"), WaitEventType: str("Lock"), WaitEvent: str("relation"), Query: str("lo_open")},
+	}}
+	repFP, _ := Session(facts.Context{Role: "primary"}, afp, facts.LockList{Status: facts.StatusOK}, SessionOptions{PID: 30, Thresholds: rule.Defaults})
+	out.Reset()
+	_ = repFP.WriteText(&out)
+	if !strings.Contains(out.String(), "wait         Lock:relation\n") || strings.Contains(out.String(), "SQL ended") {
+		t.Errorf("fastpath wait mislabeled:\n%s", out.String())
 	}
 }

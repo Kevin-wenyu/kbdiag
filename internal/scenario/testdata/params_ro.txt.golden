@@ -2,8 +2,7 @@ params  UNKNOWN  (KingbaseES V008R006C009B0014, primary, kbdiag_ro@remote,
     2026-09-27T21:20:09+08:00)
 
 [REDACTED]
-  params.changed.sourcefile: 59 rows (insufficient_privilege)
-  params.changed.sourceline: 59 rows (insufficient_privilege)
+  params.changed: 59 rows, 2 fields masked (insufficient_privilege: sourcefile, sourceline)
 [PENDING RESTART]
   0
 [CHANGED]

@@ -1,18 +1,8 @@
 session  UNKNOWN  (primary, kbdiag_ro@remote, 2026-09-26T19:41:46+08:00)
 
 [REDACTED]
-  session.activity.client_addr: 1 rows (insufficient_privilege)
-  session.activity.client_port: 1 rows (insufficient_privilege)
-  session.activity.backend_type: 1 rows (insufficient_privilege)
-  session.activity.backend_age_s: 1 rows (insufficient_privilege)
-  session.activity.state: 1 rows (insufficient_privilege)
-  session.activity.xact_age_s: 1 rows (insufficient_privilege)
-  session.activity.query_age_s: 1 rows (insufficient_privilege)
-  session.activity.state_age_s: 1 rows (insufficient_privilege)
-  session.activity.wait_event_type: 1 rows (insufficient_privilege)
-  session.activity.wait_event: 1 rows (insufficient_privilege)
-  session.activity.blocking_pids: 1 rows (insufficient_privilege)
-  session.activity.query: 1 rows (insufficient_privilege)
+  session.activity: 1 rows, 12 fields masked (insufficient_privilege: client_addr, client_port, backend_type,
+    backend_age_s, state, xact_age_s, query_age_s, state_age_s, wait_event_type, wait_event, blocking_pids, query)
   lock.list.wait_s: 1 rows (insufficient_privilege)
 
 [SESSION 803890]
@@ -37,5 +27,6 @@ session  UNKNOWN  (primary, kbdiag_ro@remote, 2026-09-26T19:41:46+08:00)
     > ?/? | ?
 
 [NEXT]
-  kbdiag lock  # global blocking picture
+  kbdiag session 803881  # inspect upstream blocker
+  kbdiag lock --tree  # global blocking picture
   kbdiag txn  # transaction horizon and prepared transactions

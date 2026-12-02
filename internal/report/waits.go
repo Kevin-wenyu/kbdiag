@@ -10,9 +10,9 @@ import (
 	"github.com/Kevin-wenyu/kbdiag/internal/facts"
 )
 
-// waitsView is the waits text layout (plan 2026-09-26-polish-remaining,
-// stage 5): what the sessions that are doing something wait on, biggest
-// pile first; idle sessions and background processes only counted.
+// waitsView is the waits text layout: what the sessions that are doing
+// something wait on, biggest pile first; idle sessions, walsenders in main
+// loop, and background processes are counted separately.
 type waitsView struct{ summary facts.WaitSummary }
 
 func (r *Report) SetWaits(w facts.WaitSummary) { r.waits = &waitsView{summary: w} }
@@ -28,38 +28,42 @@ func (v *waitsView) write(w io.Writer) error {
 		return nil
 	}
 	var shown []facts.Wait
-	busy, idle, background, hidden, untracked := 0, 0, 0, 0, 0
+	busy, idle, walsender, background, hidden, untracked := 0, 0, 0, 0, 0, 0
 	for _, g := range v.summary.Rows {
 		hidden += g.Masked
 		rest := g.Sessions - g.Masked
+		wsCount := min(rest, len(g.Walsenders))
 		switch {
 		case rest == 0:
 		// Activity: a process idling in its main loop (walsender with
 		// nothing to send, checkpointer between checkpoints, KSH workers),
-		// whatever its state says
+		// whatever its state says. Separate walsenders from internal daemons.
 		case g.WaitEventType != nil && *g.WaitEventType == "Activity":
-			background += rest
+			walsender += wsCount
+			background += rest - wsCount
 		case g.State != nil && *g.State == "idle":
 			idle += rest
 		// a background process (no state) not waiting on anything
 		case g.State == nil && g.WaitEventType == nil:
-			background += rest
+			walsender += wsCount
+			background += rest - wsCount
 		case g.State != nil && *g.State == "disabled":
 			untracked += rest // what it does is not reported
 		default:
 			// a background process with no wait event is working, not
 			// stuck: the KES ksh writer running its metric query
 			if g.WaitEventType == nil && len(g.Background) > 0 {
-				background += len(g.Background)
+				walsender += len(g.Walsenders)
+				background += len(g.Background) - len(g.Walsenders)
 				rest -= len(g.Background)
 				g.Sessions -= len(g.Background)
 				g.PIDs = slices.DeleteFunc(slices.Clone(g.PIDs), func(p int32) bool { return slices.Contains(g.Background, p) })
-				if rest == 0 {
+				if rest <= 0 {
 					continue
 				}
 			}
-			// includes background processes stuck on a real wait (a
-			// checkpointer on IO, the startup process on a buffer pin)
+			// includes walsender / background processes waiting on a real wait
+			// event (e.g. SyncRep, IO, buffer pin)
 			busy += rest
 			shown = append(shown, g)
 		}
@@ -77,16 +81,16 @@ func (v *waitsView) write(w io.Writer) error {
 		}
 		return cell(a.State) < cell(b.State)
 	})
-	diagnosticLine(w, pal, fmt.Sprintf("  active/waiting : %d sessions", busy), "")
-	if len(shown) > 0 {
-		diagnosticSection(w, pal, "ACTIVE / WAITING")
+	unknown := hidden + untracked
+	if unknown > 0 {
+		diagnosticLine(w, pal, fmt.Sprintf("  active/waiting : %d visible (%d unknown: masked or untracked)", busy, unknown), "")
+	} else {
+		diagnosticLine(w, pal, fmt.Sprintf("  active/waiting : %d sessions", busy), "")
 	}
 	if len(shown) > 0 {
+		diagnosticSection(w, pal, "ACTIVE / WAITING")
 		for _, g := range shown {
-			state := cell(g.State)
-			if g.State == nil {
-				state = "(background)"
-			}
+			state := waitStateLabel(g)
 			style := "1"
 			if g.WaitEventType != nil && *g.WaitEventType == "Lock" {
 				style = "1;33"
@@ -94,12 +98,17 @@ func (v *waitsView) write(w io.Writer) error {
 			diagnosticLine(w, pal, fmt.Sprintf("  +- %s | %d sessions | %s", waitLabel(g), g.Sessions-g.Masked, state), style)
 			diagnosticLine(w, pal, "     > PIDs: "+pidList(g.PIDs), "")
 		}
+	} else if unknown > 0 {
+		diagnosticLine(w, pal, fmt.Sprintf("  No visible active or waiting sessions (%d hidden/untracked; state unknown)", unknown), "2")
 	} else {
 		diagnosticLine(w, pal, "  No active or waiting sessions observed", "2")
 	}
 	var parts []string
 	if idle > 0 {
 		parts = append(parts, fmt.Sprintf("%d idle", idle))
+	}
+	if walsender > 0 {
+		parts = append(parts, plural(walsender, "walsender", "walsenders")+" (idle/main loop)")
 	}
 	if background > 0 {
 		parts = append(parts, fmt.Sprintf("%d background", background))
@@ -113,8 +122,6 @@ func (v *waitsView) write(w io.Writer) error {
 	}
 	if len(parts) > 0 {
 		diagnosticSection(w, pal, "COUNTED ONLY")
-	}
-	if len(parts) > 0 {
 		for _, part := range parts {
 			diagnosticLine(w, pal, "  - "+part, "2")
 		}
@@ -135,6 +142,20 @@ func (v *waitsView) write(w io.Writer) error {
 	}
 
 	return nil
+}
+
+func waitStateLabel(g facts.Wait) string {
+	rest := g.Sessions - g.Masked
+	if len(g.Walsenders) > 0 && len(g.Walsenders) == rest {
+		if g.State != nil {
+			return cell(g.State) + " (walsender)"
+		}
+		return "(walsender)"
+	}
+	if g.State == nil {
+		return "(background)"
+	}
+	return cell(g.State)
 }
 
 func isActive(g facts.Wait) bool { return g.State != nil && *g.State == "active" }

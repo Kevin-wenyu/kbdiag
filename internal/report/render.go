@@ -309,8 +309,33 @@ func writeCoverage(r *Report, w io.Writer) error {
 	if len(r.Redacted) > 0 {
 		fmt.Fprintln(w, "\n[REDACTED]")
 	}
+	type redactKey struct {
+		probe, reason string
+		rows          int
+	}
+	type redactGroup struct {
+		key    redactKey
+		fields []string
+	}
+	var groups []redactGroup
+	idx := map[redactKey]int{}
 	for _, x := range r.Redacted {
-		if err := domainLine(w, fmt.Sprintf("  %s.%s: %d rows (%s)", x.ProbeID, x.Field, x.RowsAffected, x.Reason), termWidth(w)); err != nil {
+		k := redactKey{probe: x.ProbeID, reason: x.Reason, rows: x.RowsAffected}
+		if i, ok := idx[k]; ok {
+			groups[i].fields = append(groups[i].fields, x.Field)
+		} else {
+			idx[k] = len(groups)
+			groups = append(groups, redactGroup{key: k, fields: []string{x.Field}})
+		}
+	}
+	for _, g := range groups {
+		var msg string
+		if len(g.fields) == 1 {
+			msg = fmt.Sprintf("  %s.%s: %d rows (%s)", g.key.probe, g.fields[0], g.key.rows, g.key.reason)
+		} else {
+			msg = fmt.Sprintf("  %s: %d rows, %d fields masked (%s: %s)", g.key.probe, g.key.rows, len(g.fields), g.key.reason, strings.Join(g.fields, ", "))
+		}
+		if err := domainLine(w, msg, termWidth(w)); err != nil {
 			return err
 		}
 	}

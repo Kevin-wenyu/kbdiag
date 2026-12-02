@@ -6,8 +6,7 @@ status  FAIL  (KingbaseES V008R006C009B0014, primary, kbdiag_ro@local,
 
 [REDACTED]
   inst.databases.size_bytes: 1 rows (insufficient_privilege)
-  inst.downstreams.state: 1 rows (insufficient_privilege)
-  inst.downstreams.sync_state: 1 rows (insufficient_privilege)
+  inst.downstreams: 1 rows, 2 fields masked (insufficient_privilege: state, sync_state)
 [FINDINGS]
   FAIL inst.connections: 99 connections in use, reaching the 97 ordinary users
     may open (max_connections 100 minus 3 reserved for superusers): ordinary

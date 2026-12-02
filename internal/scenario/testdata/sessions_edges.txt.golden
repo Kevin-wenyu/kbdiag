@@ -1,24 +1,10 @@
 sessions  UNKNOWN  (primary, system@local, 2026-09-23T21:40:05+08:00)
 
 [REDACTED]
-  session.activity.client_addr: 1 rows (insufficient_privilege)
-  session.activity.client_port: 1 rows (insufficient_privilege)
-  session.activity.backend_type: 1 rows (insufficient_privilege)
-  session.activity.backend_age_s: 1 rows (insufficient_privilege)
-  session.activity.state: 1 rows (insufficient_privilege)
-  session.activity.xact_age_s: 1 rows (insufficient_privilege)
-  session.activity.query_age_s: 1 rows (insufficient_privilege)
-  session.activity.state_age_s: 1 rows (insufficient_privilege)
-  session.activity.wait_event_type: 1 rows (insufficient_privilege)
-  session.activity.wait_event: 1 rows (insufficient_privilege)
-  session.activity.blocking_pids: 1 rows (insufficient_privilege)
-  session.activity.query: 1 rows (insufficient_privilege)
-  session.activity.state: 1 rows (track_activities_off)
-  session.activity.state_age_s: 1 rows (track_activities_off)
-  session.activity.wait_event_type: 1 rows (track_activities_off)
-  session.activity.wait_event: 1 rows (track_activities_off)
-  session.activity.blocking_pids: 1 rows (track_activities_off)
-  session.activity.query: 1 rows (track_activities_off)
+  session.activity: 1 rows, 12 fields masked (insufficient_privilege: client_addr, client_port, backend_type,
+    backend_age_s, state, xact_age_s, query_age_s, state_age_s, wait_event_type, wait_event, blocking_pids, query)
+  session.activity: 1 rows, 6 fields masked (track_activities_off: state, state_age_s, wait_event_type, wait_event,
+    blocking_pids, query)
 
 [OVERVIEW]
   connected   : 6 client sessions (not counting kbdiag), 1 walsender, 1 hidden
@@ -36,11 +22,10 @@ sessions  UNKNOWN  (primary, system@local, 2026-09-23T21:40:05+08:00)
   11   -                    aborted   0s     -      -          -                ?
   16   -                    disabled  ?      ?      ?          -                ?
 
-[TOP SOURCES (6 groups)]
+[TOP SOURCES (5 groups)]
   COUNT  ACT  TXN  USER  DB  APP                            CLIENT
   2      0    0    app   -   -                              local
   1      1    0    app   -   a\x1b[2Jb                      local
   1      1    0    app   -   长应用名长应用名长应用名长...  local
   1      1    0    用户  库  报表服务                       10.0.0.1
   1      0    1    -     -   -                              local
-  ... 1 more groups (1 sessions)

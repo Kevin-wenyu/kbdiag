@@ -1,18 +1,8 @@
 sessions  UNKNOWN  (primary, kbdiag_ro@remote, 2026-09-26T19:41:10+08:00)
 
 [REDACTED]
-  session.activity.client_addr: 12 rows (insufficient_privilege)
-  session.activity.client_port: 12 rows (insufficient_privilege)
-  session.activity.backend_type: 12 rows (insufficient_privilege)
-  session.activity.backend_age_s: 12 rows (insufficient_privilege)
-  session.activity.state: 12 rows (insufficient_privilege)
-  session.activity.xact_age_s: 12 rows (insufficient_privilege)
-  session.activity.query_age_s: 12 rows (insufficient_privilege)
-  session.activity.state_age_s: 12 rows (insufficient_privilege)
-  session.activity.wait_event_type: 12 rows (insufficient_privilege)
-  session.activity.wait_event: 12 rows (insufficient_privilege)
-  session.activity.blocking_pids: 12 rows (insufficient_privilege)
-  session.activity.query: 12 rows (insufficient_privilege)
+  session.activity: 12 rows, 12 fields masked (insufficient_privilege: client_addr, client_port, backend_type,
+    backend_age_s, state, xact_age_s, query_age_s, state_age_s, wait_event_type, wait_event, blocking_pids, query)
 
 [OVERVIEW]
   connected   : 1 walsender, 12 hidden
@@ -46,16 +36,3 @@ sessions  UNKNOWN  (primary, kbdiag_ro@remote, 2026-09-26T19:41:10+08:00)
     > system/test | ?
   801314  kbdiag_inj_long_q...  ?          ?       ?     ?      ?          ?     ?
     > system/test | ?
-
-[TOP SOURCES (10 groups)]
-  COUNT  ACT  TXN  USER    DB        APP                    CLIENT
-  3      0    0    esrep   esrep     internal_rwcmgr        ?
-  1      0    0    -       -         auto vacuum            ?
-  1      0    0    -       -         background flush       ?
-  1      0    0    -       -         check pointer          ?
-  1      0    0    -       -         wal flush              ?
-  1      0    0    system  -         logical replication    ?
-  1      0    0    system  -         sys_ksh collector      ?
-  1      0    0    system  kingbase  -                      ?
-  1      0    0    system  test      kbdiag_inj_idle_txn    ?
-  1      0    0    system  test      kbdiag_inj_long_query  ?
