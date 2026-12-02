@@ -1,6 +1,7 @@
 package scenario
 
 import (
+	"bytes"
 	"strings"
 	"testing"
 
@@ -89,5 +90,42 @@ func TestFreezeTextEdges(t *testing.T) {
 	assertGolden(t, "freeze_edges", rep)
 	if rep.Verdict != rule.VerdictFAIL || len(rep.Findings) != 2 {
 		t.Errorf("verdict=%s findings=%d", rep.Verdict, len(rep.Findings))
+	}
+}
+
+func TestFreezeNarrow80ColsAndDualAgeSort(t *testing.T) {
+	t.Setenv("COLUMNS", "80")
+	c := v02Context("primary", "system", "local")
+	c.Database = "test"
+	c.Caps.XIDBytes = 8
+	d := facts.FreezeDatabases{Status: facts.StatusOK, Rows: []facts.FrozenDatabase{
+		{Datname: "old_xid_db", XIDAge: 5000, MXIDAge: 0, AllowConn: true},
+		{Datname: "high_mxid_db_with_long_name", XIDAge: 100, MXIDAge: 900000, AllowConn: true},
+	}}
+	tb := facts.FreezeTables{Status: facts.StatusOK, Rows: []facts.FrozenTable{
+		{Relation: "information_schema.sql_implementation_info", Relkind: "r", RelFrozenXID: 1, XIDAge: 5000, RelMinMXID: 1, MXIDAge: 900000, HeapBytesEst: 8192},
+	}}
+	l := facts.FreezeLimits{Status: facts.StatusOK, Rows: []facts.FreezeLimit{{FreezeMaxAge: 200_000_000, MultiFreezeMaxAge: 400_000_000, FreezeTableAge: 150_000_000}}}
+	rep := Freeze(c, d, tb, l, FreezeOptions{Limit: 20, Schemas: []string{"information_schema"}})
+	var buf bytes.Buffer
+	if err := rep.WriteText(&buf); err != nil {
+		t.Fatal(err)
+	}
+	out := buf.String()
+	for _, want := range []string{"[SCOPE]", "schemas=information_schema", "64-bit xid", "high_mxid_db_with_long_name", "information_schema.sql_implementation_info  table"} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("missing %q in narrow freeze output:\n%s", want, out)
+		}
+	}
+	if strings.Index(out, "high_mxid_db_with_long_name") > strings.Index(out, "old_xid_db") {
+		t.Fatalf("expected high_mxid_db_with_long_name to sort before old_xid_db:\n%s", out)
+	}
+	if strings.Contains(out, "row 1") {
+		t.Fatalf("expected compact cards instead of row 1 vertical dump:\n%s", out)
+	}
+	for _, line := range strings.Split(strings.TrimSuffix(out, "\n"), "\n") {
+		if len(line) > 80 {
+			t.Fatalf("line exceeds 80 columns (%d): %q", len(line), line)
+		}
 	}
 }

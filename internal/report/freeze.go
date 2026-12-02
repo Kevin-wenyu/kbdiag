@@ -5,22 +5,40 @@ import (
 	"io"
 	"math"
 	"sort"
+	"strings"
 
 	"github.com/Kevin-wenyu/kbdiag/internal/facts"
 )
 
+type freezeView struct {
+	schemas    []string
+	allSchemas bool
+	is64BitXID bool
+}
+
 // writeFreeze is the freeze text layout (plan 2026-09-27 appendix B.2): the
 // lines the ages are measured against, every database oldest first, then
 // the oldest tables of the current one.
-func (r *Report) writeFreeze(w io.Writer) error {
+func (v *freezeView) write(r *Report, w io.Writer) error {
+	scope := "schemas=all (current database; pass --schema to narrow tables)"
+	if len(v.schemas) > 0 {
+		scope = "schemas=" + escapeControl(strings.Join(v.schemas, ", ")) + " (current database; db-level freeze stays instance-wide)"
+	} else if v.allSchemas {
+		scope = "schemas=all (current database; db-level freeze is instance-wide)"
+	}
+	fmt.Fprintf(w, "scope: %s\n", scope)
 	maxAge := 0.0
+	is64Bit := v.is64BitXID
 	if p := r.Data[facts.FreezeLimitsID]; p.Status != facts.StatusOK {
 		writeNotOKAs(w, "limits", p.Status, reasonOf(p))
 	} else {
 		for _, row := range p.rows() {
 			maxAge, _ = number(row["autovacuum_freeze_max_age"])
-			stopLine := fmt.Sprintf("%d  (new transaction IDs are refused)", facts.XIDStopAge)
 			if maxAge > float64(facts.XIDStopAge) {
+				is64Bit = true
+			}
+			stopLine := fmt.Sprintf("%d  (new transaction IDs are refused)", facts.XIDStopAge)
+			if is64Bit {
 				stopLine = "64-bit xid (32-bit PG12 stop limit not applicable)"
 			}
 			fmt.Fprintln(w, "\nlimits")
@@ -37,10 +55,16 @@ func (r *Report) writeFreeze(w io.Writer) error {
 		fmt.Fprintf(w, "\ndatabases: %d\n", len(p.Rows))
 		dbs := p.rows()
 		sort.SliceStable(dbs, func(i, j int) bool {
-			a, _ := number(dbs[i]["xid_age"])
-			b, _ := number(dbs[j]["xid_age"])
-			if a != b {
-				return a > b
+			xa, _ := number(dbs[i]["xid_age"])
+			xb, _ := number(dbs[j]["xid_age"])
+			ma, _ := number(dbs[i]["mxid_age"])
+			mb, _ := number(dbs[j]["mxid_age"])
+			ga, gb := max(xa, ma), max(xb, mb)
+			if ga != gb {
+				return ga > gb
+			}
+			if xa != xb {
+				return xa > xb
 			}
 			return cell(dbs[i]["datname"]) < cell(dbs[j]["datname"])
 		})
@@ -52,14 +76,21 @@ func (r *Report) writeFreeze(w io.Writer) error {
 				of = fmt.Sprintf("%.0f%%", math.Floor(age*100/maxAge))
 			}
 			left := fmt.Sprint(max(0, int64(facts.XIDStopAge)-int64(age)))
-			if maxAge > float64(facts.XIDStopAge) {
+			if is64Bit {
 				left = "-"
 			}
 			rows = append(rows, []string{name(row["datname"]), cell(row["xid_age"]), of, cell(row["mxid_age"]), left})
 		}
 		if len(rows) > 0 {
-			if err := domainTable(w, "  ", []string{"name", "xid age", "of freeze max", "mxid age", "xids left"}, rows); err != nil {
-				return err
+			headers := []string{"name", "xid age", "of freeze max", "mxid age", "xids left"}
+			if tableFitsWidth("  ", headers, rows, layoutWidth(w)) {
+				if err := domainTable(w, "  ", headers, rows); err != nil {
+					return err
+				}
+			} else {
+				for _, row := range rows {
+					fmt.Fprintf(w, "  %s  xid_age=%s (%s)  mxid_age=%s  xids_left=%s\n", row[0], row[1], row[2], row[3], row[4])
+				}
 			}
 		}
 	}
@@ -80,8 +111,16 @@ func (r *Report) writeFreeze(w io.Writer) error {
 		rows = append(rows, []string{fitWidth(cell(row["relation"]), 2*maxName), relkind(cell(row["relkind"])), cell(row["xid_age"]), cell(row["mxid_age"]), sz})
 	}
 	if len(rows) > 0 {
-		if err := domainTable(w, "  ", []string{"relation", "kind", "xid age", "mxid age", "heap (est.)"}, rows); err != nil {
-			return err
+		headers := []string{"relation", "kind", "xid age", "mxid age", "heap (est.)"}
+		if tableFitsWidth("  ", headers, rows, layoutWidth(w)) {
+			if err := domainTable(w, "  ", headers, rows); err != nil {
+				return err
+			}
+		} else {
+			for _, row := range rows {
+				fmt.Fprintf(w, "  %s  %s\n", row[0], row[1])
+				fmt.Fprintf(w, "    xid_age=%s  mxid_age=%s  heap_est=%s\n", row[2], row[3], row[4])
+			}
 		}
 	}
 	writeTruncated(w, p.Truncated)

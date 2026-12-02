@@ -7,9 +7,12 @@ freeze  FAIL  (KingbaseES V008R006C009B0014, primary, system@local, db=,
 [FINDINGS]
   FAIL freeze.database_age: database template0 is 2146483652 xids old, at or past the stop limit 2146483647: the server
     refuses new transaction IDs or multixacts, so writes fail
+    cause: template0 has datallowconn=false; autovacuum freezes it automatically, or use single-user mode if stalled
   FAIL freeze.database_age: database bad\x1b[31m is 2147483647 xids old, at or past the stop limit 2146483647 and
     2147483647 multixacts old, at or past the stop limit 2147483547: the server refuses new transaction IDs or
     multixacts, so writes fail
+[SCOPE]
+  schemas=all (current database; pass --schema to narrow tables)
 [LIMITS]
   error  (XX000: boom)
 [DATABASES]

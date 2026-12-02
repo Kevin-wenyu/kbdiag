@@ -27,7 +27,7 @@ func Table(c facts.Context, i facts.TableInfos, z facts.TableSizes, s facts.Tabl
 	found := i.Status != facts.StatusOK || (len(i.Rows) == 1 && TableKinds[i.Rows[0].Relkind])
 	r := rule.Result{Verdict: rule.VerdictUNKNOWN}
 	if found {
-		r = rule.Table(i, s, l, v, c.Role, c.Database)
+		r = rule.TableWithCaps(i, s, l, v, c.Role, c.Database, c.Caps.Is64BitXID())
 	}
 	rep := report.New("table", c, r)
 	rep.AddProbe(facts.TableInfoID, i.Status, i.Reason, facts.TableInfoColumns, rows(i.Rows), 0)

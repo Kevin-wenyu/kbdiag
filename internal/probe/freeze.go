@@ -18,7 +18,7 @@ import (
 const freezeDatabasesSQL = `
 select datname::text, datfrozenxid::text, age(datfrozenxid)::bigint, datminmxid::text, mxid_age(datminmxid)::bigint, datallowconn
 from sys_database
-order by age(datfrozenxid) desc, datname`
+order by greatest(age(datfrozenxid)::bigint, mxid_age(datminmxid)::bigint) desc, age(datfrozenxid) desc, datname`
 
 // freezeTablesSQL is freeze.tables: every relation of the current database
 // that carries a frozen xid. relfrozenxid 0 (InvalidTransactionId) is left
@@ -38,7 +38,7 @@ select n.nspname::text || '.' || c.relname::text, c.relkind::text,
        c.relpages::bigint * current_setting('block_size')::bigint
 from sys_class c join pg_catalog.pg_namespace n on n.oid = c.relnamespace
 where c.relkind in ('r', 'm', 't') and c.relfrozenxid::text <> '0'
-order by age(c.relfrozenxid) desc, 1`
+order by greatest(age(c.relfrozenxid)::bigint, mxid_age(c.relminmxid)::bigint) desc, age(c.relfrozenxid) desc, 1`
 
 // freezeLimitsSQL is freeze.limits (stage 0 capture freeze_*_settings).
 const freezeLimitsSQL = `
@@ -71,15 +71,14 @@ func FreezeTables(ctx context.Context, x *pgx.Conn) facts.FreezeTables {
 
 // FreezeTablesInSchemas narrows table evidence by the catalog's actual schema
 // name, including quoted identifiers containing dots. DB-level freeze must still
-// use FreezeDatabases without a schema filter. Empty schemas defaults to public.
+// use FreezeDatabases without a schema filter. Empty schemas includes all
+// schemas in the current database so pg_temp/pg_toast/pg_catalog freeze
+// blockers are never hidden by default.
 func FreezeTablesInSchemas(ctx context.Context, x *pgx.Conn, schemas []string, allSchemas bool) facts.FreezeTables {
 	sql := freezeTablesSQL
 	var args []any
-	if !allSchemas {
-		if len(schemas) == 0 {
-			schemas = []string{"public"}
-		}
-		sql = strings.Replace(sql, "order by age(c.relfrozenxid)", "and n.nspname::text = any($1::text[])\norder by age(c.relfrozenxid)", 1)
+	if !allSchemas && len(schemas) > 0 {
+		sql = strings.Replace(sql, "order by greatest", "and n.nspname::text = any($1::text[])\norder by greatest", 1)
 		args = []any{schemas}
 	}
 	st, reason, out := collectArgs(ctx, x, sql, args, func(r pgx.CollectableRow) (facts.FrozenTable, error) {

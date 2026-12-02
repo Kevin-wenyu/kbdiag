@@ -172,7 +172,7 @@ func Check(c facts.Context, d CheckData, th rule.Thresholds) *report.Report {
 		{"replication", "kbdiag repl", []string{facts.InstDownstreamsID, facts.InstUpstreamID, facts.ReplSyncID, facts.ReplReplayID}, replication},
 		{"slots", "kbdiag slots", []string{facts.SlotListID}, rule.Slots(d.Slots)},
 		{"archive", "kbdiag wal archive", []string{facts.ArchiveStatusID, facts.ArchiveReadyID}, rule.Archive(d.Archive, c.Role)},
-		{"freeze", "kbdiag freeze", []string{facts.FreezeDatabasesID, facts.FreezeLimitsID}, rule.Freeze(d.Databases, d.Limits, c.Role)},
+		{"freeze", "kbdiag freeze", []string{facts.FreezeDatabasesID, facts.FreezeLimitsID}, rule.FreezeWithCaps(d.Databases, d.Limits, c.Role, c.Caps.Is64BitXID())},
 		{"locks", "kbdiag lock", []string{facts.LockListID}, rule.Locks(d.Locks, th)},
 		{"txn", "kbdiag txn", []string{facts.SessionActivityID, facts.TxnPreparedID}, rule.Merge(rule.Txn(d.Activity, d.Prepared, th), rule.Sessions(d.Activity, th))},
 	}

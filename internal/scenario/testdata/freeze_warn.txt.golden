@@ -3,6 +3,8 @@ freeze  WARN  (KingbaseES V008R006C009B0014, standby, system@local, db=test,
 [FINDINGS]
   WARN freeze.database_age: database test is 210000000 xids old, past autovacuum_freeze_max_age 200000000 (1936483647
     xids left before new transaction IDs are refused): the anti-wraparound autovacuum is due or cannot finish
+[SCOPE]
+  schemas=all (current database; pass --schema to narrow tables)
 [LIMITS]
   autovacuum_freeze_max_age            200000000
   autovacuum_multixact_freeze_max_age  400000000

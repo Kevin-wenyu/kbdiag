@@ -98,6 +98,23 @@ func TestFreezeMultixactAndBoth(t *testing.T) {
 	}
 }
 
+func TestFreeze64BitCapHonoredWithLowOrMissingLimits(t *testing.T) {
+	d := dbAges([2]int64{facts.XIDStopAge + 100, facts.MXIDStopAge + 100})
+	// Lowered freeze_max_age below 32-bit stop limit must still not fire 32-bit FAIL on 64-bit XID kernel.
+	if r := FreezeWithCaps(d, labLimits, "primary", true); r.Verdict != VerdictWARN || r.Findings[0].Level != LevelWARN {
+		t.Fatalf("expected WARN only on 64-bit XID with lowered limits, got verdict=%s findings=%+v", r.Verdict, r.Findings)
+	}
+	// Missing limits on 64-bit XID must yield UNKNOWN, not false 32-bit FAIL.
+	if r := FreezeWithCaps(d, facts.FreezeLimits{Status: facts.StatusError}, "primary", true); r.Verdict != VerdictUNKNOWN || len(r.Findings) != 0 {
+		t.Fatalf("expected UNKNOWN without false FAIL on 64-bit XID, got verdict=%s findings=%+v", r.Verdict, r.Findings)
+	}
+	// Disallowed connection DB explains itself in Cause.
+	t0 := facts.FreezeDatabases{Status: facts.StatusOK, Rows: []facts.FrozenDatabase{{Datname: "template0", XIDAge: 250_000_000}}}
+	if r := FreezeWithCaps(t0, labLimits, "primary", false); r.Findings[0].Cause == nil || !strings.Contains(*r.Findings[0].Cause, "datallowconn=false") {
+		t.Fatalf("expected datallowconn=false explanation in Cause, got %+v", r.Findings)
+	}
+}
+
 func TestShellWord(t *testing.T) {
 	for in, want := range map[string]string{"test": "test", "my_db-2.x": "my_db-2.x", "my db": "'my db'", "it's": `'it'\''s'`, "": "''", "库": "库"} {
 		if got := shellWord(in); got != want {

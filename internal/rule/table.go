@@ -14,6 +14,10 @@ import (
 // (vacuum.table_disabled, primary only: statistics are local), or turned
 // off for the whole server (vacuum.disabled).
 func Table(i facts.TableInfos, s facts.TableStats, l facts.FreezeLimits, v facts.VacuumSettings, role, db string) Result {
+	return TableWithCaps(i, s, l, v, role, db, false)
+}
+
+func TableWithCaps(i facts.TableInfos, s facts.TableStats, l facts.FreezeLimits, v facts.VacuumSettings, role, db string, is64BitXID bool) Result {
 	judge, unknown := collected(i.Status)
 	if !judge || len(i.Rows) == 0 {
 		return Result{Verdict: verdictOf(nil, true)}
@@ -27,7 +31,7 @@ func Table(i facts.TableInfos, s facts.TableStats, l facts.FreezeLimits, v facts
 			mxid = *t.MXIDAge
 		}
 		lim, limOK := freezeLimit(l)
-		f, ok, blind := ageFinding("freeze.table_age", "table "+rel, *t.XIDAge, mxid, lim, limOK)
+		f, ok, blind := ageFinding("freeze.table_age", "table "+rel, *t.XIDAge, mxid, lim, limOK, is64BitXID)
 		unknown = unknown || blind
 		if ok {
 			f.Evidence = []Evidence{{ProbeID: facts.TableInfoID, Fields: map[string]any{"schemaname": t.Schemaname, "relname": t.Relname, "xid_age": *t.XIDAge, "mxid_age": t.MXIDAge}}}

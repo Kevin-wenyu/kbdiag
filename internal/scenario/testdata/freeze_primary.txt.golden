@@ -1,5 +1,7 @@
 freeze  OK  (KingbaseES V008R006C009B0014, primary, system@local, db=test,
     2026-09-27T21:20:09+08:00)
+[SCOPE]
+  schemas=all (current database; pass --schema to narrow tables)
 [LIMITS]
   autovacuum_freeze_max_age            200000000
   autovacuum_multixact_freeze_max_age  400000000

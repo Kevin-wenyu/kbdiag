@@ -278,3 +278,18 @@ func TestVacuumRejectsConflictingSchemaFlags(t *testing.T) {
 		t.Fatalf("expected exit 64 on blank schema, got %d (%s)", code, err.String())
 	}
 }
+
+func TestFreezeRejectsConflictingSchemaFlags(t *testing.T) {
+	var out, err bytes.Buffer
+	if code := run([]string{"freeze", "--schema", "public", "--all-schemas"}, &out, &err); code != 64 {
+		t.Fatalf("expected exit 64 on conflicting flags, got %d (%s)", code, err.String())
+	}
+	if !strings.Contains(err.String(), "mutually exclusive") {
+		t.Fatalf("unexpected error: %s", err.String())
+	}
+	out.Reset()
+	err.Reset()
+	if code := run([]string{"freeze", "--schema", "  "}, &out, &err); code != 64 {
+		t.Fatalf("expected exit 64 on blank schema, got %d (%s)", code, err.String())
+	}
+}

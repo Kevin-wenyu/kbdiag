@@ -49,9 +49,12 @@ func newMaintTree(g *globalFlags, w io.Writer) *cobra.Command {
 	fr.Flags().StringArrayVar(&frSchemas, "schema", nil, "filter table schemas (repeatable)")
 	fr.Flags().BoolVar(&frAll, "all-schemas", false, "include all schemas")
 	fr.RunE = func(cmd *cobra.Command, _ []string) error {
+		if err := scenario.ValidateMaintSummaryOptions(scenario.MaintSummaryOptions{Schemas: frSchemas, AllSchemas: frAll}); err != nil {
+			return err
+		}
 		ctx := cmd.Context()
 		return diagnose(ctx, g, w, func(x *pgx.Conn, i facts.Context) *report.Report {
-			return scenario.Freeze(i, probe.FreezeDatabases(ctx, x), probe.FreezeTablesInSchemas(ctx, x, frSchemas, frAll), probe.FreezeLimits(ctx, x), scenario.FreezeOptions{Limit: maintenanceLimit(cmd)})
+			return scenario.Freeze(i, probe.FreezeDatabases(ctx, x), probe.FreezeTablesInSchemas(ctx, x, frSchemas, frAll), probe.FreezeLimits(ctx, x), scenario.FreezeOptions{Limit: maintenanceLimit(cmd), Schemas: frSchemas, AllSchemas: frAll})
 		})
 	}
 	var ss []string

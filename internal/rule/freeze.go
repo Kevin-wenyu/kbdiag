@@ -14,6 +14,13 @@ import (
 // server refuses new transaction IDs (FAIL: writes fail). Tables are not
 // judged one by one: the oldest table is what makes the database old.
 func Freeze(d facts.FreezeDatabases, l facts.FreezeLimits, role string) Result {
+	return FreezeWithCaps(d, l, role, false)
+}
+
+// FreezeWithCaps judges each database's age, honoring detected 64-bit XID
+// capability so lowered limits or missing limits on V9 never misapply the
+// 32-bit PG12 stop limit.
+func FreezeWithCaps(d facts.FreezeDatabases, l facts.FreezeLimits, role string, is64BitXID bool) Result {
 	judge, unknown := collected(d.Status)
 	if !judge {
 		return Result{Verdict: verdictOf(nil, unknown)}
@@ -21,7 +28,7 @@ func Freeze(d facts.FreezeDatabases, l facts.FreezeLimits, role string) Result {
 	lim, limOK := freezeLimit(l)
 	var fs []Finding
 	for _, x := range d.Rows {
-		f, ok, blind := ageFinding("freeze.database_age", "database "+x.Datname, x.XIDAge, x.MXIDAge, lim, limOK)
+		f, ok, blind := ageFinding("freeze.database_age", "database "+x.Datname, x.XIDAge, x.MXIDAge, lim, limOK, is64BitXID)
 		unknown = unknown || blind
 		if !ok {
 			continue
@@ -32,6 +39,10 @@ func Freeze(d facts.FreezeDatabases, l facts.FreezeLimits, role string) Result {
 			fields["autovacuum_freeze_max_age"], fields["autovacuum_multixact_freeze_max_age"] = lim.FreezeMaxAge, lim.MultiFreezeMaxAge
 		}
 		f.Evidence = []Evidence{{ProbeID: facts.FreezeDatabasesID, Fields: fields}}
+		if !x.AllowConn {
+			cause := x.Datname + " has datallowconn=false; autovacuum freezes it automatically, or use single-user mode if stalled"
+			f.Cause = &cause
+		}
 		f.Next = freezeNext(x.Datname, x.AllowConn, role, f.Level == LevelFAIL)
 		fs = append(fs, f)
 	}
@@ -50,10 +61,10 @@ func freezeLimit(l facts.FreezeLimits) (facts.FreezeLimit, bool) {
 // below them is then unknown. On 64-bit xid kernels (e.g. KES V9 where
 // autovacuum_freeze_max_age exceeds the 32-bit stop limit), the PG12 32-bit
 // stop constants do not apply and are skipped instead of misreporting FAIL.
-func ageFinding(id, what string, xidAge, mxidAge int64, lim facts.FreezeLimit, limOK bool) (f Finding, found, unknown bool) {
+func ageFinding(id, what string, xidAge, mxidAge int64, lim facts.FreezeLimit, limOK, is64BitXID bool) (f Finding, found, unknown bool) {
 	var fail, warn []string
-	xid32 := !limOK || lim.FreezeMaxAge <= facts.XIDStopAge
-	mxid32 := !limOK || lim.MultiFreezeMaxAge <= facts.MXIDStopAge
+	xid32 := !is64BitXID && (!limOK || lim.FreezeMaxAge <= facts.XIDStopAge)
+	mxid32 := !is64BitXID && (!limOK || lim.MultiFreezeMaxAge <= facts.MXIDStopAge)
 	if xid32 && xidAge >= facts.XIDStopAge {
 		fail = append(fail, fmt.Sprintf("%d xids old, at or past the stop limit %d", xidAge, facts.XIDStopAge))
 	} else if limOK && xidAge >= lim.FreezeMaxAge {
@@ -97,7 +108,7 @@ func freezeNext(db string, allowConn bool, role string, stopped bool) []Next {
 	if role == "standby" {
 		where = "on the primary, " + where
 	}
-	note := where + ", oldest tables first"
+	note := where + ", oldest tables first; requires table owner or superuser"
 	if stopped {
 		note += "; past the stop limit a PG12 kernel only runs it in single-user mode: follow the KES manual on transaction ID wraparound"
 	}
