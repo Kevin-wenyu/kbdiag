@@ -551,15 +551,13 @@ func newTop(g *globalFlags, stdout io.Writer) *cobra.Command {
 				return fmt.Errorf("--by must be time, mean, calls, io or temp, got %q", o.By)
 			}
 			ctx := cmd.Context()
-			err := diagnose(ctx, g, stdout, func(x *pgx.Conn, info facts.Context) *report.Report {
+			return diagnose(ctx, g, stdout, func(x *pgx.Conn, info facts.Context) *report.Report {
 				top := probe.SQLTop(ctx, x, info)
 				top.Rows = filterSQLRows(top.Rows, sqlDB, sqlUser)
-				return scenario.Top(info, top, o)
+				opts := o
+				opts.SQLDB, opts.SQLUser = sqlDB, sqlUser
+				return scenario.Top(info, top, opts)
 			})
-			if !g.json && (sqlDB != "" || sqlUser != "") && hasReportOutput(err) {
-				fmt.Fprintf(stdout, "SQL filter: sql_db=%q sql_user=%q (connection_db is shown in the header)\n", sqlDB, sqlUser)
-			}
-			return err
 		},
 	}
 	limitFlagN(c, &o.Limit, 20)

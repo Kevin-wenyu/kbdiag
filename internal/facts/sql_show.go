@@ -44,11 +44,13 @@ func (s SQLActive) Row() []any {
 }
 
 type SQLShow struct {
-	Status       Status
-	Reason       string
-	Rows         []SQLProfile
-	Track        string
-	ActiveStatus Status
-	ActiveReason string
-	Active       []SQLActive
+	Status         Status
+	Reason         string
+	Rows           []SQLProfile
+	Track          string
+	MaskedProfiles int
+	ActiveStatus   Status
+	ActiveReason   string
+	Active         []SQLActive
+	MaskedActive   int
 }

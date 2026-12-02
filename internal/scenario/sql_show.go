@@ -53,14 +53,32 @@ func SQLShow(c facts.Context, s facts.SQLShow, o SQLShowOptions) *report.Report 
 		s.ActiveStatus, s.ActiveReason = facts.StatusSkipped, "unavailable: sys_stat_activity.queryid capability is absent"
 		s.Active = nil
 	}
-	rep := report.New("sql.show", c, rule.Display(false, s.Status))
-	rep.AddProbe(facts.SQLShowID, s.Status, s.Reason, facts.SQLShowColumns, rows(s.Rows), 0)
-	rep.AddProbe(facts.SQLShowActiveID, s.ActiveStatus, s.ActiveReason, facts.SQLShowActiveColumns, rows(s.Active), 0)
+	maskedCount := 0
 	for _, p := range profiles {
 		if p.Masked() {
-			rep.AddRedacted([]facts.Redaction{{ProbeID: facts.SQLShowID, Field: "query", Reason: facts.ReasonInsufficientPrivilege, RowsAffected: 1}})
+			maskedCount++
 		}
 	}
+	if s.MaskedProfiles > maskedCount {
+		maskedCount = s.MaskedProfiles
+	}
+	var reds []facts.Redaction
+	if maskedCount > 0 {
+		reds = append(reds,
+			facts.Redaction{ProbeID: facts.SQLShowID, Field: "query", Reason: facts.ReasonInsufficientPrivilege, RowsAffected: maskedCount},
+			facts.Redaction{ProbeID: facts.SQLShowID, Field: "queryid", Reason: facts.ReasonInsufficientPrivilege, RowsAffected: maskedCount},
+		)
+	}
+	if s.MaskedActive > 0 {
+		reds = append(reds,
+			facts.Redaction{ProbeID: facts.SQLShowActiveID, Field: "query", Reason: facts.ReasonInsufficientPrivilege, RowsAffected: s.MaskedActive},
+			facts.Redaction{ProbeID: facts.SQLShowActiveID, Field: "queryid", Reason: facts.ReasonInsufficientPrivilege, RowsAffected: s.MaskedActive},
+		)
+	}
+	rep := report.New("sql.show", c, rule.Display(len(reds) > 0, s.Status, s.ActiveStatus))
+	rep.AddProbe(facts.SQLShowID, s.Status, s.Reason, facts.SQLShowColumns, rows(s.Rows), 0)
+	rep.AddProbe(facts.SQLShowActiveID, s.ActiveStatus, s.ActiveReason, facts.SQLShowActiveColumns, rows(s.Active), 0)
+	rep.AddRedacted(reds)
 	rep.SetSQLShow(s, o)
 	return rep
 }

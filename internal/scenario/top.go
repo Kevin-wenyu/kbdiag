@@ -18,8 +18,10 @@ var TopOrders = map[string]string{
 }
 
 type TopOptions struct {
-	Limit int
-	By    string
+	Limit   int
+	By      string
+	SQLDB   string
+	SQLUser string
 }
 
 func orEmpty(s *string) string {
@@ -68,6 +70,6 @@ func Top(c facts.Context, t facts.SQLTop, o TopOptions) *report.Report {
 	rep := report.New("top", c, rule.Display(len(t.Redacted()) > 0, t.Status))
 	rep.AddProbe(facts.SQLTopID, t.Status, t.Reason, facts.TopColumns, rows(t.Rows), o.Limit)
 	rep.AddRedacted(t.Redacted())
-	rep.SetTop(t, TopOrders[o.By], o.Limit)
+	rep.SetTopScope(t, TopOrders[o.By], o.Limit, o.SQLDB, o.SQLUser)
 	return rep
 }

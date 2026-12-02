@@ -1,6 +1,7 @@
 package scenario
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/Kevin-wenyu/kbdiag/internal/facts"
@@ -68,5 +69,25 @@ func TestTopTextEdges(t *testing.T) {
 	rep := Top(c, facts.SQLTop{Status: facts.StatusOK, Track: "top"}, TopOptions{Limit: 20, By: "time"})
 	if rep.Verdict != rule.VerdictOK {
 		t.Errorf("empty: %s", rep.Verdict)
+	}
+
+	// Scoped top renders filter inside [STATEMENTS], wraps <= 80 cols, and propagates flags to [NEXT].
+	t.Setenv("COLUMNS", "80")
+	scoped := Top(c, top, TopOptions{Limit: 2, By: "io", SQLDB: "test", SQLUser: "system"})
+	var sb strings.Builder
+	if err := scoped.WriteText(&sb); err != nil {
+		t.Fatal(err)
+	}
+	out := sb.String()
+	norm := strings.Join(strings.Fields(out), " ")
+	for _, want := range []string{"scope filter: sql_db=test sql_user=system", "--sql-db='test' --sql-user='system'"} {
+		if !strings.Contains(norm, want) {
+			t.Fatalf("missing %q in:\n%s", want, out)
+		}
+	}
+	for _, line := range strings.Split(out, "\n") {
+		if len(line) > 80 {
+			t.Fatalf("top line exceeds 80 cols (%d): %q", len(line), line)
+		}
 	}
 }

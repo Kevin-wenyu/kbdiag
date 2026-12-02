@@ -74,6 +74,9 @@ func TestSQLShowFiltersAndCorrelation(t *testing.T) {
 	}
 	c.Caps.HasActivityQueryID = false
 	r = SQLShow(c, s, SQLShowOptions{QueryID: -42})
+	if r.Verdict != rule.VerdictUNKNOWN {
+		t.Fatalf("missing active capability should produce UNKNOWN, got %s", r.Verdict)
+	}
 	p := r.Data[facts.SQLShowActiveID]
 	if p.Status != facts.StatusSkipped || len(p.Rows) != 0 || p.Reason == nil || !strings.Contains(*p.Reason, "unavailable") {
 		t.Fatal(p)
@@ -84,6 +87,41 @@ func TestSQLShowFiltersAndCorrelation(t *testing.T) {
 	}
 	if !strings.Contains(b.String(), "unavailable") || strings.Contains(b.String(), "pid=10") {
 		t.Fatal(b.String())
+	}
+
+	// Masked profiles/active rows must produce UNKNOWN + [REDACTED] instead of false OK.
+	c.Caps.HasActivityQueryID = true
+	maskedRep := SQLShow(c, facts.SQLShow{Status: facts.StatusOK, ActiveStatus: facts.StatusOK, MaskedProfiles: 4, MaskedActive: 2}, SQLShowOptions{QueryID: -42, SQLDB: "app", SQLUser: "system"})
+	if maskedRep.Verdict != rule.VerdictUNKNOWN || len(maskedRep.Redacted) < 4 {
+		t.Fatalf("masked sql.show must be UNKNOWN with redactions, got verdict=%s redacted=%+v", maskedRep.Verdict, maskedRep.Redacted)
+	}
+	b.Reset()
+	_ = maskedRep.WriteText(&b)
+	for _, want := range []string{"scope filter: sql_db=app sql_user=system", "4 profiles have hidden queryid/query", "2 sessions have hidden query/queryid"} {
+		if !strings.Contains(b.String(), want) {
+			t.Fatalf("missing %q in:\n%s", want, b.String())
+		}
+	}
+
+	// Active QueryAgeS must use readable duration units.
+	qAge := 125.0
+	actRep := SQLShow(c, facts.SQLShow{Status: facts.StatusOK, ActiveStatus: facts.StatusOK, Active: []facts.SQLActive{{DBID: 1, UserID: 2, QueryID: -42, PID: 88, QueryAgeS: &qAge}}}, SQLShowOptions{QueryID: -42})
+	b.Reset()
+	_ = actRep.WriteText(&b)
+	if !strings.Contains(b.String(), "age=2m 5s") {
+		t.Fatalf("expected formatted duration age=2m 5s in:\n%s", b.String())
+	}
+
+	// Failure or timeout on either probe (e.g. active masked-check failure) must yield UNKNOWN.
+	for _, failSt := range []facts.Status{facts.StatusSkipped, facts.StatusError} {
+		rFail := SQLShow(c, facts.SQLShow{Status: facts.StatusOK, ActiveStatus: failSt, ActiveReason: "timeout: masked-check exceeded deadline"}, SQLShowOptions{QueryID: -42})
+		if rFail.Verdict != rule.VerdictUNKNOWN {
+			t.Fatalf("active status %s with OK cumulative must return UNKNOWN, got %s", failSt, rFail.Verdict)
+		}
+		rCumFail := SQLShow(c, facts.SQLShow{Status: failSt, Reason: "timeout", ActiveStatus: facts.StatusOK}, SQLShowOptions{QueryID: -42})
+		if rCumFail.Verdict != rule.VerdictUNKNOWN {
+			t.Fatalf("cumulative status %s with OK active must return UNKNOWN, got %s", failSt, rCumFail.Verdict)
+		}
 	}
 }
 

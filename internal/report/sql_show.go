@@ -15,10 +15,17 @@ func (r *Report) SetSQLShow(s facts.SQLShow, o facts.SQLShowOptions) {
 	r.layout = func(_ *Report, w io.Writer) error {
 		h := newDiagnosticWriter(w)
 		h.section("PROFILE", fmt.Sprintf("queryid=%d; cumulative since statistics reset (reset time unknown)", o.QueryID))
+		if o.SQLDB != "" || o.SQLUser != "" {
+			h.line("+- ", fmt.Sprintf("scope filter: sql_db=%s sql_user=%s", orAnyDash(o.SQLDB), orAnyDash(o.SQLUser)))
+		}
 		if s.Status != facts.StatusOK {
 			h.line("+- ", string(s.Status)+": "+s.Reason)
 		} else if len(s.Rows) == 0 {
-			h.line("+- ", "no matching profile; absence does not prove this SQL never ran")
+			if s.MaskedProfiles > 0 {
+				h.line("+- ", fmt.Sprintf("no matching profile visible (%d profiles have hidden queryid/query due to insufficient privilege)", s.MaskedProfiles))
+			} else {
+				h.line("+- ", "no matching profile; absence does not prove this SQL never ran")
+			}
 		}
 		for _, p := range s.Rows {
 			h.line("+- ", fmt.Sprintf("dbid=%d userid=%d queryid=%d", p.DBID, p.UserID, o.QueryID))
@@ -38,10 +45,18 @@ func (r *Report) SetSQLShow(s facts.SQLShow, o facts.SQLShowOptions) {
 			h.line("+- ", "unavailable: "+strings.TrimPrefix(s.ActiveReason, "unavailable: "))
 		} else {
 			for _, a := range s.Active {
-				h.line("+- ", fmt.Sprintf("dbid=%d userid=%d queryid=%d pid=%d age=%s wait=%s/%s", a.DBID, a.UserID, a.QueryID, a.PID, cell(a.QueryAgeS), cell(a.WaitEventType), cell(a.WaitEvent)))
+				ageStr := "-"
+				if a.QueryAgeS != nil {
+					ageStr = duration(*a.QueryAgeS)
+				}
+				h.line("+- ", fmt.Sprintf("dbid=%d userid=%d queryid=%d pid=%d age=%s wait=%s/%s", a.DBID, a.UserID, a.QueryID, a.PID, ageStr, cell(a.WaitEventType), cell(a.WaitEvent)))
 			}
 			if len(s.Active) == 0 {
-				h.line("+- ", "no matching active sessions visible in this snapshot")
+				if s.MaskedActive > 0 {
+					h.line("+- ", fmt.Sprintf("no matching active sessions visible (%d sessions have hidden query/queryid due to insufficient privilege)", s.MaskedActive))
+				} else {
+					h.line("+- ", "no matching active sessions visible in this snapshot")
+				}
 			}
 		}
 		if s.ActiveStatus == facts.StatusOK {
@@ -62,4 +77,11 @@ func orSQLName(s *string) string {
 		return "unavailable"
 	}
 	return *s
+}
+
+func orAnyDash(s string) string {
+	if s == "" {
+		return "any"
+	}
+	return s
 }
