@@ -1,6 +1,8 @@
 package scenario
 
 import (
+	"bytes"
+	"strings"
 	"testing"
 	"time"
 
@@ -57,5 +59,39 @@ func TestCheckpointTextEdges(t *testing.T) {
 	assertGolden(t, "checkpoint_edges", rep)
 	if rep.Verdict != rule.VerdictUNKNOWN {
 		t.Errorf("verdict = %s", rep.Verdict)
+	}
+}
+
+func TestCheckpointClockSkewNegativeCountersAnd80Cols(t *testing.T) {
+	t.Setenv("COLUMNS", "80")
+	c := v02Context("standby", "system", "local")
+	ahead := time.Date(2026, 9, 27, 23, 0, 0, 0, cst)
+	l := facts.CheckpointLast{Status: facts.StatusOK, Rows: []facts.LastCheckpoint{{Time: &ahead, AgeS: f64(-15), RedoLSN: str("0/A5DCFF18"), RedoWALFile: str("0000000300000000000000A5")}}}
+	st := facts.CheckpointStats{Status: facts.StatusOK, Rows: []facts.BGWriter{{CheckpointsTimed: -1, StatsReset: &ahead, StatsResetAgeS: f64(-5), BuffersBackendFsync: 2}}}
+	set := facts.CheckpointSettings{Status: facts.StatusOK, Rows: []facts.CheckpointSetting{{TimeoutS: 300, MaxWALSizeBytes: 1 << 30, CompletionTarget: 0.5, WarningS: 30, LogCheckpoints: "off"}}}
+	rep := Checkpoint(c, st, l, set)
+	var buf bytes.Buffer
+	if err := rep.WriteText(&buf); err != nil {
+		t.Fatal(err)
+	}
+	out := buf.String()
+	for _, want := range []string{"[LAST RESTARTPOINT RECORD]", "origin  written by the primary", "clock skew: ahead of node clock", "rates unavailable:", "[NEXT]", "kbdiag wal", "log_checkpoints"} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("missing %q in checkpoint output:\n%s", want, out)
+		}
+	}
+	for _, line := range strings.Split(strings.TrimSuffix(out, "\n"), "\n") {
+		if len(line) > 80 {
+			t.Fatalf("line exceeds 80 columns (%d): %q", len(line), line)
+		}
+	}
+	// Positive reset window with negative counter must still suppress distorted rates.
+	st.Rows[0].StatsResetAgeS = f64(120)
+	buf.Reset()
+	if err := Checkpoint(c, st, l, set).WriteText(&buf); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(buf.String(), "rates unavailable:") {
+		t.Fatalf("expected negative counter to block rates even with positive reset window:\n%s", buf.String())
 	}
 }

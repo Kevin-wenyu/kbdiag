@@ -4,13 +4,13 @@ checkpoint  OK  (primary, system@local, 2026-09-27T22:50:00+08:00)
   redo  0/A5DCFF18  (0000000300000000000000A5)
 [STATISTICS]
   stats_reset=2026-09-15T23:12:34+08:00 (11d 23h ago)
-  checkpoints        1309: 1309 timed, 0 requested (0%; requested covers WAL volume, CHECKPOINT, base backups,
+  checkpoints           1309: 1309 timed, 0 requested (0%; requested covers WAL volume, CHECKPOINT, base backups,
     promotion)
-  write, sync time   3m 9s, 311 ms
-  buffers written    5255: checkpointer 1856 (35%), bgwriter 0 (0%), backends and others 3399 (65%)
-  buffers allocated  7391
-  backend fsyncs     0
-  bgwriter stopped   0 times at bgwriter_lru_maxpages
+  write, sync time      3m 9s, 311 ms
+  buffers written       5255: checkpointer 1856 (35%), bgwriter 0 (0%), backends and others 3399 (65%)
+  buffers allocated     7391
+  backend fsyncs        0
+  bgwriter stopped      0 times at bgwriter_lru_maxpages
   window average rates  0.001 checkpoints/s; 0.001 timed/s; 0.000 requested/s
   buffer rates          0.01 blocks/s written (checkpoint 0.00, bgwriter 0.00, backend 0.00); 0.01 blocks/s allocated
 [SETTINGS]

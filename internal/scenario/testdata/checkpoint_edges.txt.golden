@@ -2,7 +2,7 @@ checkpoint  UNKNOWN  (standby, system@local, 2026-09-27T22:50:00+08:00)
 
 [COVERAGE]
   checkpoint.last: error (XX000: boom)
-[CHECKPOINT RECORD THE LAST RESTARTPOINT STARTED FROM (WRITTEN BY THE PRIMARY)]
+[LAST RESTARTPOINT RECORD]
   error  (XX000: boom)
 [STATISTICS]
   stats_reset unknown; rates unavailable
@@ -13,7 +13,7 @@ checkpoint  UNKNOWN  (standby, system@local, 2026-09-27T22:50:00+08:00)
   buffers allocated  0
   backend fsyncs     0
   bgwriter stopped   0 times at bgwriter_lru_maxpages
-  rates unavailable: statistics reset window unknown or non-positive
+  rates unavailable: statistics reset window unknown, non-positive, or negative counters
 [SETTINGS]
   checkpoint_timeout            5m 0s
   max_wal_size                  1024 MB

@@ -28,7 +28,7 @@ func (v *checkpointView) write(r *Report, w io.Writer) error {
 	// last restartpoint started from: its time is the primary's
 	title := "last checkpoint"
 	if standby {
-		title = "checkpoint record the last restartpoint started from (written by the primary)"
+		title = "last restartpoint record"
 	}
 	if v.l.Status != facts.StatusOK || len(v.l.Rows) == 0 {
 		writeNotOKAs(w, title, v.l.Status, v.l.Reason)
@@ -38,7 +38,11 @@ func (v *checkpointView) write(r *Report, w io.Writer) error {
 		if l.Time != nil {
 			at = l.Time.Format(time.RFC3339)
 			if l.AgeS != nil {
-				at += "  (" + duration(*l.AgeS) + " ago)"
+				if *l.AgeS < 0 {
+					at += "  (clock skew: ahead of node clock)"
+				} else {
+					at += "  (" + duration(*l.AgeS) + " ago)"
+				}
 			}
 		}
 		redo := cell(l.RedoLSN)
@@ -46,8 +50,13 @@ func (v *checkpointView) write(r *Report, w io.Writer) error {
 			redo += "  (" + escapeControl(*l.RedoWALFile) + ")"
 		}
 		fmt.Fprintf(w, "\n%s\n", title)
-		writeKV(w, 0, [][2]string{{"time", at}, {"redo", redo}})
+		kv := [][2]string{{"time", at}, {"redo", redo}}
+		if standby {
+			kv = append([][2]string{{"origin", "written by the primary"}}, kv...)
+		}
+		writeKV(w, 0, kv)
 	}
+	var nextLines []string
 	if v.s.Status != facts.StatusOK || len(v.s.Rows) == 0 {
 		writeNotOKAs(w, "statistics", v.s.Status, v.s.Reason)
 	} else {
@@ -56,7 +65,11 @@ func (v *checkpointView) write(r *Report, w io.Writer) error {
 		if b.StatsReset != nil {
 			since = "stats_reset=" + b.StatsReset.Format(time.RFC3339)
 			if b.StatsResetAgeS != nil {
-				since += " (" + duration(*b.StatsResetAgeS) + " ago)"
+				if *b.StatsResetAgeS < 0 {
+					since += " (clock skew)"
+				} else {
+					since += " (" + duration(*b.StatsResetAgeS) + " ago)"
+				}
 			}
 		}
 		total := b.CheckpointsTimed + b.CheckpointsReq
@@ -70,7 +83,7 @@ func (v *checkpointView) write(r *Report, w io.Writer) error {
 			checkpoints = fmt.Sprintf("%d timed, %d requested restartpoint attempts (a standby counts every try, one every 15s while no new checkpoint record has arrived)", b.CheckpointsTimed, b.CheckpointsReq)
 		}
 		fmt.Fprintf(w, "\nstatistics: %s\n", since)
-		writeKV(w, 0, [][2]string{
+		statKV := [][2]string{
 			{"checkpoints", checkpoints},
 			{"write, sync time", execTime(b.CheckpointWriteS) + ", " + execTime(b.CheckpointSyncS)},
 			// the third share includes relation extension, VACUUM and COPY
@@ -80,31 +93,50 @@ func (v *checkpointView) write(r *Report, w io.Writer) error {
 			{"buffers allocated", fmt.Sprint(b.BuffersAlloc)},
 			{"backend fsyncs", fmt.Sprint(b.BuffersBackendFsync)},
 			{"bgwriter stopped", fmt.Sprintf("%d times at bgwriter_lru_maxpages", b.MaxwrittenClean)},
-		})
-		if b.StatsReset != nil && b.StatsResetAgeS != nil && *b.StatsResetAgeS > 0 {
+		}
+		ratesValid := b.StatsReset != nil && b.StatsResetAgeS != nil && *b.StatsResetAgeS > 0 &&
+			b.CheckpointsTimed >= 0 && b.CheckpointsReq >= 0 &&
+			b.BuffersCheckpoint >= 0 && b.BuffersClean >= 0 && b.BuffersBackend >= 0 && b.BuffersAlloc >= 0
+		if ratesValid {
 			seconds := *b.StatsResetAgeS
 			rateUnit := "checkpoints/s"
 			if standby {
 				rateUnit = "restartpoint attempts/s"
 			}
-			writeKV(w, 0, [][2]string{{"window average rates", fmt.Sprintf("%.3f %s; %.3f timed/s; %.3f requested/s", float64(total)/seconds, rateUnit, float64(b.CheckpointsTimed)/seconds, float64(b.CheckpointsReq)/seconds)}, {"buffer rates", fmt.Sprintf("%.2f blocks/s written (checkpoint %.2f, bgwriter %.2f, backend %.2f); %.2f blocks/s allocated", float64(written)/seconds, float64(b.BuffersCheckpoint)/seconds, float64(b.BuffersClean)/seconds, float64(b.BuffersBackend)/seconds, float64(b.BuffersAlloc)/seconds)}})
-		} else {
-			fmt.Fprintln(w, "  rates unavailable: statistics reset window unknown or non-positive")
+			statKV = append(statKV,
+				[2]string{"window average rates", fmt.Sprintf("%.3f %s; %.3f timed/s; %.3f requested/s", float64(total)/seconds, rateUnit, float64(b.CheckpointsTimed)/seconds, float64(b.CheckpointsReq)/seconds)},
+				[2]string{"buffer rates", fmt.Sprintf("%.2f blocks/s written (checkpoint %.2f, bgwriter %.2f, backend %.2f); %.2f blocks/s allocated", float64(written)/seconds, float64(b.BuffersCheckpoint)/seconds, float64(b.BuffersClean)/seconds, float64(b.BuffersBackend)/seconds, float64(b.BuffersAlloc)/seconds)},
+			)
 		}
-
+		writeKV(w, 0, statKV)
+		if !ratesValid {
+			fmt.Fprintln(w, "  rates unavailable: statistics reset window unknown, non-positive, or negative counters")
+		}
+		if b.CheckpointsReq > b.CheckpointsTimed || b.BuffersBackendFsync > 0 {
+			nextLines = append(nextLines, "kbdiag wal  # inspect max_wal_size and WAL retention when requested checkpoints or backend fsyncs occur")
+		}
 	}
 	if v.set.Status != facts.StatusOK || len(v.set.Rows) == 0 {
 		writeNotOKAs(w, "settings", v.set.Status, v.set.Reason)
-		return nil
+	} else {
+		s := v.set.Rows[0]
+		fmt.Fprintln(w, "\nsettings")
+		writeKV(w, 0, [][2]string{
+			{"checkpoint_timeout", duration(float64(s.TimeoutS))},
+			{"max_wal_size", size(float64(s.MaxWALSizeBytes))},
+			{"checkpoint_completion_target", fmt.Sprint(s.CompletionTarget)},
+			{"checkpoint_warning", duration(float64(s.WarningS))},
+			{"log_checkpoints", escapeControl(s.LogCheckpoints)},
+		})
+		if s.LogCheckpoints != "on" {
+			nextLines = append(nextLines, "SHOW log_checkpoints  # consider enabling log_checkpoints = on for timing and write/sync logs")
+		}
 	}
-	s := v.set.Rows[0]
-	fmt.Fprintln(w, "\nsettings")
-	writeKV(w, 0, [][2]string{
-		{"checkpoint_timeout", duration(float64(s.TimeoutS))},
-		{"max_wal_size", size(float64(s.MaxWALSizeBytes))},
-		{"checkpoint_completion_target", fmt.Sprint(s.CompletionTarget)},
-		{"checkpoint_warning", duration(float64(s.WarningS))},
-		{"log_checkpoints", escapeControl(s.LogCheckpoints)},
-	})
+	if len(nextLines) > 0 {
+		fmt.Fprintf(w, "next: %s\n", nextLines[0])
+		for _, n := range nextLines[1:] {
+			fmt.Fprintf(w, "  %s\n", n)
+		}
+	}
 	return nil
 }
