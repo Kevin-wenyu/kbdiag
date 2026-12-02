@@ -27,17 +27,21 @@ func Locks(l facts.LockList, th Thresholds) Result {
 		if *x.WaitS < th.LockWaitWarnS {
 			continue
 		}
-		fs = append(fs, lockWaiting(x))
+		fs = append(fs, lockWaiting(x, l.WaitEstimated))
 	}
 	return Result{Verdict: verdictOf(fs, unknown), Findings: fs}
 }
 
-func lockWaiting(x facts.Lock) Finding {
+func lockWaiting(x facts.Lock, estimated bool) Finding {
 	target := x.Locktype + " lock"
 	if x.Relation != nil {
 		target = x.Mode + " on " + *x.Relation
 	}
-	symptom := fmt.Sprintf("session %d has waited %.0fs for %s", *x.PID, *x.WaitS, target)
+	waitedStr := fmt.Sprintf("has waited %.0fs", *x.WaitS)
+	if estimated {
+		waitedStr = fmt.Sprintf("has waited <= %.0fs (est. from state_change)", *x.WaitS)
+	}
+	symptom := fmt.Sprintf("session %d %s for %s", *x.PID, waitedStr, target)
 	var names []string
 	var next []Next
 	for _, b := range x.Blockers() {

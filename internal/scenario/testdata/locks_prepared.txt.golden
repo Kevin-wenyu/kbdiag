@@ -1,13 +1,13 @@
 locks  WARN  (primary, system@local, db=, 2026-09-26T19:43:02+08:00)
 
-[WARN] lock.waiting  session 807225 has waited 4s for AccessExclusiveLock on public.kbdiag_inj_2pc, blocked by an uncommitted two-phase transaction
-  verify: kbdiag txn  # the blocker is an uncommitted two-phase transaction: its gid and how long it has been pending
+[WARN] lock.waiting  session 807225 has waited 4s for AccessExclusiveLock on public.kbdiag_inj_2pc, blocked by an
+  uncommitted two-phase transaction
 
 [OVERVIEW]
   waiting : 1 sessions, 1 lock requests
 
 [BLOCKERS]
-  +- PID 2PC | blocks 1 sessions
+  +- PID 2PC [root holder] | blocks 1 sessions
      > public.kbdiag_inj_2pc RowExclusiveLock
 
 [WAITING]

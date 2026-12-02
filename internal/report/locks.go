@@ -2,22 +2,24 @@ package report
 
 import (
 	"fmt"
-	"github.com/Kevin-wenyu/kbdiag/internal/facts"
 	"io"
 	"slices"
 	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/Kevin-wenyu/kbdiag/internal/facts"
 )
 
 // LocksViewOptions affects presentation only; rules judge the whole snapshot.
 // PID selects a connected blocking component. Table selects matching objects
 // and their connected chains. Both filters intersect.
 type LocksViewOptions struct {
-	Limit       int
-	Tree        bool
-	FilterPID   int32
-	FilterTable string
+	Limit         int
+	Tree          bool
+	FilterPID     int32
+	FilterTable   string
+	WaitEstimated bool
 }
 
 const lockTreePIDBudget = 50
@@ -65,11 +67,13 @@ func blockerName(pid int32) string {
 	return fmt.Sprint(pid)
 }
 
-// diagnosticLine fits before applying standard ANSI codes. Dynamic data is
-// collapsed to one line and escaped to ASCII, including terminal controls.
-func diagnosticLine(w io.Writer, pal palette, text, style string) {
+func sanitizeDiagnostic(text string, collapseSpaces bool) string {
+	src := text
+	if collapseSpaces {
+		src = strings.Join(strings.Fields(text), " ")
+	}
 	var b strings.Builder
-	for _, r := range strings.Join(strings.Fields(text), " ") {
+	for _, r := range src {
 		if r >= 32 && r <= 126 {
 			b.WriteRune(r)
 		} else {
@@ -77,16 +81,113 @@ func diagnosticLine(w io.Writer, pal palette, text, style string) {
 			b.WriteString(q[1 : len(q)-1])
 		}
 	}
-	indent := len(text) - len(strings.TrimLeft(text, " "))
-	line := fitWidthSafe(strings.Repeat(" ", indent)+b.String(), termWidth(w))
-	if style != "" {
-		line = pal.wrap(style, line)
+	return b.String()
+}
+
+func writeWrappedLine(w io.Writer, pal palette, line, contIndent, style string) {
+	width := max(20, termWidth(w))
+	s := line
+	curIndent := len(line) - len(strings.TrimLeft(line, " "))
+	for len(s) > width {
+		cut := strings.LastIndexByte(s[:width], ' ')
+		if cut <= curIndent || cut < width/2 {
+			cut = width
+		}
+		chunk := strings.TrimRight(s[:cut], " ")
+		if style != "" {
+			chunk = pal.wrap(style, chunk)
+		}
+		fmt.Fprintln(w, chunk)
+		rest := strings.TrimLeft(s[cut:], " ")
+		if rest == "" {
+			return
+		}
+		s = contIndent + rest
+		curIndent = len(contIndent)
 	}
-	fmt.Fprintln(w, line)
+	if style != "" {
+		s = pal.wrap(style, s)
+	}
+	fmt.Fprintln(w, s)
+}
+
+// diagnosticLine escapes control/non-ASCII runes, collapses whitespace, and
+// wraps long lines cleanly at termWidth without clipping lock modes or SQL.
+func diagnosticLine(w io.Writer, pal palette, text, style string) {
+	indentLen := len(text) - len(strings.TrimLeft(text, " "))
+	indent := strings.Repeat(" ", indentLen)
+	writeWrappedLine(w, pal, indent+sanitizeDiagnostic(text, true), indent+"  ", style)
 }
 func diagnosticSection(w io.Writer, pal palette, title string) {
 	fmt.Fprintln(w)
 	diagnosticLine(w, pal, "["+title+"]", "1;36")
+}
+
+func encodeKeyList(items []string) string {
+	var b strings.Builder
+	for _, s := range items {
+		fmt.Fprintf(&b, "%d:%s;", len(s), s)
+	}
+	return b.String()
+}
+
+func decodeKeyList(encoded string) []string {
+	var out []string
+	for len(encoded) > 0 {
+		colon := strings.IndexByte(encoded, ':')
+		if colon <= 0 {
+			return nil
+		}
+		n, err := strconv.Atoi(encoded[:colon])
+		if err != nil || n < 0 || colon+1+n >= len(encoded) || encoded[colon+1+n] != ';' {
+			return nil
+		}
+		out = append(out, encoded[colon+1:colon+1+n])
+		encoded = encoded[colon+2+n:]
+	}
+	return out
+}
+
+// blockerNodeKey returns a graph key for a blocker of waiting lock l so two
+// independent prepared transactions (2PC) are never conflated under node 0.
+func (v *locksView) blockerNodeKey(l facts.Lock, b int32) string {
+	if b != facts.PreparedBlocker {
+		return fmt.Sprintf("pid:%d", b)
+	}
+	if l.GID != nil && *l.GID != "" {
+		return "2pc:gid:" + encodeKeyList([]string{*l.GID})
+	}
+	obj := objectOf(l)
+	var gids, xids []string
+	for _, row := range v.rows {
+		if !row.Granted || row.PID != nil || objectOf(row) != obj {
+			continue
+		}
+		if row.GID != nil && *row.GID != "" && !slices.Contains(gids, *row.GID) {
+			gids = append(gids, *row.GID)
+		}
+		if row.XID != nil && *row.XID != "" && !slices.Contains(xids, *row.XID) {
+			xids = append(xids, *row.XID)
+		}
+	}
+	if len(gids) > 0 {
+		slices.Sort(gids)
+		return "2pc:gid:" + encodeKeyList(gids)
+	}
+	if len(xids) > 0 {
+		slices.Sort(xids)
+		return "2pc:xid:" + encodeKeyList(xids)
+	}
+	if l.XID != nil && *l.XID != "" {
+		return "2pc:xid:" + encodeKeyList([]string{*l.XID})
+	}
+	if lbl := obj.label(); lbl != "-" {
+		return "2pc:obj:" + lbl
+	}
+	if l.PID != nil {
+		return fmt.Sprintf("2pc:waiter:%d", *l.PID)
+	}
+	return "2pc:unknown"
 }
 
 func (v *locksView) waiting() []facts.Lock {
@@ -96,50 +197,63 @@ func (v *locksView) waiting() []facts.Lock {
 			waiting = append(waiting, l)
 		}
 	}
-	component := func(seeds map[int32]bool) map[int32]bool {
-		adj := map[int32][]int32{}
+	component := func(seeds map[string]bool) map[string]bool {
+		adj := map[string][]string{}
 		for _, l := range waiting {
+			wk := fmt.Sprintf("pid:%d", *l.PID)
 			for _, b := range l.Blockers() {
-				adj[*l.PID] = append(adj[*l.PID], b)
-				adj[b] = append(adj[b], *l.PID)
+				bk := v.blockerNodeKey(l, b)
+				adj[wk] = append(adj[wk], bk)
+				adj[bk] = append(adj[bk], wk)
 			}
 		}
-		queue := make([]int32, 0, len(seeds))
-		for pid := range seeds {
-			queue = append(queue, pid)
+		queue := make([]string, 0, len(seeds))
+		for k := range seeds {
+			queue = append(queue, k)
 		}
 		for i := 0; i < len(queue); i++ {
-			for _, pid := range adj[queue[i]] {
-				if !seeds[pid] {
-					seeds[pid] = true
-					queue = append(queue, pid)
+			for _, nk := range adj[queue[i]] {
+				if !seeds[nk] {
+					seeds[nk] = true
+					queue = append(queue, nk)
 				}
 			}
 		}
 		return seeds
 	}
-	var byPID, byTable map[int32]bool
+	var byPID, byTable map[string]bool
 	if v.opts.FilterPID != 0 {
-		byPID = component(map[int32]bool{v.opts.FilterPID: true})
+		byPID = component(map[string]bool{fmt.Sprintf("pid:%d", v.opts.FilterPID): true})
 	}
 	if v.opts.FilterTable != "" {
-		seeds := map[int32]bool{}
+		seeds := map[string]bool{}
+		matchRel := func(rel string) bool {
+			return rel == v.opts.FilterTable || (!strings.Contains(v.opts.FilterTable, ".") && strings.HasSuffix(rel, "."+v.opts.FilterTable))
+		}
 		for _, l := range v.rows {
 			rel := deref(l.Relation)
-			if rel == v.opts.FilterTable || (!strings.Contains(v.opts.FilterTable, ".") && strings.HasSuffix(rel, "."+v.opts.FilterTable)) {
-				if l.PID != nil {
-					seeds[*l.PID] = true
-				} else {
-					seeds[facts.PreparedBlocker] = true
+			if !matchRel(rel) {
+				continue
+			}
+			if l.PID != nil {
+				seeds[fmt.Sprintf("pid:%d", *l.PID)] = true
+			} else {
+				// 2PC holding/waiting on matching table: seed waiters on this relation blocked by 0.
+				for _, wl := range waiting {
+					if deref(wl.Relation) == rel && slices.Contains(wl.Blockers(), facts.PreparedBlocker) {
+						seeds[v.blockerNodeKey(wl, facts.PreparedBlocker)] = true
+					}
 				}
 			}
 		}
 		byTable = component(seeds)
 	}
 	return slices.DeleteFunc(waiting, func(l facts.Lock) bool {
-		return (byPID != nil && !byPID[*l.PID]) || (byTable != nil && !byTable[*l.PID])
+		k := fmt.Sprintf("pid:%d", *l.PID)
+		return (byPID != nil && !byPID[k]) || (byTable != nil && !byTable[k])
 	})
 }
+
 func (v *locksView) write(w io.Writer, p Probe) error {
 	pal := paletteFor(w)
 	diagnosticSection(w, pal, "OVERVIEW")
@@ -153,14 +267,21 @@ func (v *locksView) write(w io.Writer, p Probe) error {
 		waiters[*l.PID] = true
 	}
 	allWaiters := map[int32]bool{}
+	unprobedWaiters := map[int32]bool{}
 	for _, l := range v.rows {
 		if !l.Granted && l.PID != nil {
 			allWaiters[*l.PID] = true
+			if l.BlockedBy == nil {
+				unprobedWaiters[*l.PID] = true
+			}
 		}
 	}
-	if len(allWaiters) > lockTreePIDBudget {
-		diagnosticLine(w, pal, "  [partial] blocker lookup PID budget=50", "1;33")
+	if len(allWaiters) > lockTreePIDBudget || len(unprobedWaiters) > 0 {
+		diagnosticLine(w, pal, fmt.Sprintf("  [partial] blocker lookup PID budget=%d (%d unprobed)", lockTreePIDBudget, len(unprobedWaiters)), "1;33")
 		diagnosticLine(w, pal, "  > missing edges may hide root holders/cycles", "2")
+	}
+	if v.opts.WaitEstimated {
+		diagnosticLine(w, pal, "  wait_s  : estimated upper bound from state_change (no waitstart)", "2")
 	}
 	if v.opts.FilterPID != 0 {
 		diagnosticLine(w, pal, fmt.Sprintf("  focus PID : %d (connected chain)", v.opts.FilterPID), "")
@@ -170,7 +291,6 @@ func (v *locksView) write(w io.Writer, p Probe) error {
 	}
 	if v.opts.FilterPID != 0 || v.opts.FilterTable != "" {
 		diagnosticLine(w, pal, fmt.Sprintf("  scope : focused chain; global waiting sessions=%d", len(allWaiters)), "")
-		diagnosticLine(w, pal, "  verdict/findings : global snapshot (may include unrelated waits)", "")
 	}
 	if len(waiting) == 0 {
 		if v.opts.FilterPID != 0 || v.opts.FilterTable != "" {
@@ -186,67 +306,181 @@ func (v *locksView) write(w io.Writer, p Probe) error {
 		v.writeBlockers(w, pal, waiting)
 	}
 	v.writeWaiting(w, pal, waiting)
+	v.writeNext(w, pal, waiting, waiters)
+	return nil
+}
+
+func (v *locksView) writeNext(w io.Writer, pal palette, waiting []facts.Lock, waiters map[int32]bool) {
 	diagnosticSection(w, pal, "NEXT")
-	var pids []int32
+	victims := map[int32]map[int32]bool{}
 	prepared := false
 	for _, l := range waiting {
 		for _, b := range l.Blockers() {
 			if b == facts.PreparedBlocker {
 				prepared = true
-			} else if !slices.Contains(pids, b) {
-				pids = append(pids, b)
+				continue
 			}
+			if victims[b] == nil {
+				victims[b] = map[int32]bool{}
+			}
+			victims[b][*l.PID] = true
 		}
 	}
-	slices.Sort(pids)
-	if len(pids) > 0 {
-		diagnosticLine(w, pal, fmt.Sprintf("  - inspect blocker: kbdiag session %d", pids[0]), "")
+	var roots, intermediates []int32
+	for pid := range victims {
+		if waiters[pid] {
+			intermediates = append(intermediates, pid)
+		} else {
+			roots = append(roots, pid)
+		}
+	}
+	sortByImpact := func(s []int32) {
+		sort.Slice(s, func(i, j int) bool {
+			if len(victims[s[i]]) != len(victims[s[j]]) {
+				return len(victims[s[i]]) > len(victims[s[j]])
+			}
+			return s[i] < s[j]
+		})
+	}
+	sortByImpact(roots)
+	sortByImpact(intermediates)
+	ordered := append(roots, intermediates...)
+	shown := 0
+	for _, pid := range ordered {
+		if shown >= 3 {
+			break
+		}
+		diagnosticLine(w, pal, fmt.Sprintf("  - inspect blocker: kbdiag session %d", pid), "")
+		shown++
+	}
+	if len(ordered) > 3 {
+		diagnosticLine(w, pal, fmt.Sprintf("  - ... %d more blockers; see [BLOCKERS] or run kbdiag session", len(ordered)-3), "2")
 	}
 	if prepared {
 		diagnosticLine(w, pal, "  - inspect prepared blocker: kbdiag txn", "")
 	}
-	diagnosticLine(w, pal, "  - inspect full chain: kbdiag lock --tree", "")
-	return nil
+	if !v.opts.Tree {
+		if v.opts.FilterPID != 0 && v.opts.FilterTable != "" {
+			quoted := "'" + strings.ReplaceAll(v.opts.FilterTable, "'", "'\\''") + "'"
+			diagnosticLine(w, pal, fmt.Sprintf("  - inspect full chain: kbdiag lock %d --table %s --tree", v.opts.FilterPID, quoted), "")
+		} else if v.opts.FilterPID != 0 {
+			diagnosticLine(w, pal, fmt.Sprintf("  - inspect full chain: kbdiag lock %d --tree", v.opts.FilterPID), "")
+		} else if v.opts.FilterTable != "" {
+			quoted := "'" + strings.ReplaceAll(v.opts.FilterTable, "'", "'\\''") + "'"
+			diagnosticLine(w, pal, "  - inspect full chain: kbdiag lock --tree --table "+quoted, "")
+		} else {
+			diagnosticLine(w, pal, "  - inspect full chain: kbdiag lock --tree", "")
+		}
+	}
+	if v.opts.FilterPID != 0 || v.opts.FilterTable != "" {
+		diagnosticLine(w, pal, "  - clear focus for global chains: kbdiag lock", "")
+	}
 }
+
+func isDDLPredecessor(waiting []facts.Lock, pid int32) bool {
+	for _, l := range waiting {
+		if l.PID == nil || *l.PID != pid || l.Mode != "AccessExclusiveLock" {
+			continue
+		}
+		for _, child := range waiting {
+			if objectOf(child) == objectOf(l) && slices.Contains(child.Blockers(), pid) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 func (v *locksView) writeBlockers(w io.Writer, pal palette, waiting []facts.Lock) {
 	diagnosticSection(w, pal, "BLOCKERS")
-	wanted := map[int32]map[lockObject]bool{}
-	victims := map[int32]map[int32]bool{}
+	wanted := map[string]map[lockObject]bool{}
+	victims := map[string]map[int32]bool{}
+	keyPID := map[string]int32{}
+	waiters := map[int32]bool{}
 	for _, l := range waiting {
+		waiters[*l.PID] = true
 		for _, b := range l.Blockers() {
-			if wanted[b] == nil {
-				wanted[b] = map[lockObject]bool{}
-				victims[b] = map[int32]bool{}
+			k := v.blockerNodeKey(l, b)
+			keyPID[k] = b
+			if wanted[k] == nil {
+				wanted[k] = map[lockObject]bool{}
+				victims[k] = map[int32]bool{}
 			}
-			wanted[b][objectOf(l)] = true
-			victims[b][*l.PID] = true
+			wanted[k][objectOf(l)] = true
+			victims[k][*l.PID] = true
 		}
 	}
-	pids := make([]int32, 0, len(wanted))
-	for pid := range wanted {
-		pids = append(pids, pid)
+	keys := make([]string, 0, len(wanted))
+	for k := range wanted {
+		keys = append(keys, k)
 	}
-	sort.Slice(pids, func(i, j int) bool {
-		if len(victims[pids[i]]) != len(victims[pids[j]]) {
-			return len(victims[pids[i]]) > len(victims[pids[j]])
+	isWaiterKey := func(k string) bool {
+		pid := keyPID[k]
+		return pid != facts.PreparedBlocker && waiters[pid]
+	}
+	sort.Slice(keys, func(i, j int) bool {
+		wi, wj := isWaiterKey(keys[i]), isWaiterKey(keys[j])
+		if wi != wj {
+			return !wi
 		}
-		return pids[i] < pids[j]
+		if len(victims[keys[i]]) != len(victims[keys[j]]) {
+			return len(victims[keys[i]]) > len(victims[keys[j]])
+		}
+		if keyPID[keys[i]] != keyPID[keys[j]] {
+			return keyPID[keys[i]] < keyPID[keys[j]]
+		}
+		return keys[i] < keys[j]
 	})
-	for _, pid := range pids {
-		diagnosticLine(w, pal, fmt.Sprintf("  +- PID %s | blocks %d sessions", blockerName(pid), len(victims[pid])), "1;33")
-		diagnosticLine(w, pal, "     > "+v.holds(pid, wanted[pid]), "")
-		v.writeIdentity(w, pal, pid)
+	for _, k := range keys {
+		pid := keyPID[k]
+		role := "root holder"
+		if isWaiterKey(k) {
+			role = "waiting blocker"
+		}
+		ddl := ""
+		if isDDLPredecessor(waiting, pid) {
+			ddl = " [DDL queue predecessor]"
+		}
+		diagnosticLine(w, pal, fmt.Sprintf("  +- PID %s [%s]%s | blocks %d sessions", blockerName(pid), role, ddl, len(victims[k])), "1;33")
+		diagnosticLine(w, pal, "     > "+v.holdsForKey(k, pid, wanted[k]), "")
+		v.writeIdentity(w, pal, pid, "     ")
 	}
-	if len(pids) == 0 {
+	if len(keys) == 0 {
 		diagnosticLine(w, pal, "  (none observed)", "2")
 	}
 }
-func (v *locksView) holds(b int32, wanted map[lockObject]bool) string {
+func (v *locksView) holdsForKey(key string, b int32, wanted map[lockObject]bool) string {
+	var gids, xids []string
+	if b == facts.PreparedBlocker {
+		switch {
+		case strings.HasPrefix(key, "2pc:gid:"):
+			gids = decodeKeyList(strings.TrimPrefix(key, "2pc:gid:"))
+		case strings.HasPrefix(key, "2pc:xid:"):
+			xids = decodeKeyList(strings.TrimPrefix(key, "2pc:xid:"))
+		}
+	}
+	has2PCMeta := false
+	if len(gids) > 0 || len(xids) > 0 {
+		for _, l := range v.rows {
+			if l.PID == nil && ((len(gids) > 0 && l.GID != nil && *l.GID != "") || (len(xids) > 0 && l.XID != nil && *l.XID != "")) {
+				has2PCMeta = true
+				break
+			}
+		}
+	}
 	var held, queued []string
 	for _, l := range v.rows {
 		mine := (b == facts.PreparedBlocker && l.PID == nil) || (l.PID != nil && *l.PID == b)
 		if !mine || !wanted[objectOf(l)] {
 			continue
+		}
+		if has2PCMeta && b == facts.PreparedBlocker {
+			if len(gids) > 0 && (l.GID == nil || !slices.Contains(gids, *l.GID)) {
+				continue
+			}
+			if len(xids) > 0 && (l.XID == nil || !slices.Contains(xids, *l.XID)) {
+				continue
+			}
 		}
 		s := objectOf(l).label() + " " + l.Mode
 		if l.GID != nil {
@@ -257,9 +491,6 @@ func (v *locksView) holds(b int32, wanted map[lockObject]bool) string {
 				held = append(held, s)
 			}
 		} else {
-			if l.Mode == "AccessExclusiveLock" {
-				s = "[DDL queue predecessor] " + s
-			}
 			if !slices.Contains(queued, s) {
 				queued = append(queued, s)
 			}
@@ -290,9 +521,28 @@ func (v *locksView) writeWaiting(w io.Writer, pal palette, waiting []facts.Lock)
 	if v.opts.Limit > 0 && len(shown) > v.opts.Limit {
 		shown = shown[:v.opts.Limit]
 	}
+	blockers := map[int32]bool{}
+	for _, l := range waiting {
+		for _, b := range l.Blockers() {
+			blockers[b] = true
+		}
+	}
 	for _, l := range shown {
-		diagnosticLine(w, pal, fmt.Sprintf("  +- PID %d | waited %s | by %s", *l.PID, waited(l), formatBlockerPIDs(l.Blockers())), "1;33")
+		wStr := waited(l)
+		if v.opts.WaitEstimated && l.WaitS != nil {
+			wStr = "<=" + wStr + " (est.)"
+		}
+		byStr := "by " + formatBlockerPIDs(l.Blockers())
+		if l.BlockedBy == nil {
+			byStr = "by ? (unprobed)"
+		} else if len(l.Blockers()) == 0 {
+			byStr = "by -"
+		}
+		diagnosticLine(w, pal, fmt.Sprintf("  +- PID %d | waited %s | %s", *l.PID, wStr, byStr), "1;33")
 		diagnosticLine(w, pal, "     > "+l.Mode+" | "+objectOf(l).label(), "")
+		if !blockers[*l.PID] {
+			v.writeIdentity(w, pal, *l.PID, "     ")
+		}
 	}
 	if len(shown) < len(waiting) {
 		diagnosticLine(w, pal, fmt.Sprintf("  ... %d more requests (--limit 0)", len(waiting)-len(shown)), "2")
@@ -301,35 +551,55 @@ func (v *locksView) writeWaiting(w io.Writer, pal palette, waiting []facts.Lock)
 }
 func (v *locksView) writeTree(w io.Writer, pal palette, waiting []facts.Lock) {
 	diagnosticSection(w, pal, "BLOCKING TREE")
-	children := map[int32][]int32{}
-	parents := map[int32]bool{}
-	nodes := map[int32]bool{}
+	children := map[string][]string{}
+	parents := map[string]bool{}
+	nodes := map[string]bool{}
+	nodePID := map[string]int32{}
+	keyWanted := map[string]map[lockObject]bool{}
 	for _, l := range waiting {
-		nodes[*l.PID] = true
+		wk := fmt.Sprintf("pid:%d", *l.PID)
+		nodes[wk] = true
+		nodePID[wk] = *l.PID
 		for _, b := range l.Blockers() {
-			nodes[b] = true
-			parents[*l.PID] = true
-			if !slices.Contains(children[b], *l.PID) {
-				children[b] = append(children[b], *l.PID)
+			bk := v.blockerNodeKey(l, b)
+			nodes[bk] = true
+			nodePID[bk] = b
+			parents[wk] = true
+			if keyWanted[bk] == nil {
+				keyWanted[bk] = map[lockObject]bool{}
+			}
+			keyWanted[bk][objectOf(l)] = true
+			if !slices.Contains(children[bk], wk) {
+				children[bk] = append(children[bk], wk)
 			}
 		}
 	}
-	var pids []int32
-	for pid := range nodes {
-		pids = append(pids, pid)
-		slices.Sort(children[pid])
+	sortKeys := func(ks []string) {
+		sort.Slice(ks, func(i, j int) bool {
+			pi, pj := nodePID[ks[i]], nodePID[ks[j]]
+			if pi != pj {
+				return pi < pj
+			}
+			return ks[i] < ks[j]
+		})
 	}
-	slices.Sort(pids)
-	seen, path := map[int32]bool{}, map[int32]bool{}
+	keys := make([]string, 0, len(nodes))
+	for k := range nodes {
+		keys = append(keys, k)
+		sortKeys(children[k])
+	}
+	sortKeys(keys)
+	seen, path := map[string]bool{}, map[string]bool{}
 	truncated := false
-	var visit func(int32, int)
-	visit = func(pid int32, depth int) {
+	var visit func(string, int)
+	visit = func(key string, depth int) {
+		pid := nodePID[key]
 		prefix := "  " + strings.Repeat("|  ", min(depth, 6)) + "+- PID " + blockerName(pid)
-		if path[pid] {
+		if path[key] {
 			diagnosticLine(w, pal, prefix+" [cycle]", "1;31")
 			return
 		}
-		if seen[pid] {
+		if seen[key] {
 			diagnosticLine(w, pal, prefix+" [seen above]", "2")
 			return
 		}
@@ -337,57 +607,39 @@ func (v *locksView) writeTree(w io.Writer, pal palette, waiting []facts.Lock) {
 			truncated = true
 			return
 		}
-		seen[pid] = true
-		path[pid] = true
+		seen[key] = true
+		path[key] = true
 		label := ""
-		if !parents[pid] {
-			if len(children[pid]) > 0 {
+		if !parents[key] {
+			if len(children[key]) > 0 {
 				label = " [root holder]"
 			} else {
 				label = " [blocker unknown]"
 			}
 		}
-		for _, l := range waiting {
-			if *l.PID != pid || l.Mode != "AccessExclusiveLock" {
-				continue
-			}
-			for _, child := range waiting {
-				// A waiting DDL is a queue predecessor only for a direct
-				// dependent on the same object, not an unrelated lock it holds.
-				if objectOf(child) == objectOf(l) && slices.Contains(child.Blockers(), pid) {
-					label += " [DDL queue predecessor]"
-					break
-				}
-			}
-			if strings.Contains(label, "[DDL queue predecessor]") {
-				break
-			}
+		if isDDLPredecessor(waiting, pid) {
+			label += " [DDL queue predecessor]"
 		}
 		diagnosticLine(w, pal, prefix+label, "1;33")
-		wanted := map[lockObject]bool{}
-		for _, l := range waiting {
-			if slices.Contains(l.Blockers(), pid) {
-				wanted[objectOf(l)] = true
-			}
+		if len(keyWanted[key]) > 0 {
+			indent := strings.Repeat(" ", 5+3*min(depth, 6))
+			diagnosticLine(w, pal, indent+"> "+v.holdsForKey(key, pid, keyWanted[key]), "")
+			v.writeIdentity(w, pal, pid, indent)
 		}
-		if len(wanted) > 0 {
-			diagnosticLine(w, pal, "     > "+v.holds(pid, wanted), "")
-			v.writeIdentity(w, pal, pid)
-		}
-		for _, child := range children[pid] {
+		for _, child := range children[key] {
 			visit(child, depth+1)
 		}
-		delete(path, pid)
+		delete(path, key)
 	}
-	for _, pid := range pids {
-		if !parents[pid] {
-			visit(pid, 0)
+	for _, k := range keys {
+		if !parents[k] {
+			visit(k, 0)
 		}
 	}
 	// Rootless components are cycles; start at the lowest unvisited PID.
-	for _, pid := range pids {
-		if !seen[pid] {
-			visit(pid, 0)
+	for _, k := range keys {
+		if !seen[k] {
+			visit(k, 0)
 		}
 	}
 	if truncated {
@@ -398,7 +650,7 @@ func (v *locksView) writeTree(w io.Writer, pal palette, waiting []facts.Lock) {
 	}
 }
 
-func (v *locksView) writeIdentity(w io.Writer, pal palette, pid int32) {
+func (v *locksView) writeIdentity(w io.Writer, pal palette, pid int32, indent string) {
 	if pid == facts.PreparedBlocker {
 		return
 	}
@@ -407,11 +659,15 @@ func (v *locksView) writeIdentity(w io.Writer, pal palette, pid int32) {
 			continue
 		}
 		if l.Masked {
-			diagnosticLine(w, pal, "     > user/app/SQL: redacted (insufficient privilege)", "")
+			diagnosticLine(w, pal, indent+"> user/app/SQL: redacted (insufficient privilege)", "")
 			return
 		}
-		diagnosticLine(w, pal, "     > user="+cell(l.User)+" app="+cell(l.App), "")
-		diagnosticLine(w, pal, "     > SQL: "+cell(l.Query), "2")
+		if l.User != nil || l.App != nil {
+			diagnosticLine(w, pal, indent+"> user="+cell(l.User)+" app="+cell(l.App), "")
+		}
+		if l.Query != nil && strings.TrimSpace(*l.Query) != "" {
+			diagnosticLine(w, pal, indent+"> SQL: "+cell(l.Query), "2")
+		}
 		return
 	}
 }

@@ -87,7 +87,11 @@ func Locks(c facts.Context, l facts.LockList, o LocksOptions) *report.Report {
 		}
 	}
 	var shown []facts.Lock
+	unprobed := 0
 	for _, x := range l.Rows {
+		if !x.Granted && x.BlockedBy == nil {
+			unprobed++
+		}
 		pid := int32(facts.PreparedBlocker) // a prepared transaction's lock has no pid
 		if x.PID != nil {
 			pid = *x.PID
@@ -96,9 +100,13 @@ func Locks(c facts.Context, l facts.LockList, o LocksOptions) *report.Report {
 			shown = append(shown, x)
 		}
 	}
-	rep.AddProbe(facts.LockListID, l.Status, l.Reason, facts.LockColumns, rows(shown), o.Limit)
+	reason := l.Reason
+	if l.Status == facts.StatusOK && reason == "" && unprobed > 0 {
+		reason = fmt.Sprintf("blocker lookup limited to 50 waiting PIDs (%d waiting rows unprobed)", unprobed)
+	}
+	rep.AddProbe(facts.LockListID, l.Status, reason, facts.LockColumns, rows(shown), o.Limit)
 	rep.AddRedacted(l.Redacted())
-	rep.SetLocksView(l.Rows, report.LocksViewOptions{Limit: o.Limit, Tree: o.Tree, FilterPID: o.FilterPID, FilterTable: o.FilterTable})
+	rep.SetLocksView(l.Rows, report.LocksViewOptions{Limit: o.Limit, Tree: o.Tree, FilterPID: o.FilterPID, FilterTable: o.FilterTable, WaitEstimated: l.WaitEstimated})
 	return rep
 }
 

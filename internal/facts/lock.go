@@ -23,7 +23,7 @@ type Lock struct {
 
 func (l Lock) Row() []any {
 	blocked := l.BlockedBy
-	if blocked == nil {
+	if blocked == nil && l.Granted {
 		blocked = []int32{}
 	}
 	return []any{l.PID, l.Locktype, l.Relation, l.Mode, l.Granted, l.WaitS, blocked}
@@ -47,17 +47,20 @@ func (l Lock) Blockers() []int32 {
 const PreparedBlocker = 0
 
 type LockList struct {
-	Status Status
-	Reason string
-	Rows   []Lock
+	Status        Status
+	Reason        string
+	Rows          []Lock
+	WaitEstimated bool // true when wait_s is an upper bound from state_change (no sys_locks.waitstart)
 }
 
-// Redacted reports waiting rows whose wait time is hidden: wait_s comes from
-// sys_stat_activity, which KES masks for other users' sessions.
+// Redacted reports waiting rows whose wait time is hidden: on servers without
+// sys_locks.waitstart, wait_s comes from sys_stat_activity.state_change which
+// KES masks for other users. When WaitS is already present (e.g. V9 waitstart),
+// wait_s itself is not redacted.
 func (l LockList) Redacted() []Redaction {
 	n := 0
 	for _, x := range l.Rows {
-		if !x.Granted && x.Masked {
+		if !x.Granted && x.Masked && x.WaitS == nil {
 			n++
 		}
 	}

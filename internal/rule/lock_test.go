@@ -153,3 +153,13 @@ func TestLocksDuplicateBlockers(t *testing.T) {
 		}
 	}
 }
+
+func TestLocksWaitEstimated(t *testing.T) {
+	l := facts.LockList{Status: facts.StatusOK, WaitEstimated: true, Rows: []facts.Lock{
+		{PID: i32(5), Locktype: "relation", Relation: str("public.t"), Mode: "AccessShareLock", WaitS: f64(15), BlockedBy: []int32{4}},
+	}}
+	r := Locks(l, Defaults)
+	if len(r.Findings) != 1 || !strings.Contains(r.Findings[0].Symptom, "<= 15s (est. from state_change)") {
+		t.Fatalf("expected estimated wait symptom, got: %+v", r.Findings)
+	}
+}

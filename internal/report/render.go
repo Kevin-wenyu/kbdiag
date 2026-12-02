@@ -47,13 +47,24 @@ func (r *Report) WriteTextAt(w io.Writer, endpoint string) error {
 		text := *r
 		return text.layout(&text, w)
 	}
+	pal := paletteFor(w)
 	if r.locks != nil && (r.locks.opts.FilterPID != 0 || r.locks.opts.FilterTable != "") {
 		fmt.Fprintln(w, "\n[GLOBAL FINDINGS]")
-		fmt.Fprintln(w, "  Verdict and findings cover all collected locks; focus filters only the chain below.")
+		writeWrappedLine(w, pal, "  Verdict and findings cover all collected locks; focus filters only the chain below.", "    ", "")
 	}
 	// Symptoms and next steps quote server strings (relation names, gids):
 	// they are escaped like every table cell.
 	for _, f := range r.Findings {
+		if r.locks != nil {
+			fmt.Fprintln(w)
+			line := fmt.Sprintf("[%s] %s  %s", f.Level, f.ID, sanitizeDiagnostic(escapeControl(f.Symptom), false))
+			writeWrappedLine(w, pal, line, "  ", "")
+			if f.Cause != nil {
+				writeWrappedLine(w, pal, "  cause: "+sanitizeDiagnostic(escapeControl(*f.Cause), false), "    ", "")
+			}
+			// Locks deduplicates and prioritizes actionable drilldowns once in [NEXT].
+			continue
+		}
 		fmt.Fprintf(w, "\n[%s] %s  %s\n", f.Level, f.ID, escapeControl(f.Symptom))
 		if f.Cause != nil {
 			fmt.Fprintf(w, "  cause: %s\n", escapeControl(*f.Cause))
