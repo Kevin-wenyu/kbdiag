@@ -48,7 +48,8 @@ select * from (
          case when p.tuples_total > 0 then p.tuples_total else p.blocks_total end::bigint,
          case when p.tuples_total > 0 then 'tuples' else 'blocks' end::text,
          round(extract(epoch from now() - a.xact_start)::numeric, 1)::float8,
-         (p.lockers_total - p.lockers_done)::bigint
+         case when p.lockers_total is not null and p.lockers_done is not null
+              then greatest(0, p.lockers_total - p.lockers_done)::bigint end
   from sys_stat_progress_create_index p left join sys_stat_activity a on a.pid = p.pid
   union all
   select p.pid, coalesce(p.command::text, 'CLUSTER or VACUUM FULL'), p.datname::text,

@@ -1,6 +1,8 @@
 package scenario
 
 import (
+	"bytes"
+	"strings"
 	"testing"
 
 	"github.com/Kevin-wenyu/kbdiag/internal/facts"
@@ -53,5 +55,59 @@ func TestProgressCheckpointApart(t *testing.T) {
 	assertGolden(t, "progress_checkpoint_error", rep)
 	if rep.Verdict != rule.VerdictUNKNOWN {
 		t.Errorf("verdict = %s", rep.Verdict)
+	}
+}
+
+func TestProgressNoFalseEmptyWhenProbesFail(t *testing.T) {
+	bothBad := Progress(v02Context("primary", "system", "local"),
+		facts.ProgressList{Status: facts.StatusError, Reason: "connection failed"},
+		facts.ProgressList{Status: facts.StatusSkipped, Reason: "timeout"})
+	var buf bytes.Buffer
+	if err := bothBad.WriteText(&buf); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(buf.String(), "No running operations observed") {
+		t.Fatalf("must not claim no running operations when both probes failed:\n%s", buf.String())
+	}
+
+	partial := Progress(v02Context("primary", "system", "local"),
+		facts.ProgressList{Status: facts.StatusOK},
+		facts.ProgressList{Status: facts.StatusError, Reason: "checkpoint view failed"})
+	buf.Reset()
+	if err := partial.WriteText(&buf); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(buf.String(), "incomplete coverage") {
+		t.Fatalf("expected incomplete coverage note:\n%s", buf.String())
+	}
+}
+
+func TestProgressNarrow80Cols(t *testing.T) {
+	t.Setenv("COLUMNS", "80")
+	op := facts.Operation{
+		PID: 94308, Command: "CREATE INDEX CONCURRENTLY", Datname: str("test"),
+		Relation: str("kb_prog_day3.big"), Phase: str("waiting for old snapshots"),
+		Done: i64(42), Total: i64(43), Unit: "blocks", RunningS: f64(1.3), WaitingLockers: i64(1),
+	}
+	rep := Progress(v02Context("primary", "system", "local"),
+		facts.ProgressList{Status: facts.StatusOK, Rows: []facts.Operation{op}},
+		facts.ProgressList{Status: facts.StatusOK})
+	var buf bytes.Buffer
+	if err := rep.WriteText(&buf); err != nil {
+		t.Fatal(err)
+	}
+	out := buf.String()
+	for _, want := range []string{"pid 94308  CREATE INDEX CONCURRENTLY", "1 waiting txns", "[NEXT]", "kbdiag lock"} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("missing %q in narrow progress output:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "row 1") {
+		t.Fatalf("expected compact 2-line cards instead of row 1 dump:\n%s", out)
+	}
+	for _, line := range strings.Split(strings.TrimSuffix(out, "\n"), "\n") {
+		if len(line) > 80 {
+			t.Fatalf("line exceeds 80 columns (%d): %q", len(line), line)
+		}
 	}
 }

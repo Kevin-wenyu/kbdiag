@@ -30,17 +30,24 @@ func (v *progressView) write(w io.Writer) error {
 		ops = append(ops, p.l.Rows...)
 	}
 	if len(ops) == 0 {
-		fmt.Fprintln(w, "\nNo running operations observed (collected progress views only)")
+		switch {
+		case v.p.Status == facts.StatusOK && v.cp.Status == facts.StatusOK:
+			fmt.Fprintln(w, "\nNo running operations observed (collected progress views only)")
+		case v.p.Status == facts.StatusOK || v.cp.Status == facts.StatusOK:
+			fmt.Fprintln(w, "\nNo running operations observed in collected progress views (incomplete coverage)")
+		}
 		return nil
 	}
 	fmt.Fprintf(w, "\nrunning: %d\n", len(ops))
 	var rows [][]string
+	hasWaiting := false
 	for _, o := range ops {
 		phase := "?"
 		if o.Phase != nil {
 			phase = escapeControl(*o.Phase)
 			if o.WaitingLockers != nil && *o.WaitingLockers > 0 {
-				phase += fmt.Sprintf(" (%d transactions left: kbdiag lock)", *o.WaitingLockers)
+				hasWaiting = true
+				phase += fmt.Sprintf(" (%d waiting txns)", *o.WaitingLockers)
 			}
 		}
 		prog := "-"
@@ -65,5 +72,19 @@ func (v *progressView) write(w io.Writer) error {
 			domainASCII(running(o.RunningS)),
 		})
 	}
-	return domainTable(w, "  ", []string{"pid", "command", "database", "relation", "phase", "progress", "running"}, rows)
+	headers := []string{"pid", "command", "database", "relation", "phase", "progress", "running"}
+	if tableFitsWidth("  ", headers, rows, layoutWidth(w)) {
+		if err := domainTable(w, "  ", headers, rows); err != nil {
+			return err
+		}
+	} else {
+		for _, row := range rows {
+			fmt.Fprintf(w, "  pid %s  %s  db=%s  rel=%s  %s\n", row[0], row[1], row[2], row[3], row[6])
+			fmt.Fprintf(w, "    phase=%s  progress=%s\n", row[4], row[5])
+		}
+	}
+	if hasWaiting {
+		fmt.Fprintln(w, "next: kbdiag lock  # inspect transactions holding back waiting index build")
+	}
+	return nil
 }

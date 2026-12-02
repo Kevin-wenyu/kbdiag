@@ -4,59 +4,19 @@ progress  UNKNOWN  (primary, kbdiag_ro@remote, db=, 2026-09-27T21:20:09+08:00)
   progress.list.phase: 1 rows (insufficient_privilege)
 [RUNNING]
   7
-  row 1
-    pid: 10
-    command: autovacuum
-    database: test
-    relation: public.big
-    phase: scanning heap
-    progress: 250 / 1000 blocks (25%)
-    running: 1h 1m
-  row 2
-    pid: 11
-    command: CREATE INDEX CONCURRENTLY
-    database: test
-    relation: t
-    phase: waiting for old snapshots (2 transactions left: kbdiag lock)
-    progress: 0 / 0 tuples
-    running: 1m 30s
-  row 3
-    pid: 15
-    command: VACUUM
-    database: test
-    relation: big2
-    phase: vacuuming indexes
-    progress: -
-    running: 10m 0s
-  row 4
-    pid: 16
-    command: CLUSTER
-    database: test
-    relation: c
-    phase: index scanning heap
-    progress: 12345 tuples
-    running: 30s
-  row 5
-    pid: 12
-    command: VACUUM FULL
-    database: other
-    relation: 16384
-    phase: seq scanning heap
-    progress: 1 / 3 blocks (33%)
-    running: 5s
-  row 6
-    pid: 14
-    command: VACUUM or autovacuum
-    database: test
-    relation: -
-    phase: ?
-    progress: ?
-    running: ?
-  row 7
-    pid: 13
-    command: CHECKPOINT
-    database: -
-    relation: -
-    phase: flushing\x1b[2J
-    progress: 10 / 16384 buffers (0%)
-    running: 1s
+  pid 10  autovacuum  db=test  rel=public.big  1h 1m
+    phase=scanning heap  progress=250 / 1000 blocks (25%)
+  pid 11  CREATE INDEX CONCURRENTLY  db=test  rel=t  1m 30s
+    phase=waiting for old snapshots (2 waiting txns)  progress=0 / 0 tuples
+  pid 15  VACUUM  db=test  rel=big2  10m 0s
+    phase=vacuuming indexes  progress=-
+  pid 16  CLUSTER  db=test  rel=c  30s
+    phase=index scanning heap  progress=12345 tuples
+  pid 12  VACUUM FULL  db=other  rel=16384  5s
+    phase=seq scanning heap  progress=1 / 3 blocks (33%)
+  pid 14  VACUUM or autovacuum  db=test  rel=-  ?
+    phase=?  progress=?
+  pid 13  CHECKPOINT  db=-  rel=-  1s
+    phase=flushing\x1b[2J  progress=10 / 16384 buffers (0%)
+[NEXT]
+  kbdiag lock  # inspect transactions holding back waiting index build
