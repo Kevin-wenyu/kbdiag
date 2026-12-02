@@ -11,6 +11,10 @@ var (
 	VacuumTableColumns    = []string{"schemaname", "relname", "n_live_tup", "n_dead_tup", "reltuples", "reloptions", "last_vacuum_age_s", "last_autovacuum_age_s", "vacuum_count", "autovacuum_count"}
 	VacuumProgressColumns = []string{"pid", "datname", "relation", "phase", "heap_blks_total", "heap_blks_scanned", "is_autovacuum", "xact_age_s"}
 	VacuumSettingColumns  = []string{"autovacuum", "track_counts", "autovacuum_vacuum_threshold", "autovacuum_vacuum_scale_factor", "autovacuum_naptime_s", "autovacuum_max_workers"}
+
+	// Explicit built-in schemas excluded by default when neither --schema nor
+	// --all-schemas is given; keeps user schemas like sys_app included.
+	DefaultVacuumExcludedSchemas = append(append([]string(nil), DefaultObjExcludedSchemas...), "sys_hm", "kdb_schedule")
 )
 
 // VacuumTable is one row of sys_stat_user_tables in the current database,

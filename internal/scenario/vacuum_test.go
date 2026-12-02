@@ -1,6 +1,7 @@
 package scenario
 
 import (
+	"bytes"
 	"strings"
 	"testing"
 
@@ -91,6 +92,38 @@ func TestVacuumTextEdges(t *testing.T) {
 	assertGolden(t, "vacuum_nosettings", rep)
 	if rep.Verdict != rule.VerdictUNKNOWN {
 		t.Errorf("verdict=%s", rep.Verdict)
+	}
+}
+
+func TestVacuumNarrow80ColsAndScope(t *testing.T) {
+	t.Setenv("COLUMNS", "80")
+	c := v02Context("primary", "system", "local")
+	c.Database = "test"
+	tb := facts.VacuumTables{Status: facts.StatusOK, Rows: []facts.VacuumTable{
+		{Schemaname: "kb_vac_day3", Relname: "orders", NLiveTup: 400, NDeadTup: 250, Reltuples: -1, Reloptions: []string{"autovacuum_enabled=false"}},
+	}}
+	p := facts.VacuumProgress{Status: facts.StatusOK, Rows: []facts.VacuumRun{
+		{PID: 101, Datname: str("test"), Relation: str("kb_vac_day3.orders"), Phase: str("scanning heap"), HeapBlksTotal: i64(1000), HeapBlksScanned: i64(250), IsAutovacuum: boolp(false), XactAgeS: f64(12)},
+	}}
+	s := facts.VacuumSettings{Status: facts.StatusOK, Rows: []facts.VacuumSetting{{Autovacuum: "on", TrackCounts: "on", Threshold: 50, ScaleFactor: 0.2, NaptimeS: 60, MaxWorkers: 3}}}
+	rep := Vacuum(c, tb, p, s, VacuumOptions{Limit: 20, Schemas: []string{"kb_vac_day3"}})
+	var buf bytes.Buffer
+	if err := rep.WriteText(&buf); err != nil {
+		t.Fatal(err)
+	}
+	out := buf.String()
+	for _, want := range []string{"[SCOPE]", "schemas=kb_vac_day3", "threshold=50", "kb_vac_day3.orders  due=yes  autovacuum=off", "pid 101  manual"} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("missing %q in narrow output:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "row 1") {
+		t.Fatalf("expected compact 2-line cards instead of row 1 vertical dump:\n%s", out)
+	}
+	for _, line := range strings.Split(strings.TrimSuffix(out, "\n"), "\n") {
+		if len(line) > 80 {
+			t.Fatalf("line exceeds 80 columns (%d): %q", len(line), line)
+		}
 	}
 }
 

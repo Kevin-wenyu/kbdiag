@@ -31,24 +31,27 @@ func newHATree(g *globalFlags, w io.Writer) *cobra.Command {
 }
 func newMaintTree(g *globalFlags, w io.Writer) *cobra.Command {
 	c := commandGroup("maint", "Maintenance health")
-	var schemas []string
-	var all bool
+	var vacSchemas, frSchemas []string
+	var vacAll, frAll bool
 	vac := newVacuum(g, w)
-	vac.Flags().StringArrayVar(&schemas, "schema", nil, "filter table schemas (repeatable)")
-	vac.Flags().BoolVar(&all, "all-schemas", false, "include all schemas")
+	vac.Flags().StringArrayVar(&vacSchemas, "schema", nil, "filter table schemas (repeatable)")
+	vac.Flags().BoolVar(&vacAll, "all-schemas", false, "include all schemas")
 	vac.RunE = func(cmd *cobra.Command, _ []string) error {
+		if err := scenario.ValidateMaintSummaryOptions(scenario.MaintSummaryOptions{Schemas: vacSchemas, AllSchemas: vacAll}); err != nil {
+			return err
+		}
 		ctx := cmd.Context()
 		return diagnose(ctx, g, w, func(x *pgx.Conn, i facts.Context) *report.Report {
-			return scenario.Vacuum(i, probe.VacuumTablesInSchemas(ctx, x, i, schemas, all), probe.VacuumProgress(ctx, x, i), probe.VacuumSettings(ctx, x), scenario.VacuumOptions{Limit: maintenanceLimit(cmd)})
+			return scenario.Vacuum(i, probe.VacuumTablesInSchemas(ctx, x, i, vacSchemas, vacAll), probe.VacuumProgress(ctx, x, i), probe.VacuumSettings(ctx, x), scenario.VacuumOptions{Limit: maintenanceLimit(cmd), Schemas: vacSchemas, AllSchemas: vacAll})
 		})
 	}
 	fr := newFreeze(g, w)
-	fr.Flags().StringArrayVar(&schemas, "schema", nil, "filter table schemas (repeatable)")
-	fr.Flags().BoolVar(&all, "all-schemas", false, "include all schemas")
+	fr.Flags().StringArrayVar(&frSchemas, "schema", nil, "filter table schemas (repeatable)")
+	fr.Flags().BoolVar(&frAll, "all-schemas", false, "include all schemas")
 	fr.RunE = func(cmd *cobra.Command, _ []string) error {
 		ctx := cmd.Context()
 		return diagnose(ctx, g, w, func(x *pgx.Conn, i facts.Context) *report.Report {
-			return scenario.Freeze(i, probe.FreezeDatabases(ctx, x), probe.FreezeTablesInSchemas(ctx, x, schemas, all), probe.FreezeLimits(ctx, x), scenario.FreezeOptions{Limit: maintenanceLimit(cmd)})
+			return scenario.Freeze(i, probe.FreezeDatabases(ctx, x), probe.FreezeTablesInSchemas(ctx, x, frSchemas, frAll), probe.FreezeLimits(ctx, x), scenario.FreezeOptions{Limit: maintenanceLimit(cmd)})
 		})
 	}
 	var ss []string

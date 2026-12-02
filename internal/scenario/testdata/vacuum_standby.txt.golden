@@ -1,4 +1,6 @@
 vacuum  OK  (standby, system@local, db=test, 2026-09-27T21:20:09+08:00)
+[SCOPE]
+  schemas=non-system (current database; pass --schema or --all-schemas)
 [SETTINGS]
   autovacuum    on  (3 workers, naptime 1m 0s)
   track_counts  on

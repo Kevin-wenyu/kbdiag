@@ -263,3 +263,18 @@ func TestParseAndMatchSQLTargetAndSeqExclusions(t *testing.T) {
 		t.Fatalf("expected outOfScope clear, got oos=%v rows=%d", oos, len(wrong.Rows))
 	}
 }
+
+func TestVacuumRejectsConflictingSchemaFlags(t *testing.T) {
+	var out, err bytes.Buffer
+	if code := run([]string{"vacuum", "--schema", "public", "--all-schemas"}, &out, &err); code != 64 {
+		t.Fatalf("expected exit 64 on conflicting flags, got %d (%s)", code, err.String())
+	}
+	if !strings.Contains(err.String(), "mutually exclusive") {
+		t.Fatalf("unexpected error: %s", err.String())
+	}
+	out.Reset()
+	err.Reset()
+	if code := run([]string{"vacuum", "--schema", "  "}, &out, &err); code != 64 {
+		t.Fatalf("expected exit 64 on blank schema, got %d (%s)", code, err.String())
+	}
+}

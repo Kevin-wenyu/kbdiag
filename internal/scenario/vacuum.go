@@ -6,7 +6,11 @@ import (
 	"github.com/Kevin-wenyu/kbdiag/internal/rule"
 )
 
-type VacuumOptions struct{ Limit int }
+type VacuumOptions struct {
+	Limit      int
+	Schemas    []string
+	AllSchemas bool
+}
 
 // Vacuum judges every table; --limit only narrows the tables shown.
 func Vacuum(c facts.Context, t facts.VacuumTables, p facts.VacuumProgress, s facts.VacuumSettings, o VacuumOptions) *report.Report {
@@ -19,6 +23,6 @@ func Vacuum(c facts.Context, t facts.VacuumTables, p facts.VacuumProgress, s fac
 	if s.Status == facts.StatusOK && len(s.Rows) > 0 {
 		set = s.Rows[0]
 	}
-	rep.SetVacuum(t, set, o.Limit)
+	rep.SetVacuum(t, set, o.Limit, o.Schemas, o.AllSchemas)
 	return rep
 }

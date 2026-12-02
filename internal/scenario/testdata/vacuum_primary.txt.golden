@@ -2,6 +2,8 @@ vacuum  WARN  (primary, system@local, db=test, 2026-09-27T21:20:09+08:00)
 [FINDINGS]
   WARN vacuum.table_disabled: table public.kbdiag_inj_dead has 5000 dead tuples, past its autovacuum threshold 2050,
     but autovacuum is off for it (autovacuum_enabled=off): nothing will clean it
+[SCOPE]
+  schemas=non-system (current database; pass --schema or --all-schemas)
 [SETTINGS]
   autovacuum    on  (3 workers, naptime 1m 0s)
   track_counts  on
@@ -32,7 +34,7 @@ vacuum  WARN  (primary, system@local, db=test, 2026-09-27T21:20:09+08:00)
   kdb_schedule.kdb_schedule         0     0     50         -    on          never            never
   ... 79 more not shown (--limit 0 shows all)
 [NEXT]
-  fix: VACUUM public.kbdiag_inj_dead  # connected to database test; turn autovacuum back on with ALTER TABLE ... RESET
-    (autovacuum_enabled) unless it was turned off on purpose
+  fix: VACUUM public.kbdiag_inj_dead  # connected to database test; requires table owner or superuser; turn autovacuum
+    back on with ALTER TABLE ... RESET (autovacuum_enabled) unless it was turned off on purpose
   verify: kbdiag txn  # if dead tuples remain after VACUUM: the oldest transaction holding back the horizon
   verify: kbdiag slots  # or a replication slot's xmin

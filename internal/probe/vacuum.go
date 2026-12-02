@@ -62,6 +62,20 @@ func VacuumTables(ctx context.Context, x *pgx.Conn, c facts.Context) facts.Vacuu
 	return VacuumTablesInSchemas(ctx, x, c, nil, true)
 }
 
+// vacuumScopePredicate builds the parameterized schema WHERE clause for
+// sys_stat_user_tables; default excludes KES internal schemas explicitly.
+func vacuumScopePredicate(schemas []string, allSchemas bool) (string, []any) {
+	if allSchemas {
+		return "", nil
+	}
+	if len(schemas) > 0 {
+		return "where s.schemaname::text = any($1::text[])", []any{schemas}
+	}
+	exact := append([]string(nil), facts.DefaultVacuumExcludedSchemas...)
+	patterns := append([]string(nil), facts.DefaultObjExcludedSchemaPatterns...)
+	return "where s.schemaname::text <> all($1::text[]) and not (s.schemaname::text like any($2::text[]))", []any{exact, patterns}
+}
+
 // VacuumTablesInSchemas applies the maintenance table scope in one catalog
 // query. Selection is parameterized; it never narrows DB-level freeze coverage.
 func VacuumTablesInSchemas(ctx context.Context, x *pgx.Conn, c facts.Context, schemas []string, allSchemas bool) facts.VacuumTables {
@@ -77,13 +91,9 @@ func VacuumTablesInSchemas(ctx context.Context, x *pgx.Conn, c facts.Context, sc
 		return facts.VacuumTables{Status: facts.StatusSkipped, Reason: "track_counts=" + track + ": table statistics are not collected"}
 	}
 	sql := vacuumTablesSQL
-	var args []any
-	if !allSchemas {
-		if len(schemas) == 0 {
-			schemas = []string{"public"}
-		}
-		sql = strings.Replace(sql, "order by s.n_dead_tup", "where s.schemaname::text = any($1::text[])\norder by s.n_dead_tup", 1)
-		args = []any{schemas}
+	predicate, args := vacuumScopePredicate(schemas, allSchemas)
+	if predicate != "" {
+		sql = strings.Replace(sql, "order by s.n_dead_tup", predicate+"\norder by s.n_dead_tup", 1)
 	}
 	st, reason, out := collectArgs(ctx, x, sql, args, func(r pgx.CollectableRow) (facts.VacuumTable, error) {
 		var t facts.VacuumTable

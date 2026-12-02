@@ -22,6 +22,7 @@ func TestVacuumThreshold(t *testing.T) {
 	}{
 		{vt(0, 10000), 2050, true},
 		{vt(0, 0), 50, true},
+		{vt(0, -1), 50, true},
 		{vt(0, 10000, "autovacuum_enabled=off"), 2050, false},
 		{vt(0, 10000, "autovacuum_enabled=false"), 2050, false},
 		{vt(0, 10000, "autovacuum_enabled=OFF"), 2050, false},
@@ -68,6 +69,7 @@ func TestVacuum(t *testing.T) {
 		{"track_counts off", tables(), noCounts, "primary", VerdictWARN, "vacuum.disabled"},
 		{"both", tables(vt(5000, 10000, "autovacuum_enabled=off")), off, "primary", VerdictWARN, "vacuum.disabled,vacuum.table_disabled"},
 		{"standby: nothing judged", facts.VacuumTables{Status: facts.StatusNotApplicable}, off, "standby", VerdictOK, ""},
+		{"standby with failed settings is unknown", facts.VacuumTables{Status: facts.StatusNotApplicable}, facts.VacuumSettings{Status: facts.StatusSkipped}, "standby", VerdictUNKNOWN, ""},
 		{"tables not collected", facts.VacuumTables{Status: facts.StatusSkipped}, labVacuum, "primary", VerdictUNKNOWN, ""},
 		{"settings not collected: no threshold to judge by", tables(vt(5000, 10000, "autovacuum_enabled=off")), facts.VacuumSettings{Status: facts.StatusError}, "primary", VerdictUNKNOWN, ""},
 		{"settings not collected", tables(vt(0, 1)), facts.VacuumSettings{Status: facts.StatusError}, "primary", VerdictUNKNOWN, ""},
@@ -110,5 +112,17 @@ func TestParseBool(t *testing.T) {
 	}
 	if !hasControl("t\u200b") || !hasControl("t\x9b") || !hasControl("a\u2028") || hasControl("表") {
 		t.Error("hasControl must match what the text escapes")
+	}
+}
+
+func TestVacuumDisabledBothSwitchesInNextSQL(t *testing.T) {
+	bothOff := facts.VacuumSettings{Status: facts.StatusOK, Rows: []facts.VacuumSetting{{Autovacuum: "off", TrackCounts: "off", Threshold: 50, ScaleFactor: 0.2}}}
+	r := Vacuum(facts.VacuumTables{Status: facts.StatusOK}, bothOff, "primary", "test")
+	if len(r.Findings) != 1 || r.Findings[0].ID != "vacuum.disabled" {
+		t.Fatalf("unexpected findings: %+v", r.Findings)
+	}
+	sql := r.Findings[0].Next[0].SQL
+	if !strings.Contains(sql, "autovacuum = on") || !strings.Contains(sql, "track_counts = on") {
+		t.Fatalf("expected both GUCs in next SQL, got %q", sql)
 	}
 }

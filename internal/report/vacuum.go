@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"strconv"
+	"strings"
 
 	"github.com/Kevin-wenyu/kbdiag/internal/facts"
 	"github.com/Kevin-wenyu/kbdiag/internal/rule"
@@ -13,17 +14,26 @@ import (
 // switches, what is vacuuming now, then the tables with the most dead
 // tuples and where autovacuum's line is for each.
 type vacuumView struct {
-	tables facts.VacuumTables
-	set    facts.VacuumSetting
-	limit  int
+	tables     facts.VacuumTables
+	set        facts.VacuumSetting
+	limit      int
+	schemas    []string
+	allSchemas bool
 }
 
-func (r *Report) SetVacuum(t facts.VacuumTables, s facts.VacuumSetting, limit int) {
-	v := &vacuumView{tables: t, set: s, limit: limit}
+func (r *Report) SetVacuum(t facts.VacuumTables, s facts.VacuumSetting, limit int, schemas []string, allSchemas bool) {
+	v := &vacuumView{tables: t, set: s, limit: limit, schemas: append([]string(nil), schemas...), allSchemas: allSchemas}
 	r.layout = func(r *Report, w io.Writer) error { return v.write(r, w) }
 }
 
 func (v *vacuumView) write(r *Report, w io.Writer) error {
+	scope := "schemas=non-system (current database; pass --schema or --all-schemas)"
+	if v.allSchemas {
+		scope = "schemas=all (current database)"
+	} else if len(v.schemas) > 0 {
+		scope = "schemas=" + escapeControl(strings.Join(v.schemas, ", ")) + " (current database)"
+	}
+	fmt.Fprintf(w, "scope: %s\n", scope)
 	setOK := r.Data[facts.VacuumSettingsID].Status == facts.StatusOK
 	if p := r.Data[facts.VacuumSettingsID]; !setOK {
 		writeNotOKAs(w, "settings", p.Status, reasonOf(p))
@@ -75,11 +85,46 @@ func (v *vacuumView) write(r *Report, w io.Writer) error {
 		rows = append(rows, []string{fitWidth(escapeControl(x.Schemaname+"."+x.Relname), 2*maxName), fmt.Sprint(x.NDeadTup), fmt.Sprint(x.NLiveTup),
 			threshold, due, auto, ago(x.LastAutovacuumAgeS), ago(x.LastVacuumAgeS)})
 	}
-	if err := domainTable(w, "  ", []string{"table", "dead", "live", "threshold", "due", "autovacuum", "last autovacuum", "last vacuum"}, rows); err != nil {
-		return err
+	headers := []string{"table", "dead", "live", "threshold", "due", "autovacuum", "last autovacuum", "last vacuum"}
+	if tableFitsWidth("  ", headers, rows, layoutWidth(w)) {
+		if err := domainTable(w, "  ", headers, rows); err != nil {
+			return err
+		}
+	} else {
+		for _, row := range rows {
+			fmt.Fprintf(w, "  %s  due=%s  autovacuum=%s\n", row[0], row[4], row[5])
+			fmt.Fprintf(w, "    dead=%s  live=%s  threshold=%s  last_auto=%s  last_vac=%s\n", row[1], row[2], row[3], row[6], row[7])
+		}
 	}
 	writeTruncated(w, len(v.tables.Rows)-len(shown))
 	return nil
+}
+
+func layoutWidth(w io.Writer) int {
+	if b, ok := w.(*domainLayoutBuffer); ok {
+		return b.width
+	}
+	return termWidth(w)
+}
+
+func tableFitsWidth(indent string, headers []string, rows [][]string, width int) bool {
+	if len(rows) == 0 {
+		return true
+	}
+	widths := make([]int, len(headers))
+	for _, row := range append([][]string{headers}, rows...) {
+		for i, s := range row {
+			for len(widths) <= i {
+				widths = append(widths, 0)
+			}
+			widths[i] = max(widths[i], len(domainASCII(s)))
+		}
+	}
+	total := len(indent) + max(0, len(widths)-1)*2
+	for _, n := range widths {
+		total += n
+	}
+	return total <= width
 }
 
 func writeVacuumRuns(w io.Writer, p Probe) error {
@@ -111,5 +156,13 @@ func writeVacuumRuns(w io.Writer, p Probe) error {
 		}
 		rows = append(rows, []string{cell(row["pid"]), kind, name(row["datname"]), fitWidth(cell(row["relation"]), 2*maxName), phase, scanned, running(row["xact_age_s"])})
 	}
-	return domainTable(w, "  ", []string{"pid", "kind", "database", "relation", "phase", "scanned", "running"}, rows)
+	headers := []string{"pid", "kind", "database", "relation", "phase", "scanned", "running"}
+	if tableFitsWidth("  ", headers, rows, layoutWidth(w)) {
+		return domainTable(w, "  ", headers, rows)
+	}
+	for _, row := range rows {
+		fmt.Fprintf(w, "  pid %s  %s  db=%s  rel=%s  %s\n", row[0], row[1], row[2], row[3], row[6])
+		fmt.Fprintf(w, "    phase=%s  scanned=%s\n", row[4], row[5])
+	}
+	return nil
 }

@@ -14,11 +14,11 @@ import (
 // its threshold with autovacuum on is autovacuum's normal queue, not a
 // fault. On a standby autovacuum does not run: nothing is judged.
 func Vacuum(t facts.VacuumTables, s facts.VacuumSettings, role, db string) Result {
+	set, setOK := vacuumSetting(s)
 	if role == "standby" {
-		return Result{Verdict: VerdictOK}
+		return Result{Verdict: verdictOf(nil, !setOK)}
 	}
 	judge, unknown := collected(t.Status)
-	set, setOK := vacuumSetting(s)
 	unknown = unknown || !setOK
 	var fs []Finding
 	if setOK && (set.Autovacuum != "on" || set.TrackCounts != "on") {
@@ -35,7 +35,7 @@ func Vacuum(t facts.VacuumTables, s facts.VacuumSettings, role, db string) Resul
 			if hasControl(db) {
 				where = "connected to this database"
 			}
-			fix := Next{Kind: "fix", SQL: "VACUUM " + qualified(x.Schemaname, x.Relname), Note: where + "; turn autovacuum back on with ALTER TABLE ... RESET (autovacuum_enabled) unless it was turned off on purpose"}
+			fix := Next{Kind: "fix", SQL: "VACUUM " + qualified(x.Schemaname, x.Relname), Note: where + "; requires table owner or superuser; turn autovacuum back on with ALTER TABLE ... RESET (autovacuum_enabled) unless it was turned off on purpose"}
 			if hasControl(rel) {
 				fix = Next{Kind: "verify", Command: "kbdiag vacuum --json", Note: "the table name has control characters and the text shows it escaped: take the raw name from the JSON before running VACUUM"}
 			}
@@ -94,16 +94,27 @@ func VacuumThreshold(t facts.VacuumTable, s facts.VacuumSetting) (threshold floa
 			}
 		}
 	}
-	return base + sf*t.Reltuples, on
+	rt := t.Reltuples
+	if rt < 0 {
+		rt = 0
+	}
+	return base + sf*rt, on
 }
 
-// vacuumSwitch names the switch to turn back on (autovacuum first: without
-// it track_counts alone changes nothing).
-func vacuumSwitch(s facts.VacuumSetting) string {
+// vacuumSwitchSQL names the switch(es) to turn back on (autovacuum alone does
+// nothing while track_counts is off).
+func vacuumSwitchSQL(s facts.VacuumSetting) string {
+	var parts []string
 	if s.Autovacuum != "on" {
-		return "autovacuum"
+		parts = append(parts, "ALTER SYSTEM SET autovacuum = on")
 	}
-	return "track_counts"
+	if s.TrackCounts != "on" {
+		parts = append(parts, "ALTER SYSTEM SET track_counts = on")
+	}
+	if len(parts) == 0 {
+		return "ALTER SYSTEM SET track_counts = on"
+	}
+	return strings.Join(parts, "; ")
 }
 
 // vacuumDisabled is the finding for autovacuum or track_counts turned off.
@@ -114,6 +125,6 @@ func vacuumDisabled(set facts.VacuumSetting) Finding {
 		Symptom: fmt.Sprintf("autovacuum=%s, track_counts=%s: no table is vacuumed automatically any more (only the anti-wraparound vacuum still runs), so dead tuples pile up",
 			set.Autovacuum, set.TrackCounts),
 		Evidence: []Evidence{{ProbeID: facts.VacuumSettingsID, Fields: map[string]any{"autovacuum": set.Autovacuum, "track_counts": set.TrackCounts}}},
-		Next:     []Next{{Kind: "fix", SQL: "ALTER SYSTEM SET " + vacuumSwitch(set) + " = on", Note: "then SELECT sys_reload_conf(); unless it was turned off on purpose"}},
+		Next:     []Next{{Kind: "fix", SQL: vacuumSwitchSQL(set), Note: "then SELECT sys_reload_conf(); unless it was turned off on purpose"}},
 	}
 }
