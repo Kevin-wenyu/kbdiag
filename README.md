@@ -71,7 +71,7 @@ Defaults: idle in transaction 300 s, lock wait 10 s, transaction 300 s, prepared
 
 | Flag | Default |
 |---|---|
-| `--host` | `/tmp` (local socket `/tmp/.s.KINGBASE.54321`); a host name or IP for TCP |
+| `-h, --host` | `/tmp` (local socket `/tmp/.s.KINGBASE.54321`); a host name or IP for TCP |
 | `-p, --port` | `54321` |
 | `-d, --dbname` | `test` |
 | `-U, --user` | `system` |
@@ -191,7 +191,7 @@ JSON 的 `Report.Command`、probe_id、finding.id 与 evidence 契约保持兼�
 
 | 参数 | 默认值 |
 |---|---|
-| `--host` | `/tmp`（本地 socket `/tmp/.s.KINGBASE.54321`）；写主机名或 IP 走 TCP |
+| `-h, --host` | `/tmp`（本地 socket `/tmp/.s.KINGBASE.54321`）；写主机名或 IP 走 TCP |
 | `-p, --port` | `54321` |
 | `-d, --dbname` | `test` |
 | `-U, --user` | `system` |
