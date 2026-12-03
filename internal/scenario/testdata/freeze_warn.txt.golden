@@ -22,3 +22,5 @@ freeze  WARN  (KingbaseES V008R006C009B0014, standby, system@local, db=test,
   verify: kbdiag txn  # the oldest transaction or 2PC holding back freezing
   verify: kbdiag slots  # a replication slot's xmin holds it back too
   verify: kbdiag -d test freeze  # its oldest tables
+  fix: VACUUM (FREEZE, VERBOSE) <table>  # on the primary, connected to database test, oldest tables first; requires
+    table owner or superuser

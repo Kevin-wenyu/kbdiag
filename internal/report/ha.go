@@ -105,6 +105,10 @@ func renderDomainBody(r *Report, w io.Writer) error {
 		}
 	}
 	seen := map[string]bool{}
+	maxNext := 0
+	if strings.HasSuffix(r.Command, ".summary") {
+		maxNext = 8
+	}
 	for _, f := range r.Findings {
 		for _, n := range f.Next {
 			action := n.Command
@@ -112,14 +116,11 @@ func renderDomainBody(r *Report, w io.Writer) error {
 				action = n.SQL
 			}
 			s := n.Kind + ": " + action + "  # " + n.Note
-			if action != "" && !seen[s] && len(seen) < 3 {
+			if action != "" && !seen[s] && (maxNext == 0 || len(seen) < maxNext) {
 				if len(seen) == 0 {
 					if err := section("NEXT"); err != nil {
 						return err
 					}
-				}
-				if strings.HasSuffix(r.Command, ".summary") && len(seen) == 8 {
-					break
 				}
 				if err := line("  " + s); err != nil {
 					return err
@@ -271,8 +272,10 @@ func domainSummaryBody(r *Report, w io.Writer) error {
 					if strings.HasSuffix(p.Columns[j], "_bytes") {
 						text = bytesCell(value)
 					}
-					if id == "inst.identity" || id == "maint.scope" {
-						text = fmt.Sprint(value)
+					if id == "inst.identity" || id == "maint.scope" || id == facts.LicenseInfoID ||
+						(id == facts.ParamsChangedID && p.Columns[j] == "setting") ||
+						(id == facts.InstInfoID && p.Columns[j] == "data_directory") {
+						text = fullCell(value)
 					}
 					cells = append(cells, p.Columns[j]+"="+text)
 				}

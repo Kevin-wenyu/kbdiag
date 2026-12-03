@@ -27,14 +27,16 @@ func (p Param) Row() []any {
 }
 
 type ParamsChanged struct {
-	Status Status
-	Reason string
-	Rows   []Param
+	Status     Status
+	Reason     string
+	Rows       []Param
+	Restricted bool // account cannot read all settings (lacks superuser / sys_read_all_settings)
 }
 
 // Redacted reports parameters set in a file whose file this account may not
-// read (stage 0 capture: kbdiag_ro sees sourcefile NULL). Such an account
-// also does not see superuser-only parameters at all.
+// read (stage 0 capture: kbdiag_ro sees sourcefile NULL), or superuser-only
+// parameters hidden from a restricted account even when zero file-backed rows
+// are visible.
 func (p ParamsChanged) Redacted() []Redaction {
 	n := 0
 	for _, x := range p.Rows {
@@ -43,6 +45,9 @@ func (p ParamsChanged) Redacted() []Redaction {
 		}
 	}
 	if n == 0 {
+		if p.Restricted {
+			return []Redaction{{ProbeID: ParamsChangedID, Field: "superuser_only_parameters", Reason: ReasonInsufficientPrivilege, RowsAffected: 0}}
+		}
 		return nil
 	}
 	return []Redaction{

@@ -27,3 +27,6 @@ freeze  FAIL  (KingbaseES V008R006C009B0014, primary, system@local, db=,
   verify: kbdiag slots  # a replication slot's xmin holds it back too
   verify: kbdiag freeze --json  # the database name has control characters and the text shows it escaped: take the raw
     name from the JSON, then run kbdiag -d <name> freeze
+  fix: VACUUM (FREEZE, VERBOSE) <table>  # connected to that database, oldest tables first; requires table owner or
+    superuser; past the stop limit a PG12 kernel only runs it in single-user mode: follow the KES manual on transaction
+    ID wraparound

@@ -65,3 +65,34 @@ func TestDomainSummaryGoldens(t *testing.T) {
 		}
 	}
 }
+
+func TestInstSummary80ColsLicenseAndParams(t *testing.T) {
+	t.Setenv("COLUMNS", "80")
+	c := v02Context("primary", "system", "local")
+	c.Caps = facts.Capabilities{FullVersion: "KingbaseES V009R002C016", DatabaseMode: "oracle", ServerVersionNum: 120001, XIDBytes: 8}
+	longPath := "/opt/kingbase/KESRealPro/V009R002C016/Server/license_dir/enterprise_prod_license.dat"
+	longLibs := "plugin_alpha, plugin_beta, plugin_gamma, plugin_delta, plugin_epsilon_tail_marker"
+	d := InstSummaryData{
+		Info:    facts.InstInfo{Status: facts.StatusOK, Rows: []facts.Info{{Version: "V009R002C016", MaxConnections: 100, Connections: 2}}},
+		Params:  facts.ParamsChanged{Status: facts.StatusOK, Rows: []facts.Param{{Name: "shared_preload_libraries", Setting: &longLibs, Source: "configuration file", PendingRestart: false}}},
+		License: facts.LicenseInfo{Status: facts.StatusOK, Rows: []facts.License{{ValidDays: i64(171), File: &longPath, Edition: str("Enterprise"), MAC: str("52:54:00:12:34:56")}}},
+	}
+	r := InstSummary(c, d)
+	var out bytes.Buffer
+	if err := r.WriteText(&out); err != nil {
+		t.Fatal(err)
+	}
+	text := out.String()
+	joined := strings.NewReplacer("\n    ", "", "\n  ", "").Replace(text)
+	if !strings.Contains(joined, "enterprise_prod_license.dat") {
+		t.Errorf("license path clipped in:\n%s", text)
+	}
+	if !strings.Contains(joined, "plugin_epsilon_tail_marker") {
+		t.Errorf("long param tail clipped in:\n%s", text)
+	}
+	for _, line := range strings.Split(strings.TrimSuffix(text, "\n"), "\n") {
+		if len(line) > 80 {
+			t.Errorf("line exceeds 80 cols (%d): %q", len(line), line)
+		}
+	}
+}

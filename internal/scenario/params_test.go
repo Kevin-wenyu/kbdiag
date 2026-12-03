@@ -1,6 +1,8 @@
 package scenario
 
 import (
+	"bytes"
+	"strings"
 	"testing"
 
 	"github.com/Kevin-wenyu/kbdiag/internal/facts"
@@ -13,9 +15,12 @@ func paramsFacts(t *testing.T, name string) facts.ParamsChanged {
 	t.Helper()
 	p := facts.ParamsChanged{Status: facts.StatusOK}
 	for _, m := range loadKsql(t, name).rows {
-		switch *m["source"] {
-		case "default", "override", "client", "session":
-			continue
+		pending := kBool(m["pending_restart"])
+		if !pending {
+			switch *m["source"] {
+			case "default", "override", "client", "session":
+				continue
+			}
 		}
 		var line *int32
 		if n := kI64(t, m["sourceline"]); n != nil {
@@ -59,5 +64,39 @@ func TestParamsTextEdges(t *testing.T) {
 	}
 	if rep := Params(v02Context("primary", "system", "local"), facts.ParamsChanged{Status: facts.StatusError, Reason: "XX000: boom"}); rep.Verdict != rule.VerdictUNKNOWN {
 		t.Errorf("verdict=%s", rep.Verdict)
+	}
+}
+
+func TestParamsTwoFindingsLongValueRestrictedAnd80Cols(t *testing.T) {
+	t.Setenv("COLUMNS", "80")
+	file1, line1 := "/data/kingbase/data/kingbase.conf", int32(12)
+	file2, line2 := "/data/kingbase/data/kingbase.auto.conf", int32(4)
+	longLibs := "plugin_alpha, plugin_beta, plugin_gamma, plugin_delta, plugin_epsilon_tail_marker"
+	p := facts.ParamsChanged{Status: facts.StatusOK, Rows: []facts.Param{
+		{Name: "shared_preload_libraries", Setting: &longLibs, Source: "configuration file", Sourcefile: &file1, Sourceline: &line1, Context: "kingbase", PendingRestart: true},
+		{Name: "max_connections", Setting: str("200"), Source: "configuration file", Sourcefile: &file2, Sourceline: &line2, Context: "kingbase", PendingRestart: true},
+	}}
+	rep := Params(v02Context("primary", "system", "local"), p)
+	var buf bytes.Buffer
+	if err := rep.WriteText(&buf); err != nil {
+		t.Fatal(err)
+	}
+	out := buf.String()
+	joined := strings.NewReplacer("\n    ", "", "\n  ", "").Replace(out)
+	if !strings.Contains(joined, "plugin_epsilon_tail_marker") {
+		t.Errorf("long value tail clipped in:\n%s", out)
+	}
+	if !strings.Contains(joined, "ALTER SYSTEM SET shared_preload_libraries") || !strings.Contains(joined, "ALTER SYSTEM SET max_connections") {
+		t.Errorf("missing remediation for second pending parameter in:\n%s", out)
+	}
+	for _, line := range strings.Split(strings.TrimSuffix(out, "\n"), "\n") {
+		if len(line) > 80 {
+			t.Errorf("line exceeds 80 cols (%d): %q", len(line), line)
+		}
+	}
+
+	restrictedRep := Params(v02Context("primary", "kbdiag_ro", "local"), facts.ParamsChanged{Status: facts.StatusOK, Restricted: true})
+	if restrictedRep.Verdict != rule.VerdictUNKNOWN || len(restrictedRep.Redacted) == 0 {
+		t.Errorf("expected UNKNOWN + Redacted for restricted empty params, got verdict=%s redacted=%+v", restrictedRep.Verdict, restrictedRep.Redacted)
 	}
 }

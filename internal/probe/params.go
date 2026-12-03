@@ -25,11 +25,30 @@ from sys_settings
 where source not in ('default', 'override', 'client', 'session') or pending_restart
 order by name`
 
+const paramsCanReadAllSQL = `
+select current_setting('is_superuser') = 'on'
+    or exists (
+         select 1
+         from sys_roles
+         where rolname in ('sys_read_all_settings', 'pg_read_all_settings')
+           and pg_has_role(oid, 'USAGE')
+       )`
+
 func ParamsChanged(ctx context.Context, x *pgx.Conn) facts.ParamsChanged {
-	st, reason, out := collect(ctx, x, paramsChangedSQL, func(r pgx.CollectableRow) (facts.Param, error) {
+	st, reason, out := collectMeta(ctx, x, facts.ParamsChangedID, "default", paramsChangedSQL, func(r pgx.CollectableRow) (facts.Param, error) {
 		var p facts.Param
 		err := r.Scan(&p.Name, &p.Setting, &p.Unit, &p.Source, &p.Sourcefile, &p.Sourceline, &p.BootVal, &p.ResetVal, &p.Context, &p.PendingRestart)
 		return p, err
 	})
-	return facts.ParamsChanged{Status: st, Reason: reason, Rows: out}
+	if st != facts.StatusOK {
+		return facts.ParamsChanged{Status: st, Reason: reason}
+	}
+	vst, vreason, vis := collectMeta(ctx, x, facts.ParamsChangedID, "visibility", paramsCanReadAllSQL, pgx.RowTo[bool])
+	if vst != facts.StatusOK || len(vis) != 1 {
+		if vst == facts.StatusOK {
+			vst, vreason = facts.StatusError, "params visibility check returned no rows"
+		}
+		return facts.ParamsChanged{Status: vst, Reason: vreason}
+	}
+	return facts.ParamsChanged{Status: facts.StatusOK, Rows: out, Restricted: !vis[0]}
 }

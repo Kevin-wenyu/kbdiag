@@ -15,6 +15,7 @@ license  WARN  (KingbaseES V008R006C009B0014, primary, system@local,
   mac              52:54:00:12:34:56
   max connections  0
   KES checks the license only when the instance starts
+  note: file path and MAC are shown verbatim (not redacted); scrub before sharing
 [NEXT]
   fix: SELECT sys_reload_license('<new license.dat>')  # ask the vendor's sales for a new license now, then load it; or
     sys_ctl reload_license <file> (V8R6) / sys_ctl -D <data> reload_license -L <file> (V9); the KES FAQ says no restart

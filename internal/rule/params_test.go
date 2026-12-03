@@ -26,7 +26,24 @@ func TestParams(t *testing.T) {
 		{"pending seen by that account still WARN", facts.ParamsChanged{Status: facts.StatusOK, Rows: []facts.Param{hidden, pending}}, VerdictWARN, 1},
 		{"not collected", facts.ParamsChanged{Status: facts.StatusSkipped}, VerdictUNKNOWN, 0},
 		{"nothing changed", facts.ParamsChanged{Status: facts.StatusOK}, VerdictOK, 0},
+		{"restricted account with empty visible rows", facts.ParamsChanged{Status: facts.StatusOK, Restricted: true}, VerdictUNKNOWN, 0},
 	}
+	t.Run("exact SQL quoting for dotted, reserved, quotes and backslashes", func(t *testing.T) {
+		p := facts.ParamsChanged{Status: facts.StatusOK, Rows: []facts.Param{
+			{Name: "ext.select", Setting: strPtr(`C:\data\it's`), Source: "default", Context: "kingbase", PendingRestart: true},
+			{Name: "user", Setting: strPtr("plain_val"), Source: "configuration file", PendingRestart: true},
+		}}
+		r := Params(p)
+		if r.Verdict != VerdictWARN || len(r.Findings) != 2 {
+			t.Fatalf("verdict=%s findings=%+v", r.Verdict, r.Findings)
+		}
+		if got := r.Findings[0].Next[1].SQL; got != `ALTER SYSTEM SET ext."select" = E'C:\\data\\it\'s'` {
+			t.Errorf("dotted/backslash SQL = %q", got)
+		}
+		if got := r.Findings[1].Next[1].SQL; got != `ALTER SYSTEM SET "user" = 'plain_val'` {
+			t.Errorf("reserved/plain SQL = %q", got)
+		}
+	})
 	t.Run("pending from the default", func(t *testing.T) {
 		r := Params(facts.ParamsChanged{Status: facts.StatusOK, Rows: []facts.Param{fromDefault}})
 		if r.Verdict != VerdictWARN || len(r.Findings) != 1 {
@@ -50,3 +67,5 @@ func TestParams(t *testing.T) {
 		})
 	}
 }
+
+func strPtr(s string) *string { return &s }

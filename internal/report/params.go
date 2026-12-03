@@ -32,8 +32,16 @@ func (v *paramsView) write(w io.Writer) error {
 	}
 	fmt.Fprintf(w, "\npending restart: %d\n", len(pending))
 	if len(pending) > 0 {
-		if err := domainTable(w, "  ", []string{"name", "running", "file"}, pending); err != nil {
-			return err
+		headers := []string{"name", "running", "file"}
+		if tableFitsWidth("  ", headers, pending, layoutWidth(w)) {
+			if err := domainTable(w, "  ", headers, pending); err != nil {
+				return err
+			}
+		} else {
+			for _, row := range pending {
+				fmt.Fprintf(w, "  %s = %s\n", row[0], row[1])
+				fmt.Fprintf(w, "    file=%s\n", row[2])
+			}
 		}
 	}
 	fmt.Fprintf(w, "\nchanged: %d parameters not at their default (sources other than default, override and this connection)\n", len(v.p.Rows))
@@ -45,8 +53,16 @@ func (v *paramsView) write(w io.Writer) error {
 	for _, x := range v.p.Rows {
 		rows = append(rows, []string{escapeControl(x.Name), paramDisplay(x), escapeControl(x.Source), paramFile(x)})
 	}
-	if err := domainTable(w, "  ", []string{"name", "setting", "source", "file"}, rows); err != nil {
-		return err
+	headers := []string{"name", "setting", "source", "file"}
+	if tableFitsWidth("  ", headers, rows, layoutWidth(w)) {
+		if err := domainTable(w, "  ", headers, rows); err != nil {
+			return err
+		}
+	} else {
+		for _, row := range rows {
+			fmt.Fprintf(w, "  %s = %s\n", row[0], row[1])
+			fmt.Fprintf(w, "    source=%s  file=%s\n", row[2], row[3])
+		}
 	}
 	if len(v.p.Redacted()) > 0 {
 		fmt.Fprintln(w, "  only the parameters this account may read: superuser-only ones are not listed")
@@ -70,12 +86,16 @@ func paramFile(x facts.Param) string {
 	return "-"
 }
 
-// paramValue shows an empty setting as ” so it is not read as a gap.
+// paramValue shows an empty setting as '' so it is not read as a gap,
+// without clipping values > 60 runes before outer 80-col wrapping.
 func paramValue(s *string) string {
-	if s != nil && *s == "" {
+	if s == nil {
+		return "-"
+	}
+	if *s == "" {
 		return "''"
 	}
-	return cell(s)
+	return escapeControl(*s)
 }
 
 // Parameter storage units are multipliers (e.g. 32768 * 8kB), not bytes.
@@ -108,7 +128,7 @@ func paramDisplay(x facts.Param) string {
 		break
 	}
 	if unit != "" {
-		return value + " " + cell(unit)
+		return value + " " + escapeControl(unit)
 	}
 	return value
 }

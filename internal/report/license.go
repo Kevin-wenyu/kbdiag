@@ -66,5 +66,6 @@ func (v *licenseView) write(w io.Writer) error {
 		{"max connections", conns},
 	})
 	fmt.Fprintln(w, "  KES checks the license only when the instance starts")
+	fmt.Fprintln(w, "  note: file path and MAC are shown verbatim (not redacted); scrub before sharing")
 	return nil
 }

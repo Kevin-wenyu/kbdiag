@@ -205,6 +205,14 @@ func (r *Report) writeTables(w io.Writer) error {
 // cell formats one value for the text table: NULL as "-", whitespace
 // collapsed, long text cut to maxCell runes.
 func cell(v any) string {
+	s := fullCell(v)
+	if rs := []rune(s); len(rs) > maxCell {
+		s = string(rs[:maxCell-3]) + "..."
+	}
+	return s
+}
+
+func fullCell(v any) string {
 	if v == nil {
 		return "-"
 	}
@@ -215,11 +223,7 @@ func cell(v any) string {
 		}
 		v = rv.Elem().Interface()
 	}
-	s := escapeControl(strings.Join(strings.Fields(fmt.Sprint(v)), " "))
-	if rs := []rune(s); len(rs) > maxCell {
-		s = string(rs[:maxCell-3]) + "..."
-	}
-	return s
+	return escapeControl(strings.Join(strings.Fields(fmt.Sprint(v)), " "))
 }
 
 // escapeControl makes control characters visible, so a query text cannot

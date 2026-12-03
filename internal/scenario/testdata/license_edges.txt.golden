@@ -15,3 +15,4 @@ license  UNKNOWN  (KingbaseES V008R006C009B0014, primary, system@local,
   mac              -
   max connections  -
   KES checks the license only when the instance starts
+  note: file path and MAC are shown verbatim (not redacted); scrub before sharing

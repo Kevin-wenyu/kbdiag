@@ -29,3 +29,4 @@ vacuum  WARN  (primary, kbdiag_ro@local, db=test, 2026-09-27T21:20:09+08:00)
   verify: kbdiag vacuum --json  # the table name has control characters and the text shows it escaped: take the raw
     name from the JSON before running VACUUM
   verify: kbdiag txn  # if dead tuples remain after VACUUM: the oldest transaction holding back the horizon
+  verify: kbdiag slots  # or a replication slot's xmin

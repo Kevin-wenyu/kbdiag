@@ -12,3 +12,4 @@ license  OK  (KingbaseES V008R006C009B0014, standby, kbdiag_ro@remote,
   mac              00:00:00:00:00:00
   max connections  0
   KES checks the license only when the instance starts
+  note: file path and MAC are shown verbatim (not redacted); scrub before sharing
