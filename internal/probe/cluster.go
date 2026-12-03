@@ -228,7 +228,10 @@ func ClusterSync(ctx context.Context, x *pgx.Conn, c facts.Context, n facts.Clus
 	if local == nil {
 		return facts.ClusterSyncs{Status: facts.StatusSkipped, Reason: "this node is not identified in repmgr.nodes, so its repmgr.conf is unknown"}
 	}
-	if !socket && !loopback {
+	if !socket {
+		if loopback {
+			return facts.ClusterSyncs{Status: facts.StatusSkipped, Reason: "TCP loopback may be port-forwarded to another host; connect via local Unix socket to read repmgr.conf"}
+		}
 		return facts.ClusterSyncs{Status: facts.StatusSkipped, Reason: "remote connection: repmgr.conf is read on the database host only"}
 	}
 	var bindir, datadir, names *string
@@ -239,17 +242,21 @@ func ClusterSync(ctx context.Context, x *pgx.Conn, c facts.Context, n facts.Clus
 	if bindir == nil {
 		return facts.ClusterSyncs{Status: facts.StatusSkipped, Reason: "repmgr.conf table has no sys_bindir for node " + strconv.Itoa(int(local.NodeID))}
 	}
-	return clusterSyncFile(*bindir, local.NodeID, datadir, names)
+	return clusterSyncFile(ctx, *bindir, local.NodeID, datadir, names)
 }
 
 // clusterSyncFile reads and checks the file found from sys_bindir.
-func clusterSyncFile(bindir string, nodeID int32, datadir, names *string) facts.ClusterSyncs {
+func clusterSyncFile(ctx context.Context, bindir string, nodeID int32, datadir, names *string) facts.ClusterSyncs {
 	local := facts.ClusterNode{NodeID: nodeID}
 	// not filepath.Clean: repmgrd's -f $sys_bindir/../etc resolves ".."
 	// through the filesystem, so a symlinked bin must be followed the same way
 	path := strings.TrimRight(bindir, "/") + "/../etc/repmgr.conf"
-	b, err := readFile(path)
+	b, err := runLocalIO(ctx, func() ([]byte, error) { return readFile(path) })
 	if err != nil {
+		if isContextErr(err) {
+			_, reason := classifyLocalIOErr(err)
+			return facts.ClusterSyncs{Status: facts.StatusSkipped, Reason: reason}
+		}
 		return facts.ClusterSyncs{Status: facts.StatusSkipped, Reason: err.Error()}
 	}
 	conf := parseRepmgrConf(string(b))

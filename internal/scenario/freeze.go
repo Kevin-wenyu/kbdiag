@@ -14,7 +14,8 @@ type FreezeOptions struct {
 
 // Freeze judges every database; --limit only narrows the tables shown.
 func Freeze(c facts.Context, d facts.FreezeDatabases, t facts.FreezeTables, l facts.FreezeLimits, o FreezeOptions) *report.Report {
-	rep := report.New("freeze", c, rule.FreezeWithCaps(d, l, c.Role, c.Caps.Is64BitXID()))
+	r := rule.Merge(rule.FreezeWithCaps(d, l, c.Role, c.Caps.Is64BitXID()), rule.Display(false, t.Status))
+	rep := report.New("freeze", c, r)
 	rep.AddProbe(facts.FreezeLimitsID, l.Status, l.Reason, facts.FreezeLimitColumns, rows(l.Rows), 0)
 	rep.AddProbe(facts.FreezeDatabasesID, d.Status, d.Reason, facts.FreezeDatabaseColumns, rows(d.Rows), 0)
 	rep.AddProbe(facts.FreezeTablesID, t.Status, t.Reason, facts.FreezeTableColumns, rows(t.Rows), o.Limit)

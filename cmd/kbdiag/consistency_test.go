@@ -112,18 +112,6 @@ func TestMentionedCommandsExist(t *testing.T) {
 	}
 }
 
-// commandFlags lists a command's own flags as the README spells them.
-func commandFlags(c *cobra.Command) []string {
-	var out []string
-	c.LocalNonPersistentFlags().VisitAll(func(f *pflag.Flag) {
-		if f.Name != "help" {
-			out = append(out, "--"+f.Name)
-		}
-	})
-	sort.Strings(out)
-	return out
-}
-
 // TestDocsListTheRealCommands compares each language independently against
 // visible Cobra routes, so compatibility aliases cannot satisfy the contract.
 func TestDocsListTheRealCommands(t *testing.T) {
@@ -232,6 +220,9 @@ func TestCLIManifest(t *testing.T) {
 						t.Errorf("%s missing %s", path, f)
 					}
 				}
+				if path == "kbdiag lock" && !slices.Equal(e.Operations, []string{"locks"}) {
+					t.Errorf("kbdiag lock operations = %v, want [locks]", e.Operations)
+				}
 			}
 		}
 		if !found {
@@ -259,6 +250,8 @@ func manifestOperations(c *cobra.Command) []string {
 		return []string{"sql.show"}
 	case "session":
 		return []string{"sessions", "session"}
+	case "lock", "locks":
+		return []string{"locks"}
 	case "server", "server summary", "inst", "inst summary":
 		return []string{"inst.summary"}
 	case "ha", "ha summary":

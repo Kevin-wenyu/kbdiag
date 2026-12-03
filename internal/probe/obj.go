@@ -55,7 +55,7 @@ order by n.nspname, c.relname`
 
 func objBudget(n int) int {
 	if n <= 0 {
-		return 50
+		return 20
 	}
 	return n
 }
@@ -64,7 +64,7 @@ func objBudget(n int) int {
 // schema names and keeps the default exclusion list explicit.
 func objScope(schemas []string, all bool) (string, []any) {
 	if all {
-		return "", nil
+		return "where true", nil
 	}
 	if len(schemas) > 0 {
 		return "where n.nspname = ANY($1::text[])", []any{schemas}
@@ -111,23 +111,6 @@ func ObjSummary(ctx context.Context, x *pgx.Conn, o facts.ObjSummaryOptions) fac
 
 	if st != facts.StatusOK {
 		return out
-	}
-	// Compute partitioned-table subtree values from direct parent links.
-	self := map[uint32]int64{}
-	children := map[uint32][]uint32{}
-	for _, v := range objects {
-		self[v.OID] = v.EstimatedBytes
-		if v.ParentOID != nil {
-			children[*v.ParentOID] = append(children[*v.ParentOID], v.OID)
-		}
-	}
-	var subtree func(uint32) int64
-	subtree = func(id uint32) int64 {
-		n := self[id]
-		for _, child := range children[id] {
-			n += subtree(child)
-		}
-		return n
 	}
 
 	group := map[string]*facts.ObjSummaryRow{}
@@ -358,6 +341,15 @@ func ObjIndexes(ctx context.Context, x *pgx.Conn, o facts.ObjIndexesOptions) fac
 	out := facts.ObjIndexes{Status: st, Reason: reason, Rows: rows, Standby: standby, Exact: o.Exact, ExactBudget: objBudget(o.ExactBudget)}
 	if st != facts.StatusOK {
 		return out
+	}
+	if o.Target != "" {
+		filtered := out.Rows[:0]
+		for _, row := range out.Rows {
+			if facts.MatchSQLTarget(row.Schema, row.Name, o.Target) {
+				filtered = append(filtered, row)
+			}
+		}
+		out.Rows = filtered
 	}
 	if o.Exact {
 		attempted := 0

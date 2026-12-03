@@ -128,4 +128,10 @@ func TestFreezeNarrow80ColsAndDualAgeSort(t *testing.T) {
 			t.Fatalf("line exceeds 80 columns (%d): %q", len(line), line)
 		}
 	}
+
+	// Skipped freeze.tables must prevent false OK even when DB ages look healthy.
+	incomplete := Freeze(c, d, facts.FreezeTables{Status: facts.StatusSkipped, Reason: "timeout"}, l, FreezeOptions{Limit: 20})
+	if incomplete.Verdict != rule.VerdictUNKNOWN {
+		t.Fatalf("expected UNKNOWN when freeze.tables skipped, got %s", incomplete.Verdict)
+	}
 }

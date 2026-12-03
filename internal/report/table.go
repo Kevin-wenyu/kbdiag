@@ -3,7 +3,6 @@ package report
 import (
 	"fmt"
 	"io"
-	"strconv"
 	"strings"
 
 	"github.com/Kevin-wenyu/kbdiag/internal/facts"
@@ -101,8 +100,7 @@ func newDiagnosticWriter(w io.Writer) *diagnosticWriter {
 }
 
 func (h *diagnosticWriter) line(prefix, text string) {
-	text = strconv.QuoteToASCII(text)
-	text = text[1 : len(text)-1]
+	text = domainASCII(text)
 	available := max(1, h.width-len(prefix)-2)
 	for {
 		part := text

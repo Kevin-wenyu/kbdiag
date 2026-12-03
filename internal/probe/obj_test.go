@@ -1,7 +1,16 @@
 package probe
 
 import (
+	"context"
+	"net"
+	"slices"
+	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgproto3"
 
 	"github.com/Kevin-wenyu/kbdiag/internal/facts"
 )
@@ -58,5 +67,121 @@ func TestMarkExactBudgetOverrunAccumulatesSkipped(t *testing.T) {
 	}
 	if reason == "" {
 		t.Fatal("expected non-empty reason")
+	}
+}
+
+func TestObjScopeAllSchemasAndBudget(t *testing.T) {
+	pred, args := objScope(nil, true)
+	if pred != "where true" || args != nil {
+		t.Fatalf("objScope(nil, true) = (%q, %#v), want (\"where true\", nil)", pred, args)
+	}
+	for _, sqlTmpl := range []struct {
+		name, tmpl, want string
+	}{
+		{"summary", objSummarySQL, "where true\nand c.relkind in"},
+		{"tables", objTablesSQL, "where true\nand c.relkind in"},
+		{"indexes", objIndexesSQL, "where true\nand t.relkind <> 't'"},
+	} {
+		built := strings.Replace(sqlTmpl.tmpl, "%s", pred, 1)
+		if !strings.Contains(built, sqlTmpl.want) {
+			t.Errorf("%s SQL missing %q:\n%s", sqlTmpl.name, sqlTmpl.want, built)
+		}
+	}
+	if objBudget(0) != 20 || objBudget(-1) != 20 || objBudget(7) != 7 {
+		t.Errorf("unexpected objBudget results")
+	}
+}
+
+func TestObjIndexesFiltersTargetBeforeExactBudget(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	var exactCalls atomic.Int32
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		c, err := ln.Accept()
+		if err != nil {
+			return
+		}
+		defer c.Close()
+		b := pgproto3.NewBackend(c, c)
+		if _, err := b.ReceiveStartupMessage(); err != nil {
+			return
+		}
+		b.Send(&pgproto3.AuthenticationOk{})
+		b.Send(&pgproto3.ParameterStatus{Name: "server_version", Value: "12.1"})
+		b.Send(&pgproto3.ParameterStatus{Name: "client_encoding", Value: "UTF8"})
+		b.Send(&pgproto3.ParameterStatus{Name: "standard_conforming_strings", Value: "on"})
+		b.Send(&pgproto3.ReadyForQuery{TxStatus: 'I'})
+		_ = b.Flush()
+		for {
+			m, err := b.Receive()
+			if err != nil {
+				return
+			}
+			q, ok := m.(*pgproto3.Query)
+			if !ok {
+				return
+			}
+			switch {
+			case strings.Contains(q.String, "from sys_index"):
+				b.Send(&pgproto3.RowDescription{Fields: []pgproto3.FieldDescription{
+					{Name: []byte("nspname"), DataTypeOID: 25, DataTypeSize: -1},
+					{Name: []byte("relname"), DataTypeOID: 25, DataTypeSize: -1},
+					{Name: []byte("tnsp"), DataTypeOID: 25, DataTypeSize: -1},
+					{Name: []byte("trel"), DataTypeOID: 25, DataTypeSize: -1},
+					{Name: []byte("oid"), DataTypeOID: 26, DataTypeSize: 4},
+					{Name: []byte("est"), DataTypeOID: 20, DataTypeSize: 8},
+					{Name: []byte("scans"), DataTypeOID: 20, DataTypeSize: 8},
+					{Name: []byte("pk"), DataTypeOID: 16, DataTypeSize: 1},
+					{Name: []byte("uq"), DataTypeOID: 16, DataTypeSize: 1},
+					{Name: []byte("valid"), DataTypeOID: 16, DataTypeSize: 1},
+					{Name: []byte("ready"), DataTypeOID: 16, DataTypeSize: 1},
+					{Name: []byte("part"), DataTypeOID: 25, DataTypeSize: -1},
+				}})
+				for _, r := range [][]string{
+					{"public", "a_idx", "public", "t", "10", "8192", "1", "f", "f", "t", "t", "none"},
+					{"public", "b_idx", "public", "t", "20", "8192", "1", "f", "f", "t", "t", "none"},
+					{"public", "z_idx", "public", "t", "30", "8192", "1", "f", "f", "t", "t", "none"},
+				} {
+					vals := make([][]byte, len(r))
+					for i, s := range r {
+						vals[i] = []byte(s)
+					}
+					b.Send(&pgproto3.DataRow{Values: vals})
+				}
+				b.Send(&pgproto3.CommandComplete{CommandTag: []byte("SELECT 3")})
+			case strings.Contains(q.String, "sys_is_in_recovery"):
+				b.Send(&pgproto3.RowDescription{Fields: []pgproto3.FieldDescription{{Name: []byte("r"), DataTypeOID: 16, DataTypeSize: 1}}})
+				b.Send(&pgproto3.DataRow{Values: [][]byte{[]byte("f")}})
+				b.Send(&pgproto3.CommandComplete{CommandTag: []byte("SELECT 1")})
+			case strings.Contains(q.String, "pg_relation_size"):
+				exactCalls.Add(1)
+				b.Send(&pgproto3.RowDescription{Fields: []pgproto3.FieldDescription{{Name: []byte("sz"), DataTypeOID: 20, DataTypeSize: 8}}})
+				b.Send(&pgproto3.DataRow{Values: [][]byte{[]byte("24576")}})
+				b.Send(&pgproto3.CommandComplete{CommandTag: []byte("SELECT 1")})
+			}
+			b.Send(&pgproto3.ReadyForQuery{TxStatus: 'I'})
+			_ = b.Flush()
+		}
+	}()
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	cfg, _ := pgx.ParseConfig("postgres://user@" + ln.Addr().String() + "/test?sslmode=disable")
+	cfg.DefaultQueryExecMode = pgx.QueryExecModeSimpleProtocol
+	x, err := pgx.ConnectConfig(ctx, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = x.Close(ctx); <-done }()
+	got := ObjIndexes(ctx, x, facts.ObjIndexesOptions{Exact: true, ExactBudget: 1, Target: "z_idx"})
+	if got.Status != facts.StatusOK || len(got.Rows) != 1 || got.Rows[0].Name != "z_idx" || got.Rows[0].ExactBytes == nil || *got.Rows[0].ExactBytes != 24576 {
+		t.Fatalf("expected z_idx with exact bytes, got %+v", got)
+	}
+	if !slices.Equal([]int32{exactCalls.Load()}, []int32{1}) {
+		t.Fatalf("expected 1 pg_relation_size call, got %d", exactCalls.Load())
 	}
 }

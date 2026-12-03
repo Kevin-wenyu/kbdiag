@@ -115,7 +115,7 @@
   },
   {
     "operations": [
-      "lock"
+      "locks"
     ],
     "path": "kbdiag lock",
     "group": "runtime",

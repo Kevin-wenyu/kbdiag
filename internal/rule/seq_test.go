@@ -2,6 +2,7 @@ package rule
 
 import (
 	"math"
+	"strings"
 	"testing"
 
 	"github.com/Kevin-wenyu/kbdiag/internal/facts"
@@ -99,5 +100,12 @@ func TestSeqStandbyAndFix(t *testing.T) {
 	s := facts.Sequence{DataType: "integer", StartValue: 1000, MinValue: 1, MaxValue: 2000, IncrementBy: 1, Cycle: true, LastValue: v(5), Readable: true}
 	if _, used, _ := SeqLeft(s); used != 0 {
 		t.Errorf("used = %v", used)
+	}
+
+	cached := seq(v(100), 1, 100, 1, false)
+	cached.CacheSize = 100
+	cr := Seq(facts.SeqList{Status: facts.StatusOK, Rows: []facts.Sequence{cached}}, "primary")
+	if cr.Verdict != VerdictFAIL || len(cr.Findings) != 1 || !strings.Contains(cr.Findings[0].Symptom, "cache_size=100") || cr.Findings[0].Evidence[0].Fields["cache_size"] != int64(100) {
+		t.Fatalf("unexpected cached sequence finding: %+v", cr.Findings)
 	}
 }

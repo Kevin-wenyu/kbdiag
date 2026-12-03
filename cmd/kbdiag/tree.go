@@ -209,15 +209,22 @@ func decimalInt64(s string) bool {
 	return err == nil
 }
 
-func unavailableReport(operation string, info facts.Context, reason string) *report.Report {
-	rep := report.New(operation, info, rule.Result{Verdict: rule.VerdictUNKNOWN})
-	rep.AddProbe(operation, facts.StatusSkipped, reason, []string{}, [][]any{}, 0)
-	return rep
-}
-
 // newObjectTree wires the object inventory and targeted object commands.
 func newObjectTree(g *globalFlags, stdout, stderr io.Writer) *cobra.Command {
 	return newObjectCommands(g, stdout, stderr)
+}
+
+func allowedByValues(cmd *cobra.Command) []string {
+	switch cmd.Name() {
+	case "table":
+		return []string{"size", "rows", "dead", "seq_scan"}
+	case "index":
+		return []string{"size", "scans"}
+	case "sql", "top":
+		return []string{"time", "mean", "calls", "io", "temp"}
+	default:
+		return []string{"time", "mean", "calls", "io", "temp", "size", "rows", "dead", "seq_scan", "scans"}
+	}
 }
 
 // Shared validation runs before budget/debug setup and before any connection.
@@ -233,11 +240,14 @@ func validateCommandFlags(cmd *cobra.Command, g *globalFlags) error {
 	if g.cfg.Port < 1 || g.cfg.Port > 65535 {
 		return fmt.Errorf("--port must be between 1 and 65535")
 	}
-	for name, allowed := range map[string][]string{
-		"by":    {"time", "mean", "calls", "io", "temp", "size", "rows", "dead", "seq_scan", "scans"},
+	validations := map[string][]string{
 		"sort":  {"", "xact", "query"},
 		"state": {"", "active", "idle", "idle-in-txn", "waiting"},
-	} {
+	}
+	if cmd.Flags().Lookup("by") != nil {
+		validations["by"] = allowedByValues(cmd)
+	}
+	for name, allowed := range validations {
 		if cmd.Flags().Lookup(name) == nil {
 			continue
 		}
@@ -252,7 +262,7 @@ func validateCommandFlags(cmd *cobra.Command, g *globalFlags) error {
 			return fmt.Errorf("--%s must be one of %s, got %q", name, strings.Join(allowed, ", "), value)
 		}
 	}
-	for _, name := range []string{"limit", "sql-len", "events-limit"} {
+	for _, name := range []string{"limit", "sql-len", "events-limit", "exact-budget"} {
 		if f := cmd.Flags().Lookup(name); f != nil {
 			n, _ := cmd.Flags().GetInt(name)
 			if n < 0 && (name != "sql-len" || f.Changed) {
@@ -269,12 +279,4 @@ func validateCommandFlags(cmd *cobra.Command, g *globalFlags) error {
 		}
 	}
 	return nil
-}
-
-func hasReportOutput(err error) bool {
-	if err == nil {
-		return true
-	}
-	e, ok := err.(*exitError)
-	return ok && e.err == nil
 }

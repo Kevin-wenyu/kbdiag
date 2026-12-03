@@ -73,8 +73,8 @@ func TestArchiveText(t *testing.T) {
 		c.CollectedAt = now
 		rep := Archive(c, s, r)
 		assertGolden(t, "archive_standby_ro", rep)
-		if rep.Verdict != rule.VerdictOK {
-			t.Errorf("verdict = %s: archive.ready only shows", rep.Verdict)
+		if rep.Verdict != rule.VerdictUNKNOWN {
+			t.Errorf("verdict = %s, want UNKNOWN when archive.ready skipped", rep.Verdict)
 		}
 	})
 }

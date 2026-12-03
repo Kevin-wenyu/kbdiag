@@ -48,4 +48,4 @@ table  WARN  (primary, system@local, db=test, 2026-09-27T22:42:52+08:00)
 [INDEX DETAILS]
   +- counters are cumulative, node-local; reset time is unknown
   +- q_idx size=1024 MB scans=- valid=false PK=false UNIQUE=false
-  |  CREATE INDEX q_idx ON app.\"Q\" USING btree (a)
+  |  CREATE INDEX q_idx ON app."Q" USING btree (a)

@@ -315,7 +315,7 @@ func newStatus(g *globalFlags, stdout io.Writer) *cobra.Command {
 			return diagnose(ctx, g, stdout, func(x *pgx.Conn, info facts.Context) *report.Report {
 				i := probe.InstInfo(ctx, x)
 				return scenario.Status(info, i, probe.InstDatabases(ctx, x), probe.ReplDownstreams(ctx, x),
-					probe.InstUpstream(ctx, x, info), probe.InstDisk(i, g.cfg.Local(), g.cfg.Loopback()),
+					probe.InstUpstream(ctx, x, info), probe.InstDiskContext(ctx, i, g.cfg.Local(), g.cfg.Loopback()),
 					probe.LicenseInfo(ctx, x), probe.ReplReplay(ctx, x, info), probe.WaitSummary(ctx, x))
 			})
 		},
@@ -345,7 +345,7 @@ func newSpace(g *globalFlags, stdout io.Writer) *cobra.Command {
 			ctx := cmd.Context()
 			return diagnose(ctx, g, stdout, func(x *pgx.Conn, info facts.Context) *report.Report {
 				t := probe.SpaceTablespaces(ctx, x)
-				disk := probe.SpaceDisk(probe.InstInfo(ctx, x), t, g.cfg.Local(), g.cfg.Loopback())
+				disk := probe.SpaceDiskContext(ctx, probe.InstInfo(ctx, x), t, g.cfg.Local(), g.cfg.Loopback())
 				return scenario.Space(info, probe.InstDatabases(ctx, x), t, probe.SpaceWAL(ctx, x), disk)
 			})
 		},

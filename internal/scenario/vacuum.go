@@ -14,7 +14,8 @@ type VacuumOptions struct {
 
 // Vacuum judges every table; --limit only narrows the tables shown.
 func Vacuum(c facts.Context, t facts.VacuumTables, p facts.VacuumProgress, s facts.VacuumSettings, o VacuumOptions) *report.Report {
-	rep := report.New("vacuum", c, rule.Vacuum(t, s, c.Role, c.Database))
+	r := rule.Merge(rule.Vacuum(t, s, c.Role, c.Database), rule.Display(len(p.Redacted()) > 0, p.Status))
+	rep := report.New("vacuum", c, r)
 	rep.AddProbe(facts.VacuumSettingsID, s.Status, s.Reason, facts.VacuumSettingColumns, rows(s.Rows), 0)
 	rep.AddProbe(facts.VacuumProgressID, p.Status, p.Reason, facts.VacuumProgressColumns, rows(p.Rows), 0)
 	rep.AddProbe(facts.VacuumTablesID, t.Status, t.Reason, facts.VacuumTableColumns, rows(t.Rows), o.Limit)

@@ -104,3 +104,29 @@ func TestNarrowHeaderPreservesContext(t *testing.T) {
 		t.Fatal("header changed JSON")
 	}
 }
+
+func TestOlderXID64BitVs32Bit(t *testing.T) {
+	if !olderXID(3_000_000_000, 100, false) {
+		t.Error("expected 32-bit wraparound comparison to treat 3B as older than 100")
+	}
+	if olderXID(3_000_000_000, 100, true) {
+		t.Error("expected 64-bit comparison to treat 100 as older than 3B")
+	}
+	xLow := uint64(100)
+	xHigh := uint64(3_000_000_000)
+	rep := New("txn", facts.Context{
+		Role: "primary",
+		Caps: facts.Capabilities{XIDBytes: 8},
+	}, rule.Result{Verdict: rule.VerdictOK})
+	rep.SetTxn(facts.SessionActivity{Status: facts.StatusOK, Rows: []facts.Session{
+		{PID: 1, BackendXID: &xHigh},
+		{PID: 2, BackendXID: &xLow},
+	}}, facts.TxnPrepared{Status: facts.StatusOK}, 10)
+	var b bytes.Buffer
+	if err := rep.WriteText(&b); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(b.String(), "oldest observed xid/xmin : 100") {
+		t.Fatalf("expected 64-bit oldest xid 100, got:\n%s", b.String())
+	}
+}

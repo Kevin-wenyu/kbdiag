@@ -1,4 +1,4 @@
-archive  OK  (standby, kbdiag_ro@remote, 2026-09-27T21:22:51+08:00)
+archive  UNKNOWN  (standby, kbdiag_ro@remote, 2026-09-27T21:22:51+08:00)
 
 [COVERAGE]
   archive.ready: skipped (insufficient_privilege 42501: permission denied for function sys_ls_archive_statusdir)

@@ -75,23 +75,35 @@ func SpaceWAL(ctx context.Context, x *pgx.Conn) facts.SpaceWAL {
 // Like inst.disk it is a statfs, not SQL, and follows the same rules for
 // when it may run.
 func SpaceDisk(i facts.InstInfo, t facts.SpaceTablespaces, socket, loopback bool) facts.SpaceDisk {
-	base := InstDisk(i, socket, loopback)
+	return SpaceDiskContext(context.Background(), i, t, socket, loopback)
+}
+
+// SpaceDiskContext bounds local statfs/device lookups with ctx.
+func SpaceDiskContext(ctx context.Context, i facts.InstInfo, t facts.SpaceTablespaces, socket, loopback bool) facts.SpaceDisk {
+	base := InstDiskContext(ctx, i, socket, loopback)
 	if base.Status != facts.StatusOK {
 		return facts.SpaceDisk{Status: base.Status, Reason: base.Reason}
 	}
 	dir := *i.Rows[0].DataDirectory
 	first := base.Rows[0]
-	var hardBad, permBad []string
-	if fsid, err := deviceOf(dir); err != nil {
-		if isPermissionErr(err) {
-			permBad = append(permBad, err.Error())
+	var hardBad, skipBad []string
+	recordErr := func(err error) {
+		st, reason := classifyLocalIOErr(err)
+		if st == facts.StatusSkipped {
+			skipBad = append(skipBad, reason)
 		} else {
-			hardBad = append(hardBad, err.Error())
+			hardBad = append(hardBad, reason)
 		}
+	}
+	if fsid, err := runLocalIO(ctx, func() (string, error) { return deviceOf(dir) }); err != nil {
+		recordErr(err)
 	} else {
 		first.FSID = fsid
 	}
 	out := []facts.Mount{{Kind: "data_directory", Path: dir, Disk: first}}
+	if ctx != nil && ctx.Err() != nil {
+		return facts.SpaceDisk{Status: facts.StatusSkipped, Reason: strings.Join(skipBad, "; "), Rows: out}
+	}
 	paths := [][2]string{{"wal", filepath.Join(dir, "sys_wal")}}
 	if t.Status == facts.StatusOK {
 		for _, x := range t.Rows {
@@ -103,26 +115,33 @@ func SpaceDisk(i facts.InstInfo, t facts.SpaceTablespaces, socket, loopback bool
 	// Preserve every filesystem already inspected (starting with data_directory)
 	// and continue checking remaining paths even if sys_wal or a tablespace fails.
 	for _, p := range paths {
-		d, err := statfs(p[1])
-		if err == nil {
-			d.FSID, err = deviceOf(p[1])
+		if ctx != nil && ctx.Err() != nil {
+			_, r := classifyLocalIOErr(ctx.Err())
+			skipBad = append(skipBad, r)
+			break
 		}
+		d, err := runLocalIO(ctx, func() (facts.Disk, error) {
+			disk, e := statfs(p[1])
+			if e == nil {
+				disk.FSID, e = deviceOf(p[1])
+			}
+			return disk, e
+		})
 		if err != nil {
-			if isPermissionErr(err) {
-				permBad = append(permBad, err.Error())
-			} else {
-				hardBad = append(hardBad, err.Error())
+			recordErr(err)
+			if isContextErr(err) {
+				break
 			}
 			continue
 		}
 		out = append(out, facts.Mount{Kind: p[0], Path: p[1], Disk: d})
 	}
 	if len(hardBad) > 0 {
-		all := append(hardBad, permBad...)
+		all := append(hardBad, skipBad...)
 		return facts.SpaceDisk{Status: facts.StatusError, Reason: strings.Join(all, "; "), Rows: out}
 	}
-	if len(permBad) > 0 {
-		return facts.SpaceDisk{Status: facts.StatusSkipped, Reason: facts.ReasonInsufficientPrivilege + ": " + strings.Join(permBad, "; "), Rows: out}
+	if len(skipBad) > 0 {
+		return facts.SpaceDisk{Status: facts.StatusSkipped, Reason: strings.Join(skipBad, "; "), Rows: out}
 	}
 	return facts.SpaceDisk{Status: facts.StatusOK, Rows: out}
 }

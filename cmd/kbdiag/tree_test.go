@@ -2,9 +2,13 @@ package main
 
 import (
 	"bytes"
+	"net"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/jackc/pgx/v5/pgproto3"
 
 	"github.com/Kevin-wenyu/kbdiag/internal/conn"
 	"github.com/Kevin-wenyu/kbdiag/internal/facts"
@@ -291,5 +295,88 @@ func TestFreezeRejectsConflictingSchemaFlags(t *testing.T) {
 	err.Reset()
 	if code := run([]string{"freeze", "--schema", "  "}, &out, &err); code != 64 {
 		t.Fatalf("expected exit 64 on blank schema, got %d (%s)", code, err.String())
+	}
+}
+
+func TestObjectValidationAndCheckHTMLErrorExitCode(t *testing.T) {
+	var out, errBuf bytes.Buffer
+	if code := run([]string{"object", "table", "--by", "time"}, &out, &errBuf); code != 64 {
+		t.Fatalf("expected exit 64 for object table --by time, got %d (%s)", code, errBuf.String())
+	}
+	out.Reset()
+	errBuf.Reset()
+	if code := run([]string{"object", "table", "--exact-budget", "-1"}, &out, &errBuf); code != 64 {
+		t.Fatalf("expected exit 64 for negative exact-budget, got %d (%s)", code, errBuf.String())
+	}
+
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		c, err := ln.Accept()
+		if err != nil {
+			return
+		}
+		defer c.Close()
+		b := pgproto3.NewBackend(c, c)
+		sm, err := b.ReceiveStartupMessage()
+		if err != nil {
+			return
+		}
+		if _, isSSL := sm.(*pgproto3.SSLRequest); isSSL {
+			_, _ = c.Write([]byte{'N'})
+			if _, err = b.ReceiveStartupMessage(); err != nil {
+				return
+			}
+		}
+		b.Send(&pgproto3.AuthenticationOk{})
+		b.Send(&pgproto3.ParameterStatus{Name: "server_version", Value: "12.1"})
+		b.Send(&pgproto3.ParameterStatus{Name: "client_encoding", Value: "UTF8"})
+		b.Send(&pgproto3.ParameterStatus{Name: "standard_conforming_strings", Value: "on"})
+		b.Send(&pgproto3.ReadyForQuery{TxStatus: 'I'})
+		_ = b.Flush()
+		for {
+			m, err := b.Receive()
+			if err != nil {
+				return
+			}
+			q, ok := m.(*pgproto3.Query)
+			if !ok {
+				return
+			}
+			switch {
+			case strings.Contains(q.String, "sys_is_in_recovery()"):
+				b.Send(&pgproto3.RowDescription{Fields: []pgproto3.FieldDescription{
+					{Name: []byte("v"), DataTypeOID: 25, DataTypeSize: -1},
+					{Name: []byte("r"), DataTypeOID: 16, DataTypeSize: 1},
+					{Name: []byte("db"), DataTypeOID: 25, DataTypeSize: -1},
+					{Name: []byte("u"), DataTypeOID: 25, DataTypeSize: -1},
+				}})
+				b.Send(&pgproto3.DataRow{Values: [][]byte{[]byte("KingbaseES V009R002C016"), []byte("f"), []byte("test"), []byte("system")}})
+				b.Send(&pgproto3.CommandComplete{CommandTag: []byte("SELECT 1")})
+			default:
+				b.Send(&pgproto3.ErrorResponse{Severity: "ERROR", Code: "42501", Message: "permission denied"})
+			}
+			b.Send(&pgproto3.ReadyForQuery{TxStatus: 'I'})
+			_ = b.Flush()
+		}
+	}()
+	t.Setenv("PGSSLMODE", "disable")
+	_, port, _ := net.SplitHostPort(ln.Addr().String())
+	out.Reset()
+	errBuf.Reset()
+	badHTML := filepath.Join(t.TempDir(), "nonexistent", "out.html")
+	code := run([]string{"check", "--host", "127.0.0.1", "--port", port, "--html", badHTML}, &out, &errBuf)
+	_ = ln.Close()
+	<-done
+	if code != 3 {
+		t.Fatalf("expected exit 3 on unwritable HTML destination, got %d (stderr=%s)", code, errBuf.String())
+	}
+	if strings.Contains(errBuf.String(), "Run 'kbdiag --help'") {
+		t.Fatalf("unexpected usage hint on operational HTML error: %s", errBuf.String())
 	}
 }

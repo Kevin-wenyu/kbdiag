@@ -122,7 +122,16 @@ var statfs = statfsOS
 // loopback connection may be port-forwarded to another machine with the same
 // data_directory path, so loopback is treated as not_applicable rather than
 // risking a false local disk reading.
+// InstDisk reads the filesystem holding data_directory. It is the one probe
+// that touches files directly; everywhere else only SQL runs. On localhost
+// over TCP it is not_applicable, never trusted as the server host.
 func InstDisk(i facts.InstInfo, socket, loopback bool) facts.InstDisk {
+	return InstDiskContext(context.Background(), i, socket, loopback)
+}
+
+// InstDiskContext bounds local statfs work with ctx so stalled filesystems
+// cannot escape --total-timeout or signal cancellation.
+func InstDiskContext(ctx context.Context, i facts.InstInfo, socket, loopback bool) facts.InstDisk {
 	if !socket {
 		if loopback {
 			return facts.InstDisk{Status: facts.StatusNotApplicable, Reason: "TCP loopback may be port-forwarded to another host; connect via local Unix socket to inspect host disks"}
@@ -136,12 +145,10 @@ func InstDisk(i facts.InstInfo, socket, loopback bool) facts.InstDisk {
 	if dir == nil {
 		return facts.InstDisk{Status: facts.StatusSkipped, Reason: "insufficient_privilege: data_directory is not visible"}
 	}
-	d, err := statfs(*dir)
+	d, err := runLocalIO(ctx, func() (facts.Disk, error) { return statfs(*dir) })
 	if err != nil {
-		if isPermissionErr(err) {
-			return facts.InstDisk{Status: facts.StatusSkipped, Reason: facts.ReasonInsufficientPrivilege + ": " + err.Error()}
-		}
-		return facts.InstDisk{Status: facts.StatusError, Reason: err.Error()}
+		st, reason := classifyLocalIOErr(err)
+		return facts.InstDisk{Status: st, Reason: reason}
 	}
 	return facts.InstDisk{Status: facts.StatusOK, Rows: []facts.Disk{d}}
 }

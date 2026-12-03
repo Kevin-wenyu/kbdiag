@@ -1,5 +1,7 @@
 package facts
 
+import "strings"
+
 const (
 	ObjSummaryID = "obj.summary"
 	ObjTablesID  = "obj.tables"
@@ -124,6 +126,73 @@ type ObjIndex struct {
 
 func (r ObjIndex) Row() []any {
 	return []any{r.OID, r.Schema, r.Name, r.TableSchema, r.TableName, r.PartitionRole, r.EstimatedBytes, r.ExactBytes, r.IdxScan, r.IsPrimary, r.IsUnique, r.IsValid, r.IsReady, r.IsLive}
+}
+
+func parseSQLIdentSegment(raw string) (val, rest string, ok bool) {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return "", "", false
+	}
+	if s[0] == '"' {
+		var b strings.Builder
+		for i := 1; i < len(s); i++ {
+			if s[i] == '"' {
+				if i+1 < len(s) && s[i+1] == '"' {
+					b.WriteByte('"')
+					i++
+					continue
+				}
+				return b.String(), strings.TrimSpace(s[i+1:]), true
+			}
+			b.WriteByte(s[i])
+		}
+		return "", "", false
+	}
+	for i := 0; i < len(s); i++ {
+		if s[i] == '.' {
+			ident := strings.TrimSpace(s[:i])
+			if ident == "" || strings.ContainsAny(ident, "\" \t\r\n") {
+				return "", "", false
+			}
+			return strings.ToLower(ident), strings.TrimSpace(s[i:]), true
+		}
+	}
+	if strings.ContainsAny(s, "\" \t\r\n") {
+		return "", "", false
+	}
+	return strings.ToLower(s), "", true
+}
+
+// ParseSQLTarget parses an optional schema-qualified SQL identifier target
+// following PostgreSQL/KES identifier case-folding rules.
+func ParseSQLTarget(target string) (schema, name string, hasSchema, ok bool) {
+	first, rest, ok := parseSQLIdentSegment(target)
+	if !ok {
+		return "", "", false, false
+	}
+	if rest == "" {
+		return "", first, false, true
+	}
+	if !strings.HasPrefix(rest, ".") {
+		return "", "", false, false
+	}
+	second, rem, ok := parseSQLIdentSegment(rest[1:])
+	if !ok || rem != "" || second == "" {
+		return "", "", false, false
+	}
+	return first, second, true, true
+}
+
+// MatchSQLTarget reports whether rowSchema.rowName matches target.
+func MatchSQLTarget(rowSchema, rowName, target string) bool {
+	tSchema, tName, hasSchema, ok := ParseSQLTarget(target)
+	if !ok {
+		return rowName == target || rowSchema+"."+rowName == target
+	}
+	if hasSchema {
+		return rowSchema == tSchema && rowName == tName
+	}
+	return rowName == tName
 }
 
 type ObjIndexes struct {

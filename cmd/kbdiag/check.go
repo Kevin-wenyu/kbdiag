@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"io"
 
 	"github.com/jackc/pgx/v5"
@@ -30,7 +31,7 @@ func newCheck(g *globalFlags, stdout io.Writer) *cobra.Command {
 					Info:    func(c context.Context) facts.InstInfo { inst = probe.InstInfo(c, x); return inst },
 					License: func(c context.Context) facts.LicenseInfo { return probe.LicenseInfo(c, x) },
 					Disk: func(c context.Context) facts.SpaceDisk {
-						d := probe.SpaceDisk(inst, facts.SpaceTablespaces{Status: facts.StatusNotApplicable}, g.cfg.Local(), false)
+						d := probe.SpaceDiskContext(c, inst, facts.SpaceTablespaces{Status: facts.StatusNotApplicable}, g.cfg.Local(), g.cfg.Loopback())
 						probe.LogDebug(c, facts.SpaceDiskID, "local-socket-statfs", "", len(d.Rows), 0, d.Status, nil)
 						return d
 					},
@@ -60,7 +61,7 @@ func newCheck(g *globalFlags, stdout io.Writer) *cobra.Command {
 				return rep
 			})
 			if htmlErr != nil {
-				return htmlErr
+				return &exitError{code: report.ExitCode(rule.VerdictUNKNOWN), err: fmt.Errorf("write html report: %w", htmlErr)}
 			}
 			return err
 		},

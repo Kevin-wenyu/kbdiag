@@ -119,7 +119,25 @@ func TestTableDiagnosticCoverage(t *testing.T) {
 			if kind == "p" && !strings.Contains(b.String(), "partition parent") {
 				t.Fatal(b.String())
 			}
+			if r.Verdict != rule.VerdictUNKNOWN {
+				t.Fatalf("expected UNKNOWN when table.size/indexes skipped, got %s", r.Verdict)
+			}
 		})
+	}
+
+	// Schema containing double quotes must not receive extra backslash escapes inside shell [NEXT].
+	qInfo := facts.TableInfos{Status: facts.StatusOK, Rows: []facts.TableInfo{{Schemaname: `a"b`, Relname: "orders", Relkind: "r", Relpersistence: "p"}}}
+	qRep, _ := Table(facts.Context{Role: "primary", Database: "test"}, qInfo,
+		facts.TableSizes{Status: facts.StatusOK, Rows: []facts.TableSize{{TotalBytes: 8192, TableBytes: 8192}}},
+		facts.TableStats{Status: facts.StatusOK, Rows: []facts.TableStat{{}}},
+		facts.TableIndexes{Status: facts.StatusOK}, freezeLimitsLab(), vacuumSettingsLab())
+	var qb bytes.Buffer
+	if err := qRep.WriteText(&qb); err != nil {
+		t.Fatal(err)
+	}
+	joined := strings.NewReplacer("\n    ", "", "\n  ", "").Replace(qb.String())
+	if !strings.Contains(joined, `--schema 'a"b'`) || strings.Contains(joined, `\"`) {
+		t.Fatalf("unexpected quote escaping in NEXT:\n%s", qb.String())
 	}
 }
 

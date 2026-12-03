@@ -1,11 +1,13 @@
 package probe
 
 import (
+	"context"
 	"errors"
 	"io/fs"
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Kevin-wenyu/kbdiag/internal/facts"
 )
@@ -96,5 +98,30 @@ func TestStatfsOS(t *testing.T) {
 	}
 	if _, err := statfsOS("/nonexistent/kbdiag"); err == nil {
 		t.Error("statfs of a missing path succeeded")
+	}
+}
+
+func TestInstDiskContextStalledIOReturnsSkipped(t *testing.T) {
+	dir := "/stalled/mount"
+	info := facts.InstInfo{Status: facts.StatusOK, Rows: []facts.Info{{DataDirectory: &dir}}}
+	orig := statfs
+	entered := make(chan struct{})
+	unblock := make(chan struct{})
+	exited := make(chan struct{})
+	statfs = func(string) (facts.Disk, error) {
+		defer close(exited)
+		close(entered)
+		<-unblock
+		return facts.Disk{}, nil
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Millisecond)
+	defer cancel()
+	d := InstDiskContext(ctx, info, true, false)
+	<-entered
+	close(unblock)
+	<-exited
+	statfs = orig
+	if d.Status != facts.StatusSkipped || !strings.Contains(d.Reason, "timeout") {
+		t.Fatalf("expected skipped timeout on stalled statfs, got status=%s reason=%q", d.Status, d.Reason)
 	}
 }

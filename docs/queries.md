@@ -1,6 +1,6 @@
 # kbdiag 2.0 查询与验证状态总表
 
-状态: active | 最后核对: 2026-11-29（Gate 2 命令树与本地实现完成；实库证据状态见下表）
+状态: active | 最后核对: 2026-12-03（17 规范命令树、全量审计修复与 V8/V9 冒烟已完成；实库证据状态见下表）
 
 **职责**：统一记录所有命令的 `probe_id`、依赖开关、采集策略与风险级别、以及在 `barn` 双版本集群（`kes8`: `V008R006C009B0014`；`kes9`: `V009R002C016`）上的真实证据状态。
 
@@ -43,34 +43,34 @@ JSON 的 `Report.Command`、probe_id、finding.id 与 evidence 契约保持兼�
 | 命令 | probe_id | 依赖开关 / 权限 | 备库行为 | 采集风险与预算 | KES V8 (`kes8`) | KES V9 (`kes9`) |
 |---|---|---|---|---|---|---|
 | `status` | `inst.info`、`inst.downstreams`、`inst.upstream`、`inst.databases`、`inst.disk` | 本机磁盘仅 Unix socket（已修 loopback 误判） | `inst.upstream` 仅备库有效 | 低（轻量视图 + 本地 statfs） | `smoke_ok`（主备，待三权限） | `smoke_ok`（主备，待三权限） |
-| `check` | `inst.info`、`license.info`、`space.disk`、`space.wal`、`inst.downstreams`、`inst.upstream`、`repl.sync`、`repl.replay`、`slot.list`、`archive.status`、`archive.ready`、`freeze.databases`、`freeze.limits`、`lock.list`、`session.activity`、`txn.prepared`；`check.domains` 为派生矩阵 | 复用各域权限；disk 域仅 Unix socket，远程两个输入均 not_applicable / 域 UNKNOWN | sync / 2PC 不适用不算缺失 | 固定白名单，按致命优先顺序串行单次采集；复用 inst.info 与 downstreams；总预算耗尽后不启动后续 probe；无整套长事务 | `not_run`（本批 L1/L2 通过，待实库） | `not_run`（本批 L1/L2 通过，待实库） |
-| `sessions` | `session.activity` (+ 按需有界采边) | `track_activities`；别人 SQL 需 `sys_monitor` | 正常 | 低（采边上限 50 PID） | `passed`（主库 13 会话实操；待备库与三权限） | `smoke_ok`（主库，待非空 `queryid` 与三权限） |
-| `session <pid>` | `session.activity`、`lock.list` | 同 `sessions` | 正常 | 低（跨库锁 OID 已修） | `not_run`（待 Batch 1） | `not_run`（待 Batch 1） |
-| `locks` | `lock.list` | `wait_s` 需 `sys_monitor` | 正常 | 低（跨库 OID 已修；V9 用 `waitstart`） | `smoke_ok`（主备，待多库锁注入） | `smoke_ok`（主备，待 `waitstart` 注入） |
+| `check` | `inst.info`、`license.info`、`space.disk`、`space.wal`、`inst.downstreams`、`inst.upstream`、`repl.sync`、`repl.replay`、`slot.list`、`archive.status`、`archive.ready`、`freeze.databases`、`freeze.limits`、`lock.list`、`session.activity`、`txn.prepared`；`check.domains` 为派生矩阵 | 复用各域权限；disk 域仅 Unix socket，远程两个输入均 not_applicable / 域 UNKNOWN | sync / 2PC 不适用不算缺失 | 固定白名单，按致命优先顺序串行单次采集；复用 inst.info 与 downstreams；总预算耗尽后不启动后续 probe；无整套长事务 | `smoke_ok`（主备实跑 + 离线 HTML） | `smoke_ok`（主备实跑 + 离线 HTML） |
+| `session`（兼容 `sessions`） | `session.activity` (+ 按需有界采边) | `track_activities`；别人 SQL 需 `sys_monitor` | 正常 | 低（采边上限 50 PID） | `passed`（主库 13 会话实操；待三权限矩阵） | `smoke_ok`（主备） |
+| `session <pid>` | `session.activity`、`lock.list` | 同 `session` | 正常 | 低（跨库锁 OID 已修） | `smoke_ok`（主备） | `smoke_ok`（主备） |
+| `lock`（兼容 `locks`） | `lock.list` | `wait_s` 需 `sys_monitor` | 正常 | 低（跨库 OID 已修；V9 用 `waitstart`；采边上限 50 等待 PID） | `smoke_ok`（主备，待多库锁注入） | `smoke_ok`（主备，待 `waitstart` 注入） |
 | `txn` | `session.activity`、`txn.prepared` | — | `txn.prepared` `not_applicable` | 低（64位 xid 已兼容） | `smoke_ok`（主备） | `smoke_ok`（主备） |
-| `waits` | `wait.summary` | `track_activities`；需 `sys_monitor` | 正常 | 低 | `smoke_ok`（主备） | `smoke_ok`（主备） |
+| `session waits`（兼容 `waits`） | `wait.summary` | `track_activities`；需 `sys_monitor` | 正常 | 低 | `smoke_ok`（主备） | `smoke_ok`（主备） |
 | `slots` | `slot.list` | — | 按 `sys_last_wal_replay_lsn()` 算 | 低（64位 xid 已兼容） | `smoke_ok`（主备） | `smoke_ok`（主备） |
 | `repl` | `repl.downstreams`、`repl.sync`、`repl.replay`、`inst.upstream` | — | 自动切换备库视角 | 低 | `smoke_ok`（主备） | `smoke_ok`（主备） |
-| `cluster` | `cluster.nodes`、`cluster.events`、`inst.downstreams`、`cluster.sync` | `esrep` 权限 + 主库本机 `repmgr.conf` | `detached`/`sync` 仅主库判 | 低（无 repmgrd 主库识别待 Batch 3 修） | `smoke_ok`（备库 OK；主库无 repmgrd UNKNOWN） | `smoke_ok`（备库 OK；主库无 repmgrd UNKNOWN） |
+| `cluster` | `cluster.nodes`、`cluster.events`、`inst.downstreams`、`cluster.sync` | `esrep` 权限 + 主库本机 `repmgr.conf`（仅 Unix socket） | `detached`/`sync` 仅主库判 | 低（已支持无 repmgrd 主库识别及 TCP 回路隔离） | `smoke_ok`（主备实跑通过） | `smoke_ok`（主备实跑通过） |
 | `space` | `space.disk`、`space.wal`、`inst.databases`、`space.tablespaces` | `sys_ls_waldir` 需高权限；盘仅 Unix socket | 正常 | 低（`disk_full` 仅 `L1/L2_only`） | `smoke_ok`（主备） | `smoke_ok`（主备） |
-| `freeze` | `freeze.databases`、`freeze.tables`、`freeze.limits` | — | 正常（VACUUM 在主库跑） | 低（V9 64位已降级跳过 PG12 停止线） | `smoke_ok`（主备；停止线 `L1/L2_only`） | `smoke_ok`（主备；64位停止线 `L1/L2_only`） |
-| `vacuum` | `vacuum.tables`、`vacuum.progress`、`vacuum.settings` | `track_counts`、`autovacuum` | 表与进度 `not_applicable` | 中（随表数线性） | `smoke_ok`（主备） | `smoke_ok`（主备） |
-| `archive` | `archive.status`、`archive.ready` | `archive_mode`；`ready` 需目录权限 | `archive_mode=on` 不判 | 低 | `smoke_ok`（主备） | `smoke_ok`（主备） |
-| `params` | `params.changed` | 超级用户参数与来源文件需高权限 | 正常 | 低 | `smoke_ok`（主备） | `smoke_ok`（主备） |
-| `top-objects`（隐藏兼容入口） | `object.tables`、`object.indexes` | — | 正常 | 低（**默认已改为无表锁 `relpages` 估算**；`--exact` 每个列表最多对 50 个估算候选执行精确大小函数） | `smoke_ok`（主备） | `smoke_ok`（主备） |
-| `table <t>` | `table.info`、`table.size`、`table.stats`、`table.indexes`、`freeze.limits`、`vacuum.settings` | `track_counts` | `table.stats` `not_applicable` | 低（单表大小与元数据已拆 probe） | `not_run`（待 Batch 4） | `not_run`（待 Batch 4） |
-| `top` | `sql.top` | `sys_stat_statements` 扩展与 `track` | 正常 | 低 | `smoke_ok`（`track=none` skipped 支） | `smoke_ok`（`track=none` skipped 支） |
+| `freeze` | `freeze.databases`、`freeze.tables`、`freeze.limits` | — | 正常（VACUUM 在主库跑） | 低（V9 64位已降级跳过 PG12 停止线；缺表探测并入 Verdict） | `smoke_ok`（主备；停止线 `L1/L2_only`） | `smoke_ok`（主备；64位停止线 `L1/L2_only`） |
+| `vacuum` | `vacuum.tables`、`vacuum.progress`、`vacuum.settings` | `track_counts`、`autovacuum` | 表与进度 `not_applicable` | 中（随表数线性；进度失败并入 Verdict） | `smoke_ok`（主备） | `smoke_ok`（主备） |
+| `wal archive`（兼容 `archive`） | `archive.status`、`archive.ready` | `archive_mode`；`ready` 需目录权限 | `archive_mode=on` 不判 | 低（`ready` 权限缺失并入 Verdict） | `smoke_ok`（主备） | `smoke_ok`（主备） |
+| `server params`（兼容 `params`） | `params.changed` | 超级用户参数与来源文件需高权限 | 正常 | 低 | `smoke_ok`（主备） | `smoke_ok`（主备） |
+| `object`（兼容 `top-objects`） | `obj.summary`、`obj.tables`、`obj.indexes`（`object` 本身仅采 `obj.summary`） | — | 正常 | 低（**默认无表锁 `relpages` 估算**；`--exact` 默认预算 `--exact-budget=20`，最多测量 20 个估算候选） | `smoke_ok`（主备） | `smoke_ok`（主备） |
+| `object table <t>`（兼容 `table <t>`） | `table.info`、`table.size`、`table.stats`、`table.indexes`、`freeze.limits`、`vacuum.settings` | `track_counts` | `table.stats` `not_applicable` | 低（单表大小与元数据已拆 probe；size/indexes 失败并入 Verdict） | `smoke_ok`（主备） | `smoke_ok`（主备） |
+| `sql`（兼容 `top`） | `sql.top` | `sys_stat_statements` 扩展与 `track` | 正常 | 低 | `smoke_ok`（`track=none` skipped 支） | `smoke_ok`（`track=none` skipped 支） |
 | `progress` | `progress.list`、`progress.checkpoint` | 别人进度需 `sys_monitor` | 正常 | 低 | `smoke_ok`（主备） | `smoke_ok`（主备） |
 | `checkpoint` | `checkpoint.last`、`checkpoint.stats`、`checkpoint.settings` | — | restartpoint 视角 | 低 | `smoke_ok`（主备） | `smoke_ok`（主备） |
-| `wal` | `wal.position`、`space.wal`、`slot.list`、`archive.ready` | 同 `space`/`archive` | 回放位置 | 低（64位 xid 已兼容） | `smoke_ok`（主备） | `smoke_ok`（主备） |
-| `seq` | `seq.list` | 序列 SELECT/USAGE 权限 | 不判定 | 中（随序列数线性） | `smoke_ok`（主备） | `smoke_ok`（主备） |
-| `license` | `license.info` | PUBLIC 可调 | 主备均判 | 低（告警/过期 `L1/L2_only`） | `smoke_ok`（85天 OK） | `smoke_ok`（175天 OK） |
+| `wal` | `wal.position`、`space.wal`、`slot.list`、`archive.ready` | 同 `space`/`wal archive` | 回放位置 | 低（64位 xid 已兼容） | `smoke_ok`（主备） | `smoke_ok`（主备） |
+| `object seq`（兼容 `seq`） | `seq.list` | 序列 SELECT/USAGE 权限 | 不判定 | 中（随序列数线性） | `smoke_ok`（主备） | `smoke_ok`（主备） |
+| `server license`（兼容 `license`） | `license.info` | PUBLIC 可调 | 主备均判 | 低（告警/过期 `L1/L2_only`） | `smoke_ok`（85天 OK） | `smoke_ok`（175天 OK） |
 
 ---
 
 ## 2. 后续版本（与 `docs/PLAN.md` 冻结线对齐）
 
-- **2.0 Gate 2 已完成**：命令树与 `check --html` 已实现；v2.0.0 已发布；Batch A 为规范树对齐，新增实库证据仍须单独验收。
+- **2.0 Batch A 已完成**：17 规范命令树、`check --html` 与全量审计修复已完成并进入双仓一致性对齐。
 - **2.1 延后**：`profile 10s`（采样估计）、`/proc` 融合与 `host`/`pgkernel` 风格内核检查、`triage`、深度索引根因分析（膨胀/冗余/缺索引/自动 `EXPLAIN` 评估）。
 - **2.2 延后**：`trace <pid>`（仅无暂停 `perf`/eBPF/`wchan`，不含 `pstack`/`gdb`）、KWR/KSH 事后取证、`bundle` 脱敏取证包。
 
@@ -87,10 +87,10 @@ JSON 的 `Report.Command`、probe_id、finding.id 与 evidence 契约保持兼�
 
 | 规范入口 | probe_id | 策略与证据状态 |
 |---|---|---|
-| object summary | obj.summary | 目录汇总；默认估算，显式 exact 有预算；双版本完整矩阵 not_run |
-| object table | obj.tables；table.info；table.size；table.stats；table.indexes | 列表估算 / 单表定点；双版本完整矩阵 not_run |
-| object index | obj.indexes | 目录估算，目标过滤；完整矩阵 not_run |
-| object seq | seq.list | 按 schema/目标过滤；权限缺失明确报告 |
-| sql show | sql.show；sql.show.active | 累计画像与活跃关联，不自动 EXPLAIN；完整矩阵 not_run |
-| server（兼容 inst） | inst.info；params.changed；license.info | 复用既有 probe，operation ID inst.summary 稳定；完整矩阵 not_run |
-| check | check.domains（派生） | 复用 §1 白名单 probe，零重复注册；完整矩阵 not_run |
+| object summary | obj.summary | 目录汇总；默认估算，显式 `--exact` 有预算；主备冒烟通过 |
+| object table | obj.tables；table.info；table.size；table.stats；table.indexes | 列表估算（支持 `--by`/`--exact`）/ 单表定点；主备冒烟通过 |
+| object index | obj.indexes | 目录估算，目标过滤；支持 `--by`/`--exact`；主备冒烟通过 |
+| object seq | seq.list | 按 `--schema`/`--all-schemas`/目标过滤；权限缺失明确报告；主备冒烟通过 |
+| sql show | sql.show；sql.show.active | 累计画像与活跃关联，不自动 EXPLAIN；主备冒烟通过 |
+| server（兼容 inst） | inst.info；params.changed；license.info | 复用既有 probe，operation ID `inst.summary` 稳定；主备冒烟通过 |
+| check | check.domains（派生） | 复用 §1 白名单 probe，零重复注册；主备冒烟 + 离线 HTML 通过 |

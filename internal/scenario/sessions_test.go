@@ -343,4 +343,17 @@ func TestSessionsPolishFeatures(t *testing.T) {
 	if !strings.Contains(buf.String(), "(kbdiag_day2_holder)") || !strings.Contains(buf.String(), "blocking    : 1 direct blocker -> 1 waiting session") {
 		t.Errorf("missing narrow app or blocking overview:\n%s", buf.String())
 	}
+
+	// Session findings (e.g. idle in transaction (aborted)) must also wrap inside 80 columns.
+	aIdleAborted := facts.SessionActivity{Status: facts.StatusOK, Rows: []facts.Session{
+		{PID: 12345, Usename: str("app"), Datname: str("test"), BackendType: str("client backend"),
+			State: str("idle in transaction (aborted)"), XactAgeS: f64(450), StateAgeS: f64(450), Query: str("SELECT 1")},
+	}}
+	buf.Reset()
+	_ = Sessions(c, aIdleAborted, SessionsOptions{Thresholds: rule.Defaults}).WriteText(&buf)
+	for _, line := range strings.Split(buf.String(), "\n") {
+		if len(line) > 80 {
+			t.Errorf("session finding exceeds 80 cols (%d): %q", len(line), line)
+		}
+	}
 }

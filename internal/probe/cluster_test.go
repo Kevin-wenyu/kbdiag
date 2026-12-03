@@ -1,6 +1,7 @@
 package probe
 
 import (
+	"context"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -87,6 +88,12 @@ func TestClusterSyncGuards(t *testing.T) {
 			}
 		})
 	}
+	t.Run("tcp loopback rejected", func(t *testing.T) {
+		s := ClusterSync(t.Context(), nil, primary, nodes, false, true)
+		if s.Status != facts.StatusSkipped || !strings.Contains(s.Reason, "TCP loopback") {
+			t.Fatalf("expected loopback skip, got status=%s reason=%q", s.Status, s.Reason)
+		}
+	})
 }
 
 func TestClusterSyncFile(t *testing.T) {
@@ -124,7 +131,7 @@ func TestClusterSyncFile(t *testing.T) {
 			if c.file != "" {
 				files["/kb/bin/../etc/repmgr.conf"] = c.file
 			}
-			s := clusterSyncFile("/kb/bin/", 1, c.dir, names)
+			s := clusterSyncFile(t.Context(), "/kb/bin/", 1, c.dir, names)
 			if s.Status != c.status || !strings.Contains(s.Reason, c.reason) {
 				t.Fatalf("status=%s reason=%q", s.Status, s.Reason)
 			}
@@ -173,5 +180,28 @@ func TestReadConf(t *testing.T) {
 	}
 	if _, err := readConf(dir); err == nil {
 		t.Error("a directory was read")
+	}
+}
+
+func TestClusterSyncFileTimeoutReturnsSkipped(t *testing.T) {
+	orig := readFile
+	entered := make(chan struct{})
+	unblock := make(chan struct{})
+	exited := make(chan struct{})
+	readFile = func(string) ([]byte, error) {
+		defer close(exited)
+		close(entered)
+		<-unblock
+		return nil, nil
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Millisecond)
+	defer cancel()
+	s := clusterSyncFile(ctx, "/kb/bin", 1, sp("/kb/data"), nil)
+	<-entered
+	close(unblock)
+	<-exited
+	readFile = orig
+	if s.Status != facts.StatusSkipped || !strings.Contains(s.Reason, "timeout") {
+		t.Fatalf("expected skipped timeout, got status=%s reason=%q", s.Status, s.Reason)
 	}
 }

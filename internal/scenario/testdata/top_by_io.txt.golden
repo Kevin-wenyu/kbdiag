@@ -6,7 +6,7 @@ top  OK  (primary, system@local, db=, 2026-09-27T21:20:09+08:00)
   +- track=none: retained profiles were collected earlier or under other role/database settings
   +- queryid=- user=app database=prod\x1b[2J
   |  total=1h 2m share=99.9% calls=1000000 mean=3.70 ms rows=1000000 read=9000000 temp=0
-  |  SQL: select *\n  from   big\u202e where id = $1
+  |  SQL: select *\x0a  from   big\u202e where id = $1
   +- queryid=1480111386685905898 user=system database=test
   |  total=1.75 s share=0.0% calls=1 mean=1.75 s rows=200000 read=2 temp=342
   |  SQL: insert into public.kbdiag_inj_top select g, md5(g::text) from generate_series($1,$2) g

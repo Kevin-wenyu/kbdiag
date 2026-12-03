@@ -65,16 +65,23 @@ func Seq(l facts.SeqList, role string) Result {
 		if s.IncrementBy < 0 {
 			limit = s.MinValue
 		}
+		symptom := fmt.Sprintf("sequence %s (%s) is at %d, its limit is %d: nextval fails, so inserts that use it fail",
+			name, s.DataType, *s.LastValue, limit)
+		evFields := map[string]any{
+			"schemaname": s.Schemaname, "sequencename": s.Sequencename, "data_type": s.DataType, "last_value": *s.LastValue,
+			"min_value": s.MinValue, "max_value": s.MaxValue, "increment_by": s.IncrementBy,
+		}
+		if s.CacheSize > 1 {
+			symptom = fmt.Sprintf("sequence %s (%s) reached %d (limit %d, cache_size=%d): new nextval allocations fail; existing sessions may still use cached values until exhausted",
+				name, s.DataType, *s.LastValue, limit, s.CacheSize)
+			evFields["cache_size"] = s.CacheSize
+		}
 		fs = append(fs, Finding{
-			ID:    "seq.exhausted",
-			Level: LevelFAIL,
-			Symptom: fmt.Sprintf("sequence %s (%s) is at %d, its limit is %d: nextval fails, so inserts that use it fail",
-				name, s.DataType, *s.LastValue, limit),
-			Evidence: []Evidence{{ProbeID: facts.SeqListID, Fields: map[string]any{
-				"schemaname": s.Schemaname, "sequencename": s.Sequencename, "data_type": s.DataType, "last_value": *s.LastValue,
-				"min_value": s.MinValue, "max_value": s.MaxValue, "increment_by": s.IncrementBy,
-			}}},
-			Next: []Next{seqFix(s)},
+			ID:       "seq.exhausted",
+			Level:    LevelFAIL,
+			Symptom:  symptom,
+			Evidence: []Evidence{{ProbeID: facts.SeqListID, Fields: evFields}},
+			Next:     []Next{seqFix(s)},
 		})
 	}
 	return Result{Verdict: verdictOf(fs, unknown), Findings: fs}

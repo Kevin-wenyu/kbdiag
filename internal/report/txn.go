@@ -13,6 +13,7 @@ type txnView struct {
 	prepared facts.TxnPrepared
 	slots    *facts.SlotList
 	limit    int
+	xid64    bool
 }
 
 func (r *Report) SetTxn(a facts.SessionActivity, p facts.TxnPrepared, limit int) {
@@ -22,10 +23,10 @@ func (r *Report) SetTxn(a facts.SessionActivity, p facts.TxnPrepared, limit int)
 // SetTxnWithSlots includes replication slot xmin/catalog_xmin in the horizon.
 // A nil snapshot is explicitly reported as not collected.
 func (r *Report) SetTxnWithSlots(a facts.SessionActivity, p facts.TxnPrepared, slots *facts.SlotList, limit int) {
-	r.txn = &txnView{activity: a, prepared: p, slots: slots, limit: limit}
+	r.txn = &txnView{activity: a, prepared: p, slots: slots, limit: limit, xid64: r.xid64}
 }
-func olderXID(a, b uint64) bool {
-	if a <= 0xffffffff && b <= 0xffffffff {
+func olderXID(a, b uint64, xid64 bool) bool {
+	if !xid64 && a <= 0xffffffff && b <= 0xffffffff {
 		return int32(uint32(a)-uint32(b)) < 0
 	}
 	return a < b
@@ -48,7 +49,7 @@ func (v *txnView) write(w io.Writer) error {
 		}
 	}
 	rows := append([]facts.Session(nil), v.activity.Rows...)
-	sort.SliceStable(rows, func(i, j int) bool { return txnPriorityLess(rows[i], rows[j]) })
+	sort.SliceStable(rows, func(i, j int) bool { return txnPriorityLess(rows[i], rows[j], v.xid64) })
 	for _, s := range rows {
 		if v.activity.Status == facts.StatusOK && (s.BackendXID != nil || s.BackendXmin != nil || (!s.Masked() && !s.Untracked() && s.XactAgeS != nil)) {
 			next()
@@ -73,10 +74,10 @@ func (v *txnView) write(w io.Writer) error {
 	return nil
 }
 
-func sessionHorizon(s facts.Session) (id uint64, hasID, isXID bool) {
+func sessionHorizon(s facts.Session, xid64 bool) (id uint64, hasID, isXID bool) {
 	switch {
 	case s.BackendXID != nil && s.BackendXmin != nil:
-		if olderXID(*s.BackendXmin, *s.BackendXID) {
+		if olderXID(*s.BackendXmin, *s.BackendXID, xid64) {
 			return *s.BackendXmin, true, false
 		}
 		return *s.BackendXID, true, true
@@ -92,14 +93,14 @@ func sessionHorizon(s facts.Session) (id uint64, hasID, isXID bool) {
 // txnPriorityLess ranks sessions by oldest vacuum horizon first, breaking ties
 // in favor of actual backend_xid transaction owners over snapshot-only xmin
 // retainers, then non-masked/tracked transaction age descending.
-func txnPriorityLess(si, sj facts.Session) bool {
-	idI, hasI, isXIDI := sessionHorizon(si)
-	idJ, hasJ, isXIDJ := sessionHorizon(sj)
+func txnPriorityLess(si, sj facts.Session, xid64 bool) bool {
+	idI, hasI, isXIDI := sessionHorizon(si, xid64)
+	idJ, hasJ, isXIDJ := sessionHorizon(sj, xid64)
 	if hasI != hasJ {
 		return hasI
 	}
 	if hasI && idI != idJ {
-		return olderXID(idI, idJ)
+		return olderXID(idI, idJ, xid64)
 	}
 	if isXIDI != isXIDJ {
 		return isXIDI
@@ -175,7 +176,7 @@ func (v *txnView) writeOldest(w io.Writer) {
 	} else {
 		oldest := hs[0].xid
 		for _, h := range hs[1:] {
-			if olderXID(h.xid, oldest) {
+			if olderXID(h.xid, oldest, v.xid64) {
 				oldest = h.xid
 			}
 		}
@@ -213,7 +214,7 @@ func (v *txnView) writeOpen(w io.Writer) error {
 		}
 	}
 	sort.SliceStable(shown, func(i, j int) bool {
-		return txnPriorityLess(shown[i], shown[j])
+		return txnPriorityLess(shown[i], shown[j], v.xid64)
 	})
 	if len(shown) == 0 && hidden == 0 {
 		diagnosticLine(w, pal, "  No open transactions observed", "")

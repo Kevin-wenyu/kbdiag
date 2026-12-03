@@ -54,7 +54,7 @@ func (r *Report) WriteTextAt(w io.Writer, endpoint string) error {
 	}
 	// Symptoms and next steps quote server strings (relation names, gids):
 	// they are escaped like every table cell.
-	wrapFindings := r.locks != nil || r.txn != nil || r.Command == "table" || r.Command == "seq" || strings.HasPrefix(r.Command, "obj.")
+	wrapFindings := r.sessions != nil || r.locks != nil || r.txn != nil || r.Command == "table" || r.Command == "seq" || strings.HasPrefix(r.Command, "obj.")
 	for _, f := range r.Findings {
 		if wrapFindings {
 			fmt.Fprintln(w)

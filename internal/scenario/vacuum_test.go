@@ -125,6 +125,13 @@ func TestVacuumNarrow80ColsAndScope(t *testing.T) {
 			t.Fatalf("line exceeds 80 columns (%d): %q", len(line), line)
 		}
 	}
+
+	// Skipped vacuum.progress must prevent false OK even when tables are clean.
+	cleanTables := facts.VacuumTables{Status: facts.StatusOK}
+	incomplete := Vacuum(c, cleanTables, facts.VacuumProgress{Status: facts.StatusSkipped, Reason: "timeout"}, s, VacuumOptions{Limit: 20})
+	if incomplete.Verdict != rule.VerdictUNKNOWN {
+		t.Fatalf("expected UNKNOWN when vacuum.progress skipped, got %s", incomplete.Verdict)
+	}
 }
 
 func boolp(b bool) *bool { return &b }

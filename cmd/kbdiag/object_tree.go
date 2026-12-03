@@ -204,68 +204,12 @@ func validateObjTarget(schemas []string, all bool, target string) error {
 	return fmt.Errorf("schema-qualified target %q conflicts with --schema (target schema is %q)", target, schema)
 }
 
-func parseSQLIdentSegment(raw string) (val, rest string, ok bool) {
-	s := strings.TrimSpace(raw)
-	if s == "" {
-		return "", "", false
-	}
-	if s[0] == '"' {
-		var b strings.Builder
-		for i := 1; i < len(s); i++ {
-			if s[i] == '"' {
-				if i+1 < len(s) && s[i+1] == '"' {
-					b.WriteByte('"')
-					i++
-					continue
-				}
-				return b.String(), strings.TrimSpace(s[i+1:]), true
-			}
-			b.WriteByte(s[i])
-		}
-		return "", "", false
-	}
-	for i := 0; i < len(s); i++ {
-		if s[i] == '.' {
-			ident := strings.TrimSpace(s[:i])
-			if ident == "" || strings.ContainsAny(ident, "\" \t\r\n") {
-				return "", "", false
-			}
-			return strings.ToLower(ident), strings.TrimSpace(s[i:]), true
-		}
-	}
-	if strings.ContainsAny(s, "\" \t\r\n") {
-		return "", "", false
-	}
-	return strings.ToLower(s), "", true
-}
-
 func parseSQLTarget(target string) (schema, name string, hasSchema, ok bool) {
-	first, rest, ok := parseSQLIdentSegment(target)
-	if !ok {
-		return "", "", false, false
-	}
-	if rest == "" {
-		return "", first, false, true
-	}
-	if !strings.HasPrefix(rest, ".") {
-		return "", "", false, false
-	}
-	second, rem, ok := parseSQLIdentSegment(rest[1:])
-	if !ok || rem != "" || second == "" {
-		return "", "", false, false
-	}
-	return first, second, true, true
+	return facts.ParseSQLTarget(target)
 }
 
 func matchSQLTarget(rowSchema, rowName, target string) bool {
-	tSchema, tName, hasSchema, ok := parseSQLTarget(target)
-	if !ok {
-		return rowName == target || rowSchema+"."+rowName == target
-	}
-	if hasSchema {
-		return rowSchema == tSchema && rowName == tName
-	}
-	return rowName == tName
+	return facts.MatchSQLTarget(rowSchema, rowName, target)
 }
 
 func filterIndexName(rows []facts.ObjIndex, name string) []facts.ObjIndex {
