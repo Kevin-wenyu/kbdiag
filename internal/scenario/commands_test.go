@@ -686,3 +686,35 @@ func TestSlotsTextEdges(t *testing.T) {
 	assertGolden(t, "slots_edges", Slots(c, l))
 	assertGolden(t, "slots_error", Slots(c, facts.SlotList{Status: facts.StatusError, Reason: "42P01: relation does not exist"}))
 }
+
+func TestSlotsNarrow80ColsHorizonSortAndCompactCards(t *testing.T) {
+	t.Setenv("COLUMNS", "80")
+	c := v02Context("primary", "system", "local")
+	l := facts.SlotList{Status: facts.StatusOK, Rows: []facts.Slot{
+		{Name: "wal_only", Type: "physical", RetainedWALBytes: i64(50 << 20), RestartLSN: str("0/20")},
+		{Name: "horizon_zero_wal", Type: "logical", CatalogXmin: xid(90), RetainedWALBytes: i64(0), RestartLSN: str("0/30")},
+		{Name: "active_long_slot", Type: "physical", Active: true, ActivePID: i32(12345), Xmin: xid(500), XminAge: i64(10), RetainedWALBytes: i64(1024), RestartLSN: str("0/40")},
+	}}
+	rep := Slots(c, l)
+	var buf bytes.Buffer
+	if err := rep.WriteText(&buf); err != nil {
+		t.Fatal(err)
+	}
+	out := buf.String()
+	for _, want := range []string{"horizon_zero_wal  logical  active=no", "catalog_xmin=90", "active_long_slot  physical  active=yes (pid 12345)", "subscriber/consumer"} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("missing %q in narrow slots output:\n%s", want, out)
+		}
+	}
+	if strings.Index(out[strings.Index(out, "[SLOTS]"):], "horizon_zero_wal") > strings.Index(out[strings.Index(out, "[SLOTS]"):], "wal_only") {
+		t.Fatalf("expected inactive horizon blocker before wal_only in [SLOTS]:\n%s", out)
+	}
+	if strings.Contains(out, "row 1") {
+		t.Fatalf("expected compact 2-line cards instead of row 1 vertical dump:\n%s", out)
+	}
+	for _, line := range strings.Split(strings.TrimSuffix(out, "\n"), "\n") {
+		if len(line) > 80 {
+			t.Fatalf("line exceeds 80 columns (%d): %q", len(line), line)
+		}
+	}
+}

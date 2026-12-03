@@ -9,61 +9,21 @@ slots  WARN  (primary, system@local, 2026-09-26T19:40:48+08:00)
     d\u5907\u5e93\u69fd\u5907\u5e93\u69fd\u5907\u5e93\u69fd\u5907\u5e93\u69fd is inactive, retaining 20 MB WAL
 [SLOTS]
   6
-  row 1
-    name: b_logical
-    type: logical
-    active: no
-    retained: 3072 MB
-    xmin: -
-    catalog xmin: 90
-    xmin age: -
-    restart_lsn: 0/9
-  row 2
-    name: \u5907\u5e93\u69fd\u5907\u5e93\u69fd\u5907\u5e93\u69fd\u5907\u5e93\u69fd\u5907...
-    type: physical
-    active: no
-    retained: 20 MB
-    xmin: -
-    catalog xmin: -
-    xmin age: -
-    restart_lsn: 0/8
-  row 3
-    name: d_ahead
-    type: physical
-    active: no
-    retained: 0 bytes
-    xmin: -
-    catalog xmin: -
-    xmin age: -
-    restart_lsn: 0/7
-  row 4
-    name: c_never_used
-    type: physical
-    active: no
-    retained: -
-    xmin: -
-    catalog xmin: -
-    xmin age: -
-    restart_lsn: -
-  row 5
-    name: a_active
-    type: physical
-    active: yes (pid 10)
-    retained: 1024 kB
-    xmin: 100
-    catalog xmin: -
-    xmin age: 5
-    restart_lsn: 0/10
-  row 6
-    name: f_tie
-    type: physical
-    active: yes
-    retained: 1024 kB
-    xmin: -
-    catalog xmin: -
-    xmin age: -
-    restart_lsn: -
+  b_logical  logical  active=no  retained=3072 MB
+    xmin=-  catalog_xmin=90  xmin_age=-  restart_lsn=0/9
+  \u5907\u5e93\u69fd\u5907\u5e93\u69fd\u5907\u5e93\u69fd\u5907\u5e93\u69fd\u5907...  physical  active=no  retained=20 MB
+    xmin=-  catalog_xmin=-  xmin_age=-  restart_lsn=0/8
+  d_ahead  physical  active=no  retained=0 bytes
+    xmin=-  catalog_xmin=-  xmin_age=-  restart_lsn=0/7
+  c_never_used  physical  active=no  retained=-
+    xmin=-  catalog_xmin=-  xmin_age=-  restart_lsn=-
+  a_active  physical  active=yes (pid 10)  retained=1024 kB
+    xmin=100  catalog_xmin=-  xmin_age=5  restart_lsn=0/10
+  f_tie  physical  active=yes  retained=1024 kB
+    xmin=-  catalog_xmin=-  xmin_age=-  restart_lsn=-
 [NEXT]
+  verify: kbdiag status  # verify the downstream logical replication subscriber/consumer is running; on a physical
+    standby, kbdiag status checks inst.upstream
   verify: kbdiag status  # run on this slot's downstream node (usually a standby): if it cannot connect, the node is
     down; inst.upstream warns when it has no receiver, the receiver is not streaming, or nothing has come for longer
     than wal_receiver_timeout

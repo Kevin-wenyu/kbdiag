@@ -127,9 +127,12 @@ func Slots(l facts.SlotList) Result {
 			continue
 		}
 		symptom := fmt.Sprintf("replication slot %s is inactive, ", s.Name)
-		if s.RetainedWALBytes == nil {
+		switch {
+		case s.RetainedWALBytes == nil && s.RestartLSN == nil:
 			symptom += "retaining no WAL"
-		} else {
+		case s.RetainedWALBytes == nil:
+			symptom += "retained WAL unknown"
+		default:
 			// a standby's replay can pass restart_lsn for a moment
 			symptom += "retaining " + units.Bytes(max(0, float64(*s.RetainedWALBytes))) + " WAL"
 		}
@@ -139,6 +142,10 @@ func Slots(l facts.SlotList) Result {
 		if s.CatalogXmin != nil { // logical slots: holds back vacuum of system catalogs
 			symptom += fmt.Sprintf(", catalog_xmin %d holding back the system catalogs' horizon", *s.CatalogXmin)
 		}
+		nextNote := "run on this slot's downstream node (usually a standby): if it cannot connect, the node is down; inst.upstream warns when it has no receiver, the receiver is not streaming, or nothing has come for longer than wal_receiver_timeout"
+		if s.Type == "logical" {
+			nextNote = "verify the downstream logical replication subscriber/consumer is running; on a physical standby, kbdiag status checks inst.upstream"
+		}
 		fs = append(fs, Finding{
 			ID:      "slot.inactive",
 			Level:   LevelWARN,
@@ -146,7 +153,7 @@ func Slots(l facts.SlotList) Result {
 			Evidence: []Evidence{{ProbeID: facts.SlotListID, Fields: map[string]any{
 				"slot_name": s.Name, "active": s.Active, "xmin": s.Xmin, "catalog_xmin": s.CatalogXmin, "retained_wal_bytes": s.RetainedWALBytes,
 			}}},
-			Next: []Next{{Kind: "verify", Command: "kbdiag status", Note: "run on this slot's downstream node (usually a standby): if it cannot connect, the node is down; inst.upstream warns when it has no receiver, the receiver is not streaming, or nothing has come for longer than wal_receiver_timeout"}},
+			Next: []Next{{Kind: "verify", Command: "kbdiag status", Note: nextNote}},
 		})
 	}
 	return Result{Verdict: verdictOf(fs, unknown), Findings: fs}

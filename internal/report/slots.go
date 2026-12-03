@@ -31,6 +31,11 @@ func (v *slotsView) write(w io.Writer) error {
 		if a.Active != b.Active {
 			return !a.Active
 		}
+		ah := a.Xmin != nil || a.CatalogXmin != nil
+		bh := b.Xmin != nil || b.CatalogXmin != nil
+		if !a.Active && ah != bh {
+			return ah
+		}
 		if (a.RetainedWALBytes == nil) != (b.RetainedWALBytes == nil) {
 			return a.RetainedWALBytes != nil
 		}
@@ -69,5 +74,16 @@ func (v *slotsView) write(w io.Writer) error {
 		}
 		out[i] = append(row, cell(s.XminAge), cell(s.RestartLSN))
 	}
-	return domainTable(w, "  ", header, out)
+	if tableFitsWidth("  ", header, out, layoutWidth(w)) {
+		return domainTable(w, "  ", header, out)
+	}
+	for _, row := range out {
+		fmt.Fprintf(w, "  %s  %s  active=%s  retained=%s\n", row[0], row[1], row[2], row[3])
+		if catalog {
+			fmt.Fprintf(w, "    xmin=%s  catalog_xmin=%s  xmin_age=%s  restart_lsn=%s\n", row[4], row[5], row[6], row[7])
+		} else {
+			fmt.Fprintf(w, "    xmin=%s  xmin_age=%s  restart_lsn=%s\n", row[4], row[5], row[6])
+		}
+	}
+	return nil
 }

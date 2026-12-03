@@ -202,6 +202,8 @@ func TestSlots(t *testing.T) {
 			[]string{"replication slot b is inactive, retaining no WAL"}},
 		{"inactive, zero WAL", facts.SlotList{Status: facts.StatusOK, Rows: []facts.Slot{{Name: "c", RetainedWALBytes: i64(0)}}}, VerdictWARN,
 			[]string{"replication slot c is inactive, retaining 0 bytes WAL"}},
+		{"inactive with restart_lsn but null WAL diff", facts.SlotList{Status: facts.StatusOK, Rows: []facts.Slot{{Name: "r", Type: "physical", RestartLSN: sp("0/10")}}}, VerdictWARN,
+			[]string{"replication slot r is inactive, retained WAL unknown"}},
 		{"inactive, under a megabyte", facts.SlotList{Status: facts.StatusOK, Rows: []facts.Slot{{Name: "d", RetainedWALBytes: i64(45720)}}}, VerdictWARN,
 			[]string{"replication slot d is inactive, retaining 45 kB WAL"}},
 		{"inactive logical slot", facts.SlotList{Status: facts.StatusOK, Rows: []facts.Slot{{Name: "l", Type: "logical", CatalogXmin: xid(90), RetainedWALBytes: i64(0)}}}, VerdictWARN,
