@@ -19,11 +19,14 @@ func TestSpaceDisk(t *testing.T) {
 	defer func() { statfs, deviceOf = orig, origDev }()
 	deviceOf = func(p string) (string, error) { return "dev " + p, nil }
 	var statted []string
-	fail := ""
+	var permFail, ioFail string
 	statfs = func(p string) (facts.Disk, error) {
 		statted = append(statted, p)
-		if p == fail {
+		if p == permFail {
 			return facts.Disk{}, errors.New("statfs " + p + ": permission denied")
+		}
+		if p == ioFail {
+			return facts.Disk{}, errors.New("statfs " + p + ": input/output error")
 		}
 		return facts.Disk{TotalBytes: 100, FSID: p}, nil
 	}
@@ -42,19 +45,29 @@ func TestSpaceDisk(t *testing.T) {
 		t.Errorf("status=%s rows=%d", d.Status, len(d.Rows))
 	}
 
-	// a tablespace that cannot be statted fails the probe but keeps the
-	// data and WAL rows, which can still be judged
-	fail = "/ts/one"
+	// a tablespace that cannot be statted fails (or skips on permission denied)
+	// while keeping the data and WAL rows
+	ioFail = "/ts/one"
 	if d := SpaceDisk(info, ts, true, false); d.Status != facts.StatusError || !strings.Contains(d.Reason, "/ts/one") || len(d.Rows) != 2 || d.Rows[1].Kind != "wal" {
 		t.Errorf("status=%s reason=%q rows=%d", d.Status, d.Reason, len(d.Rows))
 	}
+	ioFail = ""
 
-	// the WAL directory failing leaves nothing to judge
-	fail = "/data/sys_wal"
-	if d := SpaceDisk(info, ts, true, false); d.Status != facts.StatusError || !strings.Contains(d.Reason, "sys_wal") || len(d.Rows) != 0 {
-		t.Errorf("status=%s reason=%q rows=%d", d.Status, d.Reason, len(d.Rows))
+	// sys_wal permission denied is classified as skipped and preserves both
+	// data_directory and remaining tablespace rows
+	statted = nil
+	permFail = "/data/sys_wal"
+	if d := SpaceDisk(info, ts, true, false); d.Status != facts.StatusSkipped || !strings.Contains(d.Reason, facts.ReasonInsufficientPrivilege) || !strings.Contains(d.Reason, "sys_wal") || len(d.Rows) != 2 || d.Rows[0].Kind != "data_directory" || d.Rows[1].Path != "/ts/one" || strings.Join(statted, ",") != "/data,/data/sys_wal,/ts/one" {
+		t.Errorf("status=%s reason=%q rows=%+v statted=%v", d.Status, d.Reason, d.Rows, statted)
 	}
-	fail = ""
+	permFail = ""
+
+	// sys_wal I/O error keeps status=error while still preserving surviving rows
+	ioFail = "/data/sys_wal"
+	if d := SpaceDisk(info, ts, true, false); d.Status != facts.StatusError || !strings.Contains(d.Reason, "sys_wal") || len(d.Rows) != 2 || d.Rows[0].Kind != "data_directory" {
+		t.Errorf("status=%s reason=%q rows=%+v", d.Status, d.Reason, d.Rows)
+	}
+	ioFail = ""
 
 	// remote: same rules as inst.disk, nothing statted
 	statted = nil

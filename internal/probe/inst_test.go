@@ -2,6 +2,7 @@ package probe
 
 import (
 	"errors"
+	"io/fs"
 	"reflect"
 	"strings"
 	"testing"
@@ -52,6 +53,7 @@ func TestInstDisk(t *testing.T) {
 		{"remote host is never statted", info, false, false, node1, nil, facts.StatusNotApplicable, "remote connection", false},
 		{"localhost forwarded elsewhere", info, false, true, facts.Disk{}, statErr, facts.StatusNotApplicable, "TCP loopback may be port-forwarded", false},
 		{"socket but stat fails", info, true, false, facts.Disk{}, statErr, facts.StatusError, "no such file", true},
+		{"socket permission denied", info, true, false, facts.Disk{}, &pathError{path: dir, err: fs.ErrPermission}, facts.StatusSkipped, facts.ReasonInsufficientPrivilege, true},
 		{"data_directory hidden", facts.InstInfo{Status: facts.StatusOK, Rows: []facts.Info{{}}}, true, false, node1, nil, facts.StatusSkipped, "insufficient_privilege", false},
 		{"inst.info not collected", facts.InstInfo{Status: facts.StatusError}, true, false, node1, nil, facts.StatusSkipped, "inst.info", false},
 		{"remote wins over missing info", facts.InstInfo{Status: facts.StatusError}, false, false, node1, nil, facts.StatusNotApplicable, "remote connection", false},

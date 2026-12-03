@@ -10,9 +10,9 @@ space  FAIL  (primary, system@local, 2026-09-27T21:20:09+08:00)
   tablespace /ts/two                         0 bytes  0 bytes  0 bytes  -
 [WAL]
   1 file, 5120 MB
-  max_wal_size       1024 MB
-  wal_keep_segments  0 bytes  (0 x 16 MB)
-  more than max_wal_size plus wal_keep_segments: see kbdiag slots (replication slots), kbdiag wal archive (failed
+  max_wal_size  1024 MB
+  wal_keep      0 bytes  (0 x 16 MB)
+  more than max_wal_size plus wal_keep retention: see kbdiag slots (replication slots), kbdiag wal archive (failed
     archiving)
 [DATABASES]
   0

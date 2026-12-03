@@ -1,6 +1,8 @@
 package scenario
 
 import (
+	"bytes"
+	"strings"
 	"testing"
 	"time"
 
@@ -113,5 +115,50 @@ func TestSpaceTextEdges(t *testing.T) {
 	assertGolden(t, "space_errors", rep)
 	if rep.Verdict != rule.VerdictUNKNOWN {
 		t.Errorf("verdict = %s", rep.Verdict)
+	}
+}
+
+func TestSpacePartialDiskUnknownKeepAnd80Cols(t *testing.T) {
+	t.Setenv("COLUMNS", "80")
+	c := v02Context("primary", "system", "local")
+	disk := facts.SpaceDisk{
+		Status: facts.StatusSkipped,
+		Reason: "insufficient_privilege: statfs /data/sys_wal: permission denied",
+		Rows: []facts.Mount{{
+			Kind: "data_directory", Path: "/data",
+			Disk: facts.Disk{TotalBytes: 200 << 30, UsedBytes: 20 << 30, AvailBytes: 180 << 30, FSID: "1"},
+		}},
+	}
+	seg, maxWAL := int64(16<<20), int64(1<<30)
+	// WALKeepBytes=nil must suppress the "more than max_wal_size plus ..." claim.
+	w := facts.SpaceWAL{Status: facts.StatusOK, Rows: []facts.WAL{{Files: 100, Bytes: 2 << 30, MaxWALSizeBytes: &maxWAL, WALKeepBytes: nil, WALSegmentBytes: &seg}}}
+	longLoc := "/mnt/kingbase/tablespaces/very_long_production_analytics_tablespace_01"
+	ts := facts.SpaceTablespaces{Status: facts.StatusOK, Rows: []facts.Tablespace{{Name: "analytics_archive_ts", Location: &longLoc, SizeBytes: i64(10 << 30)}}}
+	rep := Space(c, facts.InstDatabases{Status: facts.StatusOK}, ts, w, disk)
+	var buf bytes.Buffer
+	if err := rep.WriteText(&buf); err != nil {
+		t.Fatal(err)
+	}
+	out := buf.String()
+	for _, want := range []string{
+		"partial: skipped (insufficient_privilege: statfs /data/sys_wal: permission",
+		"data_directory",
+		"analytics_archive_ts  size=10 GB",
+		"location=/mnt/kingbase/tablespaces/very_long_production_analytics_tablespace",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("missing %q in:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "more than max_wal_size plus") {
+		t.Errorf("unexpected comparison hint with nil WALKeepBytes:\n%s", out)
+	}
+	if strings.Count(out, "[DISK]") != 1 {
+		t.Errorf("expected single [DISK] section, got:\n%s", out)
+	}
+	for _, line := range strings.Split(strings.TrimSuffix(out, "\n"), "\n") {
+		if len(line) > 80 {
+			t.Errorf("line exceeds 80 cols (%d): %q", len(line), line)
+		}
 	}
 }

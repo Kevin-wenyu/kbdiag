@@ -50,6 +50,17 @@ func TestSpaceDiskFull(t *testing.T) {
 		{"segment size not collected", facts.SpaceWAL{Status: facts.StatusSkipped}, mounts(
 			facts.Mount{Kind: "data_directory", Path: "/data", Disk: disk(0, "1")}),
 			VerdictUNKNOWN, nil},
+		// even when all probe statuses are OK, nil/zero/negative segment size
+		// or missing data/wal mount must return UNKNOWN rather than OK
+		{"segment size nil with zero free", facts.SpaceWAL{Status: facts.StatusOK, Rows: []facts.WAL{{WALSegmentBytes: nil}}}, mounts(
+			facts.Mount{Kind: "data_directory", Path: "/data", Disk: disk(0, "1")}),
+			VerdictUNKNOWN, nil},
+		{"segment size zero with zero free", facts.SpaceWAL{Status: facts.StatusOK, Rows: []facts.WAL{{WALSegmentBytes: new(int64)}}}, mounts(
+			facts.Mount{Kind: "data_directory", Path: "/data", Disk: disk(0, "1")}),
+			VerdictUNKNOWN, nil},
+		{"no data or wal mount", wal, mounts(
+			facts.Mount{Kind: "tablespace", Path: "/ts1", Disk: disk(0, "3")}),
+			VerdictUNKNOWN, nil},
 		// the only judged line could not be checked: not OK
 		{"remote", wal, facts.SpaceDisk{Status: facts.StatusNotApplicable, Reason: "remote connection"}, VerdictUNKNOWN, nil},
 		// a tablespace failed statfs: the data filesystem is still judged

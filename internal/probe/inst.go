@@ -138,6 +138,9 @@ func InstDisk(i facts.InstInfo, socket, loopback bool) facts.InstDisk {
 	}
 	d, err := statfs(*dir)
 	if err != nil {
+		if isPermissionErr(err) {
+			return facts.InstDisk{Status: facts.StatusSkipped, Reason: facts.ReasonInsufficientPrivilege + ": " + err.Error()}
+		}
 		return facts.InstDisk{Status: facts.StatusError, Reason: err.Error()}
 	}
 	return facts.InstDisk{Status: facts.StatusOK, Rows: []facts.Disk{d}}

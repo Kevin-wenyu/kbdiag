@@ -41,11 +41,14 @@ with s as (
   select name, setting::numeric * case unit when 'B' then 1 when 'kB' then 1024 when '8kB' then 8192
                                              when 'MB' then 1048576 when 'GB' then 1073741824 else 1 end as v
   from sys_settings
-  where name in ('max_wal_size', 'wal_keep_segments', 'wal_segment_size'))
+  where name in ('max_wal_size', 'wal_keep_segments', 'wal_keep_size', 'wal_segment_size'))
 select count(*)::bigint,
        coalesce(sum(size), 0)::bigint,
        (select v from s where name = 'max_wal_size')::bigint,
-       ((select v from s where name = 'wal_keep_segments') * (select v from s where name = 'wal_segment_size'))::bigint,
+       coalesce(
+         (select v from s where name = 'wal_keep_size'),
+         (select v from s where name = 'wal_keep_segments') * (select v from s where name = 'wal_segment_size')
+       )::bigint,
        (select v from s where name = 'wal_segment_size')::bigint
 from sys_ls_waldir()`
 
@@ -78,9 +81,15 @@ func SpaceDisk(i facts.InstInfo, t facts.SpaceTablespaces, socket, loopback bool
 	}
 	dir := *i.Rows[0].DataDirectory
 	first := base.Rows[0]
-	var err error
-	if first.FSID, err = deviceOf(dir); err != nil {
-		return facts.SpaceDisk{Status: facts.StatusError, Reason: err.Error()}
+	var hardBad, permBad []string
+	if fsid, err := deviceOf(dir); err != nil {
+		if isPermissionErr(err) {
+			permBad = append(permBad, err.Error())
+		} else {
+			hardBad = append(hardBad, err.Error())
+		}
+	} else {
+		first.FSID = fsid
 	}
 	out := []facts.Mount{{Kind: "data_directory", Path: dir, Disk: first}}
 	paths := [][2]string{{"wal", filepath.Join(dir, "sys_wal")}}
@@ -91,26 +100,29 @@ func SpaceDisk(i facts.InstInfo, t facts.SpaceTablespaces, socket, loopback bool
 			}
 		}
 	}
-	// A tablespace that cannot be statted (unmounted, removed) fails the
-	// probe but keeps the rows already read: the data and WAL filesystems
-	// can still be judged.
-	var bad []string
+	// Preserve every filesystem already inspected (starting with data_directory)
+	// and continue checking remaining paths even if sys_wal or a tablespace fails.
 	for _, p := range paths {
 		d, err := statfs(p[1])
 		if err == nil {
 			d.FSID, err = deviceOf(p[1])
 		}
 		if err != nil {
-			if p[0] != "tablespace" {
-				return facts.SpaceDisk{Status: facts.StatusError, Reason: err.Error()}
+			if isPermissionErr(err) {
+				permBad = append(permBad, err.Error())
+			} else {
+				hardBad = append(hardBad, err.Error())
 			}
-			bad = append(bad, err.Error())
 			continue
 		}
 		out = append(out, facts.Mount{Kind: p[0], Path: p[1], Disk: d})
 	}
-	if len(bad) > 0 {
-		return facts.SpaceDisk{Status: facts.StatusError, Reason: strings.Join(bad, "; "), Rows: out}
+	if len(hardBad) > 0 {
+		all := append(hardBad, permBad...)
+		return facts.SpaceDisk{Status: facts.StatusError, Reason: strings.Join(all, "; "), Rows: out}
+	}
+	if len(permBad) > 0 {
+		return facts.SpaceDisk{Status: facts.StatusSkipped, Reason: facts.ReasonInsufficientPrivilege + ": " + strings.Join(permBad, "; "), Rows: out}
 	}
 	return facts.SpaceDisk{Status: facts.StatusOK, Rows: out}
 }

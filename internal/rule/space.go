@@ -37,10 +37,6 @@ func Display(hidden bool, sts ...facts.Status) Result {
 func Space(d facts.InstDatabases, t facts.SpaceTablespaces, w facts.SpaceWAL, disk facts.SpaceDisk) Result {
 	hidden := len(d.Redacted())+len(t.Redacted()) > 0 || disk.Status == facts.StatusNotApplicable
 	r := Display(hidden, d.Status, t.Status, w.Status, disk.Status)
-	if len(disk.Rows) == 0 || w.Status != facts.StatusOK || len(w.Rows) == 0 || w.Rows[0].WALSegmentBytes == nil {
-		return r
-	}
-	seg := *w.Rows[0].WALSegmentBytes
 	type filesystem struct {
 		kinds, paths []string
 		d            facts.Disk
@@ -64,10 +60,15 @@ func Space(d facts.InstDatabases, t facts.SpaceTablespaces, w facts.SpaceWAL, di
 		f.kinds = append(f.kinds, m.Kind)
 		f.paths = append(f.paths, m.Path)
 	}
+	if w.Status != facts.StatusOK || len(w.Rows) == 0 || w.Rows[0].WALSegmentBytes == nil || *w.Rows[0].WALSegmentBytes <= 0 || len(order) == 0 {
+		r.Verdict = VerdictUNKNOWN
+		return r
+	}
+	seg := *w.Rows[0].WALSegmentBytes
 	var fs []Finding
 	for _, id := range order {
 		f := byID[id]
-		if seg <= 0 || f.d.AvailBytes >= uint64(seg) {
+		if f.d.AvailBytes >= uint64(seg) {
 			continue
 		}
 		var harm []string
