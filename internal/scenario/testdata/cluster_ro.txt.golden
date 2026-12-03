@@ -16,3 +16,5 @@ cluster  UNKNOWN  (primary, kbdiag_ro@remote, db=esrep,
 [EVENTS]
   skipped  (insufficient_privilege 42501: permission denied for schema repmgr (grant USAGE on schema repmgr and SELECT
     on its tables))
+[NEXT]
+  kbdiag cluster -U system  # or grant USAGE/SELECT on schema repmgr

@@ -253,11 +253,16 @@ func clusterSyncFile(bindir string, nodeID int32, datadir, names *string) facts.
 		return facts.ClusterSyncs{Status: facts.StatusSkipped, Reason: err.Error()}
 	}
 	conf := parseRepmgrConf(string(b))
-	if id, ok := conf["node_id"]; ok && id != strconv.Itoa(int(local.NodeID)) {
+	id, hasID := conf["node_id"]
+	d, hasDir := conf["data_directory"]
+	if hasID && id != strconv.Itoa(int(local.NodeID)) {
 		return facts.ClusterSyncs{Status: facts.StatusSkipped, Reason: path + " is for node_id " + id + ", not this node (" + strconv.Itoa(int(local.NodeID)) + ")"}
 	}
-	if d, ok := conf["data_directory"]; ok && datadir != nil && filepath.Clean(d) != filepath.Clean(*datadir) {
+	if hasDir && datadir != nil && filepath.Clean(d) != filepath.Clean(*datadir) {
 		return facts.ClusterSyncs{Status: facts.StatusSkipped, Reason: path + " is for data_directory " + d + ", not this instance's"}
+	}
+	if !hasID && (!hasDir || datadir == nil) {
+		return facts.ClusterSyncs{Status: facts.StatusSkipped, Reason: path + " cannot be verified against node_id or data_directory"}
 	}
 	row := facts.ClusterSync{ConfPath: path, StandbyNames: names}
 	if v, ok := conf["synchronous"]; ok {

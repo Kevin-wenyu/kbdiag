@@ -1,6 +1,7 @@
 package scenario
 
 import (
+	"bytes"
 	"strings"
 	"testing"
 
@@ -141,5 +142,90 @@ func TestClusterRoleMismatch(t *testing.T) {
 	assertGolden(t, "cluster_role_mismatch", rep)
 	if rep.Verdict != rule.VerdictWARN || len(rep.Findings) != 1 || rep.Findings[0].ID != "cluster.role_mismatch" {
 		t.Errorf("verdict=%s findings=%+v", rep.Verdict, rep.Findings)
+	}
+}
+
+func TestClusterNarrow80ColsAndNextHints(t *testing.T) {
+	t.Setenv("COLUMNS", "80")
+	n, e := clusterFacts(t, "node1")
+	n.Rows[0].NodeName = "primary-db-node-01"
+	node2 := str("node2")
+	attached := facts.InstDownstreams{Status: facts.StatusOK, Rows: []facts.Downstream{{ApplicationName: node2, State: str("streaming"), SyncState: str("quorum")}}}
+	rep := Cluster(esrep("primary", "system", "local"), n, e, attached, labSync(str("ANY 1( node2)")))
+	var buf bytes.Buffer
+	if err := rep.WriteText(&buf); err != nil {
+		t.Fatal(err)
+	}
+	text := buf.String()
+	for _, want := range []string{
+		"repmgr.conf                quorum",
+		"#1 primary-db-node-01  type=primary  active=yes  upstream=-",
+		"primary-db-node-01  child_node_reconnect  ok=yes",
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("missing %q in:\n%s", want, text)
+		}
+	}
+	for _, line := range strings.Split(strings.TrimSuffix(text, "\n"), "\n") {
+		if len(line) > 80 {
+			t.Errorf("line exceeds 80 cols (%d): %q", len(line), line)
+		}
+		if strings.TrimSpace(line) == "" && line != "" {
+			t.Errorf("whitespace-only line: %q", line)
+		}
+	}
+
+	// Regression: long details wrap rather than truncate in 80-col compact mode,
+	// and blank/whitespace-only details emit no whitespace-only line.
+	longDetail := strings.Repeat("d", 90)
+	blankDetail := "   \t\n"
+	edgeEvents := facts.ClusterEvents{Status: facts.StatusOK, Rows: []facts.ClusterEvent{
+		{NodeID: 1, Event: "standby_promote", Successful: true, Time: e.Rows[0].Time, Details: &blankDetail},
+		{NodeID: 1, Event: "child_node_reconnect", Successful: true, Time: e.Rows[0].Time, Details: &longDetail},
+	}}
+	edgeRep := Cluster(esrep("primary", "system", "local"), n, edgeEvents, attached, labSync(str("ANY 1( node2)")))
+	buf.Reset()
+	if err := edgeRep.WriteText(&buf); err != nil {
+		t.Fatal(err)
+	}
+	edgeText := buf.String()
+	if strings.Contains(edgeText, longDetail[:80]) && !strings.Contains(edgeText, "dddddddddd") {
+		t.Errorf("unexpected truncation in:\n%s", edgeText)
+	}
+	compactJoin := strings.NewReplacer("\n    ", "", "\n  ", "").Replace(edgeText)
+	if !strings.Contains(compactJoin, longDetail) {
+		t.Errorf("long 90-char detail lost content in:\n%s", edgeText)
+	}
+	for _, line := range strings.Split(strings.TrimSuffix(edgeText, "\n"), "\n") {
+		if len(line) > 80 {
+			t.Errorf("edge line exceeds 80 cols (%d): %q", len(line), line)
+		}
+		if strings.TrimSpace(line) == "" && line != "" {
+			t.Errorf("edge whitespace-only line: %q", line)
+		}
+	}
+
+	cNoRepmgr := v02Context("primary", "system", "local")
+	cNoRepmgr.Database = "test"
+	noRepmgr := Cluster(cNoRepmgr, facts.ClusterNodes{Status: facts.StatusNotApplicable, Reason: "no repmgr schema in database test"}, facts.ClusterEvents{Status: facts.StatusNotApplicable, Reason: "no repmgr schema"}, facts.InstDownstreams{Status: facts.StatusOK}, facts.ClusterSyncs{Status: facts.StatusNotApplicable})
+	buf.Reset()
+	if err := noRepmgr.WriteText(&buf); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(buf.String(), "[NEXT]\n  kbdiag cluster -d esrep  # connect to the repmgr metadata database") {
+		t.Errorf("missing no-repmgr next hint in:\n%s", buf.String())
+	}
+
+	ro := Cluster(esrep("primary", "kbdiag_ro", "remote"),
+		facts.ClusterNodes{Status: facts.StatusSkipped, Reason: "insufficient_privilege 42501"},
+		facts.ClusterEvents{Status: facts.StatusSkipped, Reason: "insufficient_privilege 42501"},
+		facts.InstDownstreams{Status: facts.StatusOK},
+		facts.ClusterSyncs{Status: facts.StatusSkipped, Reason: "cluster.nodes was not collected"})
+	buf.Reset()
+	if err := ro.WriteText(&buf); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(buf.String(), "[NEXT]\n  kbdiag cluster -U system  # or grant USAGE/SELECT on schema repmgr") {
+		t.Errorf("missing ro next hint in:\n%s", buf.String())
 	}
 }

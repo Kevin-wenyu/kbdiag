@@ -7,3 +7,5 @@ cluster  OK  (primary, system@local, db=test, 2026-09-27T21:20:09+08:00)
 [EVENTS]
   not_applicable  (no repmgr schema in database test: not a repmgr cluster, or its metadata is in another database (use
     -d))
+[NEXT]
+  kbdiag cluster -d esrep  # connect to the repmgr metadata database

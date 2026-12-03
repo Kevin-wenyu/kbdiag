@@ -113,6 +113,9 @@ func TestClusterSyncFile(t *testing.T) {
 		{"another node's file", "node_id=2\nsynchronous='quorum'\n", dir, facts.StatusSkipped, "node_id 2", nil},
 		{"another instance's file", "node_id=1\ndata_directory='/other'\n", dir, facts.StatusSkipped, "data_directory /other", nil},
 		{"data_directory hidden: node_id still checked", lab, nil, facts.StatusOK, "", sp("quorum")},
+		{"data_directory verified without node_id", "data_directory='/kb/data'\nsynchronous='sync'\n", dir, facts.StatusOK, "", sp("sync")},
+		{"data_directory only with datadir nil", "data_directory='/other'\nsynchronous='quorum'\n", nil, facts.StatusSkipped, "cannot be verified", nil},
+		{"missing identity keys", "synchronous=quorum\n", dir, facts.StatusSkipped, "cannot be verified", nil},
 		{"no file", "", dir, facts.StatusSkipped, "/kb/bin/../etc/repmgr.conf", nil},
 	}
 	for _, c := range cases {

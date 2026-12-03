@@ -42,10 +42,12 @@ func (v *clusterView) write(r *Report, w io.Writer) error {
 	v.writeSync(w)
 	if v.e.Status != facts.StatusOK {
 		writeNotOKAs(w, "events", v.e.Status, v.e.Reason)
+		v.writeNextHint(r, w)
 		return nil
 	}
 	if len(v.e.Rows) == 0 {
 		fmt.Fprintln(w, "\nNo historical events observed")
+		v.writeNextHint(r, w)
 		return nil
 	}
 	events := v.e.Rows
@@ -65,11 +67,40 @@ func (v *clusterView) write(r *Report, w io.Writer) error {
 		}
 		details := "-"
 		if x.Details != nil {
-			details = fitWidth(escapeControl(strings.Join(strings.Fields(*x.Details), " ")), 100)
+			if clean := strings.Join(strings.Fields(*x.Details), " "); clean != "" {
+				details = fitWidth(escapeControl(clean), 100)
+			}
 		}
-		rows = append(rows, []string{x.Time.Format(time.DateTime), escapeControl(node), escapeControl(x.Event), map[bool]string{true: "yes", false: "no"}[x.Successful], details})
+		rows = append(rows, []string{x.Time.Format(time.RFC3339), escapeControl(node), escapeControl(x.Event), map[bool]string{true: "yes", false: "no"}[x.Successful], details})
 	}
-	return domainTable(w, "  ", []string{"time", "node", "event", "ok", "details"}, rows)
+	headers := []string{"time", "node", "event", "ok", "details"}
+	if tableFitsWidth("  ", headers, rows, layoutWidth(w)) {
+		if err := domainTable(w, "  ", headers, rows); err != nil {
+			return err
+		}
+	} else {
+		for _, row := range rows {
+			fmt.Fprintf(w, "  %s  %s  %s  ok=%s\n", row[0], row[1], row[2], row[3])
+			if row[4] != "-" {
+				fmt.Fprintf(w, "    %s\n", row[4])
+			}
+		}
+	}
+	v.writeNextHint(r, w)
+	return nil
+}
+
+func (v *clusterView) writeNextHint(r *Report, w io.Writer) {
+	if len(r.Findings) > 0 || v.n.Status == facts.StatusOK {
+		return
+	}
+	if strings.Contains(v.n.Reason, "no repmgr schema") && r.Context.Database != "esrep" {
+		fmt.Fprintln(w, "\nnext: kbdiag cluster -d esrep  # connect to the repmgr metadata database")
+		return
+	}
+	if v.n.Status == facts.StatusSkipped && strings.Contains(v.n.Reason, "insufficient_privilege") {
+		fmt.Fprintln(w, "\nnext: kbdiag cluster -U system  # or grant USAGE/SELECT on schema repmgr")
+	}
 }
 
 func (v *clusterView) writeNodes(r *Report, w io.Writer, names map[int32]string) error {
@@ -93,8 +124,16 @@ func (v *clusterView) writeNodes(r *Report, w io.Writer, names map[int32]string)
 		rows = append(rows, []string{fmt.Sprint(x.NodeID), escapeControl(x.NodeName), escapeControl(x.Type), up, map[bool]string{true: "yes", false: "no"}[x.Active],
 			cell(x.Priority), cell(x.Location), cell(x.SlotName)})
 	}
-	if err := domainTable(w, "  ", []string{"id", "name", "type", "upstream", "active", "priority", "location", "slot"}, rows); err != nil {
-		return err
+	headers := []string{"id", "name", "type", "upstream", "active", "priority", "location", "slot"}
+	if tableFitsWidth("  ", headers, rows, layoutWidth(w)) {
+		if err := domainTable(w, "  ", headers, rows); err != nil {
+			return err
+		}
+	} else {
+		for _, row := range rows {
+			fmt.Fprintf(w, "  #%s %s  type=%s  active=%s  upstream=%s\n", row[0], row[1], row[2], row[4], row[3])
+			fmt.Fprintf(w, "    priority=%s  location=%s  slot=%s\n", row[5], row[6], row[7])
+		}
 	}
 	if local == nil {
 		fmt.Fprintln(w, "  this node: not identified (no unambiguous repmgr ID, primary_slot_name or recovery-role match)")
@@ -142,7 +181,7 @@ func (v *clusterView) writeSync(w io.Writer) {
 		names = escapeControl(*s.StandbyNames)
 	}
 	fmt.Fprintln(w, "\nsynchronous")
-	_ = domainTable(w, "  ", nil, [][]string{
+	writeKV(w, 0, [][2]string{
 		{"repmgr.conf", mode + "  (" + escapeControl(s.ConfPath) + ")"},
 		{"synchronous_standby_names", names},
 	})

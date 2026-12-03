@@ -18,12 +18,8 @@ cluster  WARN  (primary, system@local, db=esrep, 2026-09-27T21:20:09+08:00)
   skipped  (this node is not identified in repmgr.nodes, so its repmgr.conf is unknown)
 [EVENTS]
   showing 1 of 1 collected (latest first; --events-limit 0 shows all collected)
-  row 1
-    time: 2026-09-27 21:18:39
-    node: 9
-    event: standby_promote
-    ok: no
-    details: promotion failed: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx...
+  2026-09-27T21:18:39+08:00  9  standby_promote  ok=no
+    promotion failed: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx...
 [NEXT]
   verify: kbdiag status  # run on each of them: which one is out of recovery
   verify: kbdiag status  # run on node\x1b[2J3: is it up, and in which role
