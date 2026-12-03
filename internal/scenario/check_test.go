@@ -382,3 +382,70 @@ func checkDebugMetadata(t *testing.T, caps facts.Capabilities) {
 		t.Fatal("debug contaminated JSON")
 	}
 }
+
+func TestCheckPrioritizesFailNextNoTruncatedSummaryAndPartialDisk(t *testing.T) {
+	t.Setenv("COLUMNS", "80")
+	d := healthyCheck()
+	d.Info = facts.InstInfo{Status: facts.StatusSkipped, Reason: "timeout"}
+	d.License = facts.LicenseInfo{Status: facts.StatusSkipped, Reason: "timeout"}
+	d.Slots = facts.SlotList{Status: facts.StatusSkipped, Reason: "timeout"}
+	d.Databases = facts.FreezeDatabases{Status: facts.StatusOK, Rows: []facts.FrozenDatabase{{Datname: "app", XIDAge: facts.XIDStopAge}}}
+	d.Disk = facts.SpaceDisk{
+		Status: facts.StatusSkipped,
+		Reason: "insufficient_privilege: statfs /data/sys_wal: permission denied",
+		Rows:   []facts.Mount{{Kind: "data_directory", Path: "/data", Disk: facts.Disk{AvailBytes: 1 << 20, TotalBytes: 10 << 30, UsedBytes: 10<<30 - 1<<20}}},
+	}
+	rep := Check(facts.Context{Role: "primary"}, d, rule.Defaults)
+	if rep.Verdict != rule.VerdictFAIL || len(rep.Findings) != 2 {
+		t.Fatalf("expected 2 FAIL findings (disk + freeze), got verdict=%s findings=%+v", rep.Verdict, rep.Findings)
+	}
+	var out bytes.Buffer
+	if err := rep.WriteText(&out); err != nil {
+		t.Fatal(err)
+	}
+	text := out.String()
+	if strings.Count(text, "[COVERAGE]") > 1 {
+		t.Errorf("duplicate [COVERAGE] section:\n%s", text)
+	}
+	_, nextSec, hasNext := strings.Cut(text, "[NEXT]\n")
+	if !hasNext {
+		t.Fatalf("missing [NEXT] section:\n%s", text)
+	}
+	freezeIdx := strings.Index(nextSec, "kbdiag freeze")
+	spaceIdx := strings.Index(nextSec, "kbdiag space")
+	sessIdx := strings.Index(nextSec, "kbdiag session")
+	if freezeIdx < 0 || spaceIdx < 0 {
+		t.Errorf("confirmed FAIL domains missing from [NEXT]:\n%s", nextSec)
+	}
+	if sessIdx >= 0 && (freezeIdx > sessIdx || spaceIdx > sessIdx) {
+		t.Errorf("coverage-only drilldown ranked ahead of FAIL in [NEXT]:\n%s", nextSec)
+	}
+	if strings.Contains(strings.Split(text, "[NEXT]")[0], "...") {
+		t.Errorf("destructive summary truncation in matrix:\n%s", text)
+	}
+	for _, line := range strings.Split(strings.TrimSuffix(text, "\n"), "\n") {
+		if len(line) > 80 {
+			t.Errorf("line exceeds 80 cols (%d): %q", len(line), line)
+		}
+	}
+
+	// Partial disk skip with plenty of free space reports disk=skipped, verdict=UNKNOWN, and retains missing info in text.
+	d2 := healthyCheck()
+	d2.Disk = facts.SpaceDisk{
+		Status: facts.StatusSkipped,
+		Reason: "insufficient_privilege: statfs /data/sys_wal: permission denied",
+		Rows:   []facts.Mount{{Kind: "data_directory", Path: "/data", Disk: facts.Disk{AvailBytes: 100 << 30, TotalBytes: 200 << 30}}},
+	}
+	rep2 := Check(facts.Context{Role: "primary"}, d2, rule.Defaults)
+	if rep2.Verdict != rule.VerdictUNKNOWN {
+		t.Fatalf("expected UNKNOWN, got %s", rep2.Verdict)
+	}
+	out.Reset()
+	if err := rep2.WriteText(&out); err != nil {
+		t.Fatal(err)
+	}
+	joined := strings.NewReplacer("\n    ", " ", "\n  ", " ").Replace(out.String())
+	if !strings.Contains(joined, "space.disk=skipped") {
+		t.Errorf("missing space.disk=skipped in wrapped matrix:\n%s", out.String())
+	}
+}

@@ -16,20 +16,26 @@ func htmlFixture() *Report {
 	r := New("check", facts.Context{Version: "V9", Role: "primary", User: "dbadmin", Location: "localhost", Database: "app", CollectedAt: time.Now()}, rule.Result{Verdict: rule.VerdictWARN})
 	r.Findings = []Finding{{ID: "disk", Level: rule.LevelWARN, Symptom: "<img src=x onerror=alert(1)>", Evidence: []Evidence{{ProbeID: "space.disk", Fields: map[string]any{"host": "<svg onload=alert(2)>", "query": "select private_data"}}}, Next: []Next{{Kind: "verify", Command: "kbdiag space", Note: "inspect"}}}}
 	r.Data[CheckDomainsID] = Probe{Status: facts.StatusOK, Columns: CheckDomainColumns, Rows: [][]any{{"disk", "redacted", "WARN", "<script>alert(3)</script>", "kbdiag space"}, {"txn", "not_applicable", "OK", "none", "kbdiag txn"}}}
-	r.Data["session.activity"] = Probe{Status: facts.StatusOK, Columns: []string{"query", "application_name", "datname", "sql_text"}, Rows: [][]any{{"select * from t where password = 'hunter2'", "<svg onload=alert(4)>", "<script>", "select unquoted_secret"}}}
+	r.Data["session.activity"] = Probe{Status: facts.StatusOK, Columns: []string{"query", "application_name", "datname", "sql_text"}, Rows: [][]any{{"select * from t where password = 'hunter2'", "<svg onload=alert(4)>", "appdb_kept", "select unquoted_secret"}}}
+	r.Redacted = []Redacted{{ProbeID: "session.activity", Field: "client_addr, state", Reason: facts.ReasonInsufficientPrivilege, RowsAffected: 7}}
 	return r
 }
 
 func TestWriteCheckHTMLSecurityAndRedaction(t *testing.T) {
+	fix := htmlFixture()
 	var b bytes.Buffer
-	if err := WriteCheckHTML(&b, htmlFixture(), CheckHTMLOptions{}); err != nil {
+	if err := WriteCheckHTML(&b, fix, CheckHTMLOptions{}); err != nil {
 		t.Fatal(err)
 	}
 	s := b.String()
-	for _, v := range []string{"default-src 'none'; style-src 'unsafe-inline'; img-src 'none'; script-src 'none'", "Coverage", "Findings", "not_applicable", "&lt;redacted&gt;", "FAIL", "WARN"} {
+	for _, v := range []string{"default-src 'none'; style-src 'unsafe-inline'; img-src 'none'; script-src 'none'", "Coverage", "Findings", "not_applicable", "&lt;redacted&gt;", "appdb_kept", "Redacted fields (insufficient privilege)", "client_addr, state", "FAIL", "WARN"} {
 		if !strings.Contains(s, v) {
 			t.Errorf("missing %q", v)
 		}
+	}
+	// Non-SQL probe cells and source Report rows must remain intact after HTML redaction.
+	if got := fix.Data["session.activity"].Rows[0][0]; got != "select * from t where password = 'hunter2'" {
+		t.Fatalf("input report probe mutated: %v", got)
 	}
 	for _, secret := range []string{"<script>", "<img src=x", "<svg onload", "hunter2", "select * from t", "unquoted_secret", "private_data", "javascript:"} {
 		if strings.Contains(strings.ToLower(s), strings.ToLower(secret)) {

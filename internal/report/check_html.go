@@ -20,6 +20,7 @@ type checkHTMLPage struct {
 	Domains       [][]any
 	Findings      []Finding
 	Probes        []htmlProbe
+	Redactions    []Redacted
 	IncludeRawSQL bool
 }
 type htmlProbe struct {
@@ -34,7 +35,7 @@ var checkHTMLTemplate = template.Must(template.New("check").Parse(`<!doctype htm
 :root{color-scheme:light;font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;color:#17212b;background:#f4f6f8}*{box-sizing:border-box}body{max-width:1200px;margin:0 auto;padding:2rem}h1,h2,h3{line-height:1.2}h1{margin:.2rem 0}.banner{padding:1.25rem 1.5rem;border-left:8px solid #52718d;background:#fff;box-shadow:0 2px 8px #182b3b18}.verdict{font-size:1.25rem;font-weight:750}.FAIL{color:#8b1d24}.WARN{color:#805300}.OK{color:#17633a}.UNKNOWN{color:#44566a}.meta,.muted{color:#526170}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:1rem;margin:1rem 0}.card,section{background:#fff;border:1px solid #d9e0e6;border-radius:6px;padding:1rem;margin:1rem 0;break-inside:avoid}.badge{font-weight:700;text-transform:uppercase}table{width:100%;border-collapse:collapse;display:block;overflow-x:auto}th,td{text-align:left;vertical-align:top;padding:.5rem .65rem;border-bottom:1px solid #e1e6eb}th{background:#eef2f5}pre,code{white-space:pre-wrap;overflow-wrap:anywhere;font: .9rem/1.45 ui-monospace,monospace}pre{margin:.3rem 0}.finding{border-left:5px solid #9ca9b5;padding:.35rem .8rem;margin:.8rem 0}.finding.FAIL{border-color:#a62d35}.finding.WARN{border-color:#b17a13}details{margin:.5rem 0}footer{margin-top:2rem;color:#526170;font-size:.85rem}@media print{body{max-width:none;padding:0;background:#fff}.banner,.card,section{box-shadow:none;break-inside:avoid}a{color:inherit;text-decoration:none}}
 </style></head><body>
 <header class="banner"><div class="muted">KB DIAGNOSTIC / OFFLINE PATROL</div><h1>Database health report</h1><div class="verdict {{.Report.Verdict}}">{{.Report.Verdict}}</div><div class="meta">{{.Report.Context.Version}} · {{.Report.Context.Role}} · {{.Report.Context.User}} · {{.Report.Context.Location}} · {{.Report.Context.CollectedAt}}</div><p>Coverage: {{len .Domains}} diagnostic domains. Raw SQL is redacted unless explicitly included.</p></header>
-<main><section><h2>Coverage</h2><table><thead><tr><th>Domain</th><th>Status</th><th>Verdict</th><th>Summary</th><th>Next</th></tr></thead><tbody>{{range .Domains}}<tr>{{range .}}<td>{{.}}</td>{{end}}</tr>{{end}}</tbody></table></section>
+<main><section><h2>Coverage</h2><table><thead><tr><th>Domain</th><th>Status</th><th>Verdict</th><th>Summary</th><th>Next</th></tr></thead><tbody>{{range .Domains}}<tr>{{range .}}<td>{{.}}</td>{{end}}</tr>{{end}}</tbody></table>{{if .Redactions}}<h3>Redacted fields (insufficient privilege)</h3><ul>{{range .Redactions}}<li><code>{{.ProbeID}}</code> · {{.Field}} ({{.RowsAffected}} rows, {{.Reason}})</li>{{end}}</ul>{{end}}</section>
 <section><h2>Findings</h2>{{if .Findings}}{{range .Findings}}<article class="finding {{.Level}}"><h3>{{.Level}} · {{.ID}}</h3><p>{{.Symptom}}</p>{{if .Cause}}<p><strong>Cause:</strong> {{.Cause}}</p>{{end}}{{range .Evidence}}<details><summary>Evidence: {{.ProbeID}}</summary><pre>{{range $key,$value := .Fields}}{{$key}}: {{$value}}
 {{end}}</pre></details>{{end}}{{range .Next}}<p><strong>Next:</strong> {{.Kind}} {{.Command}} {{.SQL}} — {{.Note}}</p>{{end}}</article>{{end}}{{else}}<p>No WARN or FAIL findings in collected evidence.</p>{{end}}</section>
 <section><h2>Collected domains</h2>{{range .Probes}}<article class="card"><h3>{{.ID}} <span class="badge">{{.Probe.Status}}</span></h3>{{if .Probe.Reason}}<p class="muted">{{.Probe.Reason}}</p>{{end}}{{if .Probe.Rows}}<table><thead><tr>{{range .Probe.Columns}}<th>{{.}}</th>{{end}}</tr></thead><tbody>{{range .Probe.Rows}}<tr>{{range .}}<td>{{.}}</td>{{end}}</tr>{{end}}</tbody></table>{{else}}<p class="muted">No rows.</p>{{end}}</article>{{end}}</section></main>
@@ -59,8 +60,9 @@ func redactProbeSQL(p Probe) Probe {
 	if !hasSQLColumn {
 		return p
 	}
-	p.Rows = make([][]any, len(p.Rows))
-	for rowIndex, row := range p.Rows {
+	srcRows := p.Rows
+	p.Rows = make([][]any, len(srcRows))
+	for rowIndex, row := range srcRows {
 		p.Rows[rowIndex] = append([]any(nil), row...)
 		for columnIndex, isSQL := range sqlColumns {
 			if isSQL && columnIndex < len(row) && row[columnIndex] != nil {
@@ -98,7 +100,7 @@ func WriteCheckHTML(w io.Writer, r *Report, opts CheckHTMLOptions) error {
 	if r == nil {
 		return os.ErrInvalid
 	}
-	p := checkHTMLPage{Report: r, IncludeRawSQL: opts.IncludeRawSQL}
+	p := checkHTMLPage{Report: r, Redactions: append([]Redacted(nil), r.Redacted...), IncludeRawSQL: opts.IncludeRawSQL}
 	if domains, ok := r.Data[CheckDomainsID]; ok {
 		p.Domains = domains.Rows
 	}
