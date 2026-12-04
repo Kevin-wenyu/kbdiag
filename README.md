@@ -71,14 +71,17 @@ Defaults: idle in transaction 300 s, lock wait 10 s, transaction 300 s, prepared
 
 | Flag | Default |
 |---|---|
-| `-h, --host` | `/tmp` (local socket `/tmp/.s.KINGBASE.54321`); a host name or IP for TCP |
-| `-p, --port` | `54321` |
-| `-d, --dbname` | `test` |
-| `-U, --user` | `system` |
+| `-h, --host` | `/tmp` (local socket `/tmp/.s.KINGBASE.54321`); a host name or IP for TCP (`KINGBASE_HOST` / `PGHOST`) |
+| `-p, --port` | `54321` (`KINGBASE_PORT` / `PGPORT`) |
+| `-d, --dbname` | `test` (`KINGBASE_DATABASE` / `PGDATABASE`) |
+| `-U, --user` | `system` (`KINGBASE_USER` / `PGUSER`) |
+| `-W, --password` | prompt without echo on an interactive TTY (or use `KINGBASE_PASSWORD` / `PGPASSWORD` / `~/.pgpass`) |
+| `--sslmode` | SSL mode (`PGSSLMODE`, e.g. `disable`, `require`) |
 | `--timeout` | `10s` per query |
+| `--total-timeout` | `30s` overall deadline for the whole command |
 | `--json` | print the report as JSON |
 
-The password comes from `PGPASSWORD` or `~/.pgpass`. Every connection is a read-only transaction with a `lock_timeout`; kbdiag never changes anything. Suggested fixes (such as `ROLLBACK PREPARED`) are printed, never run.
+Precedence is explicit CLI flag > `KINGBASE_*` > `PG*` > default. Every connection is a read-only transaction (`default_transaction_read_only=on`, ignoring conflicting `PGTARGETSESSIONATTRS=read-write`) with a `lock_timeout`; kbdiag never changes anything. Suggested fixes (such as `ROLLBACK PREPARED`) are printed, never run. If the server requires `scram-sm3` authentication, kbdiag reports guidance to use a local Unix socket or a compatible authentication channel.
 
 ## Output
 
@@ -191,14 +194,17 @@ JSON 的 `Report.Command`、probe_id、finding.id 与 evidence 契约保持兼�
 
 | 参数 | 默认值 |
 |---|---|
-| `-h, --host` | `/tmp`（本地 socket `/tmp/.s.KINGBASE.54321`）；写主机名或 IP 走 TCP |
-| `-p, --port` | `54321` |
-| `-d, --dbname` | `test` |
-| `-U, --user` | `system` |
+| `-h, --host` | `/tmp`（本地 socket `/tmp/.s.KINGBASE.54321`）；写主机名或 IP 走 TCP（`KINGBASE_HOST` / `PGHOST`） |
+| `-p, --port` | `54321`（`KINGBASE_PORT` / `PGPORT`） |
+| `-d, --dbname` | `test`（`KINGBASE_DATABASE` / `PGDATABASE`） |
+| `-U, --user` | `system`（`KINGBASE_USER` / `PGUSER`） |
+| `-W, --password` | 交互式终端无回显输密（或用 `KINGBASE_PASSWORD` / `PGPASSWORD` / `~/.pgpass`） |
+| `--sslmode` | SSL 连接模式（`PGSSLMODE`，如 `disable`、`require`） |
 | `--timeout` | 每条查询 `10s` |
+| `--total-timeout` | 整条命令总预算 `30s` |
 | `--json` | 输出 JSON |
 
-密码从 `PGPASSWORD` 或 `~/.pgpass` 取。连接是只读事务并设了 `lock_timeout`，kbdiag 不改任何东西；建议的处理语句（如 `ROLLBACK PREPARED`）只打印，不执行。
+连接优先级为：显式命令行参数 > `KINGBASE_*` > `PG*` > 默认值。连接强制使用只读事务（`default_transaction_read_only=on`，自动忽略冲突的 `PGTARGETSESSIONATTRS=read-write`）并设了 `lock_timeout`，kbdiag 不改任何东西；建议的处理语句（如 `ROLLBACK PREPARED`）只打印，不执行。若服务端要求 `scram-sm3` 国密认证，kbdiag 会明确报错并引导改走本地 Unix socket 或兼容认证通道。
 
 ## 输出
 

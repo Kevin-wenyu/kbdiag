@@ -50,7 +50,7 @@
 | **Batch A（代码仓规格对齐 + 门面与护栏）** | 切齐 17 顶层规范命令树（保留 `maint`/`inst`/`obj`/`ha` 等隐藏兼容别名与稳定 JSON `Report.Command`）+ 导出权威 CLI Manifest + 彻底翻新中英 `README.md` 与 `docs/PRD.md`/`docs/queries.md` + 升级 `consistency_test.go` 强制校验 17 规范命令 + 收口 L1 80 列窄屏首行 + 全量审计修复 | ✅ 已完成 |
 | **Batch B（文档仓整站中英翻新 + 清理旧页）** | `kbdiag-docs` 整站 7 组核心页（首页/入门/场景/`reference/_index`）全面对齐 17 规范命令（中英双语）+ 清理旧扁平页并用 Hugo `aliases` 零死链重定向 + 升级 `scripts/check-site.py` 校验 17 规范页与双语对等 + 全量文档审计修复与 `hugo --minify` 全绿 | ✅ 已完成 |
 | **v2.0.1 基线** | Batch A / B 规格与文档对齐已发布，tag `v2.0.1` (`103d5b5`) | ✅ 已发布 |
-| **v2.0.2（生产级纯加固 + 实测闭环）** | P0-1 大规模采集与定点钻取覆盖；P0-2 权限与敏感证据安全；P0-3 连接、CLI 与取消生命周期；P0-4 修正失真 E2E、补齐 L4 故障与 L5 三权限矩阵 | 🚧 执行中，实测失败不得标绿 |
+| **v2.0.2（生产级纯加固 + 实测闭环）** | P0-1 凭据脱敏（文本/JSON/HTML）；P0-2 锁行/采边预算与定点钻取优先级 + `slices.SortFunc`；P0-3 环境变量优先级、`-W`/`--sslmode`、`scram-sm3` 提示、HA 选项冲突、非敏感上下文与 `status` 后置库大小；P0-4 修正失真 E2E、补齐 L4 故障与 L5 三权限矩阵 | ✅ 已完成实施与四节点 E2E 实测（待终审与发版） |
 | **Batch C（高价值 L2 深钻 + 跨域回归，顺延）** | 按 Output-First 4 态样本先拍板，依次精修 `slots <name>`、`txn --xid/--gid`、`object index <name>` + 4 条固定跨域链路回归 → v2.0.2 加固验收后按规格发后续版本 | ⏳ 待开始 |
 | **Batch D（2.1/2.2 预览分支规格对齐，顺延）** | 将 `Kevin-wenyu/v22-adversarial` (`86d65ef`) 对齐 17 规范树（`server users/ext/jobs/host`、`object view/proc/...`、`vacuum bloat` 等）+ 输出样本复核 → 发布 `v2.1`/`v2.2` | ⏳ 待开始 |
 
@@ -65,8 +65,6 @@
 
 ### P0-4 实测结果（2026-12-04）
 
-- 编译与静态检查：`go vet ./...`、`go test -tags vm -c ./e2e -o /dev/null`、`go test ./...`、注入脚本 `bash -n`、`git diff --check` 均通过；E2E 文件有 `vm` build tag。
-- 修正断言与除锁规模外的新场景在四节点通过；权限矩阵共 12 个角色/版本/主备单元、36 个命令子用例通过。DDL/统计负载/视图锁取消夹具只在主库执行，备库对应项明确 skip。
-- **已知红灯 / W1 待重跑**：四节点均复现超过 50 等待 PID 的锁边遗漏，尾部 `lock <pid>` / `session <pid>` 缺失 blocker，总览仍 OK；不将此基线标为全绿。V9 waitstart 独立边界断言无失败。
-- **W2 合入回归**：当前预算、SIGINT、权限矩阵在基线已通过；连接/CLI 生命周期变更合入后重跑相应用例，不宣称已经验证 W2。
-- 四节点运行后独立 ksql 核验：活跃 kbdiag 查询、注入会话、专用角色与专用数据库均为 0。原始输出、复现命令与局限见 [v202 实测记录](../e2e/testdata/captures/v202/README.md)。
+- 编译与静态检查：`go vet ./...`、`go test -tags vm -c ./e2e -o /dev/null`、`go test -race -count=1 ./...`（8 包 1106 passed）、注入脚本 `bash -n`、`git diff --check` 均通过；E2E 文件有 `vm` build tag。
+- 合入 W1 (`cbbea2b`)、W2 (`46abae1`)、W3 (`751c755`) 与主控接线/锁排序修复（`dc1926c` / `3f828d5`）后，完整选择器 `TestV202|TestNonMonitorUser/status|TestTopObjects` 在 `barn` 四节点（`kes8-node1` 56.9s、`kes8-node2` 35.3s、`kes9-node1` 97.4s、`kes9-node2` 59.1s）全部 **PASS**（备库对主库专属注入夹具按设计 skip）；运行后独立核验无残留诊断会话与测试夹具。
+- 危险分支（磁盘满、冻结停止线）继续诚实保留 `L1/L2_only`；L6 最终验收由用户按可复现命令确认。
