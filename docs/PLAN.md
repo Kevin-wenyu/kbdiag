@@ -56,8 +56,8 @@
 
 ### v2.0.2 验证口径与执行范围
 
-- **P0-1 / W1 (`v202-scale-security`)**：显示上限、采集预算、判定范围分离；超过 50 等待 PID 的锁边覆盖与 `lock <pid>` / `session <pid>` 定点钻取，不把未采集阻塞边伪装成空列表。
-- **P0-2 / W1**：权限遮蔽与敏感输出安全，保持 `redacted` / `skipped` / `not_applicable` 的明确区别；默认对象大小为目录估算，显式 `--exact` 才测量。
+- **P0-1 / W1 (`v202-scale-security`)**：权限遮蔽与敏感输出安全，保持 `redacted` / `skipped` / `not_applicable` 的明确区别；默认对象大小为目录估算，显式 `--exact` 才测量。
+- **P0-2 / W1**：显示上限、采集预算、判定范围分离；超过 50 等待 PID 的锁边覆盖与 `lock <pid>` / `session <pid>` 定点钻取，不把未采集阻塞边伪装成空列表。
 - **P0-3 / W2 (`v202-conn-cli`)**：连接参数和 CLI 边界、从连接开始的总预算、SIGINT 取消与数据库端零活跃残留；TCP 磁盘域必须 `not_applicable`。
 - **P0-4 / W3 (`v202-e2e-verify`)**：仅变更 `e2e/` 与本计划；barn 双版本主备实跑同一套测试，独立 SQL 核验多库同 OID 诱饵、V9 `waitstart`、55 等待者、FAIL 共存缺失域、短预算、取消清理、SQL 统计身份与 PID 链路，以及普通只读 / `sys_monitor` / `system` 三档权限。
 - 脚本的 DDL 与清理仅针对 `kbdiag_inj_*` 夹具和会话；连接耗尽场景占满实验主库普通连接槽，取消场景短时锁住实验主库 `sys_stat_archiver` 视图并自动释放。统计采集仅设会话或专用测试角色参数，不重置全局统计、不改服务器配置；备库只执行只读查询和 advisory 锁注入。

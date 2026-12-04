@@ -102,8 +102,12 @@ func TestParamsTwoFindingsLongValueRestrictedAnd80Cols(t *testing.T) {
 }
 
 func TestParamsCredentialsAllOutputs(t *testing.T) {
-	secret := "PGPASSWORD=supersecret ksql 'host=db password=secret123' postgres://u:urisecret@host/db"
-	p := facts.ParamsChanged{Status: facts.StatusOK, Rows: []facts.Param{{Name: "restore_command", Setting: &secret, BootVal: &secret, ResetVal: &secret, PendingRestart: true}}}
+	secret := "PGPASSWORD=supersecret ksql 'host=db password=secret123' password=first;SECRETTAIL postgresql://:URISECRET@host/db"
+	on := "on"
+	p := facts.ParamsChanged{Status: facts.StatusOK, Rows: []facts.Param{
+		{Name: "restore_command", Setting: &secret, BootVal: &secret, ResetVal: &secret, PendingRestart: true},
+		{Name: "ssl_passphrase_command_supports_reload", Setting: &on, BootVal: &on, ResetVal: &on},
+	}}
 	rep := Params(v02Context("primary", "system", "local"), p)
 	for _, write := range []func(*bytes.Buffer) error{
 		func(b *bytes.Buffer) error { return rep.WriteText(b) },
@@ -113,13 +117,16 @@ func TestParamsCredentialsAllOutputs(t *testing.T) {
 		if err := write(&out); err != nil {
 			t.Fatal(err)
 		}
-		for _, password := range []string{"supersecret", "secret123", "urisecret"} {
+		for _, password := range []string{"supersecret", "secret123", "first", "SECRETTAIL", "URISECRET"} {
 			if strings.Contains(out.String(), password) {
 				t.Fatalf("credential leaked: %s", out.String())
 			}
 		}
 		if !strings.Contains(out.String(), "host=db") {
 			t.Fatal("connection structure removed")
+		}
+		if !strings.Contains(out.String(), "ssl_passphrase_command_supports_reload") || !strings.Contains(out.String(), "on") {
+			t.Fatal("boolean ssl_passphrase_command_supports_reload wrongly redacted")
 		}
 	}
 	if *p.Rows[0].Setting != secret {

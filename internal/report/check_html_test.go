@@ -103,7 +103,7 @@ func TestWriteCheckHTMLFilePrivateAtomicAndRejectsTargets(t *testing.T) {
 }
 
 func TestCheckHTMLParameterAndArchiveCredentials(t *testing.T) {
-	secret := "PGPASSWORD=supersecret KINGBASE_PASSWORD=kbsecret password=secret123 postgres://u:urisecret@host/db"
+	secret := "PGPASSWORD=supersecret KINGBASE_PASSWORD=kbsecret password=first;SECRETTAIL postgresql://:URISECRET@host/db"
 	r := htmlFixture()
 	r.Findings = append(r.Findings, Finding{Symptom: secret, Cause: &secret, Evidence: []Evidence{{Fields: map[string]any{"name": "restore_command", "setting": &secret}}}, Next: []Next{{SQL: secret, Command: secret, Note: secret}}})
 	r.Data[facts.ParamsChangedID] = Probe{Status: facts.StatusOK, Columns: facts.ParamColumns, Rows: [][]any{{"restore_command", &secret, nil, "file", nil, nil, &secret, secret, "sighup", false}}}
@@ -113,7 +113,7 @@ func TestCheckHTMLParameterAndArchiveCredentials(t *testing.T) {
 		if err := WriteCheckHTML(&out, r, CheckHTMLOptions{IncludeRawSQL: raw}); err != nil {
 			t.Fatal(err)
 		}
-		for _, password := range []string{"supersecret", "kbsecret", "secret123", "urisecret"} {
+		for _, password := range []string{"supersecret", "kbsecret", "first", "SECRETTAIL", "URISECRET"} {
 			if strings.Contains(out.String(), password) {
 				t.Fatalf("credential leaked: %s", out.String())
 			}

@@ -118,16 +118,20 @@ func withConnectionTarget(command string, c facts.Context) string {
 	}
 
 	var args []string
-	if c.Location == "remote" || (c.Host != "" && c.Host != "/tmp") {
-		args = append(args, "-h", shellWord(c.Host))
+	host := c.Host
+	if host == "" && c.Location == "local" {
+		host = "/tmp"
 	}
-	if c.Port != 0 && c.Port != 54321 {
+	if host != "" {
+		args = append(args, "-h", shellWord(host))
+	}
+	if c.Port != 0 {
 		args = append(args, "-p", fmt.Sprint(c.Port))
 	}
-	if c.User != "" && c.User != "system" {
+	if c.User != "" {
 		args = append(args, "-U", shellWord(c.User))
 	}
-	if c.Database != "" && c.Database != "test" && !hasDatabaseFlag(command) {
+	if c.Database != "" && !hasDatabaseFlag(command) {
 		args = append(args, "-d", shellWord(c.Database))
 	}
 	if len(args) == 0 {

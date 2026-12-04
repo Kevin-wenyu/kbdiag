@@ -132,6 +132,23 @@ func TestJSONEndpointAndNextConnectionTarget(t *testing.T) {
 	if !strings.Contains(differentDB, "-d another-db") || strings.Contains(differentDB, "-d 'monitoring'") {
 		t.Errorf("existing database scope must be preserved: %q", differentDB)
 	}
+
+	localDefaults := facts.Context{
+		Location: "local", User: "system", Database: "test", Host: "/tmp",
+		Port: 54321, Endpoint: "/tmp/.s.KINGBASE.54321", CollectedAt: time.Unix(0, 0),
+	}
+	localRep := New("locks", localDefaults, rule.Result{Verdict: rule.VerdictWARN, Findings: []rule.Finding{
+		{ID: "lock.waiting", Level: rule.LevelWARN, Next: []rule.Next{
+			{Kind: "verify", Command: "kbdiag session 42", Note: "blocker"},
+			{Kind: "verify", Command: "kbdiag -d otherdb freeze", Note: "cross-db"},
+		}},
+	}})
+	if got := localRep.Findings[0].Next[0].Command; got != "kbdiag -h '/tmp' -p 54321 -U 'system' -d 'test' session 42" {
+		t.Errorf("local defaults next command = %q, want explicit target preserved", got)
+	}
+	if got := localRep.Findings[0].Next[1].Command; got != "kbdiag -h '/tmp' -p 54321 -U 'system' -d otherdb freeze" {
+		t.Errorf("local cross-db next command = %q, want explicit target with preserved -d", got)
+	}
 }
 
 func TestCell(t *testing.T) {

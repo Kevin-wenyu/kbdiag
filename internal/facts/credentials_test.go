@@ -20,6 +20,8 @@ func TestRedactCredentials(t *testing.T) {
 		{"password='unterminated", "password=<redacted>"},
 		{"PGPASSWORD=\"unterminated", "PGPASSWORD=<redacted>"},
 		{"postgres://u:a@b@host/db", "postgres://u:<redacted>@host/db"},
+		{"password=first;SECRETTAIL host=db", "password=<redacted> host=db"},
+		{"postgresql://:URISECRET@db/app", "postgresql://:<redacted>@db/app"},
 		{"host=db sslmode=require", "host=db sslmode=require"},
 	} {
 		if got := RedactCredentials(tt.in); got != tt.want {
@@ -50,5 +52,9 @@ func TestRedactParamsCopiesAndRetainsStructure(t *testing.T) {
 	bare := "credential"
 	if *PrivateSetting("extension.api_token", &bare) != "<redacted>" {
 		t.Fatal("bare credential exposed")
+	}
+	on := "on"
+	if *PrivateSetting("ssl_passphrase_command_supports_reload", &on) != "on" {
+		t.Fatal("boolean reload setting wrongly redacted")
 	}
 }

@@ -5,8 +5,8 @@ import (
 	"strings"
 )
 
-var credentialAssignment = regexp.MustCompile(`(?i)(\b(?:[a-z0-9_]*(?:password|passwd|pwd|passphrase|secret|token|api_key|access_key|secret_key))\s*=\s*)((?:'(?:\\.|''|[^'\\])*(?:'|$)|"(?:\\.|[^"\\])*(?:"|$)|(?:\\.|[^\s"';&|` + "`" + `])+)+)`)
-var credentialURI = regexp.MustCompile(`([a-zA-Z][a-zA-Z0-9+.-]*://[^\s/:@]+:)[^\s/"']+(@)`)
+var credentialAssignment = regexp.MustCompile(`(?i)(\b(?:[a-z0-9_]*(?:password|passwd|pwd|passphrase|secret|token|api_key|access_key|secret_key))\s*=\s*)((?:'(?:\\.|''|[^'\\])*(?:'|$)|"(?:\\.|[^"\\])*(?:"|$)|(?:\\.|[^\s"'&|` + "`" + `])+)+)`)
+var credentialURI = regexp.MustCompile(`([a-zA-Z][a-zA-Z0-9+.-]*://[^\s/:@]*:)[^\s/"']+(@)`)
 
 // RedactCredentials preserves connection/command structure, replacing credential values.
 func RedactCredentials(s string) string {
@@ -21,7 +21,7 @@ func PrivateSetting(name string, value *string) *string {
 	}
 	s := RedactCredentials(*value)
 	n := strings.ToLower(name)
-	if n != "password_encryption" && !strings.HasSuffix(n, "_command") && (strings.Contains(n, "password") || strings.Contains(n, "passphrase") || strings.Contains(n, "secret") || strings.Contains(n, "token") || strings.HasSuffix(n, "api_key") || strings.HasSuffix(n, "access_key") || strings.HasSuffix(n, "secret_key")) && s != "" {
+	if n != "password_encryption" && !strings.HasSuffix(n, "_command") && !strings.HasSuffix(n, "_supports_reload") && (strings.Contains(n, "password") || strings.Contains(n, "passphrase") || strings.Contains(n, "secret") || strings.Contains(n, "token") || strings.HasSuffix(n, "api_key") || strings.HasSuffix(n, "access_key") || strings.HasSuffix(n, "secret_key")) && s != "" {
 		s = "<redacted>"
 	}
 	return &s
