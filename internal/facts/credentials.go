@@ -5,13 +5,49 @@ import (
 	"strings"
 )
 
-var credentialAssignment = regexp.MustCompile(`(?i)(\b(?:[a-z0-9_]*(?:password|passwd|pwd|passphrase|secret|token|api_key|access_key|secret_key))\s*=\s*)((?:'(?:\\.|''|[^'\\])*(?:'|$)|"(?:\\.|[^"\\])*(?:"|$)|(?:\\.|[^\s"'&|` + "`" + `])+)+)`)
-var credentialURI = regexp.MustCompile(`([a-zA-Z][a-zA-Z0-9+.-]*://[^\s/:@]*:)[^\s/"']+(@)`)
+var (
+	uriToken             = regexp.MustCompile(`[a-zA-Z][a-zA-Z0-9+.-]*://[^\s"']+`)
+	credentialURI        = regexp.MustCompile(`([a-zA-Z][a-zA-Z0-9+.-]*://[^\s/:@]*:)[^\s/"']+(@)`)
+	credentialKey        = regexp.MustCompile(`(?i)^[a-z0-9_]*(?:password|passwd|pwd|passphrase|secret|token|api_key|access_key|secret_key)$`)
+	credentialAssignment = regexp.MustCompile(`(?i)(\b(?:[a-z0-9_]*(?:password|passwd|pwd|passphrase|secret|token|api_key|access_key|secret_key))\s*=\s*)((?:'(?:\\.|''|[^'\\])*(?:'|$)|"(?:\\.|[^"\\])*(?:"|$)|(?:\\.|[^\s"'])+)+)`)
+)
 
 // RedactCredentials preserves connection/command structure, replacing credential values.
 func RedactCredentials(s string) string {
-	s = credentialURI.ReplaceAllString(s, "${1}<redacted>${2}")
-	return credentialAssignment.ReplaceAllString(s, "${1}<redacted>")
+	var b strings.Builder
+	last := 0
+	for _, loc := range uriToken.FindAllStringIndex(s, -1) {
+		if loc[0] > last {
+			b.WriteString(credentialAssignment.ReplaceAllString(s[last:loc[0]], "${1}<redacted>"))
+		}
+		b.WriteString(redactURI(s[loc[0]:loc[1]]))
+		last = loc[1]
+	}
+	if last < len(s) {
+		b.WriteString(credentialAssignment.ReplaceAllString(s[last:], "${1}<redacted>"))
+	}
+	return b.String()
+}
+
+func redactURI(u string) string {
+	u = credentialURI.ReplaceAllString(u, "${1}<redacted>${2}")
+	beforeFrag, frag, hasFrag := strings.Cut(u, "#")
+	base, query, hasQuery := strings.Cut(beforeFrag, "?")
+	if !hasQuery {
+		return u
+	}
+	parts := strings.Split(query, "&")
+	for i, part := range parts {
+		k, v, ok := strings.Cut(part, "=")
+		if ok && v != "" && credentialKey.MatchString(k) {
+			parts[i] = k + "=<redacted>"
+		}
+	}
+	out := base + "?" + strings.Join(parts, "&")
+	if hasFrag {
+		out += "#" + frag
+	}
+	return out
 }
 
 // PrivateSetting also covers bare secret values in extension-defined settings.

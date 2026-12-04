@@ -103,9 +103,11 @@ func TestParamsTwoFindingsLongValueRestrictedAnd80Cols(t *testing.T) {
 
 func TestParamsCredentialsAllOutputs(t *testing.T) {
 	secret := "PGPASSWORD=supersecret ksql 'host=db password=secret123' password=first;SECRETTAIL postgresql://:URISECRET@host/db"
+	conninfo := "host=db password=first&AMPSECRET|PIPESECRET`BTSECRET port=54321"
 	on := "on"
 	p := facts.ParamsChanged{Status: facts.StatusOK, Rows: []facts.Param{
 		{Name: "restore_command", Setting: &secret, BootVal: &secret, ResetVal: &secret, PendingRestart: true},
+		{Name: "primary_conninfo", Setting: &conninfo, BootVal: &conninfo, ResetVal: &conninfo, PendingRestart: true},
 		{Name: "ssl_passphrase_command_supports_reload", Setting: &on, BootVal: &on, ResetVal: &on},
 	}}
 	rep := Params(v02Context("primary", "system", "local"), p)
@@ -117,7 +119,7 @@ func TestParamsCredentialsAllOutputs(t *testing.T) {
 		if err := write(&out); err != nil {
 			t.Fatal(err)
 		}
-		for _, password := range []string{"supersecret", "secret123", "first", "SECRETTAIL", "URISECRET"} {
+		for _, password := range []string{"supersecret", "secret123", "first", "SECRETTAIL", "URISECRET", "AMPSECRET", "PIPESECRET", "BTSECRET"} {
 			if strings.Contains(out.String(), password) {
 				t.Fatalf("credential leaked: %s", out.String())
 			}
