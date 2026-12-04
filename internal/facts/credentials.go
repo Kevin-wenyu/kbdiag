@@ -7,10 +7,10 @@ import (
 )
 
 var (
-	uriToken             = regexp.MustCompile(`[a-zA-Z][a-zA-Z0-9+.-]*://[^\s"']+`)
+	uriToken             = regexp.MustCompile(`[a-zA-Z][a-zA-Z0-9+.-]*://[^\s"';|&` + "`" + `?]+(?:\?[^\s"';|` + "`" + `]+)?`)
 	credentialURI        = regexp.MustCompile(`([a-zA-Z][a-zA-Z0-9+.-]*://[^\s/:@]*:)[^\s/"']+(@)`)
 	credentialKey        = regexp.MustCompile(`(?i)^[a-z0-9_]*(?:password|passwd|pwd|passphrase|secret|token|api_key|access_key|secret_key)$`)
-	credentialAssignment = regexp.MustCompile(`(?i)(\b(?:[a-z0-9_]*(?:password|passwd|pwd|passphrase|secret|token|api_key|access_key|secret_key))\s*=\s*)((?:'(?:\\.|''|[^'\\])*(?:'|$)|"(?:\\.|[^"\\])*(?:"|$)|(?:\\.|[^\s"'])+)+)`)
+	credentialAssignment = regexp.MustCompile(`(?i)(\b(?:[a-z0-9_]*(?:password|passwd|pwd|passphrase|secret|token|api_key|access_key|secret_key))\s*=\s*)((?:'(?:\\.|''|[^'\\])*(?:'|$)|"(?:\\.|[^"\\])*(?:"|$))(?:[^\s"']+|'(?:\\.|''|[^'\\])*'|"(?:\\.|[^"\\])*")*|(?:\\.|[^\s"'])+)`)
 )
 
 // RedactCredentials preserves connection/command structure, replacing credential values.

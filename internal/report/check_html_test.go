@@ -105,23 +105,33 @@ func TestWriteCheckHTMLFilePrivateAtomicAndRejectsTargets(t *testing.T) {
 func TestCheckHTMLParameterAndArchiveCredentials(t *testing.T) {
 	secret := "PGPASSWORD=supersecret KINGBASE_PASSWORD=kbsecret password=first;SECRETTAIL postgresql://:URISECRET@host/db?password=QPARAMSECRET&%70assword=PCTSECRET&sslmode=require"
 	conninfo := "host=db password=first&AMPSECRET|PIPESECRET`BTSECRET port=54321"
-	uriConn := "host=db password=https://URIVALSECRET port=54321"
+	uriConn := "host=db password=https://URIVALSECRET password='https://QURISECRET' port=54321"
+	uriChain := "curl https://backup.example/ping;PGPASSWORD=SHELLSEMI curl https://backup.example/ping|PGPASSWORD=SHELLPIPE curl https://backup.example/ping&PGPASSWORD=SHELLAMP ksql"
+	enc := "scram-sha-256"
+	on := "on"
 	r := htmlFixture()
 	r.Findings = append(r.Findings, Finding{Symptom: secret, Cause: &secret, Evidence: []Evidence{{Fields: map[string]any{"name": "restore_command", "setting": &secret}}}, Next: []Next{{SQL: secret, Command: secret, Note: secret}}})
 	r.Data[facts.ParamsChangedID] = Probe{Status: facts.StatusOK, Columns: facts.ParamColumns, Rows: [][]any{
 		{"restore_command", &secret, nil, "file", nil, nil, &secret, secret, "sighup", false},
 		{"primary_conninfo", &conninfo, nil, "file", nil, nil, &conninfo, conninfo, "sighup", false},
 		{"primary_conninfo", &uriConn, nil, "file", nil, nil, &uriConn, uriConn, "sighup", false},
+		{"password_encryption", &enc, nil, "configuration file", nil, nil, &enc, enc, "user", false},
+		{"ssl_passphrase_command_supports_reload", &on, nil, "default", nil, nil, &on, on, "sighup", false},
 	}}
-	r.Data[facts.ArchiveStatusID] = Probe{Status: facts.StatusOK, Columns: []string{"archive_command"}, Rows: [][]any{{secret}}}
+	r.Data[facts.ArchiveStatusID] = Probe{Status: facts.StatusOK, Columns: []string{"archive_command"}, Rows: [][]any{{secret}, {uriChain}}}
 	for _, raw := range []bool{false, true} {
 		var out bytes.Buffer
 		if err := WriteCheckHTML(&out, r, CheckHTMLOptions{IncludeRawSQL: raw}); err != nil {
 			t.Fatal(err)
 		}
-		for _, password := range []string{"supersecret", "kbsecret", "first", "SECRETTAIL", "URISECRET", "QPARAMSECRET", "PCTSECRET", "AMPSECRET", "PIPESECRET", "BTSECRET", "URIVALSECRET"} {
+		for _, password := range []string{"supersecret", "kbsecret", "first", "SECRETTAIL", "URISECRET", "QPARAMSECRET", "PCTSECRET", "AMPSECRET", "PIPESECRET", "BTSECRET", "URIVALSECRET", "QURISECRET", "SHELLSEMI", "SHELLPIPE", "SHELLAMP"} {
 			if strings.Contains(out.String(), password) {
 				t.Fatalf("credential leaked: %s", out.String())
+			}
+		}
+		for _, keep := range []string{"sslmode=require", "password_encryption", "scram-sha-256", "ssl_passphrase_command_supports_reload", "on"} {
+			if !strings.Contains(out.String(), keep) {
+				t.Fatalf("non-credential %q stripped from HTML: %s", keep, out.String())
 			}
 		}
 		if !strings.Contains(out.String(), "host/db") {

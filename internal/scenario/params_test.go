@@ -105,11 +105,15 @@ func TestParamsCredentialsAllOutputs(t *testing.T) {
 	secret := "PGPASSWORD=supersecret ksql 'host=db password=secret123' password=first;SECRETTAIL postgresql://:URISECRET@host/db?password=QPARAMSECRET&%70assword=PCTSECRET&sslmode=require"
 	conninfo := "host=db password=first&AMPSECRET|PIPESECRET`BTSECRET port=54321"
 	uriConn := "host=db password=https://URIVALSECRET password='https://QURISECRET' port=54321"
+	uriChain := "curl https://backup.example/ping;PGPASSWORD=SHELLSEMI curl https://backup.example/ping|PGPASSWORD=SHELLPIPE curl https://backup.example/ping&PGPASSWORD=SHELLAMP ksql"
+	enc := "scram-sha-256"
 	on := "on"
 	p := facts.ParamsChanged{Status: facts.StatusOK, Rows: []facts.Param{
 		{Name: "restore_command", Setting: &secret, BootVal: &secret, ResetVal: &secret, PendingRestart: true},
 		{Name: "primary_conninfo", Setting: &conninfo, BootVal: &conninfo, ResetVal: &conninfo, PendingRestart: true},
 		{Name: "primary_conninfo", Setting: &uriConn, BootVal: &uriConn, ResetVal: &uriConn},
+		{Name: "archive_command", Setting: &uriChain, BootVal: &uriChain, ResetVal: &uriChain},
+		{Name: "password_encryption", Setting: &enc, BootVal: &enc, ResetVal: &enc},
 		{Name: "ssl_passphrase_command_supports_reload", Setting: &on, BootVal: &on, ResetVal: &on},
 	}}
 	rep := Params(v02Context("primary", "system", "local"), p)
@@ -121,13 +125,17 @@ func TestParamsCredentialsAllOutputs(t *testing.T) {
 		if err := write(&out); err != nil {
 			t.Fatal(err)
 		}
-		for _, password := range []string{"supersecret", "secret123", "first", "SECRETTAIL", "URISECRET", "QPARAMSECRET", "PCTSECRET", "AMPSECRET", "PIPESECRET", "BTSECRET", "URIVALSECRET", "QURISECRET"} {
-			if strings.Contains(out.String(), password) {
+		unwrapped := strings.NewReplacer("\n    ", "", "\n  ", "").Replace(out.String())
+		for _, password := range []string{"supersecret", "secret123", "first", "SECRETTAIL", "URISECRET", "QPARAMSECRET", "PCTSECRET", "AMPSECRET", "PIPESECRET", "BTSECRET", "URIVALSECRET", "QURISECRET", "SHELLSEMI", "SHELLPIPE", "SHELLAMP"} {
+			if strings.Contains(out.String(), password) || strings.Contains(unwrapped, password) {
 				t.Fatalf("credential leaked: %s", out.String())
 			}
 		}
-		if !strings.Contains(out.String(), "host=db") {
-			t.Fatal("connection structure removed")
+		if !strings.Contains(unwrapped, "host=db") || !strings.Contains(unwrapped, "sslmode=require") {
+			t.Fatalf("connection structure removed: %s", out.String())
+		}
+		if !strings.Contains(out.String(), "password_encryption") || !strings.Contains(out.String(), "scram-sha-256") {
+			t.Fatal("password_encryption wrongly redacted")
 		}
 		if !strings.Contains(out.String(), "ssl_passphrase_command_supports_reload") || !strings.Contains(out.String(), "on") {
 			t.Fatal("boolean ssl_passphrase_command_supports_reload wrongly redacted")

@@ -29,6 +29,10 @@ func TestRedactCredentials(t *testing.T) {
 		{"host=db password='https://QURISECRET' port=54321", "host=db password=<redacted> port=54321"},
 		{"postgresql://:URISECRET@db/app", "postgresql://:<redacted>@db/app"},
 		{"postgres://u@host/db?%70assword=PCTSECRET&sslmode=require", "postgres://u@host/db?%70assword=<redacted>&sslmode=require"},
+		{"curl https://backup.example/ping;PGPASSWORD=SEMISECRET ksql -c 'select 1'", "curl https://backup.example/ping;PGPASSWORD=<redacted> ksql -c 'select 1'"},
+		{"curl https://backup.example/ping|PGPASSWORD=PIPESECRET ksql", "curl https://backup.example/ping|PGPASSWORD=<redacted> ksql"},
+		{"curl https://backup.example/ping&PGPASSWORD=AMPSECRET ksql", "curl https://backup.example/ping&PGPASSWORD=<redacted> ksql"},
+		{"'host=db password=secret123' host2='ok'", "'host=db password=<redacted>' host2='ok'"},
 		{"host=db sslmode=require", "host=db sslmode=require"},
 	} {
 		if got := RedactCredentials(tt.in); got != tt.want {
