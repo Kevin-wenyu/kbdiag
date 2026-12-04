@@ -103,13 +103,15 @@ func TestWriteCheckHTMLFilePrivateAtomicAndRejectsTargets(t *testing.T) {
 }
 
 func TestCheckHTMLParameterAndArchiveCredentials(t *testing.T) {
-	secret := "PGPASSWORD=supersecret KINGBASE_PASSWORD=kbsecret password=first;SECRETTAIL postgresql://:URISECRET@host/db"
+	secret := "PGPASSWORD=supersecret KINGBASE_PASSWORD=kbsecret password=first;SECRETTAIL postgresql://:URISECRET@host/db?password=QPARAMSECRET&%70assword=PCTSECRET&sslmode=require"
 	conninfo := "host=db password=first&AMPSECRET|PIPESECRET`BTSECRET port=54321"
+	uriConn := "host=db password=https://URIVALSECRET port=54321"
 	r := htmlFixture()
 	r.Findings = append(r.Findings, Finding{Symptom: secret, Cause: &secret, Evidence: []Evidence{{Fields: map[string]any{"name": "restore_command", "setting": &secret}}}, Next: []Next{{SQL: secret, Command: secret, Note: secret}}})
 	r.Data[facts.ParamsChangedID] = Probe{Status: facts.StatusOK, Columns: facts.ParamColumns, Rows: [][]any{
 		{"restore_command", &secret, nil, "file", nil, nil, &secret, secret, "sighup", false},
 		{"primary_conninfo", &conninfo, nil, "file", nil, nil, &conninfo, conninfo, "sighup", false},
+		{"primary_conninfo", &uriConn, nil, "file", nil, nil, &uriConn, uriConn, "sighup", false},
 	}}
 	r.Data[facts.ArchiveStatusID] = Probe{Status: facts.StatusOK, Columns: []string{"archive_command"}, Rows: [][]any{{secret}}}
 	for _, raw := range []bool{false, true} {
@@ -117,7 +119,7 @@ func TestCheckHTMLParameterAndArchiveCredentials(t *testing.T) {
 		if err := WriteCheckHTML(&out, r, CheckHTMLOptions{IncludeRawSQL: raw}); err != nil {
 			t.Fatal(err)
 		}
-		for _, password := range []string{"supersecret", "kbsecret", "first", "SECRETTAIL", "URISECRET", "AMPSECRET", "PIPESECRET", "BTSECRET"} {
+		for _, password := range []string{"supersecret", "kbsecret", "first", "SECRETTAIL", "URISECRET", "QPARAMSECRET", "PCTSECRET", "AMPSECRET", "PIPESECRET", "BTSECRET", "URIVALSECRET"} {
 			if strings.Contains(out.String(), password) {
 				t.Fatalf("credential leaked: %s", out.String())
 			}

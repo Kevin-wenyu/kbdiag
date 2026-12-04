@@ -1,6 +1,7 @@
 package facts
 
 import (
+	"net/url"
 	"regexp"
 	"strings"
 )
@@ -15,16 +16,23 @@ var (
 // RedactCredentials preserves connection/command structure, replacing credential values.
 func RedactCredentials(s string) string {
 	var b strings.Builder
-	last := 0
-	for _, loc := range uriToken.FindAllStringIndex(s, -1) {
-		if loc[0] > last {
-			b.WriteString(credentialAssignment.ReplaceAllString(s[last:loc[0]], "${1}<redacted>"))
+	for pos := 0; pos < len(s); {
+		rest := s[pos:]
+		assign := credentialAssignment.FindStringSubmatchIndex(rest)
+		uri := uriToken.FindStringIndex(rest)
+		switch {
+		case assign == nil && uri == nil:
+			b.WriteString(rest)
+			pos = len(s)
+		case assign != nil && (uri == nil || assign[0] <= uri[0]):
+			b.WriteString(rest[:assign[3]])
+			b.WriteString("<redacted>")
+			pos += assign[1]
+		default:
+			b.WriteString(rest[:uri[0]])
+			b.WriteString(redactURI(rest[uri[0]:uri[1]]))
+			pos += uri[1]
 		}
-		b.WriteString(redactURI(s[loc[0]:loc[1]]))
-		last = loc[1]
-	}
-	if last < len(s) {
-		b.WriteString(credentialAssignment.ReplaceAllString(s[last:], "${1}<redacted>"))
 	}
 	return b.String()
 }
@@ -39,7 +47,11 @@ func redactURI(u string) string {
 	parts := strings.Split(query, "&")
 	for i, part := range parts {
 		k, v, ok := strings.Cut(part, "=")
-		if ok && v != "" && credentialKey.MatchString(k) {
+		decoded, err := url.QueryUnescape(k)
+		if err != nil {
+			decoded = k
+		}
+		if ok && v != "" && credentialKey.MatchString(decoded) {
 			parts[i] = k + "=<redacted>"
 		}
 	}
