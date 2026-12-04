@@ -244,7 +244,7 @@ func newSession(g *globalFlags, stdout, stderr io.Writer) *cobra.Command {
 			o.PID = int32(pid)
 			ctx := cmd.Context()
 			return diagnose(ctx, g, stdout, func(x *pgx.Conn, info facts.Context) *report.Report {
-				rep, found := scenario.Session(info, probe.SessionActivity(ctx, x, info), probe.LockList(ctx, x, info), o)
+				rep, found := scenario.Session(info, probe.SessionActivity(ctx, x, info), probe.LockList(ctx, x, info, o.PID), o)
 				if !found {
 					fmt.Fprintf(stderr, "kbdiag: no session with pid %d (it may have ended)\n", o.PID)
 				}

@@ -134,7 +134,7 @@ func newLockTree(g *globalFlags, stdout io.Writer) *cobra.Command {
 		opts := lockTreeOptions(cmd, args)
 		ctx := cmd.Context()
 		return diagnose(ctx, g, stdout, func(x *pgx.Conn, info facts.Context) *report.Report {
-			locks := probe.LockList(ctx, x, info)
+			locks := probe.LockList(ctx, x, info, opts.FilterPID)
 			return scenario.Locks(info, locks, opts)
 		})
 	}
