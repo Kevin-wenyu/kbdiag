@@ -42,9 +42,25 @@ func Params(p facts.ParamsChanged) Result {
 			running += " (" + *x.Unit + ")"
 		}
 		lit := quoteSQLLiteral(x.Name)
-		back := ""
-		if x.Setting != nil {
-			back = fmt.Sprintf("ALTER SYSTEM SET %s = %s", quoteGUC(x.Name), quoteSQLLiteral(*x.Setting))
+		next := []Next{
+			{Kind: "verify", SQL: fmt.Sprintf("select sourcefile, sourceline, setting, applied, error from sys_file_settings where name = %s", lit), Note: "the value waiting in the file (needs a superuser)"},
+		}
+		if x.Setting != nil && strings.Contains(*x.Setting, "<redacted>") {
+			next = append(next, Next{
+				Kind: "verify",
+				SQL:  fmt.Sprintf("select setting from sys_settings where name = %s", lit),
+				Note: "running value contains redacted credentials, so a rollback statement is omitted; inspect the live setting directly in ksql before reverting the config file or planning the restart",
+			})
+		} else {
+			back := ""
+			if x.Setting != nil {
+				back = fmt.Sprintf("ALTER SYSTEM SET %s = %s", quoteGUC(x.Name), quoteSQLLiteral(*x.Setting))
+			}
+			next = append(next, Next{
+				Kind: "fix",
+				SQL:  back,
+				Note: "if the change was not meant: writes the running value back; after SELECT sys_reload_conf() the flag clears (a reload clears it only when the file's value equals the running one, so ALTER SYSTEM RESET alone leaves it until a restart). Otherwise plan the restart",
+			})
 		}
 		fs = append(fs, Finding{
 			ID:    "params.pending_restart",
@@ -54,10 +70,7 @@ func Params(p facts.ParamsChanged) Result {
 			Evidence: []Evidence{{ProbeID: facts.ParamsChangedID, Fields: map[string]any{
 				"name": x.Name, "setting": x.Setting, "sourcefile": x.Sourcefile, "sourceline": x.Sourceline, "context": x.Context,
 			}}},
-			Next: []Next{
-				{Kind: "verify", SQL: fmt.Sprintf("select sourcefile, sourceline, setting, applied, error from sys_file_settings where name = %s", lit), Note: "the value waiting in the file (needs a superuser)"},
-				{Kind: "fix", SQL: back, Note: "if the change was not meant: writes the running value back; after SELECT sys_reload_conf() the flag clears (a reload clears it only when the file's value equals the running one, so ALTER SYSTEM RESET alone leaves it until a restart). Otherwise plan the restart"},
-			},
+			Next: next,
 		})
 	}
 	return Result{Verdict: verdictOf(fs, unknown), Findings: fs}

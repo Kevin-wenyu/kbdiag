@@ -150,6 +150,22 @@ func TestCheckHTMLParameterAndArchiveCredentials(t *testing.T) {
 		if !strings.Contains(out.String(), "host/db") {
 			t.Fatal("connection structure lost")
 		}
+		if strings.Contains(out.String(), "ALTER SYSTEM SET") {
+			t.Fatalf("redacted parameter emitted ALTER SYSTEM SET in HTML: %s", out.String())
+		}
+	}
+	// End-to-end params rule -> HTML: ensure redacted PendingRestart never renders ALTER SYSTEM SET <redacted>.
+	redactedParams := facts.RedactParams(facts.ParamsChanged{Status: facts.StatusOK, Rows: []facts.Param{
+		{Name: "primary_conninfo", Setting: &conninfo, Source: "configuration file", Context: "kingbase", PendingRestart: true},
+	}})
+	paramRes := rule.Params(redactedParams)
+	paramRep := New("check", facts.Context{Version: "KES V9", Role: "primary", User: "system", Location: "local"}, paramRes)
+	var paramHTML bytes.Buffer
+	if err := WriteCheckHTML(&paramHTML, paramRep, CheckHTMLOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(paramHTML.String(), "ALTER SYSTEM SET") || !strings.Contains(paramHTML.String(), "select setting from sys_settings where name = &#39;primary_conninfo&#39;") {
+		t.Fatalf("HTML params finding unsafe or missing verify guidance: %s", paramHTML.String())
 	}
 	if r.Data[facts.ArchiveStatusID].Rows[0][0] != secret {
 		t.Fatal("source report mutated")

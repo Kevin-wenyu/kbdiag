@@ -53,6 +53,26 @@ func TestParams(t *testing.T) {
 			t.Errorf("symptom = %q", s)
 		}
 	})
+	t.Run("redacted credentials omit ALTER SYSTEM SET", func(t *testing.T) {
+		p := facts.RedactParams(facts.ParamsChanged{Status: facts.StatusOK, Rows: []facts.Param{
+			{Name: "primary_conninfo", Setting: strPtr("host=db password=secret123 port=54321"), Source: "configuration file", Context: "kingbase", PendingRestart: true},
+			{Name: "extension.api_token", Setting: strPtr("tok_live_abc"), Source: "configuration file", Context: "kingbase", PendingRestart: true},
+		}})
+		r := Params(p)
+		if r.Verdict != VerdictWARN || len(r.Findings) != 2 {
+			t.Fatalf("verdict=%s findings=%+v", r.Verdict, r.Findings)
+		}
+		for _, f := range r.Findings {
+			for _, n := range f.Next {
+				if n.Kind == "fix" || strings.Contains(n.SQL, "ALTER SYSTEM SET") || strings.Contains(n.SQL, "<redacted>") {
+					t.Fatalf("unsafe fix SQL emitted for redacted parameter: %+v", n)
+				}
+			}
+			if len(f.Next) != 2 || f.Next[1].Kind != "verify" || !strings.Contains(f.Next[1].SQL, "select setting from sys_settings where name =") {
+				t.Fatalf("missing safe live-setting verify guidance: %+v", f.Next)
+			}
+		}
+	})
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			r := Params(c.p)

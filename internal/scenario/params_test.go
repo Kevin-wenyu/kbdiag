@@ -157,6 +157,12 @@ func TestParamsCredentialsAllOutputs(t *testing.T) {
 		if !strings.Contains(out.String(), "ssl_passphrase_command_supports_reload") || !strings.Contains(out.String(), "on") {
 			t.Fatal("boolean ssl_passphrase_command_supports_reload wrongly redacted")
 		}
+		if strings.Contains(unwrapped, "ALTER SYSTEM SET") {
+			t.Fatalf("redacted pending_restart parameters must not emit ALTER SYSTEM SET: %s", out.String())
+		}
+		if !strings.Contains(unwrapped, "select setting from sys_settings where name = 'primary_conninfo'") {
+			t.Fatalf("missing safe verify SQL for redacted pending_restart parameter: %s", out.String())
+		}
 	}
 	if *p.Rows[0].Setting != secret {
 		t.Fatal("source facts mutated")
