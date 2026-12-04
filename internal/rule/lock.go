@@ -15,6 +15,9 @@ func Locks(l facts.LockList, th Thresholds) Result {
 	if !judge {
 		return Result{Verdict: verdictOf(nil, unknown)}
 	}
+	if l.EdgesPartial {
+		unknown = true
+	}
 	var fs []Finding
 	for _, x := range l.Rows {
 		if x.Granted || x.PID == nil {

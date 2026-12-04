@@ -17,7 +17,7 @@ func TestLockCollectionBudgets(t *testing.T) {
 	}{
 		{"within", lockRowBudget, false, facts.StatusOK},
 		{"row sentinel", lockRowBudget + 1, false, facts.StatusSkipped},
-		{"edge sentinel", 1, true, facts.StatusSkipped},
+		{"edge sentinel", 1, true, facts.StatusOK},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			rows := make([]facts.Lock, tt.count)
@@ -28,14 +28,19 @@ func TestLockCollectionBudgets(t *testing.T) {
 			if got.Status != tt.want || len(got.Rows) > lockRowBudget {
 				t.Fatalf("status=%s rows=%d", got.Status, len(got.Rows))
 			}
-			if tt.want != facts.StatusOK && (!strings.Contains(got.Reason, "partial") || rule.Locks(got, rule.Thresholds{}).Verdict != rule.VerdictUNKNOWN) {
-				t.Fatal("incomplete coverage was not UNKNOWN")
+			if tt.name == "row sentinel" && (!strings.Contains(got.Reason, "partial") || rule.Locks(got, rule.Thresholds{}).Verdict != rule.VerdictUNKNOWN) {
+				t.Fatal("row overflow was not UNKNOWN")
+			}
+			if tt.name == "edge sentinel" && !strings.Contains(got.Reason, "partial lock coverage") {
+				t.Fatalf("missing edge partial reason: %q", got.Reason)
 			}
 		})
 	}
-	unknown := boundLockList(facts.LockList{Status: facts.StatusOK, Rows: []facts.Lock{{Granted: false}}}, false)
-	if unknown.Status != facts.StatusSkipped {
-		t.Fatal("unprobed waiting row treated as complete")
+	pid := int32(101)
+	wait := 0.5
+	unprobed := boundLockList(facts.LockList{Status: facts.StatusOK, Rows: []facts.Lock{{PID: &pid, Granted: false, WaitS: &wait}}}, false)
+	if unprobed.Status != facts.StatusOK || len(unprobed.Redacted()) != 1 || unprobed.Redacted()[0].Field != "blocked_by" || rule.Locks(unprobed, rule.Thresholds{LockWaitWarnS: 5}).Verdict != rule.VerdictUNKNOWN {
+		t.Fatalf("unprobed waiting row did not preserve rows + mark blocked_by redacted + UNKNOWN: status=%s redacted=%+v", unprobed.Status, unprobed.Redacted())
 	}
 	failed := boundLockList(facts.LockList{Status: facts.StatusError, Reason: "query failed"}, true)
 	if failed.Status != facts.StatusError || failed.Reason != "query failed" {
@@ -45,7 +50,7 @@ func TestLockCollectionBudgets(t *testing.T) {
 
 func TestLockSQLPrioritizesTargetBeforeBudgets(t *testing.T) {
 	for _, q := range []string{lockListSQLBase, lockListSQLWaitStart} {
-		for _, part := range []string{"when w.pid = $1 then 0", "where $1 <> 0 and pid = $1", "w.pid in (select pid from related_waiters)", "order by priority, w.pid", "limit 201", "order by priority, pid limit 200", "limit 5001", "from selected_locks l", "$1 = any(b.blocked_by)", "where pid = $1", "count(*) > 200"} {
+		for _, part := range []string{"when w.pid = $1 then 0", "where $1 <> 0 and pid = $1", "w.pid in (select pid from related_waiters)", "order by priority, w.pid", "limit 51", "order by priority, pid limit 50", "limit 5001", "from selected_locks l", "when $1 <> 0 and l.pid = $1 then 0", "$1 = any(b.blocked_by)", "where pid = $1", "count(*) > 50"} {
 			if !strings.Contains(q, part) {
 				t.Errorf("missing target/budget clause %q", part)
 			}

@@ -51,6 +51,7 @@ type LockList struct {
 	Reason        string
 	Rows          []Lock
 	WaitEstimated bool // true when wait_s is an upper bound from state_change (no sys_locks.waitstart)
+	EdgesPartial  bool // true when blocker lookup hit the waiting-PID collection budget
 }
 
 // Redacted reports waiting rows whose wait time is hidden: on servers without
@@ -58,14 +59,25 @@ type LockList struct {
 // KES masks for other users. When WaitS is already present (e.g. V9 waitstart),
 // wait_s itself is not redacted.
 func (l LockList) Redacted() []Redaction {
+	var out []Redaction
 	n := 0
+	unprobed := 0
 	for _, x := range l.Rows {
 		if !x.Granted && x.Masked && x.WaitS == nil {
 			n++
 		}
+		if l.EdgesPartial && !x.Granted && x.BlockedBy == nil {
+			unprobed++
+		}
 	}
-	if n == 0 {
-		return nil
+	if n > 0 {
+		out = append(out, Redaction{ProbeID: LockListID, Field: "wait_s", Reason: ReasonInsufficientPrivilege, RowsAffected: n})
 	}
-	return []Redaction{{ProbeID: LockListID, Field: "wait_s", Reason: ReasonInsufficientPrivilege, RowsAffected: n}}
+	if l.EdgesPartial {
+		if unprobed == 0 {
+			unprobed = 1
+		}
+		out = append(out, Redaction{ProbeID: LockListID, Field: "blocked_by", Reason: "collection_budget_exceeded", RowsAffected: unprobed})
+	}
+	return out
 }

@@ -17,7 +17,7 @@ import (
 // Collection budgets are independent of display --limit. The sentinel row
 // detects incomplete coverage without retaining the full lock inventory.
 const lockRowBudget = 5000
-const lockWaiterBudget = 200
+const lockWaiterBudget = 50
 
 const lockBlockingCTE = `
 with target_locks as materialized (
@@ -38,16 +38,17 @@ with target_locks as materialized (
     from (select distinct pid from sys_locks
           where not granted and pid is not null and pid <> sys_backend_pid()) w
     order by priority, w.pid
-    limit 201
+    limit 51
 ), blocking as materialized (
     select pid, sys_blocking_pids(pid) as blocked_by
-    from (select pid from candidates order by priority, pid limit 200) bounded
+    from (select pid from candidates order by priority, pid limit 50) bounded
 ), selected_locks as materialized (
     select l.* from sys_locks l left join blocking b on b.pid = l.pid
     where l.pid is distinct from sys_backend_pid()
-    order by case when $1 <> 0 and (l.pid = $1 or $1 = any(b.blocked_by)
-                  or l.pid = any(select unnest(blocked_by) from blocking where pid = $1))
-                  then 0 else 1 end, l.pid nulls last, l.granted, l.locktype, l.mode
+    order by case when $1 <> 0 and l.pid = $1 then 0
+                  when $1 <> 0 and ($1 = any(b.blocked_by)
+                    or l.pid = any(select unnest(blocked_by) from blocking where pid = $1)) then 1
+                  else 2 end, l.pid nulls last, l.granted, l.locktype, l.mode
     limit 5001
 )
 `
@@ -69,7 +70,7 @@ select l.pid,
        coalesce(a.query = '<insufficient privilege>', false) as masked,
        a.usename::text, a.application_name::text, left(a.query, 240),
        (select px.gid::text from sys_prepared_xacts px where px.transaction = l.transactionid limit 1) as gid, l.transactionid::text,
-       (select count(*) > 200 from candidates) as edges_partial
+       (select count(*) > 50 from candidates) as edges_partial
 from selected_locks l
 left join blocking b on b.pid = l.pid
 left join sys_stat_activity a on a.pid = l.pid
@@ -78,9 +79,10 @@ left join sys_class c on c.oid = l.relation
      and (l.database = 0 or l.database = (select oid from sys_database where datname = current_database()))
 left join pg_catalog.pg_namespace n on n.oid = c.relnamespace
 where l.pid is distinct from sys_backend_pid()
-order by case when $1 <> 0 and (l.pid = $1 or $1 = any(b.blocked_by)
-                  or l.pid = any(select unnest(blocked_by) from blocking where pid = $1))
-                  then 0 else 1 end, l.pid nulls last, l.granted desc, l.locktype, l.mode, relation`
+order by case when $1 <> 0 and l.pid = $1 then 0
+              when $1 <> 0 and ($1 = any(b.blocked_by)
+                or l.pid = any(select unnest(blocked_by) from blocking where pid = $1)) then 1
+              else 2 end, l.pid nulls last, l.granted desc, l.locktype, l.mode, relation`
 
 // lockListSQLWaitStart uses sys_locks.waitstart (available on KES V9) for
 // exact lock wait duration, falling back to a.state_change if waitstart is NULL.
@@ -101,7 +103,7 @@ select l.pid,
        coalesce(a.query = '<insufficient privilege>', false) as masked,
        a.usename::text, a.application_name::text, left(a.query, 240),
        (select px.gid::text from sys_prepared_xacts px where px.transaction = l.transactionid limit 1) as gid, l.transactionid::text,
-       (select count(*) > 200 from candidates) as edges_partial
+       (select count(*) > 50 from candidates) as edges_partial
 from selected_locks l
 left join blocking b on b.pid = l.pid
 left join sys_stat_activity a on a.pid = l.pid
@@ -110,9 +112,10 @@ left join sys_class c on c.oid = l.relation
      and (l.database = 0 or l.database = (select oid from sys_database where datname = current_database()))
 left join pg_catalog.pg_namespace n on n.oid = c.relnamespace
 where l.pid is distinct from sys_backend_pid()
-order by case when $1 <> 0 and (l.pid = $1 or $1 = any(b.blocked_by)
-                  or l.pid = any(select unnest(blocked_by) from blocking where pid = $1))
-                  then 0 else 1 end, l.pid nulls last, l.granted desc, l.locktype, l.mode, relation`
+order by case when $1 <> 0 and l.pid = $1 then 0
+              when $1 <> 0 and ($1 = any(b.blocked_by)
+                or l.pid = any(select unnest(blocked_by) from blocking where pid = $1)) then 1
+              else 2 end, l.pid nulls last, l.granted desc, l.locktype, l.mode, relation`
 
 func LockList(ctx context.Context, x *pgx.Conn, c facts.Context, targetPID ...int32) facts.LockList {
 	q := lockListSQLBase
@@ -148,9 +151,12 @@ func boundLockList(l facts.LockList, edgesPartial bool) facts.LockList {
 			edgesPartial = true
 		}
 	}
-	if rowOverflow || edgesPartial {
+	if rowOverflow {
 		l.Status = facts.StatusSkipped
 		l.Reason = fmt.Sprintf("partial lock coverage: truncated=%t (collection budget %d rows); blocker coverage incomplete=%t (budget %d waiting PIDs); retained rows are a partial snapshot", rowOverflow, lockRowBudget, edgesPartial, lockWaiterBudget)
+	} else if edgesPartial {
+		l.EdgesPartial = true
+		l.Reason = fmt.Sprintf("partial lock coverage: blocker lookup limited by collection budget (%d waiting PIDs)", lockWaiterBudget)
 	}
 	return l
 }
