@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"github.com/Kevin-wenyu/kbdiag/internal/facts"
 )
 
 // CheckHTMLOptions controls disclosure in an offline check report. Raw SQL is
@@ -51,6 +53,7 @@ func isSQLTextColumn(name string) bool {
 }
 
 func redactProbeSQL(p Probe) Probe {
+	p = redactProbeCredentials(p)
 	sqlColumns := make([]bool, len(p.Columns))
 	hasSQLColumn := false
 	for i, name := range p.Columns {
@@ -104,7 +107,7 @@ func WriteCheckHTML(w io.Writer, r *Report, opts CheckHTMLOptions) error {
 	if domains, ok := r.Data[CheckDomainsID]; ok {
 		p.Domains = domains.Rows
 	}
-	p.Findings = append([]Finding(nil), r.Findings...)
+	p.Findings = redactFindingCredentials(r.Findings)
 	if !opts.IncludeRawSQL {
 		p.Findings = redactFindingSQL(p.Findings)
 	}
@@ -123,6 +126,8 @@ func WriteCheckHTML(w io.Writer, r *Report, opts CheckHTMLOptions) error {
 		probe := r.Data[id]
 		if !opts.IncludeRawSQL {
 			probe = redactProbeSQL(probe)
+		} else {
+			probe = redactProbeCredentials(probe)
 		}
 		p.Probes = append(p.Probes, htmlProbe{ID: id, Probe: probe})
 	}
@@ -165,4 +170,35 @@ func WriteCheckHTMLFile(path string, r *Report, opts CheckHTMLOptions) error {
 		return e
 	}
 	return os.Rename(tmp, path)
+}
+
+// Parameter names identify bare secrets; other cells still need inline credential scrubbing.
+func redactProbeCredentials(p Probe) Probe {
+	src := p.Rows
+	p.Rows = make([][]any, len(src))
+	for i, row := range src {
+		p.Rows[i] = append([]any(nil), row...)
+		name := ""
+		for j, col := range p.Columns {
+			if col == "name" && j < len(row) {
+				name, _ = row[j].(string)
+			}
+		}
+		for j, v := range row {
+			key := ""
+			if j < len(p.Columns) {
+				key = p.Columns[j]
+			}
+			if key == "setting" || key == "boot_val" || key == "reset_val" {
+				key = name
+			}
+			switch x := v.(type) {
+			case string:
+				p.Rows[i][j] = *facts.PrivateSetting(key, &x)
+			case *string:
+				p.Rows[i][j] = facts.PrivateSetting(key, x)
+			}
+		}
+	}
+	return p
 }

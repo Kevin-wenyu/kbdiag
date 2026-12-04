@@ -102,7 +102,7 @@ func Locks(c facts.Context, l facts.LockList, o LocksOptions) *report.Report {
 	}
 	reason := l.Reason
 	if l.Status == facts.StatusOK && reason == "" && unprobed > 0 {
-		reason = fmt.Sprintf("blocker lookup limited to 50 waiting PIDs (%d waiting rows unprobed)", unprobed)
+		reason = fmt.Sprintf("blocker lookup limited by collection budget for waiting PIDs (%d waiting rows unprobed)", unprobed)
 	}
 	rep.AddProbe(facts.LockListID, l.Status, reason, facts.LockColumns, rows(shown), o.Limit)
 	rep.AddRedacted(l.Redacted())

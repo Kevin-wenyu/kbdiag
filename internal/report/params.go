@@ -15,6 +15,7 @@ import (
 type paramsView struct{ p facts.ParamsChanged }
 
 func (r *Report) SetParams(p facts.ParamsChanged) {
+	p = facts.RedactParams(p)
 	v := &paramsView{p: p}
 	r.layout = func(r *Report, w io.Writer) error { return v.write(w) }
 }
@@ -86,7 +87,7 @@ func paramFile(x facts.Param) string {
 	return "-"
 }
 
-// paramValue shows an empty setting as '' so it is not read as a gap,
+// paramValue shows an empty setting as ” so it is not read as a gap,
 // without clipping values > 60 runes before outer 80-col wrapping.
 func paramValue(s *string) string {
 	if s == nil {

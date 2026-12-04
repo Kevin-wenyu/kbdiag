@@ -100,3 +100,29 @@ func TestParamsTwoFindingsLongValueRestrictedAnd80Cols(t *testing.T) {
 		t.Errorf("expected UNKNOWN + Redacted for restricted empty params, got verdict=%s redacted=%+v", restrictedRep.Verdict, restrictedRep.Redacted)
 	}
 }
+
+func TestParamsCredentialsAllOutputs(t *testing.T) {
+	secret := "PGPASSWORD=supersecret ksql 'host=db password=secret123' postgres://u:urisecret@host/db"
+	p := facts.ParamsChanged{Status: facts.StatusOK, Rows: []facts.Param{{Name: "restore_command", Setting: &secret, BootVal: &secret, ResetVal: &secret, PendingRestart: true}}}
+	rep := Params(v02Context("primary", "system", "local"), p)
+	for _, write := range []func(*bytes.Buffer) error{
+		func(b *bytes.Buffer) error { return rep.WriteText(b) },
+		func(b *bytes.Buffer) error { return rep.WriteJSON(b) },
+	} {
+		var out bytes.Buffer
+		if err := write(&out); err != nil {
+			t.Fatal(err)
+		}
+		for _, password := range []string{"supersecret", "secret123", "urisecret"} {
+			if strings.Contains(out.String(), password) {
+				t.Fatalf("credential leaked: %s", out.String())
+			}
+		}
+		if !strings.Contains(out.String(), "host=db") {
+			t.Fatal("connection structure removed")
+		}
+	}
+	if *p.Rows[0].Setting != secret {
+		t.Fatal("source facts mutated")
+	}
+}

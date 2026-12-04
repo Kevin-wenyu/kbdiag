@@ -15,6 +15,7 @@ import (
 type archiveView struct{ s facts.ArchiveStatus }
 
 func (r *Report) SetArchive(s facts.ArchiveStatus) {
+	s = facts.RedactArchive(s)
 	v := &archiveView{s: s}
 	r.layout = func(r *Report, w io.Writer) error { return v.write(r, w) }
 }

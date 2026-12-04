@@ -50,5 +50,5 @@ func ParamsChanged(ctx context.Context, x *pgx.Conn) facts.ParamsChanged {
 		}
 		return facts.ParamsChanged{Status: vst, Reason: vreason}
 	}
-	return facts.ParamsChanged{Status: facts.StatusOK, Rows: out, Restricted: !vis[0]}
+	return facts.RedactParams(facts.ParamsChanged{Status: facts.StatusOK, Rows: out, Restricted: !vis[0]})
 }

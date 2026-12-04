@@ -7,6 +7,7 @@ import (
 )
 
 func Params(c facts.Context, p facts.ParamsChanged) *report.Report {
+	p = facts.RedactParams(p)
 	rep := report.New("params", c, rule.Params(p))
 	rep.AddProbe(facts.ParamsChangedID, p.Status, p.Reason, facts.ParamColumns, rows(p.Rows), 0)
 	rep.AddRedacted(p.Redacted())

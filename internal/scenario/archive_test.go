@@ -137,3 +137,22 @@ func TestArchiveNarrowAndStatsResetTimezone(t *testing.T) {
 		}
 	}
 }
+
+func TestArchiveCredentialsTextAndJSON(t *testing.T) {
+	secret := "PGPASSWORD=supersecret KINGBASE_PASSWORD=kbsecret password=secret123 postgres://u:urisecret@host/db"
+	rep := Archive(v02Context("primary", "system", "local"), facts.ArchiveStatus{Status: facts.StatusOK, Rows: []facts.Archiver{{Mode: "on", Command: &secret}}}, facts.ArchiveReady{Status: facts.StatusOK})
+	for _, write := range []func(*bytes.Buffer) error{
+		func(b *bytes.Buffer) error { return rep.WriteText(b) },
+		func(b *bytes.Buffer) error { return rep.WriteJSON(b) },
+	} {
+		var out bytes.Buffer
+		if err := write(&out); err != nil {
+			t.Fatal(err)
+		}
+		for _, password := range []string{"supersecret", "kbsecret", "secret123", "urisecret"} {
+			if strings.Contains(out.String(), password) {
+				t.Fatalf("credential leaked: %s", out.String())
+			}
+		}
+	}
+}

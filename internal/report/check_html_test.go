@@ -56,7 +56,7 @@ func TestWriteCheckHTMLIncludeRawSQLExplicit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(b.String(), "hunter2") || !strings.Contains(b.String(), "unquoted_secret") || !strings.Contains(b.String(), "private_data") {
+	if strings.Contains(b.String(), "hunter2") || !strings.Contains(b.String(), "unquoted_secret") || !strings.Contains(b.String(), "private_data") {
 		t.Fatal("explicit raw SQL option not applied")
 	}
 }
@@ -99,5 +99,30 @@ func TestWriteCheckHTMLFilePrivateAtomicAndRejectsTargets(t *testing.T) {
 		if strings.HasPrefix(e.Name(), ".kbdiag-check-") {
 			t.Fatalf("temp file leaked: %s", e.Name())
 		}
+	}
+}
+
+func TestCheckHTMLParameterAndArchiveCredentials(t *testing.T) {
+	secret := "PGPASSWORD=supersecret KINGBASE_PASSWORD=kbsecret password=secret123 postgres://u:urisecret@host/db"
+	r := htmlFixture()
+	r.Findings = append(r.Findings, Finding{Symptom: secret, Cause: &secret, Evidence: []Evidence{{Fields: map[string]any{"name": "restore_command", "setting": &secret}}}, Next: []Next{{SQL: secret, Command: secret, Note: secret}}})
+	r.Data[facts.ParamsChangedID] = Probe{Status: facts.StatusOK, Columns: facts.ParamColumns, Rows: [][]any{{"restore_command", &secret, nil, "file", nil, nil, &secret, secret, "sighup", false}}}
+	r.Data[facts.ArchiveStatusID] = Probe{Status: facts.StatusOK, Columns: []string{"archive_command"}, Rows: [][]any{{secret}}}
+	for _, raw := range []bool{false, true} {
+		var out bytes.Buffer
+		if err := WriteCheckHTML(&out, r, CheckHTMLOptions{IncludeRawSQL: raw}); err != nil {
+			t.Fatal(err)
+		}
+		for _, password := range []string{"supersecret", "kbsecret", "secret123", "urisecret"} {
+			if strings.Contains(out.String(), password) {
+				t.Fatalf("credential leaked: %s", out.String())
+			}
+		}
+		if !strings.Contains(out.String(), "host/db") {
+			t.Fatal("connection structure lost")
+		}
+	}
+	if r.Data[facts.ArchiveStatusID].Rows[0][0] != secret {
+		t.Fatal("source report mutated")
 	}
 }

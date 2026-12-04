@@ -3,6 +3,8 @@ package probe
 import (
 	"context"
 	"fmt"
+	"slices"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 
@@ -208,15 +210,15 @@ func objType(relkind string) string {
 }
 
 func sortObjSummary(rows []facts.ObjSummaryRow) {
-	// Stable, small sorting helper without importing sort in the facts package.
-	for i := 0; i < len(rows); i++ {
-		for j := i + 1; j < len(rows); j++ {
-			a, b := rows[i].Schema+"\x00"+rows[i].ObjectType+"\x00"+rows[i].PartitionRole, rows[j].Schema+"\x00"+rows[j].ObjectType+"\x00"+rows[j].PartitionRole
-			if b < a {
-				rows[i], rows[j] = rows[j], rows[i]
-			}
+	slices.SortFunc(rows, func(a, b facts.ObjSummaryRow) int {
+		if c := strings.Compare(a.Schema, b.Schema); c != 0 {
+			return c
 		}
-	}
+		if c := strings.Compare(a.ObjectType, b.ObjectType); c != 0 {
+			return c
+		}
+		return strings.Compare(a.PartitionRole, b.PartitionRole)
+	})
 }
 
 func ObjTables(ctx context.Context, x *pgx.Conn, o facts.ObjTablesOptions) facts.ObjTables {

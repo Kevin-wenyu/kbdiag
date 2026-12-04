@@ -185,3 +185,24 @@ func TestObjIndexesFiltersTargetBeforeExactBudget(t *testing.T) {
 		t.Fatalf("expected 1 pg_relation_size call, got %d", exactCalls.Load())
 	}
 }
+
+func TestSortObjSummaryLexicographic(t *testing.T) {
+	rows := []facts.ObjSummaryRow{
+		{Schema: "b", ObjectType: "a", PartitionRole: "a"},
+		{Schema: "a", ObjectType: "b", PartitionRole: "a"},
+		{Schema: "a", ObjectType: "a", PartitionRole: "b"},
+		{Schema: "a", ObjectType: "a", PartitionRole: "a"},
+	}
+	sortObjSummary(rows)
+	for i, want := range []facts.ObjSummaryRow{
+		{Schema: "a", ObjectType: "a", PartitionRole: "a"},
+		{Schema: "a", ObjectType: "a", PartitionRole: "b"},
+		{Schema: "a", ObjectType: "b", PartitionRole: "a"},
+		{Schema: "b", ObjectType: "a", PartitionRole: "a"},
+	} {
+		if rows[i] != want {
+			t.Fatalf("row %d: %+v", i, rows[i])
+		}
+	}
+	sortObjSummary(nil)
+}

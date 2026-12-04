@@ -44,7 +44,7 @@ func ArchiveStatus(ctx context.Context, x *pgx.Conn) facts.ArchiveStatus {
 			&a.FailedCount, &a.LastFailedWAL, &a.LastFailedTime, &a.LastFailedAgeS, &a.StatsReset)
 		return a, err
 	})
-	return facts.ArchiveStatus{Status: st, Reason: reason, Rows: out}
+	return facts.RedactArchive(facts.ArchiveStatus{Status: st, Reason: reason, Rows: out})
 }
 
 func ArchiveReady(ctx context.Context, x *pgx.Conn) facts.ArchiveReady {

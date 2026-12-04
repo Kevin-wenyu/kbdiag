@@ -1,0 +1,54 @@
+package facts
+
+import (
+	"strings"
+	"testing"
+)
+
+func TestRedactCredentials(t *testing.T) {
+	for _, tt := range []struct{ in, want string }{
+		{"host=db password=secret123 port=5432", "host=db password=<redacted> port=5432"},
+		{"AWS_SECRET_ACCESS_KEY=awssecret ksql", "AWS_SECRET_ACCESS_KEY=<redacted> ksql"},
+		{"PGPASSWORD=supersecret ksql", "PGPASSWORD=<redacted> ksql"},
+		{"KINGBASE_PASSWORD='two words' ksql", "KINGBASE_PASSWORD=<redacted> ksql"},
+		{`password='a\'b' host=db`, "password=<redacted> host=db"},
+		{`PASSWORD="a b" host=db`, "PASSWORD=<redacted> host=db"},
+		{`PGPASSWORD=a\ b ksql`, "PGPASSWORD=<redacted> ksql"},
+		{"postgres://u:secret@host/db?password=another", "postgres://u:<redacted>@host/db?password=<redacted>"},
+		{"kingbase://u:p%40ss@host/db", "kingbase://u:<redacted>@host/db"},
+		{`PGPASSWORD='quoted'plain"tail" ksql`, "PGPASSWORD=<redacted> ksql"},
+		{"password='unterminated", "password=<redacted>"},
+		{"PGPASSWORD=\"unterminated", "PGPASSWORD=<redacted>"},
+		{"postgres://u:a@b@host/db", "postgres://u:<redacted>@host/db"},
+		{"host=db sslmode=require", "host=db sslmode=require"},
+	} {
+		if got := RedactCredentials(tt.in); got != tt.want {
+			t.Errorf("redaction: got %q want %q", got, tt.want)
+		}
+	}
+}
+
+func TestRedactParamsCopiesAndRetainsStructure(t *testing.T) {
+	secret := "password=secret host=db"
+	p := ParamsChanged{Rows: []Param{{Name: "primary_conninfo", Setting: &secret, BootVal: &secret, ResetVal: &secret}}}
+	clean := RedactParams(p)
+	for _, v := range []*string{clean.Rows[0].Setting, clean.Rows[0].BootVal, clean.Rows[0].ResetVal} {
+		if strings.Contains(*v, "secret") || !strings.Contains(*v, "host=db") {
+			t.Fatal("credential or structure changed incorrectly")
+		}
+	}
+	if *p.Rows[0].Setting != secret {
+		t.Fatal("input mutated")
+	}
+	algorithm := "scram-sha-256"
+	if *PrivateSetting("password_encryption", &algorithm) != algorithm {
+		t.Fatal("algorithm hidden")
+	}
+	if PrivateSetting("password", nil) != nil {
+		t.Fatal("nil changed")
+	}
+	bare := "credential"
+	if *PrivateSetting("extension.api_token", &bare) != "<redacted>" {
+		t.Fatal("bare credential exposed")
+	}
+}
