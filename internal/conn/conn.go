@@ -21,6 +21,9 @@ type Config struct {
 	Port         int
 	User         string
 	DBName       string
+	Password     string
+	PasswordSet  bool
+	SSLMode      string
 	QueryTimeout time.Duration
 }
 
@@ -60,6 +63,9 @@ func (c Config) dsn() string {
 		host = defaultSocketDir
 	}
 	kv := [][2]string{{"host", host}, {"port", fmt.Sprint(c.Port)}, {"user", c.User}, {"dbname", c.DBName}}
+	if c.SSLMode != "" {
+		kv = append(kv, [2]string{"sslmode", c.SSLMode})
+	}
 	parts := make([]string, len(kv))
 	for i, p := range kv {
 		parts[i] = p[0] + "=" + quote(p[1])
@@ -72,7 +78,7 @@ func quote(v string) string {
 }
 
 // Open connects read-only with lock and statement timeouts. The password,
-// if any, comes from PGPASSWORD or ~/.pgpass (handled by pgx).
+// if any, comes from Config, PGPASSWORD or ~/.pgpass (handled by pgx).
 func Open(ctx context.Context, c Config) (*pgx.Conn, error) {
 	cc, err := connConfig(c)
 	if err != nil {
@@ -114,7 +120,13 @@ func connConfig(c Config) (*pgx.ConnConfig, error) {
 	if err != nil {
 		return nil, err
 	}
+	if c.PasswordSet || c.Password != "" {
+		cc.Password = c.Password
+	}
 	cc.ConnectTimeout = 5 * time.Second
+	// target_session_attrs=read-write checks SHOW transaction_read_only, which
+	// conflicts with the read-only startup setting this diagnostic requires.
+	cc.ValidateConnect = nil
 	cc.RuntimeParams["application_name"] = "kbdiag"
 	cc.RuntimeParams["default_transaction_read_only"] = "on"
 	cc.RuntimeParams["lock_timeout"] = "500ms"
@@ -164,6 +176,9 @@ select version(),
 		Location:    "remote",
 		User:        user,
 		Database:    db,
+		Endpoint:    c.Endpoint(),
+		Host:        c.Host,
+		Port:        c.Port,
 		CollectedAt: time.Now(),
 		Caps: facts.Capabilities{
 			FullVersion:        version,

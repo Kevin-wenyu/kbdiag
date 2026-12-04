@@ -3,7 +3,9 @@
 package report
 
 import (
+	"fmt"
 	"io"
+	"strings"
 	"time"
 
 	"github.com/Kevin-wenyu/kbdiag/internal/facts"
@@ -37,6 +39,7 @@ type Context struct {
 	Location     string `json:"location"`
 	User         string `json:"user"`
 	Database     string `json:"database,omitempty"`
+	Endpoint     string `json:"endpoint,omitempty"`
 	CollectedAt  string `json:"collected_at"`
 }
 
@@ -88,6 +91,7 @@ func New(command string, c facts.Context, r rule.Result) *Report {
 			Location:     c.Location,
 			User:         c.User,
 			Database:     c.Database,
+			Endpoint:     c.Endpoint,
 			CollectedAt:  c.CollectedAt.Truncate(time.Second).Format(time.RFC3339),
 		},
 		Data:     map[string]Probe{},
@@ -100,11 +104,50 @@ func New(command string, c facts.Context, r rule.Result) *Report {
 			out.Evidence = append(out.Evidence, Evidence{ProbeID: e.ProbeID, Fields: e.Fields})
 		}
 		for _, n := range f.Next {
+			n.Command = withConnectionTarget(n.Command, c)
 			out.Next = append(out.Next, Next(n))
 		}
 		rep.Findings = append(rep.Findings, out)
 	}
 	return rep
+}
+
+func withConnectionTarget(command string, c facts.Context) string {
+	if c.Endpoint == "" || !strings.HasPrefix(command, "kbdiag ") {
+		return command
+	}
+
+	var args []string
+	if c.Location == "remote" || (c.Host != "" && c.Host != "/tmp") {
+		args = append(args, "-h", shellWord(c.Host))
+	}
+	if c.Port != 0 && c.Port != 54321 {
+		args = append(args, "-p", fmt.Sprint(c.Port))
+	}
+	if c.User != "" && c.User != "system" {
+		args = append(args, "-U", shellWord(c.User))
+	}
+	if c.Database != "" && c.Database != "test" && !hasDatabaseFlag(command) {
+		args = append(args, "-d", shellWord(c.Database))
+	}
+	if len(args) == 0 {
+		return command
+	}
+	return "kbdiag " + strings.Join(args, " ") + strings.TrimPrefix(command, "kbdiag")
+}
+
+func hasDatabaseFlag(command string) bool {
+	fields := strings.Fields(command)
+	for _, field := range fields {
+		if field == "-d" || field == "--dbname" || strings.HasPrefix(field, "--dbname=") {
+			return true
+		}
+	}
+	return false
+}
+
+func shellWord(value string) string {
+	return "'" + strings.ReplaceAll(value, "'", "'\\''") + "'"
 }
 
 // AddProbe records one probe's table. Rows beyond limit are counted in

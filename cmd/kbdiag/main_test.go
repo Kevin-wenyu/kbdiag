@@ -2,8 +2,16 @@ package main
 
 import (
 	"bytes"
+	"context"
+	"errors"
+	"os"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/Kevin-wenyu/kbdiag/internal/conn"
+	"github.com/Kevin-wenyu/kbdiag/internal/facts"
+	"github.com/Kevin-wenyu/kbdiag/internal/report"
 )
 
 func TestExitCodesWithoutDatabase(t *testing.T) {
@@ -102,5 +110,100 @@ func TestConnectErrorNamesKingbaseSocket(t *testing.T) {
 	run([]string{"sessions", "--host", t.TempDir()}, &stdout, &stderr)
 	if !strings.Contains(stderr.String(), ".s.KINGBASE.54321") {
 		t.Errorf("stderr = %q", stderr.String())
+	}
+}
+
+func TestConnectionEnvironmentPriority(t *testing.T) {
+	for _, key := range []string{
+		"KINGBASE_HOST", "PGHOST", "KINGBASE_PORT", "PGPORT", "KINGBASE_USER", "PGUSER",
+		"KINGBASE_DATABASE", "PGDATABASE", "KINGBASE_PASSWORD", "PGPASSWORD", "PGSSLMODE",
+	} {
+		t.Setenv(key, "")
+	}
+	defaults := conn.Config{Port: 54321, User: "system", DBName: "test"}
+	if err := applyConnectionEnvironment(&defaults, func(string) bool { return false }); err != nil {
+		t.Fatal(err)
+	}
+	if defaults.Host != "" || defaults.Port != 54321 || defaults.User != "system" || defaults.DBName != "test" {
+		t.Fatalf("defaults changed without environment: %+v", defaults)
+	}
+
+	t.Setenv("KINGBASE_HOST", "kes-primary")
+	t.Setenv("PGHOST", "pg-host")
+	t.Setenv("KINGBASE_PORT", "55432")
+	t.Setenv("PGPORT", "5433")
+	t.Setenv("KINGBASE_USER", "kb_reader")
+	t.Setenv("PGUSER", "pg_reader")
+	t.Setenv("KINGBASE_DATABASE", "monitoring")
+	t.Setenv("PGDATABASE", "postgres")
+	t.Setenv("KINGBASE_PASSWORD", "kb-secret")
+	t.Setenv("PGPASSWORD", "pg-secret")
+	t.Setenv("PGSSLMODE", "verify-full")
+	envConfig := conn.Config{Port: 54321, User: "system", DBName: "test"}
+	if err := applyConnectionEnvironment(&envConfig, func(string) bool { return false }); err != nil {
+		t.Fatal(err)
+	}
+	if envConfig.Host != "kes-primary" || envConfig.Port != 55432 || envConfig.User != "kb_reader" ||
+		envConfig.DBName != "monitoring" || envConfig.Password != "kb-secret" || envConfig.SSLMode != "verify-full" {
+		t.Fatalf("KINGBASE_ values must win over PG* aliases: %+v", envConfig)
+	}
+
+	root, cleanup := newRoot(&bytes.Buffer{}, &bytes.Buffer{})
+	defer cleanup()
+	flags := root.PersistentFlags()
+	for name, value := range map[string]string{
+		"host": "cli-host", "port": "6543", "user": "cli-user", "dbname": "cli-db", "sslmode": "require",
+	} {
+		if err := flags.Set(name, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cliConfig := conn.Config{Port: 6543, Host: "cli-host", User: "cli-user", DBName: "cli-db", SSLMode: "require"}
+	if err := applyConnectionEnvironment(&cliConfig, flags.Changed); err != nil {
+		t.Fatal(err)
+	}
+	if cliConfig.Host != "cli-host" || cliConfig.Port != 6543 || cliConfig.User != "cli-user" ||
+		cliConfig.DBName != "cli-db" || cliConfig.SSLMode != "require" || cliConfig.Password != "kb-secret" {
+		t.Fatalf("explicit flags must win over environment: %+v", cliConfig)
+	}
+}
+
+func TestPasswordFlagRejectsNonTTY(t *testing.T) {
+	reader, writer, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reader.Close()
+	defer writer.Close()
+
+	previousStdin := os.Stdin
+	os.Stdin = reader
+	defer func() { os.Stdin = previousStdin }()
+	var stderr bytes.Buffer
+	code := run([]string{"sessions", "-W"}, &bytes.Buffer{}, &stderr)
+	if code != report.ExitUsage || !strings.Contains(stderr.String(), "interactive TTY") {
+		t.Fatalf("non-TTY -W result = %d, %q", code, stderr.String())
+	}
+}
+
+func TestConnectionErrorExplainsScramSM3(t *testing.T) {
+	err := connectionError(os.ErrInvalid)
+	if err.Error() != os.ErrInvalid.Error() {
+		t.Fatalf("unrelated connection error changed: %v", err)
+	}
+	err = connectionError(errors.New("server requests SCRAM-SM3 authentication"))
+	for _, want := range []string{"SCRAM-SM3", "does not include", "Unix socket", "trusted/compatible"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("SCRAM-SM3 hint missing %q: %v", want, err)
+		}
+	}
+}
+
+func TestStatusDatabaseProbeSkipsWhenBudgetExpired(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	got := statusDatabases(ctx, nil, time.Second)
+	if got.Status != facts.StatusSkipped || !strings.Contains(got.Reason, "budget exhausted") {
+		t.Fatalf("statusDatabases() = %+v, want safe skipped result", got)
 	}
 }
