@@ -1,0 +1,9 @@
+=== RUN   TestV202LockScale
+    v202_test.go:79: edge budget exhaustion falsely OK
+=== RUN   TestV202LockScale/lock_drill_beyond_edge_budget
+    v202_test.go:97: W1: target 126131 missing holder 125905 beyond 50-PID budget
+=== RUN   TestV202LockScale/session_drill_beyond_edge_budget
+    v202_test.go:97: W1: target 126131 missing holder 125905 beyond 50-PID budget
+--- FAIL: TestV202LockScale (33.81s)
+    --- FAIL: TestV202LockScale/lock_drill_beyond_edge_budget (1.03s)
+    --- FAIL: TestV202LockScale/session_drill_beyond_edge_budget (0.99s)

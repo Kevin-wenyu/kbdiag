@@ -1,6 +1,6 @@
 # kbdiag 2.0+ 系统设计规格与执行计划
 
-状态: active | 更新日期: 2026-12-03 | 基线: `v2.0.0` (`5ce499d`, 已发布) | 规格评审: 经 Codex 20 场景对抗评审 + 用户最终拍板定稿
+状态: active | 更新日期: 2026-12-04 | 基线: `v2.0.1` (`103d5b5`, 已发布) | 规格评审: 经 Codex 20 场景对抗评审 + 用户最终拍板定稿
 
 > **一句话定位**：面向 KingbaseES（V8R6 + V9，单二进制自适应）的**生产级只读诊断协议与命令行工具**——把数据库内核的可观测性翻译成低认知负荷、高证据密度、可组合穿透的运维语言。
 
@@ -42,12 +42,31 @@
 
 ---
 
-## 4. 活跃执行批次（从 `v2.0.0` `5ce499d` 向前推进）
+## 4. 活跃执行批次（从 `v2.0.1` `103d5b5` 向前推进）
 
 | 批次 | 交付内容 | 状态 |
 |---|---|---|
 | **v2.0.0 基线** | 核心只读底座、全命令 ASCII 视觉统一、`check --html`、S1–S9 压测与 8 项对抗修复，已打 tag `v2.0.0` (`5ce499d`) | ✅ 已发布 |
 | **Batch A（代码仓规格对齐 + 门面与护栏）** | 切齐 17 顶层规范命令树（保留 `maint`/`inst`/`obj`/`ha` 等隐藏兼容别名与稳定 JSON `Report.Command`）+ 导出权威 CLI Manifest + 彻底翻新中英 `README.md` 与 `docs/PRD.md`/`docs/queries.md` + 升级 `consistency_test.go` 强制校验 17 规范命令 + 收口 L1 80 列窄屏首行 + 全量审计修复 | ✅ 已完成 |
 | **Batch B（文档仓整站中英翻新 + 清理旧页）** | `kbdiag-docs` 整站 7 组核心页（首页/入门/场景/`reference/_index`）全面对齐 17 规范命令（中英双语）+ 清理旧扁平页并用 Hugo `aliases` 零死链重定向 + 升级 `scripts/check-site.py` 校验 17 规范页与双语对等 + 全量文档审计修复与 `hugo --minify` 全绿 | ✅ 已完成 |
-| **Batch C（高价值 L2 深钻 + 跨域回归）** | 按 Output-First 4 态样本先拍板，依次精修 `slots <name>`、`txn --xid/--gid`、`object index <name>` + 4 条固定跨域链路回归 → 验收发 **`v2.0.1`** / **`v2.1.0`** | ⏳ 待开始 |
-| **Batch D（2.1/2.2 预览分支规格对齐）** | 将 `Kevin-wenyu/v22-adversarial` (`86d65ef`) 对齐 17 规范树（`server users/ext/jobs/host`、`object view/proc/...`、`vacuum bloat` 等）+ 输出样本复核 → 发布 `v2.1`/`v2.2` | ⏳ 待开始 |
+| **v2.0.1 基线** | Batch A / B 规格与文档对齐已发布，tag `v2.0.1` (`103d5b5`) | ✅ 已发布 |
+| **v2.0.2（生产级纯加固 + 实测闭环）** | P0-1 大规模采集与定点钻取覆盖；P0-2 权限与敏感证据安全；P0-3 连接、CLI 与取消生命周期；P0-4 修正失真 E2E、补齐 L4 故障与 L5 三权限矩阵 | 🚧 执行中，实测失败不得标绿 |
+| **Batch C（高价值 L2 深钻 + 跨域回归，顺延）** | 按 Output-First 4 态样本先拍板，依次精修 `slots <name>`、`txn --xid/--gid`、`object index <name>` + 4 条固定跨域链路回归 → v2.0.2 加固验收后按规格发后续版本 | ⏳ 待开始 |
+| **Batch D（2.1/2.2 预览分支规格对齐，顺延）** | 将 `Kevin-wenyu/v22-adversarial` (`86d65ef`) 对齐 17 规范树（`server users/ext/jobs/host`、`object view/proc/...`、`vacuum bloat` 等）+ 输出样本复核 → 发布 `v2.1`/`v2.2` | ⏳ 待开始 |
+
+### v2.0.2 验证口径与执行范围
+
+- **P0-1 / W1 (`v202-scale-security`)**：显示上限、采集预算、判定范围分离；超过 50 等待 PID 的锁边覆盖与 `lock <pid>` / `session <pid>` 定点钻取，不把未采集阻塞边伪装成空列表。
+- **P0-2 / W1**：权限遮蔽与敏感输出安全，保持 `redacted` / `skipped` / `not_applicable` 的明确区别；默认对象大小为目录估算，显式 `--exact` 才测量。
+- **P0-3 / W2 (`v202-conn-cli`)**：连接参数和 CLI 边界、从连接开始的总预算、SIGINT 取消与数据库端零活跃残留；TCP 磁盘域必须 `not_applicable`。
+- **P0-4 / W3 (`v202-e2e-verify`)**：仅变更 `e2e/` 与本计划；barn 双版本主备实跑同一套测试，独立 SQL 核验多库同 OID 诱饵、V9 `waitstart`、55 等待者、FAIL 共存缺失域、短预算、取消清理、SQL 统计身份与 PID 链路，以及普通只读 / `sys_monitor` / `system` 三档权限。
+- 脚本的 DDL 与清理仅针对 `kbdiag_inj_*` 夹具和会话；连接耗尽场景占满实验主库普通连接槽，取消场景短时锁住实验主库 `sys_stat_archiver` 视图并自动释放。统计采集仅设会话或专用测试角色参数，不重置全局统计、不改服务器配置；备库只执行只读查询和 advisory 锁注入。
+- L6 最终验收由用户按可复现命令确认；编译成功、冒烟成功均不替代 L4/L5。
+
+### P0-4 实测结果（2026-12-04）
+
+- 编译与静态检查：`go vet ./...`、`go test -tags vm -c ./e2e -o /dev/null`、`go test ./...`、注入脚本 `bash -n`、`git diff --check` 均通过；E2E 文件有 `vm` build tag。
+- 修正断言与除锁规模外的新场景在四节点通过；权限矩阵共 12 个角色/版本/主备单元、36 个命令子用例通过。DDL/统计负载/视图锁取消夹具只在主库执行，备库对应项明确 skip。
+- **已知红灯 / W1 待重跑**：四节点均复现超过 50 等待 PID 的锁边遗漏，尾部 `lock <pid>` / `session <pid>` 缺失 blocker，总览仍 OK；不将此基线标为全绿。V9 waitstart 独立边界断言无失败。
+- **W2 合入回归**：当前预算、SIGINT、权限矩阵在基线已通过；连接/CLI 生命周期变更合入后重跑相应用例，不宣称已经验证 W2。
+- 四节点运行后独立 ksql 核验：活跃 kbdiag 查询、注入会话、专用角色与专用数据库均为 0。原始输出、复现命令与局限见 [v202 实测记录](../e2e/testdata/captures/v202/README.md)。

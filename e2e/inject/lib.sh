@@ -1,11 +1,11 @@
 # shellcheck shell=bash disable=SC2034
 # Shared helpers for fault-injection scripts. Sourced by e2e/inject/*.sh, not run directly.
-# Scripts run on the Mac and drive the Lima VMs; every injected session is tagged
+# Scripts run on the Mac and drive the barn VMs; every injected session is tagged
 # application_name=kbdiag_inj_<tag> so it can be found and removed.
 set -euo pipefail
 
-NODE="${KB_TEST_NODE:-kes-node1}"
-STANDBY_NODE="${KB_STANDBY_NODE:-kes-node2}"
+NODE="${KB_TEST_NODE:-kes8-node1}"
+STANDBY_NODE="${KB_STANDBY_NODE:-kes8-node2}"
 
 # Helpers predefined for every remote script (runs as kingbase on the VM).
 REMOTE_HELPERS=$(cat <<'EOF'
@@ -46,10 +46,10 @@ EOF
 
 # remote [node]: run the bash script on stdin on the node as kingbase, with helpers loaded.
 remote() {
-  { printf '%s\n' "$REMOTE_HELPERS"; cat; } | limactl shell "${1:-$NODE}" sudo -iu kingbase bash -s
+  { printf '%s\n' "$REMOTE_HELPERS"; cat; } | barn exec "${1:-$NODE}" -- sudo -iu kingbase bash -s
 }
 
 usage() {
-  echo "usage: KB_TEST_NODE=<lima-node> $0 up|down" >&2
+  echo "usage: KB_TEST_NODE=<barn-node> $0 up|down" >&2
   exit 64
 }
