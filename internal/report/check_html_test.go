@@ -103,11 +103,11 @@ func TestWriteCheckHTMLFilePrivateAtomicAndRejectsTargets(t *testing.T) {
 }
 
 func TestCheckHTMLParameterAndArchiveCredentials(t *testing.T) {
-	secret := `PGPASSWORD=supersecret KINGBASE_PASSWORD=kbsecret PGPASSWORD=plain"TAILSECRET" password=first;SECRETTAIL postgresql://:URISECRET@host/db?password=QPARAMSECRET&%70assword=PCTSECRET&sslmode=require`
+	secret := `PGPASSWORD=supersecret KINGBASE_PASSWORD=kbsecret PGPASSWORD=plain"TAILSECRET" ksql password=first;SECRETTAIL postgresql://:URISECRET@host/db?password=QPARAMSECRET&%70assword=PCTSECRET&sslmode=require`
 	conninfo := "host=db password=first&AMPSECRET|PIPESECRET`BTSECRET port=54321"
 	uriConn := "host=db password=https://URIVALSECRET password='https://QURISECRET' port=54321"
-	quotedConn := `'host=db password=QOUTER1' host2='ok1' "host=db password='QOUTER2'" host2="ok2"`
-	uriChain := "curl https://backup.example/ping;PGPASSWORD=SHELLSEMI curl https://backup.example/ping|PGPASSWORD=SHELLPIPE curl https://backup.example/ping&PGPASSWORD=SHELLAMP curl https://backup.example/ping`PGPASSWORD=SHELLBT ksql"
+	quotedConn := `'host=db password=QOUTER1' host2='ok1' "host=db password='QOUTER2'" host2="ok2" sh -c 'PGPASSWORD="HEAD TAILSECRET" ksql'`
+	uriChain := "curl https://backup.example/ping;PGPASSWORD=SHELLSEMI curl https://backup.example/ping|PGPASSWORD=SHELLPIPE curl https://backup.example/ping&PGPASSWORD=SHELLAMP curl https://backup.example/ping`PGPASSWORD=SHELLBT ksql 'postgresql://u:UAMP&TAIL@db/app' 'postgresql://u:USEMI;TAIL@db/app'"
 	enc := "scram-sha-256"
 	on := "on"
 	r := htmlFixture()
@@ -126,12 +126,23 @@ func TestCheckHTMLParameterAndArchiveCredentials(t *testing.T) {
 		if err := WriteCheckHTML(&out, r, CheckHTMLOptions{IncludeRawSQL: raw}); err != nil {
 			t.Fatal(err)
 		}
-		for _, password := range []string{"supersecret", "kbsecret", "TAILSECRET", "first", "SECRETTAIL", "URISECRET", "QPARAMSECRET", "PCTSECRET", "AMPSECRET", "PIPESECRET", "BTSECRET", "URIVALSECRET", "QURISECRET", "QOUTER1", "QOUTER2", "SHELLSEMI", "SHELLPIPE", "SHELLAMP", "SHELLBT"} {
+		for _, password := range []string{"supersecret", "kbsecret", "TAILSECRET", "first", "SECRETTAIL", "URISECRET", "QPARAMSECRET", "PCTSECRET", "AMPSECRET", "PIPESECRET", "BTSECRET", "URIVALSECRET", "QURISECRET", "QOUTER1", "QOUTER2", "HEAD", "UAMP", "USEMI", "TAIL", "SHELLSEMI", "SHELLPIPE", "SHELLAMP", "SHELLBT"} {
 			if strings.Contains(out.String(), password) {
 				t.Fatalf("credential leaked: %s", out.String())
 			}
 		}
-		for _, keep := range []string{"sslmode=require", "password_encryption", "scram-sha-256", "ssl_passphrase_command_supports_reload", "on", "&#39;host=db password=&lt;redacted&gt;&#39; host2=&#39;ok1&#39;", "&#34;host=db password=&lt;redacted&gt;&#34; host2=&#34;ok2&#34;"} {
+		for _, keep := range []string{
+			"ksql", "host=db password=&lt;redacted&gt; port=54321", "sslmode=require",
+			"password_encryption", "scram-sha-256", "ssl_passphrase_command_supports_reload", "on",
+			"&#39;host=db password=&lt;redacted&gt;&#39; host2=&#39;ok1&#39;",
+			"&#34;host=db password=&lt;redacted&gt;&#34; host2=&#34;ok2&#34;",
+			"sh -c &#39;PGPASSWORD=&lt;redacted&gt; ksql&#39;",
+			"https://backup.example/ping;PGPASSWORD=&lt;redacted&gt;",
+			"https://backup.example/ping|PGPASSWORD=&lt;redacted&gt;",
+			"https://backup.example/ping&amp;PGPASSWORD=&lt;redacted&gt;",
+			"https://backup.example/ping`PGPASSWORD=&lt;redacted&gt;",
+			"&#39;postgresql://u:&lt;redacted&gt;@db/app&#39;",
+		} {
 			if !strings.Contains(out.String(), keep) {
 				t.Fatalf("non-credential %q stripped from HTML: %s", keep, out.String())
 			}

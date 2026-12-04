@@ -36,6 +36,10 @@ func TestRedactCredentials(t *testing.T) {
 		{"curl https://backup.example/ping`PGPASSWORD=BTSECRET ksql", "curl https://backup.example/ping`PGPASSWORD=<redacted> ksql"},
 		{"'host=db password=secret123' host2='ok'", "'host=db password=<redacted>' host2='ok'"},
 		{`"host=db password='secret123'" host2="ok"`, `"host=db password=<redacted>" host2="ok"`},
+		{`"host=db password=a'b" host2="ok"`, `"host=db password=<redacted>" host2="ok"`},
+		{`sh -c 'PGPASSWORD="HEAD TAILSECRET" ksql'`, `sh -c 'PGPASSWORD=<redacted> ksql'`},
+		{"'postgresql://u:HEAD&TAILSECRET@db/app'", "'postgresql://u:<redacted>@db/app'"},
+		{"'postgresql://u:HEAD;TAILSECRET@db/app'", "'postgresql://u:<redacted>@db/app'"},
 		{"host=db sslmode=require", "host=db sslmode=require"},
 	} {
 		if got := RedactCredentials(tt.in); got != tt.want {

@@ -8,7 +8,7 @@ import (
 )
 
 var (
-	uriToken               = regexp.MustCompile(`[a-zA-Z][a-zA-Z0-9+.-]*://[^\s"';|&` + "`" + `?]+(?:\?[^\s"';|` + "`" + `]+)?`)
+	uriToken               = regexp.MustCompile(`[a-zA-Z][a-zA-Z0-9+.-]*://(?:[^\s"'/?]+@)?[^\s"';|&` + "`" + `?]+(?:\?[^\s"';|` + "`" + `]+)?`)
 	credentialURI          = regexp.MustCompile(`([a-zA-Z][a-zA-Z0-9+.-]*://[^\s/:@]*:)[^\s/"']+(@)`)
 	credentialKey          = regexp.MustCompile(`(?i)^[a-z0-9_]*(?:password|passwd|pwd|passphrase|secret|token|api_key|access_key|secret_key)$`)
 	credentialAssignPrefix = regexp.MustCompile(`(?i)\b[a-z0-9_]*(?:password|passwd|pwd|passphrase|secret|token|api_key|access_key|secret_key)\s*=\s*`)
@@ -83,7 +83,7 @@ func scanCredentialValue(s string, outerQuote byte) int {
 				if c == outerQuote || unicode.IsSpace(rune(c)) {
 					break
 				}
-				if outerQuote == '"' && c == '\'' {
+				if c != outerQuote && (c == '\'' || c == '"') && hasCloserBefore(s[i+1:], c, outerQuote) {
 					inner = c
 				} else if c == '\\' && i+1 < len(s) {
 					i++
@@ -148,6 +148,23 @@ func redactURI(u string) string {
 		out += "#" + frag
 	}
 	return out
+}
+
+func hasCloserBefore(rest string, target, stop byte) bool {
+	for i := 0; i < len(rest); i++ {
+		c := rest[i]
+		if c == '\\' && i+1 < len(rest) {
+			i++
+			continue
+		}
+		if c == target {
+			return true
+		}
+		if c == stop {
+			return false
+		}
+	}
+	return false
 }
 
 // PrivateSetting also covers bare secret values in extension-defined settings.
