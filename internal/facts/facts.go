@@ -38,6 +38,9 @@ type Context struct {
 	Location    string // local | remote
 	User        string
 	Database    string // current_database(): the scope of per-database probes
+	Endpoint    string // credential-free transport target
+	Host        string // connection host, used only to make follow-up commands reproducible
+	Port        int
 	CollectedAt time.Time
 	Caps        Capabilities
 }

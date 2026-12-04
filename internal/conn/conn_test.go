@@ -85,6 +85,40 @@ func TestConnConfigSafety(t *testing.T) {
 	}
 }
 
+func TestConnConfigIgnoresTargetSessionAttrsAndKeepsPasswordOutOfDSN(t *testing.T) {
+	t.Setenv("PGTARGETSESSIONATTRS", "read-write")
+	cc, err := connConfig(Config{
+		Host: "db.example", Port: 54322, User: "reader", DBName: "app",
+		Password: "secret", SSLMode: "disable", QueryTimeout: time.Second,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cc.ValidateConnect != nil {
+		t.Fatal("target_session_attrs validation must not reject the forced read-only connection")
+	}
+	if cc.RuntimeParams["default_transaction_read_only"] != "on" {
+		t.Fatal("target_session_attrs handling must retain read-only protection")
+	}
+	if cc.Password != "secret" {
+		t.Error("configured password was not passed to pgx")
+	}
+	if strings.Contains((Config{Host: "db.example", Port: 54322, User: "reader", DBName: "app", Password: "secret", SSLMode: "disable"}).dsn(), "secret") {
+		t.Error("password leaked into connection string")
+	}
+	if cc.TLSConfig != nil {
+		t.Error("sslmode=disable should disable TLS")
+	}
+	t.Setenv("PGPASSWORD", "environment-secret")
+	cc, err = connConfig(Config{Host: "db.example", Port: 54322, User: "reader", DBName: "app", PasswordSet: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cc.Password != "" {
+		t.Error("explicit empty password must override PGPASSWORD")
+	}
+}
+
 // A missing socket fails fast, and the error names the KES socket, not .s.PGSQL.
 func TestOpenMissingSocket(t *testing.T) {
 	_, err := Open(context.Background(), Config{Host: t.TempDir(), Port: 54321, User: "system", DBName: "test", QueryTimeout: time.Second})

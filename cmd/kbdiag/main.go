@@ -3,14 +3,17 @@
 package main
 
 import (
+	"bufio"
 	"context"
 	"errors"
 	"fmt"
 	"io"
 	"math"
 	"os"
+	"os/exec"
 	"os/signal"
 	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
@@ -81,6 +84,7 @@ type globalFlags struct {
 	json         bool
 	totalTimeout time.Duration
 	debug        bool
+	password     bool
 	stderr       io.Writer
 	cancel       context.CancelFunc
 }
@@ -90,11 +94,15 @@ func newRoot(stdout, stderr io.Writer) (*cobra.Command, func()) {
 	root := &cobra.Command{
 		Use:           "kbdiag",
 		Short:         "Diagnose a KingbaseES instance from the command line",
+		Long:          "Connection settings use explicit flags first, then KINGBASE_* environment variables, then their PG* aliases, then defaults.",
 		Version:       version,
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		// statement_timeout=0 would mean no timeout at all.
 		PersistentPreRunE: func(cmd *cobra.Command, _ []string) error {
+			if err := resolveConnectionConfig(cmd, g, os.Stdin, stderr); err != nil {
+				return err
+			}
 			if g.cfg.QueryTimeout <= 0 {
 				return fmt.Errorf("--timeout must be positive, got %v", g.cfg.QueryTimeout)
 			}
@@ -121,8 +129,10 @@ func newRoot(stdout, stderr io.Writer) (*cobra.Command, func()) {
 	pf.Bool("help", false, "help for kbdiag")
 	pf.StringVarP(&g.cfg.Host, "host", "h", "", "server host, or socket directory (default /tmp)")
 	pf.IntVarP(&g.cfg.Port, "port", "p", 54321, "server port")
-	pf.StringVarP(&g.cfg.User, "user", "U", "system", "database user (password from PGPASSWORD or ~/.pgpass)")
+	pf.StringVarP(&g.cfg.User, "user", "U", "system", "database user (KINGBASE_* environment overrides PG*; password from -W, KINGBASE_PASSWORD, PGPASSWORD or ~/.pgpass)")
 	pf.StringVarP(&g.cfg.DBName, "dbname", "d", "test", "database to connect to")
+	pf.BoolVarP(&g.password, "password", "W", false, "prompt for a password without echo")
+	pf.StringVar(&g.cfg.SSLMode, "sslmode", "", "SSL mode (PGSSLMODE environment; default prefer)")
 	pf.DurationVar(&g.cfg.QueryTimeout, "timeout", 10*time.Second, "statement timeout for each query")
 	pf.DurationVar(&g.totalTimeout, "total-timeout", 30*time.Second, "overall deadline for the whole command")
 	pf.BoolVar(&g.json, "json", false, "print the report as JSON")
@@ -141,7 +151,7 @@ func newRoot(stdout, stderr io.Writer) (*cobra.Command, func()) {
 func diagnose(ctx context.Context, g *globalFlags, stdout io.Writer, build func(*pgx.Conn, facts.Context) *report.Report) error {
 	x, err := conn.Open(ctx, g.cfg)
 	if err != nil {
-		return &exitError{code: report.ExitUnavailable, err: err}
+		return &exitError{code: report.ExitUnavailable, err: connectionError(err)}
 	}
 	defer func() {
 		cctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
@@ -314,12 +324,125 @@ func newStatus(g *globalFlags, stdout io.Writer) *cobra.Command {
 			ctx := cmd.Context()
 			return diagnose(ctx, g, stdout, func(x *pgx.Conn, info facts.Context) *report.Report {
 				i := probe.InstInfo(ctx, x)
-				return scenario.Status(info, i, probe.InstDatabases(ctx, x), probe.ReplDownstreams(ctx, x),
-					probe.InstUpstream(ctx, x, info), probe.InstDiskContext(ctx, i, g.cfg.Local(), g.cfg.Loopback()),
-					probe.LicenseInfo(ctx, x), probe.ReplReplay(ctx, x, info), probe.WaitSummary(ctx, x))
+				downstreams := probe.ReplDownstreams(ctx, x)
+				upstream := probe.InstUpstream(ctx, x, info)
+				disk := probe.InstDiskContext(ctx, i, g.cfg.Local(), g.cfg.Loopback())
+				license := probe.LicenseInfo(ctx, x)
+				replay := probe.ReplReplay(ctx, x, info)
+				waits := probe.WaitSummary(ctx, x)
+				databases := statusDatabases(ctx, x, g.cfg.QueryTimeout)
+				return scenario.Status(info, i, databases, downstreams, upstream, disk, license, replay, waits)
 			})
 		},
 	}
+}
+
+func statusDatabases(ctx context.Context, x *pgx.Conn, queryTimeout time.Duration) facts.InstDatabases {
+	if deadline, ok := ctx.Deadline(); ok && time.Until(deadline) <= queryTimeout {
+		return facts.InstDatabases{
+			Status: facts.StatusSkipped,
+			Reason: "insufficient total-time budget remains for database-size collection",
+		}
+	}
+	if err := ctx.Err(); err != nil {
+		return facts.InstDatabases{Status: facts.StatusSkipped, Reason: "total-time budget exhausted before database-size collection"}
+	}
+	return probe.InstDatabases(ctx, x)
+}
+
+func resolveConnectionConfig(cmd *cobra.Command, g *globalFlags, stdin *os.File, stderr io.Writer) error {
+	flags := cmd.Root().PersistentFlags()
+	if err := applyConnectionEnvironment(&g.cfg, flags.Changed); err != nil {
+		return err
+	}
+	if g.password {
+		password, err := promptPassword(stdin, stderr)
+		if err != nil {
+			return err
+		}
+		g.cfg.Password = password
+		g.cfg.PasswordSet = true
+	}
+	return nil
+}
+
+func applyConnectionEnvironment(cfg *conn.Config, changed func(string) bool) error {
+	// If both naming schemes are set, KINGBASE_* intentionally wins over PG*.
+	if !changed("host") {
+		if value := firstEnv("KINGBASE_HOST", "PGHOST"); value != "" {
+			cfg.Host = value
+		}
+	}
+	if !changed("port") {
+		if value := firstEnv("KINGBASE_PORT", "PGPORT"); value != "" {
+			port, err := strconv.Atoi(value)
+			if err != nil || port < 1 || port > 65535 {
+				return fmt.Errorf("invalid port in KINGBASE_PORT/PGPORT: %q", value)
+			}
+			cfg.Port = port
+		}
+	}
+	if !changed("user") {
+		if value := firstEnv("KINGBASE_USER", "PGUSER"); value != "" {
+			cfg.User = value
+		}
+	}
+	if !changed("dbname") {
+		if value := firstEnv("KINGBASE_DATABASE", "PGDATABASE"); value != "" {
+			cfg.DBName = value
+		}
+	}
+	if !changed("sslmode") {
+		cfg.SSLMode = firstEnv("PGSSLMODE")
+	}
+	cfg.Password = firstEnv("KINGBASE_PASSWORD", "PGPASSWORD")
+	cfg.PasswordSet = cfg.Password != ""
+	return nil
+}
+
+func firstEnv(keys ...string) string {
+	for _, key := range keys {
+		if value, ok := os.LookupEnv(key); ok && value != "" {
+			return value
+		}
+	}
+	return ""
+}
+
+func promptPassword(stdin *os.File, stderr io.Writer) (password string, err error) {
+	stateCmd := exec.Command("stty", "-g")
+	stateCmd.Stdin = stdin
+	state, err := stateCmd.Output()
+	if err != nil {
+		return "", errors.New("--password requires an interactive TTY; use KINGBASE_PASSWORD or PGPASSWORD otherwise")
+	}
+	restore := exec.Command("stty", strings.TrimSpace(string(state)))
+	restore.Stdin = stdin
+	echoOff := exec.Command("stty", "-echo")
+	echoOff.Stdin = stdin
+	if err := echoOff.Run(); err != nil {
+		return "", fmt.Errorf("disable terminal echo for password input: %w", err)
+	}
+	defer func() {
+		if restoreErr := restore.Run(); restoreErr != nil {
+			err = errors.Join(err, fmt.Errorf("restore terminal settings after password input: %w", restoreErr))
+		}
+	}()
+
+	fmt.Fprint(stderr, "Password: ")
+	line, readErr := bufio.NewReader(stdin).ReadString('\n')
+	fmt.Fprintln(stderr)
+	if readErr != nil && !errors.Is(readErr, io.EOF) {
+		return "", fmt.Errorf("read password: %w", readErr)
+	}
+	return strings.TrimSuffix(strings.TrimSuffix(line, "\n"), "\r"), nil
+}
+
+func connectionError(err error) error {
+	if strings.Contains(strings.ToLower(err.Error()), "scram-sm3") {
+		return fmt.Errorf("%w; this kbdiag version does not include the SCRAM-SM3 (national cryptography) protocol; use a local Unix socket with passwordless authentication or configure a trusted/compatible authentication path for the diagnostic account", err)
+	}
+	return err
 }
 
 func newSlots(g *globalFlags, stdout io.Writer) *cobra.Command {

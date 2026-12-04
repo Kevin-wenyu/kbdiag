@@ -90,6 +90,50 @@ func TestJSONEmptyShapes(t *testing.T) {
 	}
 }
 
+func TestJSONEndpointAndNextConnectionTarget(t *testing.T) {
+	target := facts.Context{
+		Location: "remote", User: "ops'reader", Database: "monitoring", Host: "db.example",
+		Port: 55432, Endpoint: "db.example:55432", CollectedAt: time.Unix(0, 0),
+	}
+	r := New("status", target, rule.Result{Verdict: rule.VerdictWARN, Findings: []rule.Finding{
+		{ID: "next", Level: rule.LevelWARN, Next: []rule.Next{
+			{Kind: "verify", Command: "kbdiag status", Note: "retry"},
+			{Kind: "verify", Command: "kbdiag -d another-db freeze", Note: "inspect a different database"},
+		}},
+	}})
+	var buf bytes.Buffer
+	if err := r.WriteJSON(&buf); err != nil {
+		t.Fatal(err)
+	}
+	var result struct {
+		Context struct {
+			Endpoint string `json:"endpoint"`
+		} `json:"context"`
+		Findings []struct {
+			Next []Next `json:"next"`
+		} `json:"findings"`
+	}
+	if err := json.Unmarshal(buf.Bytes(), &result); err != nil {
+		t.Fatal(err)
+	}
+	if result.Context.Endpoint != target.Endpoint {
+		t.Fatalf("context.endpoint = %q, want %q", result.Context.Endpoint, target.Endpoint)
+	}
+	command := result.Findings[0].Next[0].Command
+	for _, want := range []string{"-h 'db.example'", "-p 55432", "-U 'ops'\\''reader'", "-d 'monitoring'"} {
+		if !strings.Contains(command, want) {
+			t.Errorf("next command %q missing %q", command, want)
+		}
+	}
+	if strings.Contains(command, "password") || strings.Contains(command, "secret") {
+		t.Errorf("next command contains credential material: %q", command)
+	}
+	differentDB := result.Findings[0].Next[1].Command
+	if !strings.Contains(differentDB, "-d another-db") || strings.Contains(differentDB, "-d 'monitoring'") {
+		t.Errorf("existing database scope must be preserved: %q", differentDB)
+	}
+}
+
 func TestCell(t *testing.T) {
 	s := "select  *\n from   t"
 	long := strings.Repeat("é", 100)
