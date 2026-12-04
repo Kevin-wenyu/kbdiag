@@ -17,6 +17,7 @@ func TestRedactCredentials(t *testing.T) {
 		{"postgres://u:secret@host/db?password=another&sslmode=require", "postgres://u:<redacted>@host/db?password=<redacted>&sslmode=require"},
 		{"kingbase://u:p%40ss@host/db", "kingbase://u:<redacted>@host/db"},
 		{`PGPASSWORD='quoted'plain"tail" ksql`, "PGPASSWORD=<redacted> ksql"},
+		{`PGPASSWORD=plain"TAILSECRET" ksql`, "PGPASSWORD=<redacted> ksql"},
 		{"password='unterminated", "password=<redacted>"},
 		{"PGPASSWORD=\"unterminated", "PGPASSWORD=<redacted>"},
 		{"postgres://u:a@b@host/db", "postgres://u:<redacted>@host/db"},
@@ -32,7 +33,9 @@ func TestRedactCredentials(t *testing.T) {
 		{"curl https://backup.example/ping;PGPASSWORD=SEMISECRET ksql -c 'select 1'", "curl https://backup.example/ping;PGPASSWORD=<redacted> ksql -c 'select 1'"},
 		{"curl https://backup.example/ping|PGPASSWORD=PIPESECRET ksql", "curl https://backup.example/ping|PGPASSWORD=<redacted> ksql"},
 		{"curl https://backup.example/ping&PGPASSWORD=AMPSECRET ksql", "curl https://backup.example/ping&PGPASSWORD=<redacted> ksql"},
+		{"curl https://backup.example/ping`PGPASSWORD=BTSECRET ksql", "curl https://backup.example/ping`PGPASSWORD=<redacted> ksql"},
 		{"'host=db password=secret123' host2='ok'", "'host=db password=<redacted>' host2='ok'"},
+		{`"host=db password='secret123'" host2="ok"`, `"host=db password=<redacted>" host2="ok"`},
 		{"host=db sslmode=require", "host=db sslmode=require"},
 	} {
 		if got := RedactCredentials(tt.in); got != tt.want {

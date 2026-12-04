@@ -102,22 +102,24 @@ func TestParamsTwoFindingsLongValueRestrictedAnd80Cols(t *testing.T) {
 }
 
 func TestParamsCredentialsAllOutputs(t *testing.T) {
-	secret := "PGPASSWORD=supersecret ksql 'host=db password=secret123' password=first;SECRETTAIL postgresql://:URISECRET@host/db?password=QPARAMSECRET&%70assword=PCTSECRET&sslmode=require"
+	secret := `PGPASSWORD=supersecret PGPASSWORD=plain"TAILSECRET" ksql 'host=db password=secret123' password=first;SECRETTAIL postgresql://:URISECRET@host/db?password=QPARAMSECRET&%70assword=PCTSECRET&sslmode=require`
 	conninfo := "host=db password=first&AMPSECRET|PIPESECRET`BTSECRET port=54321"
 	uriConn := "host=db password=https://URIVALSECRET password='https://QURISECRET' port=54321"
-	uriChain := "curl https://backup.example/ping;PGPASSWORD=SHELLSEMI curl https://backup.example/ping|PGPASSWORD=SHELLPIPE curl https://backup.example/ping&PGPASSWORD=SHELLAMP ksql"
+	quotedConn := `'host=db password=QOUTER1' host2='ok1' "host=db password='QOUTER2'" host2="ok2"`
+	uriChain := "curl https://backup.example/ping;PGPASSWORD=SHELLSEMI curl https://backup.example/ping|PGPASSWORD=SHELLPIPE curl https://backup.example/ping&PGPASSWORD=SHELLAMP curl https://backup.example/ping`PGPASSWORD=SHELLBT ksql"
 	enc := "scram-sha-256"
 	on := "on"
 	p := facts.ParamsChanged{Status: facts.StatusOK, Rows: []facts.Param{
 		{Name: "restore_command", Setting: &secret, BootVal: &secret, ResetVal: &secret, PendingRestart: true},
 		{Name: "primary_conninfo", Setting: &conninfo, BootVal: &conninfo, ResetVal: &conninfo, PendingRestart: true},
 		{Name: "primary_conninfo", Setting: &uriConn, BootVal: &uriConn, ResetVal: &uriConn},
+		{Name: "primary_conninfo", Setting: &quotedConn, BootVal: &quotedConn, ResetVal: &quotedConn},
 		{Name: "archive_command", Setting: &uriChain, BootVal: &uriChain, ResetVal: &uriChain},
 		{Name: "password_encryption", Setting: &enc, BootVal: &enc, ResetVal: &enc},
 		{Name: "ssl_passphrase_command_supports_reload", Setting: &on, BootVal: &on, ResetVal: &on},
 	}}
 	rep := Params(v02Context("primary", "system", "local"), p)
-	for _, write := range []func(*bytes.Buffer) error{
+	for i, write := range []func(*bytes.Buffer) error{
 		func(b *bytes.Buffer) error { return rep.WriteText(b) },
 		func(b *bytes.Buffer) error { return rep.WriteJSON(b) },
 	} {
@@ -126,13 +128,20 @@ func TestParamsCredentialsAllOutputs(t *testing.T) {
 			t.Fatal(err)
 		}
 		unwrapped := strings.NewReplacer("\n    ", "", "\n  ", "").Replace(out.String())
-		for _, password := range []string{"supersecret", "secret123", "first", "SECRETTAIL", "URISECRET", "QPARAMSECRET", "PCTSECRET", "AMPSECRET", "PIPESECRET", "BTSECRET", "URIVALSECRET", "QURISECRET", "SHELLSEMI", "SHELLPIPE", "SHELLAMP"} {
+		for _, password := range []string{"supersecret", "TAILSECRET", "secret123", "first", "SECRETTAIL", "URISECRET", "QPARAMSECRET", "PCTSECRET", "AMPSECRET", "PIPESECRET", "BTSECRET", "URIVALSECRET", "QURISECRET", "QOUTER1", "QOUTER2", "SHELLSEMI", "SHELLPIPE", "SHELLAMP", "SHELLBT"} {
 			if strings.Contains(out.String(), password) || strings.Contains(unwrapped, password) {
 				t.Fatalf("credential leaked: %s", out.String())
 			}
 		}
 		if !strings.Contains(unwrapped, "host=db") || !strings.Contains(unwrapped, "sslmode=require") {
 			t.Fatalf("connection structure removed: %s", out.String())
+		}
+		wantQ1, wantQ2 := "'host=db password=<redacted>' host2='ok1'", `"host=db password=<redacted>" host2="ok2"`
+		if i == 1 {
+			wantQ2 = `\"host=db password=<redacted>\" host2=\"ok2\"`
+		}
+		if !strings.Contains(unwrapped, wantQ1) || !strings.Contains(unwrapped, wantQ2) {
+			t.Fatalf("outer quotes/following fields damaged: %s", out.String())
 		}
 		if !strings.Contains(out.String(), "password_encryption") || !strings.Contains(out.String(), "scram-sha-256") {
 			t.Fatal("password_encryption wrongly redacted")

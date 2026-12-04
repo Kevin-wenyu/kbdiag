@@ -103,10 +103,11 @@ func TestWriteCheckHTMLFilePrivateAtomicAndRejectsTargets(t *testing.T) {
 }
 
 func TestCheckHTMLParameterAndArchiveCredentials(t *testing.T) {
-	secret := "PGPASSWORD=supersecret KINGBASE_PASSWORD=kbsecret password=first;SECRETTAIL postgresql://:URISECRET@host/db?password=QPARAMSECRET&%70assword=PCTSECRET&sslmode=require"
+	secret := `PGPASSWORD=supersecret KINGBASE_PASSWORD=kbsecret PGPASSWORD=plain"TAILSECRET" password=first;SECRETTAIL postgresql://:URISECRET@host/db?password=QPARAMSECRET&%70assword=PCTSECRET&sslmode=require`
 	conninfo := "host=db password=first&AMPSECRET|PIPESECRET`BTSECRET port=54321"
 	uriConn := "host=db password=https://URIVALSECRET password='https://QURISECRET' port=54321"
-	uriChain := "curl https://backup.example/ping;PGPASSWORD=SHELLSEMI curl https://backup.example/ping|PGPASSWORD=SHELLPIPE curl https://backup.example/ping&PGPASSWORD=SHELLAMP ksql"
+	quotedConn := `'host=db password=QOUTER1' host2='ok1' "host=db password='QOUTER2'" host2="ok2"`
+	uriChain := "curl https://backup.example/ping;PGPASSWORD=SHELLSEMI curl https://backup.example/ping|PGPASSWORD=SHELLPIPE curl https://backup.example/ping&PGPASSWORD=SHELLAMP curl https://backup.example/ping`PGPASSWORD=SHELLBT ksql"
 	enc := "scram-sha-256"
 	on := "on"
 	r := htmlFixture()
@@ -115,6 +116,7 @@ func TestCheckHTMLParameterAndArchiveCredentials(t *testing.T) {
 		{"restore_command", &secret, nil, "file", nil, nil, &secret, secret, "sighup", false},
 		{"primary_conninfo", &conninfo, nil, "file", nil, nil, &conninfo, conninfo, "sighup", false},
 		{"primary_conninfo", &uriConn, nil, "file", nil, nil, &uriConn, uriConn, "sighup", false},
+		{"primary_conninfo", &quotedConn, nil, "file", nil, nil, &quotedConn, quotedConn, "sighup", false},
 		{"password_encryption", &enc, nil, "configuration file", nil, nil, &enc, enc, "user", false},
 		{"ssl_passphrase_command_supports_reload", &on, nil, "default", nil, nil, &on, on, "sighup", false},
 	}}
@@ -124,12 +126,12 @@ func TestCheckHTMLParameterAndArchiveCredentials(t *testing.T) {
 		if err := WriteCheckHTML(&out, r, CheckHTMLOptions{IncludeRawSQL: raw}); err != nil {
 			t.Fatal(err)
 		}
-		for _, password := range []string{"supersecret", "kbsecret", "first", "SECRETTAIL", "URISECRET", "QPARAMSECRET", "PCTSECRET", "AMPSECRET", "PIPESECRET", "BTSECRET", "URIVALSECRET", "QURISECRET", "SHELLSEMI", "SHELLPIPE", "SHELLAMP"} {
+		for _, password := range []string{"supersecret", "kbsecret", "TAILSECRET", "first", "SECRETTAIL", "URISECRET", "QPARAMSECRET", "PCTSECRET", "AMPSECRET", "PIPESECRET", "BTSECRET", "URIVALSECRET", "QURISECRET", "QOUTER1", "QOUTER2", "SHELLSEMI", "SHELLPIPE", "SHELLAMP", "SHELLBT"} {
 			if strings.Contains(out.String(), password) {
 				t.Fatalf("credential leaked: %s", out.String())
 			}
 		}
-		for _, keep := range []string{"sslmode=require", "password_encryption", "scram-sha-256", "ssl_passphrase_command_supports_reload", "on"} {
+		for _, keep := range []string{"sslmode=require", "password_encryption", "scram-sha-256", "ssl_passphrase_command_supports_reload", "on", "&#39;host=db password=&lt;redacted&gt;&#39; host2=&#39;ok1&#39;", "&#34;host=db password=&lt;redacted&gt;&#34; host2=&#34;ok2&#34;"} {
 			if !strings.Contains(out.String(), keep) {
 				t.Fatalf("non-credential %q stripped from HTML: %s", keep, out.String())
 			}

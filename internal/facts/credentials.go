@@ -4,37 +4,125 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+	"unicode"
 )
 
 var (
-	uriToken             = regexp.MustCompile(`[a-zA-Z][a-zA-Z0-9+.-]*://[^\s"';|&` + "`" + `?]+(?:\?[^\s"';|` + "`" + `]+)?`)
-	credentialURI        = regexp.MustCompile(`([a-zA-Z][a-zA-Z0-9+.-]*://[^\s/:@]*:)[^\s/"']+(@)`)
-	credentialKey        = regexp.MustCompile(`(?i)^[a-z0-9_]*(?:password|passwd|pwd|passphrase|secret|token|api_key|access_key|secret_key)$`)
-	credentialAssignment = regexp.MustCompile(`(?i)(\b(?:[a-z0-9_]*(?:password|passwd|pwd|passphrase|secret|token|api_key|access_key|secret_key))\s*=\s*)((?:'(?:\\.|''|[^'\\])*(?:'|$)|"(?:\\.|[^"\\])*(?:"|$))(?:[^\s"']+|'(?:\\.|''|[^'\\])*'|"(?:\\.|[^"\\])*")*|(?:\\.|[^\s"'])+)`)
+	uriToken               = regexp.MustCompile(`[a-zA-Z][a-zA-Z0-9+.-]*://[^\s"';|&` + "`" + `?]+(?:\?[^\s"';|` + "`" + `]+)?`)
+	credentialURI          = regexp.MustCompile(`([a-zA-Z][a-zA-Z0-9+.-]*://[^\s/:@]*:)[^\s/"']+(@)`)
+	credentialKey          = regexp.MustCompile(`(?i)^[a-z0-9_]*(?:password|passwd|pwd|passphrase|secret|token|api_key|access_key|secret_key)$`)
+	credentialAssignPrefix = regexp.MustCompile(`(?i)\b[a-z0-9_]*(?:password|passwd|pwd|passphrase|secret|token|api_key|access_key|secret_key)\s*=\s*`)
 )
 
 // RedactCredentials preserves connection/command structure, replacing credential values.
 func RedactCredentials(s string) string {
 	var b strings.Builder
+	var outerQuote byte
 	for pos := 0; pos < len(s); {
 		rest := s[pos:]
-		assign := credentialAssignment.FindStringSubmatchIndex(rest)
+		assign := credentialAssignPrefix.FindStringIndex(rest)
 		uri := uriToken.FindStringIndex(rest)
 		switch {
 		case assign == nil && uri == nil:
 			b.WriteString(rest)
 			pos = len(s)
 		case assign != nil && (uri == nil || assign[0] <= uri[0]):
-			b.WriteString(rest[:assign[3]])
-			b.WriteString("<redacted>")
-			pos += assign[1]
+			prefix := rest[:assign[1]]
+			b.WriteString(prefix)
+			outerQuote = advanceOuterQuote(outerQuote, prefix)
+			vlen := scanCredentialValue(rest[assign[1]:], outerQuote)
+			if vlen > 0 {
+				b.WriteString("<redacted>")
+			}
+			pos += assign[1] + vlen
 		default:
-			b.WriteString(rest[:uri[0]])
-			b.WriteString(redactURI(rest[uri[0]:uri[1]]))
+			lead := rest[:uri[0]]
+			b.WriteString(lead)
+			outerQuote = advanceOuterQuote(outerQuote, lead)
+			u := rest[uri[0]:uri[1]]
+			b.WriteString(redactURI(u))
+			outerQuote = advanceOuterQuote(outerQuote, u)
 			pos += uri[1]
 		}
 	}
 	return b.String()
+}
+
+func advanceOuterQuote(quote byte, chunk string) byte {
+	for i := 0; i < len(chunk); i++ {
+		c := chunk[i]
+		switch quote {
+		case 0:
+			if c == '\\' && i+1 < len(chunk) {
+				i++
+			} else if c == '\'' || c == '"' {
+				quote = c
+			}
+		case '\'':
+			if c == '\'' {
+				quote = 0
+			}
+		case '"':
+			if c == '\\' && i+1 < len(chunk) {
+				i++
+			} else if c == '"' {
+				quote = 0
+			}
+		}
+	}
+	return quote
+}
+
+func scanCredentialValue(s string, outerQuote byte) int {
+	if outerQuote != 0 {
+		var inner byte
+		i := 0
+		for i < len(s) {
+			c := s[i]
+			if inner == 0 {
+				if c == outerQuote || unicode.IsSpace(rune(c)) {
+					break
+				}
+				if outerQuote == '"' && c == '\'' {
+					inner = c
+				} else if c == '\\' && i+1 < len(s) {
+					i++
+				}
+			} else {
+				if c == '\\' && i+1 < len(s) {
+					i++
+				} else if c == inner {
+					inner = 0
+				}
+			}
+			i++
+		}
+		return i
+	}
+
+	var inner byte
+	i := 0
+	for i < len(s) {
+		c := s[i]
+		if inner == 0 {
+			if unicode.IsSpace(rune(c)) {
+				break
+			}
+			if c == '\'' || c == '"' {
+				inner = c
+			} else if c == '\\' && i+1 < len(s) {
+				i++
+			}
+		} else {
+			if c == '\\' && i+1 < len(s) {
+				i++
+			} else if c == inner {
+				inner = 0
+			}
+		}
+		i++
+	}
+	return i
 }
 
 func redactURI(u string) string {
