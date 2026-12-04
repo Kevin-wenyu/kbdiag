@@ -1,6 +1,6 @@
 //go:build vm
 
-// Package e2e runs the real kbdiag binary on a Lima VM (engineering.md §6.3):
+// Package e2e runs the real kbdiag binary on a barn VM (engineering.md §6.3):
 // cross-compile, copy to KB_TEST_NODE, run as kingbase, parse the JSON.
 // Tests share one instance and inject instance-wide state, so none run in parallel.
 package e2e
@@ -28,7 +28,7 @@ var (
 func TestMain(m *testing.M) {
 	node = os.Getenv("KB_TEST_NODE")
 	if node == "" {
-		fmt.Fprintln(os.Stderr, "KB_TEST_NODE is required, e.g. KB_TEST_NODE=kes-node1")
+		fmt.Fprintln(os.Stderr, "KB_TEST_NODE is required, e.g. KB_TEST_NODE=kes8-node1")
 		os.Exit(2)
 	}
 	if err := deploy(); err != nil {
@@ -76,10 +76,10 @@ func deploy() error {
 	return nil
 }
 
-// vm runs a command on the node as kingbase. limactl quotes each argument
-// for the remote shell: " " arrives as one blank argument (VM 2026-09-28).
+// vm runs a command on a barn node as kingbase. Stream multiline scripts
+// through stdin to avoid a second remote shell expansion.
 func vm(args ...string) *exec.Cmd {
-	return exec.Command("limactl", append([]string{"shell", node, "sudo", "-iu", "kingbase"}, args...)...)
+	return exec.Command("barn", append([]string{"exec", node, "--", "sudo", "-iu", "kingbase"}, args...)...)
 }
 
 func ksqlErr(sql string) (string, error) {
@@ -115,7 +115,7 @@ func inject(t *testing.T, name string) { injectEnv(t, name, "KB_TEST_NODE="+node
 func injectFromPrimary(t *testing.T, name string) {
 	primary := os.Getenv("KB_PRIMARY_NODE")
 	if primary == "" {
-		primary = "kes-node1"
+		primary = strings.TrimSuffix(node, "2") + "1"
 	}
 	injectEnv(t, name, "KB_TEST_NODE="+primary, "KB_STANDBY_NODE="+node)
 }

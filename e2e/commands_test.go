@@ -769,17 +769,16 @@ func TestNonMonitorUser(t *testing.T) {
 		}
 	})
 
-	// Unlike PG, KES V8R6 (V008R006C009B0014) shows a user without any
-	// monitoring role all of sys_stat_replication, sys_stat_wal_receiver and
-	// data_directory (seen 2026-09-26 on both nodes), while other sessions'
-	// SQL stays masked. So nothing in status is redacted and the verdict is
-	// the same as for system.
+	// Status includes wait coverage: ordinary users cannot inspect other sessions.
 	t.Run("status", func(t *testing.T) {
 		r, code := kbdiag(t, env, append([]string{"status"}, ro...)...)
-		for _, id := range []string{"inst.info", "inst.databases", "inst.downstreams", "inst.disk"} {
+		for _, id := range []string{"inst.info", "inst.databases", "inst.downstreams"} {
 			if p := r.Data[id]; p.Status != "ok" {
 				t.Errorf("%s status=%s reason=%v", id, p.Status, p.Reason)
 			}
+		}
+		if p := r.Data["inst.disk"]; p.Status != "not_applicable" {
+			t.Errorf("TCP inst.disk=%+v", p)
 		}
 		up, wantUp := r.Data["inst.upstream"], "not_applicable"
 		if role == "standby" {
@@ -802,7 +801,7 @@ func TestNonMonitorUser(t *testing.T) {
 		for _, x := range r.Redacted {
 			fields = append(fields, x.ProbeID+"."+x.Field)
 		}
-		wantVerdict, wantCode, wantFields := "OK", 0, []string(nil)
+		wantVerdict, wantCode, wantFields := "UNKNOWN", 3, []string{"wait.summary.wait_event_type", "wait.summary.wait_event", "wait.summary.state"}
 		if r.Context.User != "kbdiag_ro" || r.Verdict != wantVerdict || code != wantCode || !reflect.DeepEqual(fields, wantFields) {
 			t.Errorf("context=%+v verdict=%s exit=%d redacted=%v, want %s/%d %v", r.Context, r.Verdict, code, fields, wantVerdict, wantCode, wantFields)
 		}

@@ -1,0 +1,21 @@
+2026-12-04 barn independent ksql post-run verification
+kes8-node1
+active_diagnostics=0
+injection_sessions=0
+fixture_roles=0
+fixture_databases=0
+kes8-node2
+active_diagnostics=0
+injection_sessions=0
+fixture_roles=0
+fixture_databases=0
+kes9-node1
+active_diagnostics=0
+injection_sessions=0
+fixture_roles=0
+fixture_databases=0
+kes9-node2
+active_diagnostics=0
+injection_sessions=0
+fixture_roles=0
+fixture_databases=0

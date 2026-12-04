@@ -3,6 +3,7 @@
 package e2e
 
 import (
+	"fmt"
 	"strconv"
 	"strings"
 	"testing"
@@ -84,8 +85,8 @@ func TestSpace(t *testing.T) {
 		if p := r.Data["space.wal"]; p.Status != "skipped" || p.Reason == nil || !strings.Contains(*p.Reason, "sys_ls_waldir") {
 			t.Errorf("space.wal = %+v", p)
 		}
-		// 127.0.0.1 with data_directory on this host: read, like inst.disk
-		if p := r.Data["space.disk"]; p.Status != "ok" {
+		// TCP cannot establish that this process shares the database filesystem.
+		if p := r.Data["space.disk"]; p.Status != "not_applicable" {
 			t.Errorf("space.disk over loopback = %+v", p)
 		}
 		hidden := 0
@@ -450,11 +451,33 @@ func TestTopObjects(t *testing.T) {
 	if n := ksql(t, "select count(*) from sys_class where relkind in ('r','p','m')"); strconv.Itoa(len(tables.Rows)) != n {
 		t.Errorf("tables = %d, ksql %s", len(tables.Rows), n)
 	}
-	// the lab's largest table (stage 0: public.orders, 114 MB), same size as ksql
-	top := tables.rowsOf()[0]
-	want := ksql(t, "select n.nspname || '.' || c.relname || ' ' || pg_total_relation_size(c.oid) from sys_class c join sys_namespace n on n.oid = c.relnamespace where c.relkind in ('r','p','m') order by pg_total_relation_size(c.oid) desc limit 1")
-	if got := str(top["schemaname"]) + "." + str(top["relname"]) + " " + str(top["total_bytes"]); got != want {
-		t.Errorf("largest = %q, ksql %q", got, want)
+	// Default estimates use catalog pages; exact size is an explicit opt-in.
+	for _, row := range tables.rowsOf()[:min(3, len(tables.Rows))] {
+		name := str(row["schemaname"]) + "." + str(row["relname"])
+		want := ksql(t, fmt.Sprintf("select relpages::bigint * current_setting('block_size')::bigint from sys_class where oid=%s::regclass", sqlLiteral(name)))
+		if str(row["table_bytes"]) != want {
+			t.Errorf("%s estimated heap=%v want %s", name, row["table_bytes"], want)
+		}
+		wantTotal := ksql(t, `select (c.relpages::bigint
+ + coalesce((select sum(i.relpages::bigint) from sys_index x join sys_class i on i.oid=x.indexrelid where x.indrelid=c.oid),0)
+ + coalesce((select relpages::bigint from sys_class where oid=c.reltoastrelid),0)
+ + coalesce((select sum(i.relpages::bigint) from sys_index x join sys_class i on i.oid=x.indexrelid where x.indrelid=c.reltoastrelid),0))
+ * current_setting('block_size')::bigint from sys_class c where c.oid=`+sqlLiteral(name)+`::regclass`)
+		if str(row["total_bytes"]) != wantTotal {
+			t.Errorf("%s estimated total=%v want %s", name, row["total_bytes"], wantTotal)
+		}
+	}
+	exact, exactCode := kbdiag(t, nil, "top-objects", "--exact", "--limit", "3")
+	assertExit(t, exact, exactCode)
+	if len(exact.Data["object.tables"].Rows) == 0 {
+		t.Fatal("exact size probe returned no rows")
+	}
+	for _, row := range exact.Data["object.tables"].rowsOf() {
+		name := str(row["schemaname"]) + "." + str(row["relname"])
+		want := ksql(t, "select pg_total_relation_size("+sqlLiteral(name)+"::regclass)")
+		if str(row["total_bytes"]) != want {
+			t.Errorf("%s exact=%v want %s", name, row["total_bytes"], want)
+		}
 	}
 	okProbe(t, r, "object.indexes", objectIndexColumns)
 	out, _ := kbdiagText(t, nil, "top-objects")

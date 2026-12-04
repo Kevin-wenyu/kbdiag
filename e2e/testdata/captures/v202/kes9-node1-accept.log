@@ -1,0 +1,46 @@
+=== RUN   TestNonMonitorUser
+=== RUN   TestNonMonitorUser/status
+--- PASS: TestNonMonitorUser (1.32s)
+    --- PASS: TestNonMonitorUser/status (1.32s)
+=== RUN   TestTopObjects
+--- PASS: TestTopObjects (11.40s)
+=== RUN   TestV202LockIdentity
+--- PASS: TestV202LockIdentity (8.18s)
+=== RUN   TestV202CheckFault
+--- PASS: TestV202CheckFault (14.44s)
+=== RUN   TestV202CheckBudget
+--- PASS: TestV202CheckBudget (1.52s)
+=== RUN   TestV202CheckCancel
+=== RUN   TestV202CheckCancel/collection_budget
+--- PASS: TestV202CheckCancel (5.55s)
+    --- PASS: TestV202CheckCancel/collection_budget (1.95s)
+=== RUN   TestV202SQLIdentity
+--- PASS: TestV202SQLIdentity (14.74s)
+=== RUN   TestV202PermissionMatrix
+=== RUN   TestV202PermissionMatrix/kbdiag_inj_ro
+=== RUN   TestV202PermissionMatrix/kbdiag_inj_ro/check
+=== RUN   TestV202PermissionMatrix/kbdiag_inj_ro/object
+=== RUN   TestV202PermissionMatrix/kbdiag_inj_ro/sql_show_--id=0_--sql-user=system
+=== RUN   TestV202PermissionMatrix/kbdiag_inj_monitor
+=== RUN   TestV202PermissionMatrix/kbdiag_inj_monitor/check
+=== RUN   TestV202PermissionMatrix/kbdiag_inj_monitor/object
+=== RUN   TestV202PermissionMatrix/kbdiag_inj_monitor/sql_show_--id=0_--sql-user=system
+=== RUN   TestV202PermissionMatrix/system
+=== RUN   TestV202PermissionMatrix/system/check
+=== RUN   TestV202PermissionMatrix/system/object
+=== RUN   TestV202PermissionMatrix/system/sql_show_--id=0_--sql-user=system
+--- PASS: TestV202PermissionMatrix (20.52s)
+    --- PASS: TestV202PermissionMatrix/kbdiag_inj_ro (3.17s)
+        --- PASS: TestV202PermissionMatrix/kbdiag_inj_ro/check (1.05s)
+        --- PASS: TestV202PermissionMatrix/kbdiag_inj_ro/object (1.05s)
+        --- PASS: TestV202PermissionMatrix/kbdiag_inj_ro/sql_show_--id=0_--sql-user=system (1.08s)
+    --- PASS: TestV202PermissionMatrix/kbdiag_inj_monitor (3.06s)
+        --- PASS: TestV202PermissionMatrix/kbdiag_inj_monitor/check (1.19s)
+        --- PASS: TestV202PermissionMatrix/kbdiag_inj_monitor/object (0.96s)
+        --- PASS: TestV202PermissionMatrix/kbdiag_inj_monitor/sql_show_--id=0_--sql-user=system (0.91s)
+    --- PASS: TestV202PermissionMatrix/system (2.77s)
+        --- PASS: TestV202PermissionMatrix/system/check (1.05s)
+        --- PASS: TestV202PermissionMatrix/system/object (0.86s)
+        --- PASS: TestV202PermissionMatrix/system/sql_show_--id=0_--sql-user=system (0.85s)
+PASS
+ok  	github.com/Kevin-wenyu/kbdiag/e2e	81.940s
