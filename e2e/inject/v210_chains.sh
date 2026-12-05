@@ -3,6 +3,34 @@
 . "$(dirname "$0")/lib.sh"
 
 case "${1:-}:${2:-}" in
+up:lock_v21)
+  remote <<'EOF'
+if [ "$(sql "select sys_is_in_recovery()")" = t ]; then
+  hold lock_v21_holder "set sys_stat_statements.track='all';
+select pg_advisory_lock(424243);"
+  wait_for 10 "select exists(select 1 from sys_locks l join sys_stat_activity a using(pid) where a.application_name='kbdiag_inj_lock_v21_holder' and l.granted and l.locktype='advisory')"
+  hold lock_v21_waiter "select pg_advisory_lock(424243);"
+else
+  sql "create table if not exists kbdiag_inj_lock_v21(i int)"
+  hold lock_v21_holder "set sys_stat_statements.track='all';
+begin;
+lock table kbdiag_inj_lock_v21 in access exclusive mode;"
+  wait_for 10 "select exists(select 1 from sys_locks l join sys_stat_activity a using(pid) where a.application_name='kbdiag_inj_lock_v21_holder' and l.granted and l.mode='AccessExclusiveLock')"
+  hold lock_v21_waiter "select count(*) from kbdiag_inj_lock_v21;"
+fi
+wait_for 10 "select exists(select 1 from sys_locks l join sys_stat_activity a using(pid) where a.application_name='kbdiag_inj_lock_v21_waiter' and not l.granted)"
+EOF
+  ;;
+down:lock_v21)
+  remote <<'EOF'
+release lock_v21_waiter
+release lock_v21_holder
+wait_for 10 "select not exists(select 1 from sys_stat_activity where application_name like 'kbdiag_inj_lock_v21_%')"
+if [ "$(sql "select sys_is_in_recovery()")" = f ]; then
+  sql "drop table if exists kbdiag_inj_lock_v21"
+fi
+EOF
+  ;;
 up:idle_decoy)
   remote <<'EOF'
 hold idle_decoy "select 1;"
@@ -96,7 +124,7 @@ sql "drop schema if exists kbdiag_inj_v21_s2 cascade"
 EOF
   ;;
 *)
-  echo "usage: KB_TEST_NODE=<barn-node> $0 up|down idle_decoy|prepared2|horizon_xmin|slot_v21|objects_v21" >&2
+  echo "usage: KB_TEST_NODE=<barn-node> $0 up|down lock_v21|idle_decoy|prepared2|horizon_xmin|slot_v21|objects_v21" >&2
   exit 64
   ;;
 esac

@@ -54,10 +54,10 @@ func TestV210Chain1LockWaits(t *testing.T) {
 	assertExit(t, st, stCode)
 
 	t.Run("fault", func(t *testing.T) {
-		inject(t, "lock")
+		injectV21Chain(t, "lock_v21")
 		injectV21Chain(t, "idle_decoy")
-		holder := ksql(t, "select pid from sys_stat_activity where application_name='kbdiag_inj_lock_holder'")
-		waiter := ksql(t, "select pid from sys_stat_activity where application_name='kbdiag_inj_lock_waiter'")
+		holder := ksql(t, "select pid from sys_stat_activity where application_name='kbdiag_inj_lock_v21_holder'")
+		waiter := ksql(t, "select pid from sys_stat_activity where application_name='kbdiag_inj_lock_v21_waiter'")
 		decoy := ksql(t, "select pid from sys_stat_activity where application_name='kbdiag_inj_idle_decoy'")
 
 		lr, lcode := kbdiag(t, nil, "lock", "--lock-wait-warn=1")
@@ -82,18 +82,35 @@ func TestV210Chain1LockWaits(t *testing.T) {
 		if len(sr.Data["session.activity"].Rows) == 0 {
 			t.Fatalf("session %s empty", holder)
 		}
-		// Connect to sql show using lossless queryid text when sys_stat_activity exposes queryid (V9),
-		// or via a tracked fixture query in sys_stat_statements (V8).
+		// Connect to sql show via real holder queryid (V9) or tracked holder statement in sys_stat_statements (V8).
+		hasActivityQID := ksql(t, "select exists(select 1 from information_schema.columns where table_name='sys_stat_activity' and column_name='queryid')") == "t"
 		var chain1QID string
-		if ksql(t, "select exists(select 1 from information_schema.columns where table_name='sys_stat_activity' and column_name='queryid')") == "t" {
+		if hasActivityQID {
 			chain1QID = ksql(t, "select coalesce(queryid::text, '') from sys_stat_activity where pid="+holder)
 		}
-		if chain1QID != "" {
-			shRes, shCode := kbdiag(t, nil, "sql", "show", "--id="+chain1QID)
-			assertExit(t, shRes, shCode)
+		if chain1QID == "" {
+			chain1QID = ksql(t, "select queryid::text from sys_stat_statements where (query like '%kbdiag_inj_lock_v21%' or query like '%pg_advisory_lock%') order by calls desc limit 1")
+		}
+		if chain1QID == "" {
+			t.Fatalf("missing tracked queryid for lock_v21 holder")
+		}
+		shRes, shCode := kbdiag(t, nil, "sql", "show", "--id="+chain1QID)
+		assertExit(t, shRes, shCode)
+		if shRes.Data["sql.show"].Status != "ok" || len(shRes.Data["sql.show"].Rows) == 0 {
+			t.Fatalf("sql show --id=%s returned empty profile: %+v", chain1QID, shRes.Data["sql.show"])
+		}
+		if row := shRes.Data["sql.show"].row("queryid_str", chain1QID); row == nil ||
+			(!strings.Contains(fmt.Sprint(row["query"]), "kbdiag_inj_lock_v21") && !strings.Contains(fmt.Sprint(row["query"]), "pg_advisory_lock")) {
+			t.Fatalf("sql show --id=%s did not return lock_v21 holder SQL: %+v", chain1QID, shRes.Data["sql.show"].Rows)
+		}
+		if hasActivityQID {
+			if shCode != 0 || shRes.Data["sql.show.active"].Status != "ok" {
+				t.Fatalf("V9 sql show --id=%s expected OK/0 with active status=ok: code=%d active=%+v", chain1QID, shCode, shRes.Data["sql.show.active"])
+			}
 		} else {
-			shRes, shCode := kbdiag(t, nil, "sql", "show", "--id=0")
-			assertExit(t, shRes, shCode)
+			if shRes.Data["sql.show.active"].Status != "skipped" {
+				t.Fatalf("V8 sql show.active expected skipped capability without sys_stat_activity.queryid, got %+v", shRes.Data["sql.show.active"])
+			}
 		}
 
 		primary := node
