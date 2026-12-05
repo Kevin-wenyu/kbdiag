@@ -3,6 +3,18 @@
 . "$(dirname "$0")/lib.sh"
 
 case "${1:-}:${2:-}" in
+up:idle_decoy)
+  remote <<'EOF'
+hold idle_decoy "select 1;"
+wait_for 10 "select exists(select 1 from sys_stat_activity where application_name='kbdiag_inj_idle_decoy' and state='idle')"
+EOF
+  ;;
+down:idle_decoy)
+  remote <<'EOF'
+release idle_decoy
+wait_for 10 "select not exists(select 1 from sys_stat_activity where application_name='kbdiag_inj_idle_decoy')"
+EOF
+  ;;
 up:prepared2)
   remote <<'EOF'
 sql "create table if not exists kbdiag_inj_2pc_t1(i int)"
@@ -72,6 +84,9 @@ sql "insert into kbdiag_inj_v21_s1.t_main values (1, 'a'), (1, 'b')"
 # CREATE UNIQUE INDEX CONCURRENTLY intentionally fails on duplicate rows, leaving a genuine invalid index.
 ksql -d test -U system -p 54321 -c "create unique index concurrently kbdiag_inj_idx_bad on kbdiag_inj_v21_s1.t_main(id)" >/dev/null 2>&1 || true
 wait_for 10 "select exists(select 1 from sys_class c join pg_namespace n on n.oid=c.relnamespace join sys_index i on i.indexrelid=c.oid where n.nspname='kbdiag_inj_v21_s1' and c.relname='kbdiag_inj_idx_bad' and not i.indisvalid)"
+# Execute a tracked SELECT against t_main so sql top -> sql show -> object table/index links directly on live stats.
+printf '%s\n' "set sys_stat_statements.track='all';" "select count(*), min(val) from kbdiag_inj_v21_s1.t_main where val = 'a';" "select pg_sleep(0.05), count(*) from kbdiag_inj_v21_s1.t_main;" |
+  ksql -d test -U system -p 54321 -v ON_ERROR_STOP=1 -q >/dev/null
 EOF
   ;;
 down:objects_v21)
@@ -81,7 +96,7 @@ sql "drop schema if exists kbdiag_inj_v21_s2 cascade"
 EOF
   ;;
 *)
-  echo "usage: KB_TEST_NODE=<barn-node> $0 up|down prepared2|horizon_xmin|slot_v21|objects_v21" >&2
+  echo "usage: KB_TEST_NODE=<barn-node> $0 up|down idle_decoy|prepared2|horizon_xmin|slot_v21|objects_v21" >&2
   exit 64
   ;;
 esac
