@@ -278,16 +278,31 @@ func newLocks(g *globalFlags, stdout io.Writer) *cobra.Command {
 
 func newTxn(g *globalFlags, stdout io.Writer) *cobra.Command {
 	o := scenario.TxnOptions{Thresholds: rule.Defaults}
+	var rawXID, rawGID string
 	c := &cobra.Command{
 		Use:   "txn",
-		Short: "List open transactions and prepared (2PC) ones; flag long ones",
+		Short: "List open transactions and prepared (2PC) ones, or drill down by --xid/--gid",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			kind, xid, gid, err := rule.ParseTxnDrillFlags(cmd.Flags().Changed("xid"), rawXID, cmd.Flags().Changed("gid"), rawGID)
+			if err != nil {
+				return err
+			}
 			ctx := cmd.Context()
 			return diagnose(ctx, g, stdout, func(x *pgx.Conn, info facts.Context) *report.Report {
 				a := probe.SessionActivity(ctx, x, info)
 				p := probe.TxnPrepared(ctx, x, info)
 				slots := probe.SlotList(ctx, x)
+				if kind != "" {
+					l := probe.LockList(ctx, x, info)
+					return scenario.TxnTarget(info, a, p, l, scenario.TxnTargetOptions{
+						Kind:       kind,
+						XID:        xid,
+						GID:        gid,
+						Thresholds: o.Thresholds,
+						Slots:      &slots,
+					})
+				}
 				opts := o
 				opts.Slots = &slots
 				return scenario.Txn(info, a, p, opts)
@@ -296,6 +311,8 @@ func newTxn(g *globalFlags, stdout io.Writer) *cobra.Command {
 	}
 	limitFlag(c, &o.Limit)
 	f := c.Flags()
+	f.StringVar(&rawXID, "xid", "", "drill down into a transaction or horizon reference by positive uint64 XID")
+	f.StringVar(&rawGID, "gid", "", "drill down into one prepared (2PC) transaction by exact GID")
 	f.Float64Var(&o.Thresholds.XactWarnS, "xact-warn", rule.Defaults.XactWarnS, "transaction age in seconds before WARN")
 	f.Float64Var(&o.Thresholds.PreparedWarnS, "prepared-warn", rule.Defaults.PreparedWarnS, "prepared transaction age in seconds before WARN")
 	return c
@@ -474,13 +491,20 @@ func connectionError(err error) error {
 
 func newSlots(g *globalFlags, stdout io.Writer) *cobra.Command {
 	return &cobra.Command{
-		Use:   "slots",
-		Short: "List replication slots; flag inactive ones",
-		Args:  cobra.NoArgs,
-		RunE: func(cmd *cobra.Command, _ []string) error {
+		Use:   "slots [name]",
+		Short: "List replication slots or inspect one slot in detail; flag inactive or WAL-lost ones",
+		Args:  cobra.MaximumNArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if len(args) == 1 && args[0] == "" {
+				return fmt.Errorf("slot name must not be empty")
+			}
 			ctx := cmd.Context()
 			return diagnose(ctx, g, stdout, func(x *pgx.Conn, info facts.Context) *report.Report {
-				return scenario.Slots(info, probe.SlotList(ctx, x))
+				list := probe.SlotList(ctx, x)
+				if len(args) == 1 {
+					return scenario.SlotDetail(info, args[0], list, probe.SlotDetail(ctx, x, args[0]))
+				}
+				return scenario.Slots(info, list)
 			})
 		},
 	}

@@ -162,6 +162,7 @@
     "flags": [
       "dbname",
       "debug",
+      "gid",
       "help",
       "host",
       "json",
@@ -173,7 +174,8 @@
       "timeout",
       "total-timeout",
       "user",
-      "xact-warn"
+      "xact-warn",
+      "xid"
     ]
   },
   {

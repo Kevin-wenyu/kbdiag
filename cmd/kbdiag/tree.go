@@ -278,5 +278,12 @@ func validateCommandFlags(cmd *cobra.Command, g *globalFlags) error {
 			}
 		}
 	}
+	if cmd.Flags().Lookup("xid") != nil {
+		rawXID, _ := cmd.Flags().GetString("xid")
+		rawGID, _ := cmd.Flags().GetString("gid")
+		if _, _, _, err := rule.ParseTxnDrillFlags(cmd.Flags().Changed("xid"), rawXID, cmd.Flags().Changed("gid"), rawGID); err != nil {
+			return err
+		}
+	}
 	return nil
 }

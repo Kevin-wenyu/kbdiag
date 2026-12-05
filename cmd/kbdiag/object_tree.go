@@ -72,20 +72,25 @@ func newObjectCommands(g *globalFlags, out, stderr io.Writer) *cobra.Command {
 		if by != "" && by != "size" && by != "scans" {
 			return fmt.Errorf("--by must be size or scans")
 		}
-		target := ""
 		if len(args) == 1 {
-			target = args[0]
-		}
-		if err := validateObjTarget(schemas, all, target); err != nil {
-			return err
-		}
-		if len(args) == 1 {
+			target := args[0]
+			if target == "" {
+				return fmt.Errorf("index name must not be empty")
+			}
+			if cmd.Flags().Changed("unused") || cmd.Flags().Changed("invalid") {
+				return fmt.Errorf("--unused and --invalid cannot be used with a target index name")
+			}
+			if err := validateObjTarget(schemas, all, target); err != nil {
+				return err
+			}
 			return diagnose(cmd.Context(), g, out, func(x *pgx.Conn, i facts.Context) *report.Report {
-				o := facts.ObjIndexesOptions{Schemas: schemas, AllSchemas: all, Exact: exact, ExactBudget: budget, Limit: limit, By: by, Unused: unused, Invalid: invalid, Target: args[0]}
-				v := probe.ObjIndexes(cmd.Context(), x, o)
-				v.Rows = filterIndexName(v.Rows, args[0])
-				return scenario.ObjIndexes(i, v, o)
+				o := facts.ObjIndexesOptions{Schemas: schemas, AllSchemas: all, Exact: exact, ExactBudget: budget, Limit: limit, By: by, Target: target}
+				list, detail := scenario.CollectObjIndexDetail(cmd.Context(), x, target, o)
+				return scenario.ObjIndexDetail(i, target, list, detail)
 			})
+		}
+		if err := validateObjTarget(schemas, all, ""); err != nil {
+			return err
 		}
 		return diagnose(cmd.Context(), g, out, func(x *pgx.Conn, i facts.Context) *report.Report {
 			o := facts.ObjIndexesOptions{Schemas: schemas, AllSchemas: all, Exact: exact, ExactBudget: budget, Limit: limit, By: by, Unused: unused, Invalid: invalid}

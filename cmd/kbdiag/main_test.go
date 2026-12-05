@@ -319,3 +319,28 @@ func TestPromptPasswordWithSttyCancelRestoresAndPreservesError(t *testing.T) {
 		}
 	})
 }
+
+func TestV21DrillPreConnectExit64(t *testing.T) {
+	cases := []struct {
+		name string
+		args []string
+	}{
+		{name: "slots empty", args: []string{"slots", "", "--port=54321"}},
+		{name: "txn xid zero", args: []string{"txn", "--xid=0", "--port=54321"}},
+		{name: "txn xid empty", args: []string{"txn", "--xid=", "--port=54321"}},
+		{name: "txn xid whitespace", args: []string{"txn", "--xid= 42 ", "--port=54321"}},
+		{name: "txn gid empty", args: []string{"txn", "--gid=", "--port=54321"}},
+		{name: "txn xid and gid mutually exclusive", args: []string{"txn", "--xid=42", "--gid=tx1", "--port=54321"}},
+		{name: "object index empty", args: []string{"object", "index", "", "--port=54321"}},
+		{name: "object index unused conflict", args: []string{"object", "index", "idx_a", "--unused", "--port=54321"}},
+		{name: "object index invalid conflict", args: []string{"object", "index", "idx_a", "--invalid", "--port=54321"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var stdout, stderr bytes.Buffer
+			if code := run(tc.args, &stdout, &stderr); code != report.ExitUsage {
+				t.Fatalf("run(%v) = %d, want %d (stderr=%q)", tc.args, code, report.ExitUsage, stderr.String())
+			}
+		})
+	}
+}
