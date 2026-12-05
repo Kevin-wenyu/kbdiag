@@ -1,6 +1,6 @@
 # kbdiag 2.0+ 系统设计规格与执行计划
 
-状态: active | 更新日期: 2026-12-04 | 基线: `v2.0.1` (`103d5b5`, 已发布) | 规格评审: 经 Codex 20 场景对抗评审 + 用户最终拍板定稿
+状态: active | 更新日期: 2026-12-05 | 基线: `v2.0.2` (`d4fed40`, 已发布) | 规格评审: 经 Codex 20 场景对抗评审 + 用户最终拍板定稿
 
 > **一句话定位**：面向 KingbaseES（V8R6 + V9，单二进制自适应）的**生产级只读诊断协议与命令行工具**——把数据库内核的可观测性翻译成低认知负荷、高证据密度、可组合穿透的运维语言。
 
@@ -50,9 +50,28 @@
 | **Batch A（代码仓规格对齐 + 门面与护栏）** | 切齐 17 顶层规范命令树（保留 `maint`/`inst`/`obj`/`ha` 等隐藏兼容别名与稳定 JSON `Report.Command`）+ 导出权威 CLI Manifest + 彻底翻新中英 `README.md` 与 `docs/PRD.md`/`docs/queries.md` + 升级 `consistency_test.go` 强制校验 17 规范命令 + 收口 L1 80 列窄屏首行 + 全量审计修复 | ✅ 已完成 |
 | **Batch B（文档仓整站中英翻新 + 清理旧页）** | `kbdiag-docs` 整站 7 组核心页（首页/入门/场景/`reference/_index`）全面对齐 17 规范命令（中英双语）+ 清理旧扁平页并用 Hugo `aliases` 零死链重定向 + 升级 `scripts/check-site.py` 校验 17 规范页与双语对等 + 全量文档审计修复与 `hugo --minify` 全绿 | ✅ 已完成 |
 | **v2.0.1 基线** | Batch A / B 规格与文档对齐已发布，tag `v2.0.1` (`103d5b5`) | ✅ 已发布 |
-| **v2.0.2（生产级纯加固 + 实测闭环）** | P0-1 凭据脱敏（文本/JSON/HTML）；P0-2 锁行/采边预算与定点钻取优先级 + `slices.SortFunc`；P0-3 环境变量优先级、`-W`/`--sslmode`、`scram-sm3` 提示、HA 选项冲突、非敏感上下文与 `status` 后置库大小；P0-4 修正失真 E2E、补齐 L4 故障与 L5 三权限矩阵 | ✅ 已完成实施与四节点 E2E 实测（待终审与发版） |
-| **Batch C（高价值 L2 深钻 + 跨域回归，顺延）** | 按 Output-First 4 态样本先拍板，依次精修 `slots <name>`、`txn --xid/--gid`、`object index <name>` + 4 条固定跨域链路回归 → v2.0.2 加固验收后按规格发后续版本 | ⏳ 待开始 |
-| **Batch D（2.1/2.2 预览分支规格对齐，顺延）** | 将 `Kevin-wenyu/v22-adversarial` (`86d65ef`) 对齐 17 规范树（`server users/ext/jobs/host`、`object view/proc/...`、`vacuum bloat` 等）+ 输出样本复核 → 发布 `v2.1`/`v2.2` | ⏳ 待开始 |
+| **v2.0.2（生产级纯加固 + 实测闭环）** | P0-1 凭据脱敏与防误修复；P0-2 锁行/采边预算与目标优先排序 + `slices.SortFunc`；P0-3 环境变量优先级、`-W`/`--sslmode`、`scram-sm3` 提示、HA 选项冲突、非敏感上下文与 `status` 后置库大小；P0-4 修正失真 E2E、补齐 L4 故障与 L5 三权限矩阵，已打 tag `v2.0.2` (`d4fed40`) | ✅ 已发布 |
+| **v2.1.0（Batch C 定点深钻 + 跨域排障闭环）** | 3 个 L2 深钻（`slots <name>`、`txn --xid/--gid`、`object index <name>`薄画像）+ 4 条跨域链路 L4/L5 实测回归（发布硬 Gate）+ 3 项小修（`-W` 信号取消、`lock --tree` 区分未采边与空边、`sql top` 作用域提示）；`profile`/`trace` 延至 `v2.2.0` | 🚧 Stage 0 规格冻结中 |
+| **Batch D（2.2 预览分支对齐与 OS 级排障）** | 将 `Kevin-wenyu/v22-adversarial` (`86d65ef`) 对齐 17 规范树 + `trace <pid>`（`/proc` 只读 + 可选 `--perf`，严禁 `pstack`/`gdb`）+ 可选 `sql top --duration=10s` | ⏳ 待开始 |
+
+### v2.1.0 阶段门禁与 4 条跨域排障链路发布硬 Gate
+
+1. **阶段门禁（Stage 0 → 1 → 2 → 3 → 4）**：
+   - **Stage 0 → 1**：Codex 对 `v2.1.0` 规格与本节门禁明确给出 **`AGREE`**，再提交 `docs/PLAN.md` 冻结；主控先行完成 `docs/PRD.md` 新探针登记与 3 项小修（含单测与 7 个 `sql top` golden），随后启动 W1（`codex`：`slots <name>`、`object index <name>`）与 W2（`copilot`：`txn --xid/--gid`）隔离 worktree 并行开发。
+   - **Stage 1 → 2**：W1/W2 在隔离 worktree 通过 `go vet ./internal/...`、`go test -race -count=1 ./internal/...` 与零重叠边界核验后合入 `main`；主控完成 `cmd/kbdiag` 接线与 `docs/cli-manifest.json` 导出后，全量跑通 `go vet ./...`、`go test -race -count=1 ./...`（含跨包 `cmd/kbdiag/consistency_test.go`）方可进入 Stage 2 交叉 Review。
+   - **Stage 2 → 3**：异构交叉 Review（`copilot` 审 W1，`codex` 审 W2+接线）无未闭环阻塞项后，方可启动 `barn` 4 节点真机回归。
+   - **Stage 3 → 4**：下表 4 条跨域链路 L4/L5 全绿且独立 SQL 校验无残留后，诚实更新 `docs/queries.md` 与 `kbdiag-docs`，完成独立只读终审 `PASS` 后呈交用户做 L6 验收。
+2. **全局契约约束**：
+   - 保持 `FAIL > WARN > OK > UNKNOWN` 优先级与 `docs/PRD.md §5` 现有 Finding Level 枚举（`OK | WARN | FAIL`，信息性 UNKNOWN 说明使用 `LevelOK` + `verdictOf(fs, true)`）；局部缺失/部分测量（如 `--exact` 失败、V8 无 `wal_status` 列、`EdgesPartial`、`BlockedBy == nil`、备库 `txn.prepared` `not_applicable`）不得掩盖同报告已确认的 `WARN`/`FAIL`。
+   - 源/明细探针在目标未找到或命名歧义时保留 `Status="ok"` + `Rows=[]` + `Verdict=UNKNOWN`（退出码 `3`）；派生定位探针 `txn.target` 为唯一例外，始终保留 1 行摘要（未命中时 `match_kind="none"`）；非法/互斥参数组合统一返回退出码 `64`。
+   - **危险分支继续诚实保留 `L1/L2_only`**（如磁盘满停机线、XID 冻结停止线，不在真实集群制造破坏性故障）。
+
+| 跨域排障链路 | 跳转验证路径 | 故障注入与诱饵设计 | 阴性对照与恢复 | 权限 / 角色预期与退出码 |
+|---|---|---|---|---|
+| **Chain 1: 锁等待与阻塞源头** | `status` → `lock` / `lock --tree` → `session <blocker_pid>` → `sql show <queryid>` | 主库注入 `kbdiag_inj_*` 行锁/表锁等待链 + `idle in transaction` 阻塞源，叠加无关空闲会话诱饵；备库注入 advisory 锁等待链 | 释放/提交夹具事务后再次运行，确认锁树清零且无残留等待 | V8/V9 主库及备库（`kbdiag_ro`/`sys_monitor`/`system`）：阻断链路下 `lock` 返回 `WARN`（exit `1`）；遮蔽会话在 `kbdiag_ro` 下诚实标 `Redacted`；释放后 `OK`（exit `0`） |
+| **Chain 2: 事务 / 2PC 与阻塞钻取** | `txn` → `txn --gid=<gid>` & `txn --xid=<xid>` → `lock <pid>` / `session <pid>` | 主库准备两个并发 `kbdiag_inj_*` 2PC 事务（验证 `sys_blocking_pids=0` 仅在全库唯一 2PC 时精确归因；存在多个并发 2PC 时禁止仅凭 `relation`/`locktype` 做排他归因，诚实保留模糊提示且不计入确切 `BlockingPIDs`），并测试长 `backend_xid` 与 `backend_xmin` horizon 持有者分离及 `txn.target` 64-bit 字符串 ID | `ROLLBACK PREPARED` 后复检：`txn` 恢复 `OK`，再查已回滚 `--gid` 返回 `UNKNOWN`（exit `3`） | 主库 `txn --gid`/`--xid` 命中长事务或持锁阻塞时 `WARN`（exit `1`）或纯 horizon 引用 `OK`（exit `0`）；备库 `txn --gid` 因 `txn.prepared=not_applicable` 返回 `UNKNOWN`（exit `3`）；无效参数返回 exit `64` |
+| **Chain 3: 复制槽与年龄门限钻取** | `status` → `slots` → `slots <inactive_slot>` → `txn --xid=<slot_xmin>` | 主库创建非活跃 `kbdiag_inj_slot_*` 物理/逻辑测试槽（留存 WAL/携带 `xmin`）并对照现网活跃复制槽诱饵；验证 V8 无 `wal_status` 列按版本能力缺失处理而非报错或 `Redacted` | 删除 `kbdiag_inj_slot_*` 后复检：`slots` 恢复 `OK`，再钻取已删槽名返回 `UNKNOWN`（exit `3`） | 主库未消费测试槽返回 `WARN`（exit `1`）；不存在的槽名在主备均返回 `slot.not_found` `UNKNOWN`（exit `3`，非 `not_applicable`）；`kbdiag_ro` 可读槽元数据 |
+| **Chain 4: TOP SQL 到热点表/索引钻取** | `sql top` → `sql show <queryid>` → `object table <tbl>` / `object index <idx>` | 隔离 `kbdiag_inj_*` 表执行可控查询填充统计，并在多 schema 建同名索引诱饵（验证歧义返回 `UNKNOWN` exit `3`）及 invalid 索引/有效索引对照；同步覆盖 `--exact` 与 `sql top` 默认全实例作用域提示 | 清理测试对象并验证 `object index <missing>` 返回 `UNKNOWN`（exit `3`）；`--unused`/`--invalid` 与 `object index <name>` 互斥返回 exit `64` | 主库三权限：`sys_stat_statements` 已追踪时 `sql top` 首行含实例级作用域提示，`object index` 返回单索引画像（valid=`OK`/invalid=`WARN`）；备库索引扫描列保留 `NULL` 不填 `0` |
 
 ### v2.0.2 验证口径与执行范围
 
