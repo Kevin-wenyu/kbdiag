@@ -262,7 +262,7 @@ func TxnTarget(in TxnTargetInput) Result {
 	if in.Prepared.Status != facts.StatusOK && in.Prepared.Status != facts.StatusNotApplicable {
 		unknown = true
 	}
-	if in.Slots != nil && in.Slots.Status != facts.StatusOK && in.Slots.Status != facts.StatusNotApplicable {
+	if in.Slots == nil || (in.Slots.Status != facts.StatusOK && in.Slots.Status != facts.StatusNotApplicable) {
 		unknown = true
 	}
 

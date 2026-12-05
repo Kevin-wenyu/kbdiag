@@ -54,27 +54,60 @@ func TestTxnTargetHorizonOnlyAndProbeFailures(t *testing.T) {
 	act := facts.SessionActivity{Status: facts.StatusOK, Rows: []facts.Session{{
 		PID: 41, BackendXmin: u64Ptr(9007199254740993), XactAgeS: f64Ptr(999),
 	}}}
+	okSlots := &facts.SlotList{Status: facts.StatusOK}
 	r := TxnTarget(TxnTargetInput{
 		Kind:     "xid",
 		XID:      9007199254740993,
 		Activity: act,
 		Prepared: facts.TxnPrepared{Status: facts.StatusOK},
 		Locks:    facts.LockList{Status: facts.StatusOK},
+		Slots:    okSlots,
 	})
 	if r.Verdict != VerdictOK {
 		t.Fatalf("horizon-only verdict=%s", r.Verdict)
 	}
 
-	// Missing lock probe turns healthy owner/horizon into UNKNOWN instead of false OK.
-	rErr := TxnTarget(TxnTargetInput{
-		Kind:     "xid",
-		XID:      9007199254740993,
-		Activity: act,
-		Prepared: facts.TxnPrepared{Status: facts.StatusOK},
-		Locks:    facts.LockList{Status: facts.StatusError, Reason: "timeout"},
-	})
-	if rErr.Verdict != VerdictUNKNOWN {
-		t.Fatalf("missing lock probe verdict=%s, want UNKNOWN", rErr.Verdict)
+	// Missing lock or nil/skipped/error slots turns healthy owner/horizon into UNKNOWN.
+	for _, tc := range []struct {
+		name  string
+		act   facts.SessionActivity
+		locks facts.LockList
+		slots *facts.SlotList
+	}{
+		{"missing lock probe", act, facts.LockList{Status: facts.StatusError, Reason: "timeout"}, okSlots},
+		{"nil slots on horizon", act, facts.LockList{Status: facts.StatusOK}, nil},
+		{"skipped slots on horizon", act, facts.LockList{Status: facts.StatusOK}, &facts.SlotList{Status: facts.StatusSkipped}},
+		{"error slots on healthy owner", facts.SessionActivity{Status: facts.StatusOK, Rows: []facts.Session{{PID: 5, BackendXID: u64Ptr(501), XactAgeS: f64Ptr(1)}}}, facts.LockList{Status: facts.StatusOK}, &facts.SlotList{Status: facts.StatusError}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rErr := TxnTarget(TxnTargetInput{
+				Kind:     "xid",
+				XID:      9007199254740993,
+				Activity: tc.act,
+				Prepared: facts.TxnPrepared{Status: facts.StatusOK},
+				Locks:    tc.locks,
+				Slots:    tc.slots,
+			})
+			if tc.name == "error slots on healthy owner" {
+				rErr = TxnTarget(TxnTargetInput{
+					Kind:     "xid",
+					XID:      501,
+					Activity: tc.act,
+					Prepared: facts.TxnPrepared{Status: facts.StatusOK},
+					Locks:    tc.locks,
+					Slots:    tc.slots,
+				})
+			}
+			if rErr.Verdict != VerdictUNKNOWN {
+				t.Fatalf("%s verdict=%s, want UNKNOWN", tc.name, rErr.Verdict)
+			}
+		})
+	}
+
+	// Nil slots must NOT mask a confirmed WARN on owner or inactive slot paths.
+	longOwner := facts.SessionActivity{Status: facts.StatusOK, Rows: []facts.Session{{PID: 9, BackendXID: u64Ptr(88), XactAgeS: f64Ptr(999)}}}
+	if got := TxnTarget(TxnTargetInput{Kind: "xid", XID: 88, Activity: longOwner, Prepared: facts.TxnPrepared{Status: facts.StatusOK}, Locks: facts.LockList{Status: facts.StatusOK}, Slots: nil}); got.Verdict != VerdictWARN {
+		t.Fatalf("nil slots masked owner WARN: got %s", got.Verdict)
 	}
 }
 
@@ -86,6 +119,7 @@ func TestTxnTargetGIDNamedKeywordAndCustomThresholds(t *testing.T) {
 			Activity:   facts.SessionActivity{Status: facts.StatusOK},
 			Prepared:   facts.TxnPrepared{Status: facts.StatusOK, Rows: []facts.Prepared{{GID: gid, Owner: "u", Database: "db", AgeS: 5, Transaction: 88}}},
 			Locks:      facts.LockList{Status: facts.StatusOK},
+			Slots:      &facts.SlotList{Status: facts.StatusOK},
 			Thresholds: Thresholds{PreparedWarnS: 2, XactWarnS: 2, LockWaitWarnS: 2},
 		})
 		if r.Verdict != VerdictWARN {
@@ -131,6 +165,7 @@ func TestTxnTargetConfirmedWaitAndConcurrent2PCAmbiguity(t *testing.T) {
 		Activity:   act,
 		Prepared:   facts.TxnPrepared{Status: facts.StatusOK},
 		Locks:      locks,
+		Slots:      &facts.SlotList{Status: facts.StatusOK},
 		Thresholds: Thresholds{XactWarnS: 300, LockWaitWarnS: 10, PreparedWarnS: 900},
 	})
 	if r.Verdict != VerdictWARN {
