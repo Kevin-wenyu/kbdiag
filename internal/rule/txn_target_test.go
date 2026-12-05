@@ -8,6 +8,9 @@ import (
 )
 
 func u64Ptr(v uint64) *uint64 { return &v }
+func f64Ptr(v float64) *float64 {
+	return &v
+}
 
 func TestParseTxnDrillFlags(t *testing.T) {
 	tests := []struct {
@@ -23,6 +26,8 @@ func TestParseTxnDrillFlags(t *testing.T) {
 	}{
 		{"xid", true, "9007199254740993", false, "", "xid", 9007199254740993, "", false},
 		{"gid", false, "", true, " gid ", "gid", 0, " gid ", false},
+		{"gid named xid", false, "", true, "xid", "gid", 0, "xid", false},
+		{"gid named gid", false, "", true, "gid", "gid", 0, "gid", false},
 		{"mutual", true, "1", true, "g", "", 0, "", true},
 		{"empty xid", true, "", false, "", "", 0, "", true},
 		{"zero", true, "0", false, "", "", 0, "", true},
@@ -45,23 +50,131 @@ func TestParseTxnDrillFlags(t *testing.T) {
 	}
 }
 
-func TestTxnTargetHorizonOnly(t *testing.T) {
+func TestTxnTargetHorizonOnlyAndProbeFailures(t *testing.T) {
 	act := facts.SessionActivity{Status: facts.StatusOK, Rows: []facts.Session{{
-		PID: 41, BackendXmin: u64Ptr(9007199254740993),
+		PID: 41, BackendXmin: u64Ptr(9007199254740993), XactAgeS: f64Ptr(999),
 	}}}
-	r := TxnTarget("xid", uint64(9007199254740993), "", act,
-		facts.TxnPrepared{Status: facts.StatusOK}, facts.LockList{Status: facts.StatusOK},
-		(*facts.SlotList)(nil))
+	r := TxnTarget(TxnTargetInput{
+		Kind:     "xid",
+		XID:      9007199254740993,
+		Activity: act,
+		Prepared: facts.TxnPrepared{Status: facts.StatusOK},
+		Locks:    facts.LockList{Status: facts.StatusOK},
+	})
 	if r.Verdict != VerdictOK {
 		t.Fatalf("horizon-only verdict=%s", r.Verdict)
+	}
+
+	// Missing lock probe turns healthy owner/horizon into UNKNOWN instead of false OK.
+	rErr := TxnTarget(TxnTargetInput{
+		Kind:     "xid",
+		XID:      9007199254740993,
+		Activity: act,
+		Prepared: facts.TxnPrepared{Status: facts.StatusOK},
+		Locks:    facts.LockList{Status: facts.StatusError, Reason: "timeout"},
+	})
+	if rErr.Verdict != VerdictUNKNOWN {
+		t.Fatalf("missing lock probe verdict=%s, want UNKNOWN", rErr.Verdict)
+	}
+}
+
+func TestTxnTargetGIDNamedKeywordAndCustomThresholds(t *testing.T) {
+	for _, gid := range []string{"xid", "gid"} {
+		r := TxnTarget(TxnTargetInput{
+			Kind:       "gid",
+			GID:        gid,
+			Activity:   facts.SessionActivity{Status: facts.StatusOK},
+			Prepared:   facts.TxnPrepared{Status: facts.StatusOK, Rows: []facts.Prepared{{GID: gid, Owner: "u", Database: "db", AgeS: 5, Transaction: 88}}},
+			Locks:      facts.LockList{Status: facts.StatusOK},
+			Thresholds: Thresholds{PreparedWarnS: 2, XactWarnS: 2, LockWaitWarnS: 2},
+		})
+		if r.Verdict != VerdictWARN {
+			t.Fatalf("gid=%q with custom PreparedWarnS=2 verdict=%s, want WARN", gid, r.Verdict)
+		}
+	}
+
+	// Masked or untracked owner session must be UNKNOWN, never OK or stale WARN.
+	for _, tc := range []struct {
+		name string
+		sess facts.Session
+	}{
+		{"masked", facts.Session{PID: 5, BackendXID: u64Ptr(500), Query: strPtr("<insufficient privilege>")}},
+		{"untracked", facts.Session{PID: 6, BackendXID: u64Ptr(500), State: strPtr("disabled"), XactAgeS: f64Ptr(9999)}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := TxnTarget(TxnTargetInput{
+				Kind:     "xid",
+				XID:      500,
+				Activity: facts.SessionActivity{Status: facts.StatusOK, Rows: []facts.Session{tc.sess}},
+				Prepared: facts.TxnPrepared{Status: facts.StatusOK},
+				Locks:    facts.LockList{Status: facts.StatusOK},
+			})
+			if r.Verdict != VerdictUNKNOWN {
+				t.Fatalf("%s owner verdict=%s, want UNKNOWN", tc.name, r.Verdict)
+			}
+		})
+	}
+}
+
+func TestTxnTargetConfirmedWaitAndConcurrent2PCAmbiguity(t *testing.T) {
+	// Young owner blocking waiter for 20s must raise WARN (lock.waiting).
+	act := facts.SessionActivity{Status: facts.StatusOK, Rows: []facts.Session{{
+		PID: 10, BackendXID: u64Ptr(100), XactAgeS: f64Ptr(25), State: strPtr("idle in transaction"),
+	}}}
+	locks := facts.LockList{Status: facts.StatusOK, Rows: []facts.Lock{{
+		PID: i32(20), Locktype: "relation", Relation: strPtr("public.t"), Mode: "AccessShareLock",
+		Granted: false, WaitS: f64Ptr(20), BlockedBy: []int32{10},
+	}}}
+	r := TxnTarget(TxnTargetInput{
+		Kind:       "xid",
+		XID:        100,
+		Activity:   act,
+		Prepared:   facts.TxnPrepared{Status: facts.StatusOK},
+		Locks:      locks,
+		Thresholds: Thresholds{XactWarnS: 300, LockWaitWarnS: 10, PreparedWarnS: 900},
+	})
+	if r.Verdict != VerdictWARN {
+		t.Fatalf("young owner blocking waiter verdict=%s, want WARN", r.Verdict)
+	}
+
+	// Two concurrent 2PCs: [0] waiter excluded from BlockingPIDs and surfaced as ambiguity.
+	prep2 := facts.TxnPrepared{Status: facts.StatusOK, Rows: []facts.Prepared{
+		{GID: "a", Transaction: 10, AgeS: 5}, {GID: "b", Transaction: 20, AgeS: 5},
+	}}
+	locks2 := facts.LockList{Status: facts.StatusOK, Rows: []facts.Lock{{
+		PID: i32(44), Locktype: "relation", Relation: strPtr("public.t"), Granted: false, BlockedBy: []int32{0},
+	}}}
+	an := AnalyzeTxnTarget(TxnTargetInput{
+		Kind: "gid", GID: "a", Activity: facts.SessionActivity{Status: facts.StatusOK}, Prepared: prep2, Locks: locks2,
+	})
+	if len(an.Target.BlockingPIDs) != 0 {
+		t.Fatalf("concurrent 2PCs must not attribute waiter PIDs: %+v", an.Target.BlockingPIDs)
+	}
+	res := TxnTarget(TxnTargetInput{
+		Kind: "gid", GID: "a", Activity: facts.SessionActivity{Status: facts.StatusOK}, Prepared: prep2, Locks: locks2,
+	})
+	if res.Verdict != VerdictUNKNOWN {
+		t.Fatalf("concurrent 2PC ambiguity verdict=%s, want UNKNOWN", res.Verdict)
+	}
+	found := false
+	for _, f := range res.Findings {
+		if f.ID == "txn.prepared_blocker_ambiguous" && strings.Contains(f.Symptom, "multiple 2PC active") {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("missing ambiguity finding: %+v", res.Findings)
 	}
 }
 
 func TestTxnTargetNotFoundAndStandby(t *testing.T) {
-	r := TxnTarget("xid", uint64(123), "",
-		facts.SessionActivity{Status: facts.StatusOK},
-		facts.TxnPrepared{Status: facts.StatusNotApplicable},
-		facts.LockList{Status: facts.StatusOK}, (*facts.SlotList)(nil))
+	r := TxnTarget(TxnTargetInput{
+		Kind:     "xid",
+		XID:      123,
+		Activity: facts.SessionActivity{Status: facts.StatusOK},
+		Prepared: facts.TxnPrepared{Status: facts.StatusNotApplicable},
+		Locks:    facts.LockList{Status: facts.StatusOK},
+	})
 	if r.Verdict != VerdictUNKNOWN {
 		t.Fatalf("verdict=%s", r.Verdict)
 	}
@@ -75,38 +188,14 @@ func TestTxnTargetNotFoundAndStandby(t *testing.T) {
 		t.Fatal("missing standby prepared note")
 	}
 
-	r = TxnTarget("gid", uint64(0), "  gid  ",
-		facts.SessionActivity{Status: facts.StatusOK},
-		facts.TxnPrepared{Status: facts.StatusNotApplicable},
-		facts.LockList{Status: facts.StatusOK}, (*facts.SlotList)(nil))
-	if r.Verdict != VerdictUNKNOWN {
-		t.Fatalf("standby verdict=%s", r.Verdict)
-	}
-	if !strings.Contains(r.Findings[0].Symptom, "primary") {
-		t.Fatalf("missing standby symptom: %+v", r.Findings)
-	}
-}
-
-func TestTxnTargetMultiple2PCAmbiguous(t *testing.T) {
-	prepared := facts.TxnPrepared{Status: facts.StatusOK, Rows: []facts.Prepared{
-		{GID: "a", Transaction: 10}, {GID: "b", Transaction: 20},
-	}}
-	locks := facts.LockList{Status: facts.StatusOK, Rows: []facts.Lock{{
-		PID: i32(44), Locktype: "relation", Relation: strPtr("public.t"),
-		Granted: false, BlockedBy: []int32{0},
-	}}}
-	r := TxnTarget("gid", uint64(0), "a", facts.SessionActivity{Status: facts.StatusOK},
-		prepared, locks, (*facts.SlotList)(nil))
-	found := false
-	for _, f := range r.Findings {
-		if f.ID == "txn.prepared_blocker_ambiguous" {
-			found = true
-			if !strings.Contains(f.Symptom, "multiple 2PC active") {
-				t.Fatalf("ambiguous evidence text: %s", f.Symptom)
-			}
-		}
-	}
-	if !found {
-		t.Fatal("missing multiple-2PC ambiguity finding")
+	r = TxnTarget(TxnTargetInput{
+		Kind:     "gid",
+		GID:      "  gid  ",
+		Activity: facts.SessionActivity{Status: facts.StatusOK},
+		Prepared: facts.TxnPrepared{Status: facts.StatusNotApplicable},
+		Locks:    facts.LockList{Status: facts.StatusOK},
+	})
+	if r.Verdict != VerdictUNKNOWN || !strings.Contains(r.Findings[0].Symptom, "primary") {
+		t.Fatalf("standby gid verdict/findings unexpected: verdict=%s findings=%+v", r.Verdict, r.Findings)
 	}
 }

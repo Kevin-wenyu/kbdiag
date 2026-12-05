@@ -268,6 +268,14 @@ func TestPromptPasswordWithSttyCancelRestoresAndPreservesError(t *testing.T) {
 		if len(sttyCalls) != 3 || sttyCalls[2][0] != "saved-tty" {
 			t.Fatalf("expected restore call on cancel, got %#v", sttyCalls)
 		}
+		// Prove no canceled background reader stole subsequent bytes from the pipe.
+		if _, err := writer.WriteString("next-input\n"); err != nil {
+			t.Fatal(err)
+		}
+		buf := make([]byte, len("next-input\n"))
+		if n, err := reader.Read(buf); err != nil || string(buf[:n]) != "next-input\n" {
+			t.Fatalf("subsequent pipe data consumed or unread: n=%d got=%q err=%v", n, string(buf[:n]), err)
+		}
 	})
 
 	t.Run("restore error is joined on cancel and normal read", func(t *testing.T) {

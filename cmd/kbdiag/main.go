@@ -460,25 +460,65 @@ func promptPasswordWithStty(ctx context.Context, stdin *os.File, stderr io.Write
 	}()
 
 	fmt.Fprint(stderr, "Password: ")
+	line, readErr := readCancelableLine(ctx, stdin)
+	fmt.Fprintln(stderr)
+	if readErr != nil && !errors.Is(readErr, io.EOF) {
+		if errors.Is(readErr, context.Canceled) || errors.Is(readErr, context.DeadlineExceeded) {
+			return "", readErr
+		}
+		return "", fmt.Errorf("read password: %w", readErr)
+	}
+	return strings.TrimSuffix(strings.TrimSuffix(line, "\n"), "\r"), nil
+}
+
+// readCancelableLine reads up to '\n' using short read deadlines when supported
+// by Go's runtime poller so cancellation exits synchronously without stranding
+// a blocked reader on stdin.
+func readCancelableLine(ctx context.Context, stdin *os.File) (string, error) {
+	if err := stdin.SetReadDeadline(time.Now().Add(25 * time.Millisecond)); err == nil {
+		defer func() { _ = stdin.SetReadDeadline(time.Time{}) }()
+		var buf strings.Builder
+		var b [1]byte
+		for {
+			if err := ctx.Err(); err != nil {
+				return "", err
+			}
+			_ = stdin.SetReadDeadline(time.Now().Add(25 * time.Millisecond))
+			n, err := stdin.Read(b[:])
+			if n > 0 {
+				if b[0] == '\n' {
+					buf.WriteByte('\n')
+					return buf.String(), nil
+				}
+				buf.WriteByte(b[0])
+			}
+			if err == nil || errors.Is(err, os.ErrDeadlineExceeded) {
+				continue
+			}
+			if errors.Is(err, io.EOF) {
+				return buf.String(), io.EOF
+			}
+			return "", err
+		}
+	}
+	return readLineFallback(ctx, stdin)
+}
+
+func readLineFallback(ctx context.Context, r *os.File) (string, error) {
 	type readResult struct {
 		line string
 		err  error
 	}
 	ch := make(chan readResult, 1)
 	go func() {
-		line, readErr := bufio.NewReader(stdin).ReadString('\n')
+		line, readErr := bufio.NewReader(r).ReadString('\n')
 		ch <- readResult{line: line, err: readErr}
 	}()
 	select {
 	case <-ctx.Done():
-		fmt.Fprintln(stderr)
 		return "", ctx.Err()
 	case res := <-ch:
-		fmt.Fprintln(stderr)
-		if res.err != nil && !errors.Is(res.err, io.EOF) {
-			return "", fmt.Errorf("read password: %w", res.err)
-		}
-		return strings.TrimSuffix(strings.TrimSuffix(res.line, "\n"), "\r"), nil
+		return res.line, res.err
 	}
 }
 

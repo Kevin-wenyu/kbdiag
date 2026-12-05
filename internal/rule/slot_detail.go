@@ -23,6 +23,8 @@ func SlotDrill(target string, list facts.SlotList, detail facts.SlotDetail) Resu
 			}
 			if s.Xmin != nil {
 				f.Next = append(f.Next, Next{Kind: "verify", Command: fmt.Sprintf("kbdiag txn --xid %d", *s.Xmin), Note: "inspect the transaction or snapshot horizon retained by this slot"})
+			} else if s.CatalogXmin != nil {
+				f.Next = append(f.Next, Next{Kind: "verify", Command: fmt.Sprintf("kbdiag txn --xid %d", *s.CatalogXmin), Note: "inspect the catalog snapshot horizon retained by this logical slot"})
 			}
 			fs = append(fs, f)
 		}
@@ -31,7 +33,7 @@ func SlotDrill(target string, list facts.SlotList, detail facts.SlotDetail) Resu
 			if *s.WALStatus == "lost" {
 				level = LevelFAIL
 			}
-			fs = append(fs, Finding{ID: "slot.wal_lost", Level: level, Symptom: fmt.Sprintf("replication slot %s has wal_status=%s: required WAL is no longer reserved", s.Name, *s.WALStatus), Evidence: []Evidence{{ProbeID: facts.SlotDetailID, Fields: map[string]any{"slot_name": s.Name, "wal_status": *s.WALStatus}}}, Next: []Next{{Kind: "verify", Command: "kbdiag wal", Note: "inspect retained WAL and verify the downstream consumer's recovery requirements"}}})
+			fs = append(fs, Finding{ID: "slot.wal_lost", Level: level, Symptom: fmt.Sprintf("replication slot %s has wal_status=%s: required WAL is no longer reserved", s.Name, *s.WALStatus), Evidence: []Evidence{{ProbeID: facts.SlotDetailID, Fields: map[string]any{"slot_name": s.Name, "wal_status": *s.WALStatus, "retained_wal_bytes": s.RetainedWALBytes}}}, Next: []Next{{Kind: "verify", Command: "kbdiag wal", Note: "inspect retained WAL and verify the downstream consumer's recovery requirements"}}})
 		}
 	}
 	return Result{Verdict: verdictOf(fs, list.Status != facts.StatusOK), Findings: fs}
