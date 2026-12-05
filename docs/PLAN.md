@@ -51,7 +51,7 @@
 | **Batch B（文档仓整站中英翻新 + 清理旧页）** | `kbdiag-docs` 整站 7 组核心页（首页/入门/场景/`reference/_index`）全面对齐 17 规范命令（中英双语）+ 清理旧扁平页并用 Hugo `aliases` 零死链重定向 + 升级 `scripts/check-site.py` 校验 17 规范页与双语对等 + 全量文档审计修复与 `hugo --minify` 全绿 | ✅ 已完成 |
 | **v2.0.1 基线** | Batch A / B 规格与文档对齐已发布，tag `v2.0.1` (`103d5b5`) | ✅ 已发布 |
 | **v2.0.2（生产级纯加固 + 实测闭环）** | P0-1 凭据脱敏与防误修复；P0-2 锁行/采边预算与目标优先排序 + `slices.SortFunc`；P0-3 环境变量优先级、`-W`/`--sslmode`、`scram-sm3` 提示、HA 选项冲突、非敏感上下文与 `status` 后置库大小；P0-4 修正失真 E2E、补齐 L4 故障与 L5 三权限矩阵，已打 tag `v2.0.2` (`d4fed40`) | ✅ 已发布 |
-| **v2.1.0（Batch C 定点深钻 + 跨域排障闭环）** | 3 个 L2 深钻（`slots <name>`、`txn --xid/--gid`、`object index <name>`薄画像）+ 4 条跨域链路 L4/L5 实测回归（发布硬 Gate）+ 3 项小修（`-W` 信号取消、`lock --tree` 区分未采边与空边、`sql top` 作用域提示）；`profile`/`trace` 延至 `v2.2.0` | 🚧 Stage 0 规格冻结中 |
+| **v2.1.0（Batch C 定点深钻 + 跨域排障闭环）** | 3 个 L2 深钻（`slots <name>`、`txn --xid/--gid`、`object index <name>`薄画像）+ 4 条跨域链路 L4/L5 实测回归（发布硬 Gate）+ 3 项小修（`-W` 信号取消、`lock --tree` 区分未采边与空边、`sql top` 作用域提示）；`profile`/`trace` 延至 `v2.2.0` | 🚧 待 L6 验收（全 4 节点 E2E PASS） |
 | **Batch D（2.2 预览分支对齐与 OS 级排障）** | 将 `Kevin-wenyu/v22-adversarial` (`86d65ef`) 对齐 17 规范树 + `trace <pid>`（`/proc` 只读 + 可选 `--perf`，严禁 `pstack`/`gdb`）+ 可选 `sql top --duration=10s` | ⏳ 待开始 |
 
 ### v2.1.0 阶段门禁与 4 条跨域排障链路发布硬 Gate

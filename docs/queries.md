@@ -88,9 +88,12 @@ JSON 的 `Report.Command`、probe_id、finding.id 与 evidence 契约保持兼�
 | 规范入口 | probe_id | 策略与证据状态 |
 |---|---|---|
 | object summary | obj.summary | 目录汇总；默认估算，显式 `--exact` 有预算；主备冒烟通过 |
-| object table | obj.tables；table.info；table.size；table.stats；table.indexes | 列表估算（支持 `--by`/`--exact`）/ 单表定点；主备冒烟通过 |
-| object index | obj.indexes | 目录估算，目标过滤；支持 `--by`/`--exact`；主备冒烟通过 |
+| object table | obj.tables；table.info；table.size；table.stats；table.indexes | 列表估算（支持 `--by`/`--exact`）/ 单表定点；V8+V9 四节点通过（Chain 4） |
+| object index | obj.indexes；obj.index.detail | 默认估算，单索引精确解析（无 SQL `to_regclass`，单次 `pg_relation_size`）；备库扫描为 NULL；同名歧义/未找到 UNKNOWN(3)；`--unused`/`--invalid` 互斥(64)；V8+V9 四节点通过（Chain 4） |
 | object seq | seq.list | 按 `--schema`/`--all-schemas`/目标过滤；权限缺失明确报告；主备冒烟通过 |
-| sql show | sql.show；sql.show.active | 累计画像与活跃关联，不自动 EXPLAIN；主备冒烟通过 |
-| server（兼容 inst） | inst.info；params.changed；license.info | 复用既有 probe，operation ID `inst.summary` 稳定；主备冒烟通过 |
-| check | check.domains（派生） | 复用 §1 白名单 probe，零重复注册；主备冒烟 + 离线 HTML 通过 |
+| sql show / top | sql.top；sql.show；sql.show.active | `sql top` 默认加全实例作用域提示（保留 `track=none`）；累计画像与活跃关联，不自动 EXPLAIN；V8+V9 四节点通过（Chain 1/4） |
+| slots | slot.list；slot.detail | 列出全量或钻取单槽明细（`sys_attribute` 探测 `wal_status`，V8 按版本能力缺失而非 `redacted`）；未找到 `Status=ok, Rows=[], UNKNOWN(3)`；V8+V9 四节点通过（Chain 3） |
+| txn | txn.long；txn.prepared；txn.target | 支持 `--xid`/`--gid` 定点钻取与 `owner` vs `horizon_reference` 分离；单/多并发 2PC 诚实归因；64-bit XID 字符串高精度与原始 GID；V8+V9 四节点通过（Chain 2/3） |
+| lock | lock.list | `lock --tree` 区分未采边（`[blocker unprobed]`）与快照空边（`[no visible blocker at snapshot]`）及未采上游中间持锁者；V8+V9 四节点通过（Chain 1） |
+| server（兼容 inst） | inst.info；params.changed；license.info | 复用既有 probe，operation ID `inst.summary` 稳定；主备冒烟通过；license 到期等危险分支保持 `L1/L2_only` |
+| check | check.domains（派生） | 复用 §1 白名单 probe，零重复注册；主备冒烟 + 离线 HTML 通过；磁盘满等危险分支保持 `L1/L2_only` |
