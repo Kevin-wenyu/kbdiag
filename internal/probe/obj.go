@@ -391,3 +391,87 @@ func markExactBudgetOverrun(partial *bool, skippedCount *int, skippedReason *str
 		*skippedReason = "exact size budget exceeded"
 	}
 }
+
+const objIndexDetailSQL = `
+select c.oid, n.nspname::text, c.relname::text, tn.nspname::text, t.relname::text,
+       t.oid, am.amname::text, ts.spcname::text,
+       coalesce(c.relpages::bigint, 0) * current_setting('block_size')::bigint,
+       coalesce(c.reltuples::bigint, 0),
+       case when not sys_is_in_recovery() then s.idx_scan end,
+       case when not sys_is_in_recovery() then s.idx_tup_read end,
+       case when not sys_is_in_recovery() then s.idx_tup_fetch end,
+       case when not sys_is_in_recovery() then st.seq_scan end,
+       case when not sys_is_in_recovery() then st.idx_scan end,
+       i.indisprimary, i.indisunique, i.indisvalid, i.indisready, i.indislive,
+       sd.stats_reset::text, sys_is_in_recovery()
+from sys_index i
+join sys_class c on c.oid = i.indexrelid
+join sys_class t on t.oid = i.indrelid
+join pg_catalog.pg_namespace n on n.oid = c.relnamespace
+join pg_catalog.pg_namespace tn on tn.oid = t.relnamespace
+join sys_am am on am.oid = c.relam
+join sys_database d on d.datname = current_database()
+left join sys_tablespace ts on ts.oid = case when c.reltablespace = 0 then d.dattablespace else c.reltablespace end
+left join sys_stat_all_indexes s on s.indexrelid = c.oid
+left join sys_stat_all_tables st on st.relid = t.oid
+left join sys_stat_database sd on sd.datid = d.oid
+where c.oid = $1::oid`
+
+// ObjIndexDetailByOID measures only the resolved target. Optional queries cannot
+// discard the catalog profile when a lock timeout or privilege check fails.
+func ObjIndexDetailByOID(ctx context.Context, x *pgx.Conn, oid uint32, exact bool) facts.ObjIndexDetail {
+	var standby bool
+	st, reason, rows := collectArgsMeta(ctx, x, facts.ObjIndexDetailID, "catalog-profile", objIndexDetailSQL, []any{oid},
+		func(r pgx.CollectableRow) (facts.ObjIndexDetailRow, error) {
+			var v facts.ObjIndexDetailRow
+			err := r.Scan(&v.OID, &v.Schema, &v.Name, &v.TableSchema, &v.TableName, &v.TableOID,
+				&v.AccessMethod, &v.Tablespace, &v.EstimatedBytes, &v.EstimatedRows,
+				&v.IdxScan, &v.IdxTupRead, &v.IdxTupFetch, &v.TableSeqScan, &v.TableIdxScan,
+				&v.IsPrimary, &v.IsUnique, &v.IsValid, &v.IsReady, &v.IsLive, &v.StatsReset, &standby)
+			if standby {
+				v.IdxScan, v.IdxTupRead, v.IdxTupFetch, v.TableSeqScan, v.TableIdxScan = nil, nil, nil, nil, nil
+			}
+			return v, err
+		})
+	out := facts.ObjIndexDetail{Status: st, Reason: reason, Rows: rows, Standby: standby, Exact: exact}
+	if st != facts.StatusOK || len(rows) == 0 {
+		if st == facts.StatusOK {
+			out.Rows = []facts.ObjIndexDetailRow{}
+		}
+		return out
+	}
+	out.StatsReset = rows[0].StatsReset
+	if exact {
+		est, why, sizes := collectArgsMeta(ctx, x, facts.ObjIndexDetailID, "exact-target",
+			"select pg_relation_size(c.oid) from sys_class c where c.oid = $1::oid", []any{oid},
+			func(r pgx.CollectableRow) (*int64, error) {
+				var n *int64
+				err := r.Scan(&n)
+				return n, err
+			})
+		if est == facts.StatusOK && len(sizes) == 1 && sizes[0] != nil {
+			out.Rows[0].ExactBytes = sizes[0]
+		} else {
+			out.ExactPartial, out.ExactError = true, why
+			if why == "" {
+				out.ExactError = "exact size unavailable for resolved index"
+			}
+		}
+	}
+	dst, why, defs := collectArgsMeta(ctx, x, facts.ObjIndexDetailID, "index-definition",
+		"select pg_get_indexdef(c.oid) from sys_class c where c.oid = $1::oid", []any{oid},
+		func(r pgx.CollectableRow) (*string, error) {
+			var def *string
+			err := r.Scan(&def)
+			return def, err
+		})
+	if dst == facts.StatusOK && len(defs) == 1 && defs[0] != nil {
+		out.Rows[0].IndexDef = defs[0]
+	} else {
+		out.DefError = why
+		if why == "" {
+			out.DefError = "definition unavailable for resolved index"
+		}
+	}
+	return out
+}
