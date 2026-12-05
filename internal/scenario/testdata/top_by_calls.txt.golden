@@ -2,6 +2,7 @@ top  OK  (primary, system@local, db=, 2026-09-27T21:20:09+08:00)
 
 [STATEMENTS]
   +- 8 profiles, by calls; cumulative since last reset (time unknown); read/temp in blocks
+  +- scope: instance-wide across all databases (no --sql-db/--sql-user filter; header shows connection db)
   +- track=none: retained profiles were collected earlier or under other role/database settings
   +- queryid=- user=app database=prod\x1b[2J
   |  total=1h 2m share=99.9% calls=1000000 mean=3.70 ms rows=1000000 read=9000000 temp=0

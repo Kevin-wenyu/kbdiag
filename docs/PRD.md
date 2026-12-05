@@ -49,7 +49,7 @@
 | `check` | `--html <file>; --html-raw-sql` | 总入口 |
 | `session` | `[pid]; waits; alias sessions` | 运行与并发 |
 | `lock` | `[pid]; --tree; --table; alias locks` | 运行与并发 |
-| `txn` | `—` | 运行与并发 |
+| `txn` | `--xid=<id>; --gid=<gid>` | 运行与并发 |
 | `progress` | `—` | 运行与并发 |
 | `sql` | `top; show --id=<signed-int64>; --sql-db; --sql-user` | 工作负载 |
 | `space` | `—` | 存储与对象 |
@@ -59,7 +59,7 @@
 | `wal` | `archive` | 持久化与刷盘 |
 | `checkpoint` | `—` | 持久化与刷盘 |
 | `repl` | `—` | 复制与实例 |
-| `slots` | `—` | 复制与实例 |
+| `slots` | `[name]` | 复制与实例 |
 | `cluster` | `default database: esrep` | 复制与实例 |
 | `server` | `params; license` | 复制与实例 |
 
@@ -557,6 +557,9 @@ v0.2 的命令不再逐条写 JSON 示例（形状和 5.1 相同），这里登�
 | `seq.list` | seq | `schemaname`、`sequencename`、`data_type`、`start_value`、`min_value`、`max_value`、`increment_by`、`cycle`、`cache_size`、`last_value`（从没调用过或看不到时 NULL）、`readable`（有没有 SELECT/USAGE：分开这两种 NULL） |
 | `check.domains` | check | `domain`、`status`、`verdict`、`summary`、`drilldown`（派生覆盖矩阵，无 SQL） |
 | `license.info` | license | `valid_days`（-2 永久；其他负数已过期；否则剩余天数）、`file`、`product`、`edition`、`product_version`、`produced_on`、`validity_period`、`floating_base`、`mac`、`max_connections` |
+| `slot.detail` | slots（v2.1 定点钻取） | `slot_name`、`plugin`、`slot_type`、`database`、`temporary`、`active`、`active_pid`、`xmin`、`catalog_xmin`、`xmin_age`、`restart_lsn`、`confirmed_flush_lsn`、`retained_wal_bytes`、`wal_status`（不支持版本按能力缺失说明，不记 `redacted[]`）；未找到保留 `Status=ok`、`Rows=[]`、`Verdict=UNKNOWN` |
+| `txn.target` | txn（v2.1 定点钻取） | `target_kind`、`target_xid`（十进制字符串，保留 64 位精度）、`target_gid`（原始不裁剪）、`match_kind`（`owner`/`horizon_reference`/`none`）、`owner_pids`、`horizon_refs`、`prepared_gid`、`prepared_owner`、`prepared_database`、`prepared_age_s`、`blocking_pids`、`blocked_by_pids`（派生定位摘要探针：无论命中或未命中始终保留 1 行） |
+| `obj.index.detail` | object index（v2.1 定点钻取） | `oid`、`schema`、`index_name`、`table_schema`、`table_name`、`table_oid`、`access_method`、`tablespace`、`estimated_bytes`、`exact_bytes`、`estimated_rows`、`idx_scan`、`idx_tup_read`、`idx_tup_fetch`、`table_seq_scan`、`table_idx_scan`、`is_primary`、`is_unique`、`is_valid`、`is_ready`、`is_live`、`stats_reset`、`indexdef`（备库扫描列保留 `NULL`；未找到或同名歧义保留 `Status=ok`、`Rows=[]`、`Verdict=UNKNOWN`） |
 
 | finding.id | 级别 | 命令 | evidence 字段 |
 |---|---|---|---|
@@ -579,6 +582,11 @@ v0.2 的命令不再逐条写 JSON 示例（形状和 5.1 相同），这里登�
 | `seq.exhausted` | FAIL | seq | `schemaname`、`sequencename`、`data_type`、`last_value`、`min_value`、`max_value`、`increment_by` |
 | `license.expired` | FAIL | license | `valid_days`、`file`、`edition` |
 | `license.expiring` | WARN | license | `valid_days`、`file`、`edition` |
+| `slot.not_found` | OK（配 UNKNOWN verdict） | slots `<name>` | `slot_name` |
+| `slot.wal_lost` | WARN（`unreserved`）/ FAIL（`lost`） | slots `<name>` | `slot_name`、`wal_status`、`retained_wal_bytes` |
+| `obj.index_invalid` | WARN | object index `<name>` | `oid`、`schema`、`name`、`is_valid`、`is_ready`、`is_live` |
+| `obj.index_not_found` / `obj.index_ambiguous` / `obj.index_exact_partial` | OK（配 UNKNOWN verdict） | object index `<name>` | `target` / `candidates` / `oid` |
+| `txn.not_found` / `txn.gid_standby_na` | OK（配 UNKNOWN verdict） | txn `--xid`/`--gid` | `target_kind`、`target_xid`、`target_gid` |
 
 ## 6. 功能性需求（MVP 以外的按版本排）
 

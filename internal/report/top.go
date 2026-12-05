@@ -38,6 +38,9 @@ func (v *topView) write(w io.Writer) error {
 		h.line("+- ", string(v.t.Status)+": "+v.t.Reason)
 		return h.err
 	}
+	if v.sqlDB == "" && v.sqlUser == "" {
+		h.line("+- ", "scope: instance-wide across all databases (no --sql-db/--sql-user filter; header shows connection db)")
+	}
 	switch v.t.Track {
 	case "all":
 		h.line("+- ", "track=all: nested statements also count inside callers; shares may exceed 100%")

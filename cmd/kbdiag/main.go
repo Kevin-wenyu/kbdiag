@@ -100,7 +100,11 @@ func newRoot(stdout, stderr io.Writer) (*cobra.Command, func()) {
 		SilenceErrors: true,
 		// statement_timeout=0 would mean no timeout at all.
 		PersistentPreRunE: func(cmd *cobra.Command, _ []string) error {
-			if err := resolveConnectionConfig(cmd, g, os.Stdin, stderr); err != nil {
+			base := cmd.Context()
+			if base == nil {
+				base = context.Background()
+			}
+			if err := resolveConnectionConfig(base, cmd, g, os.Stdin, stderr); err != nil {
 				return err
 			}
 			if g.cfg.QueryTimeout <= 0 {
@@ -111,10 +115,6 @@ func newRoot(stdout, stderr io.Writer) (*cobra.Command, func()) {
 			}
 			if err := validateCommandFlags(cmd, g); err != nil {
 				return err
-			}
-			base := cmd.Context()
-			if base == nil {
-				base = context.Background()
 			}
 			ctx, cancel := context.WithTimeout(base, g.totalTimeout)
 			g.cancel = cancel
@@ -350,13 +350,13 @@ func statusDatabases(ctx context.Context, x *pgx.Conn, queryTimeout time.Duratio
 	return probe.InstDatabases(ctx, x)
 }
 
-func resolveConnectionConfig(cmd *cobra.Command, g *globalFlags, stdin *os.File, stderr io.Writer) error {
+func resolveConnectionConfig(ctx context.Context, cmd *cobra.Command, g *globalFlags, stdin *os.File, stderr io.Writer) error {
 	flags := cmd.Root().PersistentFlags()
 	if err := applyConnectionEnvironment(&g.cfg, flags.Changed); err != nil {
 		return err
 	}
 	if g.password {
-		password, err := promptPassword(stdin, stderr)
+		password, err := promptPassword(ctx, stdin, stderr)
 		if err != nil {
 			return err
 		}
@@ -409,33 +409,60 @@ func firstEnv(keys ...string) string {
 	return ""
 }
 
-func promptPassword(stdin *os.File, stderr io.Writer) (password string, err error) {
-	stateCmd := exec.Command("stty", "-g")
-	stateCmd.Stdin = stdin
-	state, err := stateCmd.Output()
+type sttyRunner func(stdin *os.File, args ...string) ([]byte, error)
+
+func execStty(stdin *os.File, args ...string) ([]byte, error) {
+	cmd := exec.Command("stty", args...)
+	cmd.Stdin = stdin
+	return cmd.Output()
+}
+
+func promptPassword(ctx context.Context, stdin *os.File, stderr io.Writer) (string, error) {
+	return promptPasswordWithStty(ctx, stdin, stderr, execStty)
+}
+
+func promptPasswordWithStty(ctx context.Context, stdin *os.File, stderr io.Writer, runStty sttyRunner) (password string, err error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
+	state, err := runStty(stdin, "-g")
 	if err != nil {
 		return "", errors.New("--password requires an interactive TTY; use KINGBASE_PASSWORD or PGPASSWORD otherwise")
 	}
-	restore := exec.Command("stty", strings.TrimSpace(string(state)))
-	restore.Stdin = stdin
-	echoOff := exec.Command("stty", "-echo")
-	echoOff.Stdin = stdin
-	if err := echoOff.Run(); err != nil {
+	savedState := strings.TrimSpace(string(state))
+	if _, err := runStty(stdin, "-echo"); err != nil {
 		return "", fmt.Errorf("disable terminal echo for password input: %w", err)
 	}
 	defer func() {
-		if restoreErr := restore.Run(); restoreErr != nil {
+		if _, restoreErr := runStty(stdin, savedState); restoreErr != nil {
 			err = errors.Join(err, fmt.Errorf("restore terminal settings after password input: %w", restoreErr))
 		}
 	}()
 
 	fmt.Fprint(stderr, "Password: ")
-	line, readErr := bufio.NewReader(stdin).ReadString('\n')
-	fmt.Fprintln(stderr)
-	if readErr != nil && !errors.Is(readErr, io.EOF) {
-		return "", fmt.Errorf("read password: %w", readErr)
+	type readResult struct {
+		line string
+		err  error
 	}
-	return strings.TrimSuffix(strings.TrimSuffix(line, "\n"), "\r"), nil
+	ch := make(chan readResult, 1)
+	go func() {
+		line, readErr := bufio.NewReader(stdin).ReadString('\n')
+		ch <- readResult{line: line, err: readErr}
+	}()
+	select {
+	case <-ctx.Done():
+		fmt.Fprintln(stderr)
+		return "", ctx.Err()
+	case res := <-ch:
+		fmt.Fprintln(stderr)
+		if res.err != nil && !errors.Is(res.err, io.EOF) {
+			return "", fmt.Errorf("read password: %w", res.err)
+		}
+		return strings.TrimSuffix(strings.TrimSuffix(res.line, "\n"), "\r"), nil
+	}
 }
 
 func connectionError(err error) error {

@@ -556,10 +556,22 @@ func (v *locksView) writeTree(w io.Writer, pal palette, waiting []facts.Lock) {
 	nodes := map[string]bool{}
 	nodePID := map[string]int32{}
 	keyWanted := map[string]map[lockObject]bool{}
+	hasWaiting := map[string]bool{}
+	allWaitingUnprobed := map[string]bool{}
+	anyWaitingUnprobed := map[string]bool{}
 	for _, l := range waiting {
 		wk := fmt.Sprintf("pid:%d", *l.PID)
 		nodes[wk] = true
 		nodePID[wk] = *l.PID
+		if !hasWaiting[wk] {
+			hasWaiting[wk] = true
+			allWaitingUnprobed[wk] = true
+		}
+		if l.BlockedBy != nil {
+			allWaitingUnprobed[wk] = false
+		} else {
+			anyWaitingUnprobed[wk] = true
+		}
 		for _, b := range l.Blockers() {
 			bk := v.blockerNodeKey(l, b)
 			nodes[bk] = true
@@ -609,14 +621,7 @@ func (v *locksView) writeTree(w io.Writer, pal palette, waiting []facts.Lock) {
 		}
 		seen[key] = true
 		path[key] = true
-		label := ""
-		if !parents[key] {
-			if len(children[key]) > 0 {
-				label = " [root holder]"
-			} else {
-				label = " [blocker unknown]"
-			}
-		}
+		label := lockTreeNodeLabel(parents[key], len(children[key]) > 0, hasWaiting[key], allWaitingUnprobed[key], anyWaitingUnprobed[key])
 		if isDDLPredecessor(waiting, pid) {
 			label += " [DDL queue predecessor]"
 		}
@@ -648,6 +653,28 @@ func (v *locksView) writeTree(w io.Writer, pal palette, waiting []facts.Lock) {
 	if len(nodes) == 0 {
 		diagnosticLine(w, pal, "  (none observed)", "2")
 	}
+}
+
+func lockTreeNodeLabel(hasParent, hasChildren, waitingNode, allUnprobed, anyUnprobed bool) string {
+	if !hasParent {
+		if hasChildren {
+			if anyUnprobed {
+				return " [root holder; blocker unprobed]"
+			}
+			return " [root holder]"
+		}
+		if anyUnprobed || allUnprobed {
+			return " [blocker unprobed]"
+		}
+		if waitingNode {
+			return " [no visible blocker at snapshot]"
+		}
+		return ""
+	}
+	if anyUnprobed {
+		return " [blocker unprobed]"
+	}
+	return ""
 }
 
 func (v *locksView) writeIdentity(w io.Writer, pal palette, pid int32, indent string) {

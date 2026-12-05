@@ -207,3 +207,115 @@ func TestStatusDatabaseProbeSkipsWhenBudgetExpired(t *testing.T) {
 		t.Fatalf("statusDatabases() = %+v, want safe skipped result", got)
 	}
 }
+
+func TestPromptPasswordWithSttyReadsAndRestores(t *testing.T) {
+	reader, writer, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reader.Close()
+	defer writer.Close()
+
+	if _, err := writer.WriteString("s3cr3t\r\n"); err != nil {
+		t.Fatal(err)
+	}
+	var sttyCalls [][]string
+	runner := func(_ *os.File, args ...string) ([]byte, error) {
+		sttyCalls = append(sttyCalls, append([]string(nil), args...))
+		if len(args) == 1 && args[0] == "-g" {
+			return []byte("saved-tty-state\n"), nil
+		}
+		return nil, nil
+	}
+	var stderr bytes.Buffer
+	got, err := promptPasswordWithStty(context.Background(), reader, &stderr, runner)
+	if err != nil {
+		t.Fatalf("promptPasswordWithStty() error = %v", err)
+	}
+	if got != "s3cr3t" {
+		t.Fatalf("password = %q, want %q", got, "s3cr3t")
+	}
+	if len(sttyCalls) != 3 || sttyCalls[0][0] != "-g" || sttyCalls[1][0] != "-echo" || sttyCalls[2][0] != "saved-tty-state" {
+		t.Fatalf("unexpected stty sequence: %#v", sttyCalls)
+	}
+}
+
+func TestPromptPasswordWithSttyCancelRestoresAndPreservesError(t *testing.T) {
+	t.Run("canceled mid-read restores echo immediately", func(t *testing.T) {
+		reader, writer, err := os.Pipe()
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer reader.Close()
+		defer writer.Close()
+
+		var sttyCalls [][]string
+		runner := func(_ *os.File, args ...string) ([]byte, error) {
+			sttyCalls = append(sttyCalls, append([]string(nil), args...))
+			if len(args) == 1 && args[0] == "-g" {
+				return []byte("saved-tty\n"), nil
+			}
+			return nil, nil
+		}
+		ctx, cancel := context.WithCancel(context.Background())
+		time.AfterFunc(25*time.Millisecond, cancel)
+
+		var stderr bytes.Buffer
+		_, gotErr := promptPasswordWithStty(ctx, reader, &stderr, runner)
+		if !errors.Is(gotErr, context.Canceled) {
+			t.Fatalf("error = %v, want context.Canceled", gotErr)
+		}
+		if len(sttyCalls) != 3 || sttyCalls[2][0] != "saved-tty" {
+			t.Fatalf("expected restore call on cancel, got %#v", sttyCalls)
+		}
+	})
+
+	t.Run("restore error is joined on cancel and normal read", func(t *testing.T) {
+		restoreErr := errors.New("stty reset boom")
+		for _, tc := range []struct {
+			name   string
+			cancel bool
+		}{
+			{name: "normal", cancel: false},
+			{name: "cancel", cancel: true},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				reader, writer, err := os.Pipe()
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer reader.Close()
+				defer writer.Close()
+				if !tc.cancel {
+					if _, err := writer.WriteString("pw\n"); err != nil {
+						t.Fatal(err)
+					}
+				}
+				runner := func(_ *os.File, args ...string) ([]byte, error) {
+					switch args[0] {
+					case "-g":
+						return []byte("saved-tty\n"), nil
+					case "-echo":
+						return nil, nil
+					case "saved-tty":
+						return nil, restoreErr
+					default:
+						return nil, nil
+					}
+				}
+				ctx, cancel := context.WithCancel(context.Background())
+				defer cancel()
+				if tc.cancel {
+					time.AfterFunc(20*time.Millisecond, cancel)
+				}
+				_, gotErr := promptPasswordWithStty(ctx, reader, &bytes.Buffer{}, runner)
+				if !errors.Is(gotErr, restoreErr) {
+					t.Fatalf("expected joined restoreErr, got %v", gotErr)
+				}
+				if tc.cancel && !errors.Is(gotErr, context.Canceled) {
+					t.Fatalf("expected context.Canceled alongside restoreErr, got %v", gotErr)
+				}
+			})
+		}
+	})
+}
