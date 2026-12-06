@@ -1,6 +1,6 @@
 # kbdiag 2.0+ 系统设计规格与执行计划
 
-状态: active | 更新日期: 2026-12-06 | 基线: `v2.1.0` (`a6f14e7`, 已发布) → `v2.1.1` 收口补丁 | 规格评审: 经 Codex 红队审计与两阶段对抗确认
+状态: active | 更新日期: 2026-12-06 | 基线: `v2.2.0` (`55cbb34`, 已发布) | 规格评审: 经 Codex 红队审计与两阶段对抗确认
 
 > **一句话定位**：面向 KingbaseES（V8R6 + V9，单二进制自适应）的**生产级只读诊断协议与命令行工具**——把数据库内核的可观测性翻译成低认知负荷、高证据密度、可组合穿透的运维语言。
 
@@ -15,7 +15,7 @@
 
 ---
 
-## 2. 锁定的 17 顶层命令树规格（零生造半截简写、零串味）
+## 2. 锁定的 18 顶层命令树规格（零生造半截简写、零串味）
 
 > 彻底移除 `maint`/`inst`/`obj` 等半截简写；拆开串味的 `wal checkpoint`、`session progress` 与混连 `esrep` 的 `ha`。原 `v2.0.0` 路径（`maint`/`inst`/`obj`/`ha` 及旧扁平命令）全部保留为**隐藏兼容别名**，JSON `Report.Command` 稳定 operation ID 与既有字段契约保持兼容。
 
@@ -23,7 +23,7 @@
 |---|---|---|---|
 | **总入口（L0）** | `status` | `status`（登机第一眼） | instance + local disk |
 | **1. 运行与并发** | `session`<br>`lock`<br>`txn`<br>`progress` | `session` → `session <pid>` / `session waits`<br>`lock`（`--tree`）→ `lock <pid>` / `lock --table <t>`<br>`txn` → `txn --xid=<id>` / `txn --gid=<gid>`<br>`progress`（正在跑的 `VACUUM`/`CREATE INDEX`/`CLUSTER`/`CHECKPOINT` 进度） | instance（锁对象名按连接库解析） |
-| **2. 工作负载** | `sql` | `sql`（同 `sql top`）→ `sql show --id=<int64>`（`--sql-db`/`--sql-user`）<br>*(2.1: `sql temp`、`sql plan`)* | instance（累计统计，按 `dbid`/`userid` 区分） |
+| **2. 工作负载** | `sql`<br>`profile` | `sql`（同 `sql top`）→ `sql show --id=<int64>`（`--sql-db`/`--sql-user`）<br>`profile`（`--duration 1s..60s`，默认 `10s`，全实例 WAL + `sys_stat_database` + `sys_stat_activity` 有界增量采样）<br>*(后续扩展：`sql temp`、`sql plan`)* | instance（`sql`=累计统计；`profile`=有界时间窗增量） |
 | **3. 存储与对象** | `space`<br>`object`<br>`vacuum`<br>`freeze` | `space`（文件系统/WAL/库/表空间总账）<br>`object`（汇总）→ `object table [name]` / `object index [name]` / `object seq [name]`（统一 `--schema`/`--all-schemas`）<br>`vacuum`（当前库死元组与 autovacuum，支持 `--schema`）<br>`freeze`（分段标全实例库龄 + 当前库/schema 表龄，跨库生成 `-d B` 命令） | `space`=instance+local；`object`/`vacuum`=database；`freeze`=instance+database |
 | **4. 持久化与刷盘** | `wal`<br>`checkpoint` | `wal`（WAL 位置/体积/保留原因）→ `wal archive`<br>`checkpoint`（检查点频率 + checkpointer/bgwriter/后端写脏页分布） | instance |
 | **5. 复制与实例** | `repl`<br>`slots`<br>`cluster`<br>`server` | `repl`（本节点内核流复制/同步/延迟）<br>`slots`（复制槽 WAL 保留、`xmin`/`catalog_xmin` 与消费者状态）<br>`cluster`（repmgr 外部拓扑，默认连 `esrep`，不与原生复制混连）<br>`server`（摘要）→ `server params` / `server license` *(2.1: `users`/`ext`/`jobs`/`host`)* | `repl`/`slots`/`server`=instance；`cluster`=`esrep` |
@@ -49,7 +49,7 @@
 | **v2.0.0 – v2.0.2 基线** | 核心只读底座、17 规范命令切齐、双语站整站翻新、凭据脱敏、锁边与 `--total-timeout` 安全加固，分别于 `v2.0.0` / `v2.0.1` / `v2.0.2` 发布 | ✅ 已发布 |
 | **v2.1.0（Batch C 定点深钻 + 跨域排障闭环）** | 3 个 L2 深钻（`slots <name>`、`txn --xid/--gid`、`object index <name>`）+ 4 条跨域链路实测闭环 + `-W` 前置校验收口（`06b9044` / `31a06d1` / `4f8dddd`），已打 tag `v2.1.0` (`a6f14e7`) | ✅ 已发布 |
 | **v2.1.1（Batch C.1 真实场景、MECE 矩阵与红队收口）** | 新增 `cmd/kbdiag-lab`、`e2e/matrix` MECE 全量矩阵及双语 `command-matrix`、修复 `indislive`/`LIKE` 转义/`kbdiag-lab` 清理边界/`[NEXT]` 连接透传与续行/文档与 CI `-race` + Manifest 门禁对齐，已发布 `v2.1.1` (`11e2d98`) | ✅ 已发布 |
-| **v2.2.0（Batch D 全局极简对齐输出 + `profile` + `#16`/`#17`）** | 经 Codex 对抗审查锁定的 5 个极简对齐输出原语迁移全部 17 命令 + `object index <name>` 归属表 `NEXT` (`#16`) + `obj.summary` 可选 `meta.empty_schemas` (`#17`) + 第 18 个规范命令 `kbdiag profile`（默认 10s 增量采样，V8/V9 对齐 `sys_stat_database`、`datid` + `stats_reset` 校验、中断回退最近成功快照 `t0 -> t_last`、真机 4 节点及双语文档闭环） | 🔄 进行中 |
+| **v2.2.0（Batch D 全局极简对齐输出 + `profile` + `#16`/`#17`）** | 经 Codex 对抗审查锁定的 5 个极简对齐输出原语迁移全部原 17 命令 + `object index <name>` 归属表 `NEXT` (`#16`) + `obj.summary` 可选 `meta.empty_schemas` (`#17`) + 第 18 个规范命令 `kbdiag profile`（默认 10s 增量采样，V8/V9 对齐 `sys_stat_database`、`datid` + `stats_reset` 校验、中断回退最近成功快照 `t0 -> t_last`、真机 4 节点及双语文档闭环），已发布 `v2.2.0` (`55cbb34`) | ✅ 已发布 |
 
 ### `v2.1.x` 阶段门禁与 4 条跨域排障链路发布硬 Gate
 
