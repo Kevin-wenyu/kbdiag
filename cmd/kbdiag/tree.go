@@ -240,6 +240,11 @@ func validateCommandFlags(cmd *cobra.Command, g *globalFlags) error {
 	if g.cfg.Port < 1 || g.cfg.Port > 65535 {
 		return fmt.Errorf("--port must be between 1 and 65535")
 	}
+	switch g.cfg.SSLMode {
+	case "", "disable", "allow", "prefer", "require", "verify-ca", "verify-full":
+	default:
+		return fmt.Errorf("--sslmode must be one of disable, allow, prefer, require, verify-ca, verify-full; got %q", g.cfg.SSLMode)
+	}
 	validations := map[string][]string{
 		"sort":  {"", "xact", "query"},
 		"state": {"", "active", "idle", "idle-in-txn", "waiting"},

@@ -365,6 +365,7 @@ func TestPasswordPromptBudgetAndCancellation(t *testing.T) {
 		{"object index invalid conflict", []string{"object", "index", "i", "--invalid", "-W"}},
 		{"object index empty target", []string{"object", "index", "", "-W"}},
 		{"session bad pid", []string{"session", "abc", "-W"}},
+		{"invalid sslmode flag", []string{"status", "-h", "127.0.0.1", "--sslmode=bogus", "-W"}},
 	}
 	for _, tc := range invalidCases {
 		t.Run("reject before prompt "+tc.name, func(t *testing.T) {
@@ -383,6 +384,22 @@ func TestPasswordPromptBudgetAndCancellation(t *testing.T) {
 			}
 		})
 	}
+	t.Run("reject before prompt PGSSLMODE env", func(t *testing.T) {
+		t.Setenv("PGSSLMODE", "bogus")
+		orig := promptPasswordFn
+		prompted := false
+		promptPasswordFn = func(context.Context, *os.File, io.Writer) (string, error) {
+			prompted = true
+			return "", errors.New("should not prompt")
+		}
+		defer func() { promptPasswordFn = orig }()
+
+		var stdout, stderr bytes.Buffer
+		code := run([]string{"status", "-W"}, &stdout, &stderr)
+		if code != report.ExitUsage || prompted {
+			t.Fatalf("code=%d prompted=%t stderr=%q", code, prompted, stderr.String())
+		}
+	})
 
 	for _, tc := range []struct {
 		name string
