@@ -96,7 +96,7 @@ func TestObjReportHierarchyAndAscii(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := buf.String()
-	for _, section := range []string{"obj.summary  OK", "[SCOPE]", "[OBJECTS]", "[NEXT]"} {
+	for _, section := range []string{"object summary  OK", "SCOPE\n-----", "OBJECTS\n-------", "NEXT\n----"} {
 		if !strings.Contains(text, section) {
 			t.Errorf("missing %s in:\n%s", section, text)
 		}
@@ -193,5 +193,27 @@ func TestObjSummaryTotalsEmptySchemasAndLongIndexNoTruncate(t *testing.T) {
 	}
 	if !strings.Contains(idxText, "kbdiag object table -d kbdiag_lab_shop ") {
 		t.Fatalf("expected -d kbdiag_lab_shop in [NEXT]:\n%s", idxText)
+	}
+
+	// #17: obj.summary JSON exposes sorted meta.empty_schemas without altering columns/rows.
+	meta := sumRep.Data[facts.ObjSummaryID].Meta
+	if meta == nil {
+		t.Fatalf("expected meta on obj.summary probe")
+	}
+	gotEmpty, ok := meta["empty_schemas"].([]string)
+	if !ok || len(gotEmpty) != 2 || gotEmpty[0] != "audit_empty" || gotEmpty[1] != "billing" {
+		t.Fatalf("meta.empty_schemas = %#v, want [audit_empty billing]", meta["empty_schemas"])
+	}
+	if gotCols := sumRep.Data[facts.ObjSummaryID].Columns; len(gotCols) != len(facts.ObjSummaryColumns) {
+		t.Fatalf("columns mutated: %v", gotCols)
+	}
+	// Empty slice when StatusOK and none empty; omitted when non-OK.
+	okNoEmpty := ObjSummary(objContext(), facts.ObjSummary{Status: facts.StatusOK}, ObjSummaryOptions{})
+	if s, ok := okNoEmpty.Data[facts.ObjSummaryID].Meta["empty_schemas"].([]string); !ok || s == nil || len(s) != 0 {
+		t.Fatalf("expected non-nil empty []string, got %#v", okNoEmpty.Data[facts.ObjSummaryID].Meta)
+	}
+	errSum := ObjSummary(objContext(), facts.ObjSummary{Status: facts.StatusError, Reason: "boom", EmptySchemas: []string{"ignored"}}, ObjSummaryOptions{})
+	if len(errSum.Data[facts.ObjSummaryID].Meta) != 0 {
+		t.Fatalf("non-OK obj.summary should omit meta, got %#v", errSum.Data[facts.ObjSummaryID].Meta)
 	}
 }

@@ -79,7 +79,15 @@ func (v *seqView) write(r *Report, w io.Writer) error {
 			domainASCII(left),
 		})
 	}
-	if err := domainTable(w, "  ", []string{"sequence", "type", "last", "limit", "used", "left"}, rows); err != nil {
+	cols := []TableCol{
+		{Title: "sequence", Align: AlignLeft},
+		{Title: "type", Align: AlignLeft},
+		{Title: "last", Align: AlignRight},
+		{Title: "limit", Align: AlignRight},
+		{Title: "used", Align: AlignRight},
+		{Title: "left", Align: AlignRight},
+	}
+	if err := writeAlignedTable(w, "  ", cols, rows, layoutWidth(w)); err != nil {
 		return err
 	}
 	writeTruncated(w, len(v.l.Rows)-len(shown))

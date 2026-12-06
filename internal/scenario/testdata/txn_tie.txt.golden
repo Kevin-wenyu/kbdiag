@@ -1,27 +1,31 @@
 txn  UNKNOWN  (primary, system@local, 2026-09-26T19:40:48+08:00)
 
-[COVERAGE]
+COVERAGE
+--------
   slot.list: skipped (slot horizon not collected)
 
-[OVERVIEW]
+OVERVIEW
+--------
   oldest observed xid/xmin : 100
-  +- horizon holder : 2PC g (prepared xid owner)
-  +- horizon holder : backend PID 4 xmin (snapshot horizon)
-  incomplete : slot.list not collected
-  > an older horizon holder may exist
+  horizon holder : 2PC g (prepared xid owner)
+  horizon holder : backend PID 4 xmin (snapshot horizon)
+  incomplete : slot.list not collected (an older horizon holder may exist)
 
-[OPEN TRANSACTIONS]
+OPEN TRANSACTIONS
+-----------------
   open : 1 | hidden/untracked without visible xid : 0
-  +- PID 4 | active | xact 1s
-     > xid=- xmin=100 | app/-
-     > select 1
+  PID 4 active xact=1s
+    xid=- xmin=100 app/-
+    sql : select 1
 
-[PREPARED TRANSACTIONS]
-  prepared : 1
-  Check the 2PC coordinator before deciding to commit or roll back.
-  +- 2PC | xid 100 | age 5s
-     > gid=g | app/test
+PREPARED TRANSACTIONS
+---------------------
+  prepared : 1 (check 2PC coordinator before commit/rollback)
+  xid  age  gid  owner/db
+  ---  ---  ---  --------
+  100   5s  g    app/test
 
-[NEXT]
-  - inspect horizon/transaction: kbdiag session 4
-  - check 2PC coordinator before commit/rollback: kbdiag txn --json
+NEXT
+----
+  kbdiag session 4  # inspect horizon/transaction
+  kbdiag txn --json  # check 2PC coordinator before commit/rollback

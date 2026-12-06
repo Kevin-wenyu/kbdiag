@@ -1,25 +1,30 @@
 txn  WARN  (primary, system@local, 2026-09-26T19:42:53+08:00)
 
-[COVERAGE]
+COVERAGE
+--------
   slot.list: skipped (slot horizon not collected)
 
-[WARN] txn.prepared  two-phase transaction kbdiag_inj_2pc prepared 2s ago and not finished, holding back the vacuum
-  horizon
-  verify: kbdiag txn --json  # check the 2PC coordinator in database test for the intended outcome before COMMIT
-    PREPARED or ROLLBACK PREPARED
-
-[OVERVIEW]
+OVERVIEW
+--------
   oldest observed xid/xmin : 6175
-  +- horizon holder : 2PC kbdiag_inj_2pc (prepared xid owner)
-  incomplete : slot.list not collected
-  > an older horizon holder may exist
+  horizon holder : 2PC kbdiag_inj_2pc (prepared xid owner)
+  incomplete : slot.list not collected (an older horizon holder may exist)
   No open transactions observed
 
-[PREPARED TRANSACTIONS]
-  prepared : 1
-  Check the 2PC coordinator before deciding to commit or roll back.
-  +- 2PC | xid 6175 | age 2s
-     > gid=kbdiag_inj_2pc | system/test
+PREPARED TRANSACTIONS
+---------------------
+  prepared : 1 (check 2PC coordinator before commit/rollback)
+  xid   age  gid             owner/db
+  ----  ---  --------------  -----------
+  6175   2s  kbdiag_inj_2pc  system/test
 
-[NEXT]
-  - check 2PC coordinator before commit/rollback: kbdiag txn --json
+FINDINGS
+--------
+  [WARN] txn.prepared two-phase transaction kbdiag_inj_2pc prepared 2s ago and not finished, holding back the vacuum
+    horizon
+
+NEXT
+----
+  kbdiag txn --json  # check 2PC coordinator before commit/rollback
+  kbdiag txn --json
+    # check the 2PC coordinator in database test for the intended outcome before COMMIT PREPARED or ROLLBACK PREPARED

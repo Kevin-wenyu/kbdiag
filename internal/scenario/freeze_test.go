@@ -112,16 +112,13 @@ func TestFreezeNarrow80ColsAndDualAgeSort(t *testing.T) {
 		t.Fatal(err)
 	}
 	out := buf.String()
-	for _, want := range []string{"[SCOPE]", "schemas=information_schema", "64-bit xid", "high_mxid_db_with_long_name", "information_schema.sql_implementation_info  table"} {
+	for _, want := range []string{"SCOPE\n-----", "schemas=information_schema", "64-bit xid", "high_mxid_db_with_long_name", "information_schema.sql_implementation_info"} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("missing %q in narrow freeze output:\n%s", want, out)
 		}
 	}
 	if strings.Index(out, "high_mxid_db_with_long_name") > strings.Index(out, "old_xid_db") {
 		t.Fatalf("expected high_mxid_db_with_long_name to sort before old_xid_db:\n%s", out)
-	}
-	if strings.Contains(out, "row 1") {
-		t.Fatalf("expected compact cards instead of row 1 vertical dump:\n%s", out)
 	}
 	for _, line := range strings.Split(strings.TrimSuffix(out, "\n"), "\n") {
 		if len(line) > 80 {

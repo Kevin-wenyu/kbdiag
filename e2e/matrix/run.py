@@ -168,7 +168,7 @@ def run_remote_batch_clean(node, batch_cases, tokens):
     payload = []
     for c in batch_cases:
         argv, env = build_argv(c, tokens, is_host=False)
-        payload.append({"id": c["id"], "argv": argv, "env": env})
+        payload.append({"id": c["id"], "argv": argv, "env": env, "timeout_s": c.get("timeout_s", 35)})
     b64 = base64.b64encode(json.dumps(payload).encode()).decode()
     script = f"""cat <<'PYEOF' | python3
 import base64, json, os, stat, subprocess
@@ -183,7 +183,7 @@ for it in items:
     env.update(it["env"])
     html_check = None
     try:
-        p = subprocess.run(["./kbdiag"] + it["argv"], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True, env=env, timeout=35)
+        p = subprocess.run(["./kbdiag"] + it["argv"], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True, env=env, timeout=it.get("timeout_s", 35))
         rc, out_s, err_s, timed_out = p.returncode, p.stdout, p.stderr, False
     except subprocess.TimeoutExpired as exc:
         rc, out_s, err_s, timed_out = -1, (exc.stdout or ""), (exc.stderr or ""), True

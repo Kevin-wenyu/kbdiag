@@ -1,6 +1,7 @@
-maint.summary  UNKNOWN  (primary, reader@remote, 2026-09-27T21:20:09+08:00)
+maint  UNKNOWN  (primary, reader@remote, 2026-09-27T21:20:09+08:00)
 
-[COVERAGE]
+COVERAGE
+--------
   checkpoint.last: skipped (not collected: total budget exhausted, cancelled, or source unavailable)
   checkpoint.settings: skipped (not collected: total budget exhausted, cancelled, or source unavailable)
   checkpoint.stats: skipped (not collected: total budget exhausted, cancelled, or source unavailable)
@@ -10,38 +11,60 @@ maint.summary  UNKNOWN  (primary, reader@remote, 2026-09-27T21:20:09+08:00)
   vacuum.progress: skipped (not collected: total budget exhausted, cancelled, or source unavailable)
   vacuum.settings: skipped (not collected: total budget exhausted, cancelled, or source unavailable)
   vacuum.tables: skipped (not collected: total budget exhausted, cancelled, or source unavailable)
-[CHECKPOINT.LAST]
+
+CHECKPOINT.LAST
+---------------
   skipped, 0 rows
   not collected: total budget exhausted, cancelled, or source unavailable
-[CHECKPOINT.SETTINGS]
+
+CHECKPOINT.SETTINGS
+-------------------
   skipped, 0 rows
   not collected: total budget exhausted, cancelled, or source unavailable
-[CHECKPOINT.STATS]
+
+CHECKPOINT.STATS
+----------------
   skipped, 0 rows
   not collected: total budget exhausted, cancelled, or source unavailable
-[FREEZE.DATABASES]
+
+FREEZE.DATABASES
+----------------
   skipped, 0 rows
   not collected: total budget exhausted, cancelled, or source unavailable
-[FREEZE.LIMITS]
+
+FREEZE.LIMITS
+-------------
   skipped, 0 rows
   not collected: total budget exhausted, cancelled, or source unavailable
-[FREEZE.TABLES]
+
+FREEZE.TABLES
+-------------
   skipped, 0 rows
   not collected: total budget exhausted, cancelled, or source unavailable
-[MAINT.SCOPE]
+
+MAINT.SCOPE
+-----------
   ok, 1 rows
   table_database= | table_schemas=public, sales | database_freeze_scope=instance-wide: all databases; schema selection
     never narrows DB-level freeze
-[VACUUM.PROGRESS]
+
+VACUUM.PROGRESS
+---------------
   skipped, 0 rows
   not collected: total budget exhausted, cancelled, or source unavailable
-[VACUUM.SETTINGS]
+
+VACUUM.SETTINGS
+---------------
   skipped, 0 rows
   not collected: total budget exhausted, cancelled, or source unavailable
-[VACUUM.TABLES]
+
+VACUUM.TABLES
+-------------
   skipped, 0 rows
   not collected: total budget exhausted, cancelled, or source unavailable
-[NEXT]
+
+NEXT
+----
   kbdiag vacuum  # inspect full domain evidence
   kbdiag freeze  # inspect full domain evidence
   kbdiag checkpoint  # inspect full domain evidence

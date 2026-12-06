@@ -1,14 +1,22 @@
 wal  OK  (standby, system@local, 2026-09-27T21:20:09+08:00)
-[POSITION]
-  replayed  0/A9128C08
-[SYS_WAL]
-  179 files, 2688 MB
-[WHAT KEEPS WAL HERE]
-  max_wal_size       1024 MB
-  wal_keep_segments  8192 MB  (512 x 16 MB)
-  archiving          1 .ready file waiting
+
+POSITION
+--------
+  replayed : 0/A9128C08
+
+SYS_WAL
+-------
+  usage : 179 files, 2688 MB
+
+WHAT KEEPS WAL HERE
+-------------------
+  max_wal_size      : 1024 MB
+  wal_keep_segments : 8192 MB  (512 x 16 MB)
+  archiving         : 1 .ready file waiting
   slots (1):
     cascade: 3072 MB (inactive)
-[NEXT]
+
+NEXT
+----
   kbdiag slots  # inspect inactive replication slot retaining WAL
   kbdiag wal archive  # inspect pending .ready WAL archive files

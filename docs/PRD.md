@@ -560,12 +560,15 @@ v0.2 的命令不再逐条写 JSON 示例（形状和 5.1 相同），这里登�
 | `slot.detail` | slots（v2.1 定点钻取） | `slot_name`、`plugin`、`slot_type`、`database`、`temporary`、`active`、`active_pid`、`xmin`、`catalog_xmin`、`xmin_age`、`restart_lsn`、`confirmed_flush_lsn`、`retained_wal_bytes`、`wal_status`（不支持版本按能力缺失说明，不记 `redacted[]`）；未找到保留 `Status=ok`、`Rows=[]`、`Verdict=UNKNOWN` |
 | `txn.target` | txn（v2.1 定点钻取） | `target_kind`、`target_xid`（十进制字符串，保留 64 位精度）、`target_gid`（原始不裁剪）、`match_kind`（`owner`/`horizon_reference`/`none`）、`owner_pids`、`horizon_refs`、`prepared_gid`、`prepared_owner`、`prepared_database`、`prepared_age_s`、`blocking_pids`、`blocked_by_pids`（派生定位摘要探针：无论命中或未命中始终保留 1 行） |
 | `txn.long` | txn（v2.1 定点钻取筛选） | 复用 `session.activity` 列集（按 `--xid`/`--gid` 归属者过滤后的长事务行） |
-| `obj.summary` | object / object summary | `schema`、`object_type`、`partition_role`、`objects`、`estimated_bytes`、`exact_bytes`（文本模式另展示 `total:` 与 `empty schemas:`） |
+| `obj.summary` | object / object summary | `schema`、`object_type`、`partition_role`、`objects`、`estimated_bytes`、`exact_bytes`（文本模式另展示 `total` 与 `empty schemas`；`status="ok"` 时在可选 `meta.empty_schemas` 暴露按字典序排列的零统计关系对象 schema 列表，无则为 `[]`，非 `ok` 省略；该列表仍可能含视图/函数/类型，不代表可安全删除） |
 | `obj.tables` | object table | `oid`、`schema`、`name`、`relkind`、`partition_role`、`estimated_bytes`、`subtree_bytes`、`exact_bytes`、`estimated_rows`、`live_tuples`、`dead_tuples`、`seq_scan`、`idx_scan` |
 | `obj.indexes` | object index | `oid`、`schema`、`name`、`table_schema`、`table_name`、`partition_role`、`estimated_bytes`、`exact_bytes`、`idx_scan`、`is_primary`、`is_unique`、`is_valid`、`is_ready`、`is_live` |
 | `obj.index.detail` | object index（v2.1 定点钻取） | `oid`、`schema`、`index_name`、`table_schema`、`table_name`、`table_oid`、`access_method`、`tablespace`、`estimated_bytes`、`exact_bytes`、`estimated_rows`、`idx_scan`、`idx_tup_read`、`idx_tup_fetch`、`table_seq_scan`、`table_idx_scan`、`is_primary`、`is_unique`、`is_valid`、`is_ready`、`is_live`、`stats_reset`、`indexdef`（备库扫描列保留 `NULL`；未找到或同名歧义保留 `Status=ok`、`Rows=[]`、`Verdict=UNKNOWN`） |
 | `sql.show` | sql show | 在 `sql.top` 全部分列后追加 `dbid`、`userid`、`queryid_str` |
 | `sql.show.active` | sql show | `dbid`、`userid`、`queryid`、`queryid_str`、`pid`、`query_age_s`、`wait_event_type`、`wait_event` |
+| `profile.window` | profile（v2.2 有界增量窗口，派生窗口元数据，无单条汇总 SQL） | `requested_duration_s`、`elapsed_s`、`completion`、`samples_requested`、`samples_completed`、`samples_missed`、`wal_role`、`wal_bytes`、`wal_bytes_per_s`、`track_activities`、`track_io_timing`、`track_counts` |
+| `profile.db_delta` | profile（v2.2 数据库计数器增量，按 `datid` 配对并核验 `stats_reset`） | `datid`、`datname`、`valid`、`invalid_reason`、`numbackends`、`peak_backends`、`xact_commit`、`xact_rollback`、`blks_hit`、`blks_read`、`hit_ratio`、`tup_returned`、`tup_fetched`、`tup_inserted`、`tup_updated`、`tup_deleted`、`conflicts`、`temp_files`、`temp_bytes`、`deadlocks`、`blk_read_s`、`blk_write_s`（毫秒换算为秒；`track_io_timing=off` 或无效窗口时为 NULL） |
+| `profile.waits` | profile（v2.2 实例级等待采样观测，排除诊断连接自身） | `wait_event_type`、`wait_event`、`state`、`sample_observations`、`peak_sessions`、`max_wait_age_s` |
 
 | finding.id | 级别 | 命令 | evidence 字段 |
 |---|---|---|---|
@@ -594,6 +597,9 @@ v0.2 的命令不再逐条写 JSON 示例（形状和 5.1 相同），这里登�
 | `obj.index_not_found` / `obj.index_ambiguous` / `obj.index_exact_partial` | OK（配 UNKNOWN verdict） | object index `<name>` | `target` / `candidates` / `oid` |
 | `txn.not_found` / `txn.gid_standby_na` | OK（配 UNKNOWN verdict） | txn `--xid`/`--gid` | `target_kind`、`target_xid`、`target_gid` |
 | `txn.prepared_blocker_ambiguous` | OK（配 UNKNOWN verdict） | txn `--gid` | `pid`、`blocked_by`、`relation`、`locktype` |
+| `profile.deadlocks` | WARN | profile | `datname`、`deadlocks`、`elapsed_s` |
+| `profile.temp_spill` | WARN | profile | `temp_bytes`、`temp_bytes_per_s`、`temp_files`、`elapsed_s` |
+| `profile.lock_waits` | WARN | profile | `wait_samples`、`max_wait_age_s`、`peak_waiters`、`elapsed_s` |
 
 ## 6. 功能性需求（当前实现与演进状态）
 

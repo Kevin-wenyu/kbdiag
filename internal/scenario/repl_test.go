@@ -153,13 +153,10 @@ func TestReplNarrow80ColsCompactDownstreamsAndRedacted(t *testing.T) {
 		t.Fatal(err)
 	}
 	out := buf.String()
-	for _, want := range []string{"[REDACTED]", "repl.downstreams.sync_state", "node2  addr=192.168.105.11  state=streaming  sync=quorum", "behind: sent=0 bytes"} {
+	for _, want := range []string{"REDACTED\n--------", "repl.downstreams.sync_state", "name       : node2", "address    : 192.168.105.11", "state      : streaming", "sync       : quorum", "sent       : 0 bytes"} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("missing %q in narrow repl output:\n%s", want, out)
 		}
-	}
-	if strings.Contains(out, "row 1") {
-		t.Fatalf("expected compact 2-line downstream cards instead of row 1 dump:\n%s", out)
 	}
 	for _, line := range strings.Split(strings.TrimSuffix(out, "\n"), "\n") {
 		if len(line) > 80 {

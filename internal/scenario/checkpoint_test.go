@@ -75,7 +75,7 @@ func TestCheckpointClockSkewNegativeCountersAnd80Cols(t *testing.T) {
 		t.Fatal(err)
 	}
 	out := buf.String()
-	for _, want := range []string{"[LAST RESTARTPOINT RECORD]", "origin  written by the primary", "clock skew: ahead of node clock", "rates unavailable:", "[NEXT]", "kbdiag wal", "log_checkpoints"} {
+	for _, want := range []string{"LAST RESTARTPOINT RECORD", "origin", "written by the primary", "clock skew: ahead of node clock", "rates unavailable:", "NEXT\n----", "kbdiag wal", "log_checkpoints"} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("missing %q in checkpoint output:\n%s", want, out)
 		}

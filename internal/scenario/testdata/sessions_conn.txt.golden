@@ -1,25 +1,30 @@
-sessions  OK  (primary, system@local, 2026-09-26T19:43:26+08:00)
+session  OK  (primary, system@local, 2026-09-26T19:43:26+08:00)
 
-[OVERVIEW]
+OVERVIEW
+--------
   connected   : 97 client sessions (not counting kbdiag), 1 walsender, 7 background
   states      : idle=97
 
-[ALL SESSIONS (105)]
+ALL SESSIONS (105)
+------------------
   PID   APP               TYPE                 STATE  XACT  QUERY  STATE_AGE  WAIT  BLOCK
+  ----  ----------------  -------------------  -----  ----  -----  ---------  ----  -----
   3271  check pointer     checkpointer         -      -     -      -          -     ?
-    > -/-
+    -/-
   3272  background flush  background writer    -      -     -      -          -     ?
-    > -/-
+    -/-
   3273  wal flush         walwriter            -      -     -      -          -     ?
-    > -/-
+    -/-
   3274  auto vacuum       autovacuum launcher  -      -     -      -          -     ?
-    > -/-
+    -/-
   3279  ksh writer        ksh writer           idle   -     0s     0s         -     ?
-    > system/kingbase | select pg_catalog.metric_update_timer();
+    system/kingbase | select pg_catalog.metric_update_timer();
   ... 100 more rows not shown (use --limit 0 to show all)
 
-[TOP SOURCES (3 groups)]
+TOP SOURCES (3 GROUPS)
+----------------------
   COUNT  ACT  TXN  USER       DB     APP              CLIENT
-  94     0    0    kbdiag_ro  test   kbdiag_inj_conn  127.0.0.1
-  2      0    0    esrep      esrep  internal_rwcmgr  192.168.105.10
-  1      0    0    esrep      esrep  internal_rwcmgr  192.168.105.11
+  -----  ---  ---  ---------  -----  ---------------  --------------
+     94    0    0  kbdiag_ro  test   kbdiag_inj_conn  127.0.0.1
+      2    0    0  esrep      esrep  internal_rwcmgr  192.168.105.10
+      1    0    0  esrep      esrep  internal_rwcmgr  192.168.105.11

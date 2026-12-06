@@ -1,26 +1,40 @@
 space  FAIL  (primary, system@local, 2026-09-27T21:20:09+08:00)
-[FINDINGS]
-  FAIL space.disk_full: the filesystem holding wal has 0 bytes free, less than one WAL segment (16 MB): a new WAL
-    segment cannot be created, so the server stops once no old segment is left to reuse
-[DISK]
-  3 filesystems
-  holds                                      used     size     free     use
+
+DISK
+----
+  filesystems : 3
+  holds                                         used     size     free   use
+  -----------------------------------------  -------  -------  -------  ----
   data_directory, tablespace /ts/\x1b[2Jone  3071 GB  3072 GB  1024 MB  100%
-  wal                                        99 GB    100 GB   0 bytes  100%
-  tablespace /ts/two                         0 bytes  0 bytes  0 bytes  -
-[WAL]
-  1 file, 5120 MB
-  max_wal_size  1024 MB
-  wal_keep      0 bytes  (0 x 16 MB)
-  more than max_wal_size plus wal_keep retention: see kbdiag slots (replication slots), kbdiag wal archive (failed
-    archiving)
-[DATABASES]
-  0
+  wal                                          99 GB   100 GB  0 bytes  100%
+  tablespace /ts/two                         0 bytes  0 bytes  0 bytes     -
+
+WAL
+---
+  files        : 1 file
+  total_size   : 5120 MB
+  max_wal_size : 1024 MB
+  wal_keep     : 0 bytes  (0 x 16 MB)
+  note: exceeds max_wal_size + wal_keep; check kbdiag slots or kbdiag wal archive
+
+DATABASES
+---------
+  count : 0
   No rows observed
-[TABLESPACES]
-  1
-  name  location  size
+
+TABLESPACES
+-----------
+  count : 1
+  name  location     size
+  ----  --------  -------
   two   /ts/two   0 bytes
-[NEXT]
-  verify: kbdiag wal  # what keeps WAL here: slots, wal_keep_segments, archiving
-  verify: kbdiag object  # the largest tables and indexes in this database
+
+FINDINGS
+--------
+  [FAIL] space.disk_full the filesystem holding wal has 0 bytes free, less than one WAL segment (16 MB): a new WAL
+    segment cannot be created, so the server stops once no old segment is left to reuse
+
+NEXT
+----
+  kbdiag wal  # what keeps WAL here: slots, wal_keep_segments, archiving
+  kbdiag object  # the largest tables and indexes in this database

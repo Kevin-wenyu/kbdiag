@@ -37,6 +37,12 @@ func ObjSummary(c facts.Context, s facts.ObjSummary, o ObjSummaryOptions) *repor
 	r := rule.ObjSummary(s)
 	rep := report.New("obj.summary", c, r)
 	rep.AddProbe(facts.ObjSummaryID, s.Status, s.Reason, facts.ObjSummaryColumns, rows(s.Rows), 0)
+	if s.Status == facts.StatusOK {
+		empty := make([]string, len(s.EmptySchemas))
+		copy(empty, s.EmptySchemas)
+		sort.Strings(empty)
+		rep.SetProbeMeta(facts.ObjSummaryID, map[string]any{"empty_schemas": empty})
+	}
 	rep.SetObjSummary(s, o)
 	return rep
 }

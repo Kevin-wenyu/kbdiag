@@ -12,52 +12,83 @@ import (
 // B.8): the largest tables with what their size is made of, then the
 // largest indexes.
 func (r *Report) writeTopObjects(w io.Writer) error {
-	in := " in " + escapeControl(r.Context.Database)
-	if r.Context.Database == "" {
-		in = ""
+	pal := paletteFor(w)
+	width := termWidth(w)
+	in := ""
+	if r.Context.Database != "" {
+		in = " (" + escapeControl(r.Context.Database) + ")"
 	}
 	p := r.Data[facts.ObjectTablesID]
+	if err := writeSection(w, pal, "TABLES"+strings.ToUpper(in)); err != nil {
+		return err
+	}
 	if p.Status != facts.StatusOK {
-		writeNotOKAs(w, "tables"+in, p.Status, reasonOf(p))
+		_ = writeKVBlock(w, "  ", []kvItem{{Key: "status", Value: string(p.Status)}, {Key: "reason", Value: reasonOf(p)}}, width)
 		lockHint(w, p)
 	} else {
-		fmt.Fprintf(w, "\ntables%s: %d, largest first  (total = heap + indexes + TOAST)\n", in, len(p.Rows)+p.Truncated)
+		_ = writeKVBlock(w, "  ", []kvItem{{Key: "count", Value: fmt.Sprintf("%d (largest first, total = heap + indexes + TOAST)", len(p.Rows)+p.Truncated)}}, width)
 		var rows [][]string
 		for _, row := range p.rows() {
 			rows = append(rows, []string{fitWidth(escapeControl(cell(row["schemaname"])+"."+cell(row["relname"])), 2*maxName), relkind(cell(row["relkind"])),
 				bytesCell(row["total_bytes"]), bytesCell(row["table_bytes"]), bytesCell(row["index_bytes"]), bytesCell(row["toast_bytes"]), cell(row["reltuples"])})
 		}
 		if len(rows) > 0 {
-			if err := writeTable(w, "  ", []string{"table", "kind", "total", "heap", "indexes", "toast", "rows (est.)"}, rows); err != nil {
+			cols := []TableCol{
+				{Title: "table", Align: AlignLeft},
+				{Title: "kind", Align: AlignLeft},
+				{Title: "total", Align: AlignRight},
+				{Title: "heap", Align: AlignRight},
+				{Title: "indexes", Align: AlignRight},
+				{Title: "toast", Align: AlignRight},
+				{Title: "rows (est.)", Align: AlignRight},
+			}
+			if err := writeAlignedTable(w, "  ", cols, rows, width); err != nil {
 				return err
 			}
 		}
 		writeTruncated(w, p.Truncated)
 		for _, row := range p.rows() {
 			if cell(row["relkind"]) == "p" {
-				fmt.Fprintln(w, "  a partitioned table holds nothing itself: its partitions are listed on their own")
+				fmt.Fprintln(w, "  note: a partitioned table holds no heap itself; its partitions are listed separately")
 				break
 			}
 		}
 	}
 	p = r.Data[facts.ObjectIndexesID]
+	if err := writeSection(w, pal, "INDEXES"+strings.ToUpper(in)); err != nil {
+		return err
+	}
 	if p.Status != facts.StatusOK {
-		writeNotOKAs(w, "indexes"+in, p.Status, reasonOf(p))
+		_ = writeKVBlock(w, "  ", []kvItem{{Key: "status", Value: string(p.Status)}, {Key: "reason", Value: reasonOf(p)}}, width)
 		lockHint(w, p)
 		return nil
 	}
-	fmt.Fprintf(w, "\nindexes%s: %d, largest first\n", in, len(p.Rows)+p.Truncated)
+	_ = writeKVBlock(w, "  ", []kvItem{{Key: "count", Value: fmt.Sprintf("%d (largest first)", len(p.Rows)+p.Truncated)}}, width)
 	var rows [][]string
 	for _, row := range p.rows() {
 		rows = append(rows, []string{fitWidth(escapeControl(cell(row["schemaname"])+"."+cell(row["relname"])), 2*maxName), name(row["table_name"]), bytesCell(row["bytes"])})
 	}
 	if len(rows) > 0 {
-		if err := writeTable(w, "  ", []string{"index", "table", "size"}, rows); err != nil {
+		cols := []TableCol{
+			{Title: "index", Align: AlignLeft},
+			{Title: "table", Align: AlignLeft},
+			{Title: "size", Align: AlignRight},
+		}
+		if err := writeAlignedTable(w, "  ", cols, rows, width); err != nil {
 			return err
 		}
 	}
 	writeTruncated(w, p.Truncated)
-	return nil
+	if err := writeCompactFindings(w, pal, r.Findings, width); err != nil {
+		return err
+	}
+	var next []nextEntry
+	for _, f := range r.Findings {
+		for _, n := range f.Next {
+			next = append(next, nextEntry{Command: n.Command, SQL: n.SQL, Note: n.Note})
+		}
+	}
+	return writeNextSection(w, pal, r, next, width)
 }
 
 // lockHint points at locks when a size function waited out lock_timeout:

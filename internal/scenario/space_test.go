@@ -140,21 +140,29 @@ func TestSpacePartialDiskUnknownKeepAnd80Cols(t *testing.T) {
 		t.Fatal(err)
 	}
 	out := buf.String()
+	var joinedParts []string
+	for _, l := range strings.Split(out, "\n") {
+		joinedParts = append(joinedParts, strings.TrimSpace(l))
+	}
+	joinedOut := strings.Join(joinedParts, "")
 	for _, want := range []string{
-		"partial: skipped (insufficient_privilege: statfs /data/sys_wal: permission",
+		"partial     : skipped (insufficient_privilege: statfs /data/sys_wal:",
 		"data_directory",
-		"analytics_archive_ts  size=10 GB",
-		"location=/mnt/kingbase/tablespaces/very_long_production_analytics_tablespace",
+		"name     : analytics_archive_ts",
+		"size     : 10 GB",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("missing %q in:\n%s", want, out)
 		}
 	}
+	if !strings.Contains(joinedOut, "location :/mnt/kingbase/tablespaces/very_long_production_analytics_tablespace_01") {
+		t.Errorf("missing location in:\n%s", out)
+	}
 	if strings.Contains(out, "more than max_wal_size plus") {
 		t.Errorf("unexpected comparison hint with nil WALKeepBytes:\n%s", out)
 	}
-	if strings.Count(out, "[DISK]") != 1 {
-		t.Errorf("expected single [DISK] section, got:\n%s", out)
+	if strings.Count(out, "DISK\n----") != 1 {
+		t.Errorf("expected single DISK section, got:\n%s", out)
 	}
 	for _, line := range strings.Split(strings.TrimSuffix(out, "\n"), "\n") {
 		if len(line) > 80 {

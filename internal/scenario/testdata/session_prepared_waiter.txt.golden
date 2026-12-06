@@ -1,25 +1,30 @@
 session  OK  (primary, system@local, 2026-09-26T19:43:07+08:00)
 
-[SESSION 807225]
-  user         system
-  database     test
-  application  kbdiag_inj_prepared_waiter
-  client       local
-  type         client backend
-  backend      -
-  state        active  (for 9s)
-  xact         9s
-  query        9s
-  wait         Lock:relation
-  xid / xmin   6176 / 6175
+SESSION 807225
+--------------
+  user        : system
+  database    : test
+  application : kbdiag_inj_prepared_waiter
+  client      : local
+  type        : client backend
+  backend     : -
+  state       : active  (for 9s)
+  xact        : 9s
+  query       : 9s
+  wait        : Lock:relation
+  xid / xmin  : 6176 / 6175
 
-[SQL]
+SQL
+---
   lock table kbdiag_inj_2pc in access exclusive mode;
 
-[WAITING FOR (1)]
-  public.kbdiag_inj_2pc | AccessExclusiveLock | waited 9s
-  blocked by 2PC | APP ?
+WAITING FOR (1)
+---------------
+  object                 mode                 waited  blocked_by  blocker_app  blocker_sql
+  ---------------------  -------------------  ------  ----------  -----------  -----------
+  public.kbdiag_inj_2pc  AccessExclusiveLock      9s  2PC         2PC          -
 
-[NEXT]
+NEXT
+----
   kbdiag lock --tree  # global blocking picture
   kbdiag txn  # inspect blocking prepared transaction (2PC) and horizon

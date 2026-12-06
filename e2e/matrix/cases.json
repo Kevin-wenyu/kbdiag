@@ -1272,9 +1272,9 @@
       3
     ],
     "assert_contains": [
-      "[DISK]",
-      "[WAL]",
-      "[DATABASES]"
+      "DISK",
+      "WAL",
+      "DATABASES"
     ],
     "purpose": "Check local filesystem, WAL, database-size, and tablespace collection.",
     "purpose_zh": "检查本机文件系统、WAL、数据库大小和表空间采集。",
@@ -1303,7 +1303,7 @@
       3
     ],
     "assert_contains": [
-      "obj.summary"
+      "object summary"
     ],
     "purpose": "Exercise the summary shorthand across all schemas with bounded exact sizing.",
     "purpose_zh": "验证汇总快捷入口的全 schema 范围和预算内精确测量。",
@@ -1360,7 +1360,7 @@
       3
     ],
     "assert_contains": [
-      "obj.summary"
+      "object summary"
     ],
     "purpose": "Verify repeatable schema scoping and a tight exact-size budget.",
     "purpose_zh": "验证 schema 可重复筛选及较小的精确测量预算。",
@@ -1450,7 +1450,7 @@
       3
     ],
     "assert_contains": [
-      "obj.tables",
+      "object table",
       "kbdiag_lab_s1.item_ref"
     ],
     "purpose": "Measure exact table sizes within the safe fixture schema, avoiding the incident-locked public.orders.",
@@ -1507,7 +1507,7 @@
       3
     ],
     "assert_contains": [
-      "obj.indexes",
+      "object index",
       "idx_shared"
     ],
     "purpose": "List zero-scan indexes across schemas with scan ordering and no display cap.",
@@ -1539,7 +1539,7 @@
       3
     ],
     "assert_contains": [
-      "obj.indexes",
+      "object index",
       "idx_bad_unique"
     ],
     "purpose": "Verify the invalid-index review filter exposes the known lab fixture.",
@@ -2007,7 +2007,7 @@
     ],
     "assert_contains": [
       "idx_scan=NULL (standby)",
-      "table: seq_scan=NULL (standby)"
+      "seq_scan=NULL (standby)"
     ],
     "purpose": "Verify standby index detail reports NULL (standby) for all 5 scan counters.",
     "purpose_zh": "验证备库单索引钻取将 5 项扫描计数标为 NULL (standby)。",
@@ -2458,7 +2458,9 @@
       3
     ],
     "assert_contains": [
-      "inst"
+      "server",
+      "INST.IDENTITY",
+      "INST.INFO"
     ],
     "purpose": "Run server summary (instance info, changed parameters, license status).",
     "purpose_zh": "运行 server 默认摘要（实例信息、修改参数与许可状态）。",
@@ -2881,5 +2883,136 @@
     "purpose": "Backwards-compatibility smoke test for hidden alias 'kbdiag license'.",
     "purpose_zh": "隐藏兼容路由 'kbdiag license' 的向后兼容冒烟验证。",
     "doc_ref": "README.md"
+  },
+  {
+    "id": "B-profile-primary",
+    "domain": "B",
+    "command_path": "kbdiag profile",
+    "flags_covered": [
+      "--duration"
+    ],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "kbdiag_lab_shop",
+    "args": [
+      "--duration=3s"
+    ],
+    "expected_exits": [
+      0,
+      1,
+      3
+    ],
+    "assert_contains": [
+      "profile",
+      "WINDOW",
+      "DATABASE DELTA",
+      "WAIT SAMPLES"
+    ],
+    "purpose": "Sample 3s of primary database counter deltas, WAL generation rate, and wait events.",
+    "purpose_zh": "在主库上采样 3 秒数据库计数器增量、WAL 生成速率与等待事件。",
+    "doc_ref": "reference/profile.md"
+  },
+  {
+    "id": "B-profile-standby",
+    "domain": "B",
+    "command_path": "kbdiag profile",
+    "flags_covered": [
+      "--duration"
+    ],
+    "target_role": "standby",
+    "db_user": "system",
+    "db_name": "test",
+    "args": [
+      "--duration=3s"
+    ],
+    "expected_exits": [
+      0,
+      1,
+      3
+    ],
+    "assert_contains": [
+      "profile",
+      "WINDOW",
+      "standby"
+    ],
+    "purpose": "Sample 3s of standby replay throughput and database delta activity.",
+    "purpose_zh": "在备库上采样 3 秒 WAL 回放吞吐与数据库增量活动。",
+    "doc_ref": "reference/profile.md"
+  },
+  {
+    "id": "B-profile-ro",
+    "domain": "B",
+    "command_path": "kbdiag profile",
+    "flags_covered": [
+      "--duration"
+    ],
+    "target_role": "primary",
+    "db_user": "kbdiag_lab_order",
+    "db_name": "kbdiag_lab_shop",
+    "args": [
+      "--duration=3s"
+    ],
+    "expected_exits": [
+      0,
+      1,
+      3
+    ],
+    "assert_contains": [
+      "profile",
+      "WINDOW",
+      "DATABASE DELTA"
+    ],
+    "purpose": "Verify non-monitor behavior preserves database deltas while honestly reporting redacted wait observations.",
+    "purpose_zh": "验证非监控角色仍能输出数据库增量，并如实报告被脱敏遮蔽的等待观测。",
+    "doc_ref": "reference/profile.md"
+  },
+  {
+    "id": "B-profile-duration-invalid",
+    "domain": "B",
+    "command_path": "kbdiag profile",
+    "flags_covered": [
+      "--duration"
+    ],
+    "target_role": "host",
+    "db_user": "none",
+    "db_name": "default",
+    "args": [
+      "--duration=0s"
+    ],
+    "expected_exits": [
+      64
+    ],
+    "assert_contains": [
+      "--duration must be between 1s and 60s"
+    ],
+    "purpose": "Reject invalid --duration values before prompting or connecting.",
+    "purpose_zh": "在输密或建连前拒绝非法的 --duration 取值。",
+    "doc_ref": "reference/profile.md"
+  },
+  {
+    "id": "B-profile-duration-exceeds-budget",
+    "domain": "B",
+    "command_path": "kbdiag profile",
+    "flags_covered": [
+      "--duration",
+      "--total-timeout"
+    ],
+    "target_role": "host",
+    "db_user": "none",
+    "db_name": "default",
+    "args": [
+      "--duration=10s",
+      "--total-timeout=10s"
+    ],
+    "expected_exits": [
+      64
+    ],
+    "assert_contains": [
+      "--duration",
+      "--total-timeout"
+    ],
+    "purpose": "Reject incompatible --duration vs --total-timeout budgets before connecting.",
+    "purpose_zh": "在建连前拒绝与 --total-timeout 冲突的 --duration 窗口配置。",
+    "doc_ref": "reference/profile.md"
   }
 ]

@@ -1,9 +1,12 @@
-sessions  OK  (standby, system@local, 2026-09-26T19:26:40+08:00)
+session  OK  (standby, system@local, 2026-09-26T19:26:40+08:00)
 
-[OVERVIEW]
+OVERVIEW
+--------
   connected   : 2 client sessions (not counting kbdiag), 4 background
   states      : idle=2
 
-[TOP SOURCES (1 groups)]
+TOP SOURCES (1 GROUPS)
+----------------------
   COUNT  ACT  TXN  USER   DB     APP              CLIENT
-  2      0    0    esrep  esrep  internal_rwcmgr  192.168.105.11
+  -----  ---  ---  -----  -----  ---------------  --------------
+      2    0    0  esrep  esrep  internal_rwcmgr  192.168.105.11

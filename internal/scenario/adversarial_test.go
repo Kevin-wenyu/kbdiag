@@ -122,7 +122,7 @@ func TestAdversarialFocusedLocksLabelGlobalFindings(t *testing.T) {
 		o.Thresholds = rule.Defaults
 		r := Locks(objContext(), l, o)
 		text := adversarialText(t, r)
-		for _, want := range []string{"[GLOBAL FINDINGS]", "Verdict and findings cover all collected locks", "global waiting sessions=1", "waiting : 0 sessions"} {
+		for _, want := range []string{"GLOBAL FINDINGS", "Verdict and findings cover all collected locks", "global waiting sessions=1", "0 sessions, 0 lock requests"} {
 			if !strings.Contains(text, want) {
 				t.Fatalf("missing %s: %s", want, text)
 			}

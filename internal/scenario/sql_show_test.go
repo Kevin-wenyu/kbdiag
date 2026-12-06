@@ -108,8 +108,8 @@ func TestSQLShowFiltersAndCorrelation(t *testing.T) {
 	actRep := SQLShow(c, facts.SQLShow{Status: facts.StatusOK, ActiveStatus: facts.StatusOK, Active: []facts.SQLActive{{DBID: 1, UserID: 2, QueryID: -42, PID: 88, QueryAgeS: &qAge}}}, SQLShowOptions{QueryID: -42})
 	b.Reset()
 	_ = actRep.WriteText(&b)
-	if !strings.Contains(b.String(), "age=2m 5s") {
-		t.Fatalf("expected formatted duration age=2m 5s in:\n%s", b.String())
+	if !strings.Contains(b.String(), "2m 5s") {
+		t.Fatalf("expected formatted duration 2m 5s in:\n%s", b.String())
 	}
 
 	// Failure or timeout on either probe (e.g. active masked-check failure) must yield UNKNOWN.

@@ -41,7 +41,8 @@ func (v *walView) write(r *Report, w io.Writer) error {
 		writeNotOKAs(w, "sys_wal", v.w.Status, v.w.Reason)
 	} else {
 		x := v.w.Rows[0]
-		fmt.Fprintf(w, "\nsys_wal: %s, %s\n", plural(int(x.Files), "file", "files"), size(float64(x.Bytes)))
+		fmt.Fprintln(w, "\nsys_wal")
+		writeKV(w, 0, [][2]string{{"usage", fmt.Sprintf("%s, %s", plural(int(x.Files), "file", "files"), size(float64(x.Bytes)))}})
 	}
 	var kv [][2]string
 	if v.w.Status == facts.StatusOK && len(v.w.Rows) > 0 {

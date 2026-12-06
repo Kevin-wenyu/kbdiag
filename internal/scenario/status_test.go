@@ -74,7 +74,7 @@ func TestStatusVitalSignals(t *testing.T) {
 					t.Fatalf("wide line: %s", line)
 				}
 			}
-			for _, want := range []string{"oracle", "[INSTANCE]", "[REPLICATION]", "[STORAGE]", "2 active, 2 waiting, 1 idle-in-txn", "replay_lag", "2048 bytes"} {
+			for _, want := range []string{"oracle", "INSTANCE\n--------", "REPLICATION\n-----------", "STORAGE\n-------", "2 active, 2 waiting, 1 idle-in-txn", "replay_lag", "2048 bytes"} {
 				if !strings.Contains(text.String(), want) {
 					t.Errorf("missing %s:\n%s", want, text.String())
 				}
@@ -86,7 +86,7 @@ func TestStatusVitalSignals(t *testing.T) {
 					}
 				}
 			}
-			if tc.masked && (len(rep.Redacted) != 3 || !strings.Contains(text.String(), "[COVERAGE]") || !strings.Contains(text.String(), "inst.disk:") || !strings.Contains(text.String(), "[REDACTED]") || !strings.Contains(text.String(), "wait.summary: 3 rows, 3 fields masked") || !strings.Contains(text.String(), "masked/redacted")) {
+			if tc.masked && (len(rep.Redacted) != 3 || !strings.Contains(text.String(), "COVERAGE\n--------") || !strings.Contains(text.String(), "inst.disk:") || !strings.Contains(text.String(), "REDACTED\n--------") || !strings.Contains(text.String(), "wait.summary: 3 rows, 3 fields masked") || !strings.Contains(text.String(), "masked/redacted")) {
 				t.Error(text.String())
 			}
 		})

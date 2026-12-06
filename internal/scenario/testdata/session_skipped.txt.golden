@@ -1,29 +1,34 @@
 session  UNKNOWN  (primary, system@local, 2026-09-26T19:40:48+08:00)
 
-[COVERAGE]
+COVERAGE
+--------
   session.activity: skipped (track_activities=off)
 
-[REDACTED]
+REDACTED
+--------
   lock.list.wait_s: 1 rows (insufficient_privilege)
 
-[SESSION 7]
+SESSION 7
+---------
 
 session.activity: skipped  (track_activities=off)
 
-[BLOCKING (2)]
-  PID 8 | APP ? | waited 3s
-    lock: transactionid (ShareLock)
-    > ?/? | ?
-  PID 9 | APP ? | waited ?
-    lock: public.t (AccessExclusiveLock)
-    > ?/? | ?
+BLOCKING (2)
+------------
+  pid  app  user/db  waited  object         mode                 sql
+  ---  ---  -------  ------  -------------  -------------------  ---
+  8    ?    ?/?          3s  transactionid  ShareLock            ?
+  9    ?    ?/?           ?  public.t       AccessExclusiveLock  ?
 
-[HOLDS (2)]
+HOLDS (2)
+---------
   object         mode
+  -------------  ---------------
   public.t       AccessShareLock
   transactionid  ExclusiveLock
 
-[NEXT]
+NEXT
+----
   kbdiag lock --tree  # global blocking picture
   kbdiag txn  # transaction horizon and prepared transactions
   kbdiag lock --table 'public.t'  # held relation locks

@@ -1,40 +1,45 @@
 session  UNKNOWN  (primary, system@local, 2026-09-26T19:40:48+08:00)
 
-[REDACTED]
+REDACTED
+--------
   lock.list.wait_s: 1 rows (insufficient_privilege)
 
-[SESSION 7]
-  user         用户
-  database     -
-  application  报表报表报表报表报表报表报...
-  client       local
-  type         client backend
-  backend      -
-  state        active  (for 0s)
-  xact         1d 1h
-  query        0s
-  wait         IO:DataFileRead
-  xid / xmin   - / -
+SESSION 7
+---------
+  user        : \u7528\u6237
+  database    : -
+  application : \u62a5\u8868\u62a5\u8868\u62a5\u8868\u62a5\u8868\u62a5\u8868\u62a5\u8868\u62a5...
+  client      : local
+  type        : client backend
+  backend     : -
+  state       : active  (for 0s)
+  xact        : 1d 1h
+  query       : 0s
+  wait        : IO:DataFileRead
+  xid / xmin  : - / -
 
-[SQL]
+SQL
+---
   select *
       from t
    where x = '\x1b[2J'
 
-[BLOCKING (2)]
-  PID 8 | APP ? | waited 3s
-    lock: transactionid (ShareLock)
-    > ?/? | ?
-  PID 9 | APP ? | waited ?
-    lock: public.t (AccessExclusiveLock)
-    > ?/? | ?
+BLOCKING (2)
+------------
+  pid  app  user/db  waited  object         mode                 sql
+  ---  ---  -------  ------  -------------  -------------------  ---
+  8    ?    ?/?          3s  transactionid  ShareLock            ?
+  9    ?    ?/?           ?  public.t       AccessExclusiveLock  ?
 
-[HOLDS (2)]
+HOLDS (2)
+---------
   object         mode
+  -------------  ---------------
   public.t       AccessShareLock
   transactionid  ExclusiveLock
 
-[NEXT]
+NEXT
+----
   kbdiag lock --tree  # global blocking picture
   kbdiag txn  # transaction horizon and prepared transactions
   kbdiag lock --table 'public.t'  # held relation locks

@@ -1,13 +1,23 @@
 space  UNKNOWN  (primary, system@local, 2026-09-27T21:20:09+08:00)
 
-[COVERAGE]
+COVERAGE
+--------
   inst.databases: error (XX000: boom)
   space.disk: error (statfs /data: input/output error)
-[DISK]
+
+DISK
+----
   error  (statfs /data: input/output error)
-[WAL]
-  1 file, 5120 MB
-[DATABASES]
+
+WAL
+---
+  files      : 1 file
+  total_size : 5120 MB
+
+DATABASES
+---------
   error  (XX000: boom)
-[TABLESPACES]
-  0
+
+TABLESPACES
+-----------
+  count : 0

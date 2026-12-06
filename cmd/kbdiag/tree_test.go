@@ -24,7 +24,7 @@ func TestCommandTreeAndWorkflowHelp(t *testing.T) {
 			names = append(names, c.Name())
 		}
 	}
-	want := []string{"status", "session", "lock", "txn", "progress", "sql", "space", "object", "vacuum", "freeze", "wal", "checkpoint", "repl", "slots", "cluster", "server", "check"}
+	want := []string{"status", "session", "lock", "txn", "progress", "sql", "profile", "space", "object", "vacuum", "freeze", "wal", "checkpoint", "repl", "slots", "cluster", "server", "check"}
 	if !slices.Equal(names, want) {
 		t.Fatalf("visible commands %v, want %v", names, want)
 	}

@@ -79,6 +79,9 @@ func (v *sessionsView) write(r *Report, w io.Writer, p Probe) error {
 	if err := v.writeSources(w, pal); err != nil {
 		return err
 	}
+	if err := writeCompactFindings(w, pal, r.Findings, termWidth(w)); err != nil {
+		return err
+	}
 	v.writeNext(r, w, pal, blockingCounts, pcBlocked)
 	return nil
 }
@@ -161,7 +164,7 @@ func (v *sessionsView) writeOverview(w io.Writer, pal palette, blockingCounts ma
 		parts = append(parts, fmt.Sprintf("%d hidden", n[kindHidden]))
 	}
 
-	fmt.Fprintf(w, "\n%s\n", pal.cyan("[OVERVIEW]"))
+	_ = writeSection(w, pal, "OVERVIEW")
 	fmt.Fprintf(w, "  connected   : %s\n", strings.Join(parts, ", "))
 
 	if n[kindClient]+n[kindHidden] > 0 {
@@ -242,7 +245,7 @@ func (v *sessionsView) writeBlockingFocus(w io.Writer, pal palette, blockingCoun
 		return pids[i] < pids[j]
 	})
 
-	fmt.Fprintf(w, "\n%s\n", pal.yellow("[BLOCKING FOCUS]"))
+	_ = writeSection(w, pal, "BLOCKING FOCUS")
 	for _, pid := range pids {
 		ws := waitersByBlocker[pid]
 		wstrs := make([]string, len(ws))
@@ -350,7 +353,7 @@ func (v *sessionsView) writeSources(w io.Writer, pal palette) error {
 		keys = keys[:limit]
 	}
 
-	fmt.Fprintf(w, "\n%s\n", pal.cyan(fmt.Sprintf("[TOP SOURCES (%d groups)]", totalGroups)))
+	_ = writeSection(w, pal, fmt.Sprintf("TOP SOURCES (%d groups)", totalGroups))
 	narrow := !v.opts.Wide && termWidth(w) < 100
 	rows := make([][]string, len(keys))
 	for i, k := range keys {
@@ -367,7 +370,16 @@ func (v *sessionsView) writeSources(w io.Writer, pal palette) error {
 			u, d, a, cl,
 		}
 	}
-	if err := writeTable(w, "  ", []string{"COUNT", "ACT", "TXN", "USER", "DB", "APP", "CLIENT"}, rows); err != nil {
+	cols := []TableCol{
+		{Title: "COUNT", Align: AlignRight},
+		{Title: "ACT", Align: AlignRight},
+		{Title: "TXN", Align: AlignRight},
+		{Title: "USER", Align: AlignLeft},
+		{Title: "DB", Align: AlignLeft},
+		{Title: "APP", Align: AlignLeft},
+		{Title: "CLIENT", Align: AlignLeft},
+	}
+	if err := writeAlignedTable(w, "  ", cols, rows, termWidth(w)); err != nil {
 		return err
 	}
 	if moreGroups > 0 {
@@ -377,27 +389,31 @@ func (v *sessionsView) writeSources(w io.Writer, pal palette) error {
 }
 
 func (v *sessionsView) writeNext(r *Report, w io.Writer, pal palette, blockingCounts map[int32]int, pcBlocked int) {
-	if len(blockingCounts) == 0 && pcBlocked == 0 {
-		return
-	}
-	// Pick the top direct blocker PID as a concrete drill-down target.
-	topPID := int32(0)
-	topCnt := 0
-	for pid, cnt := range blockingCounts {
-		if cnt > topCnt || (cnt == topCnt && (topPID == 0 || pid < topPID)) {
-			topPID = pid
-			topCnt = cnt
+	var entries []nextEntry
+	if len(blockingCounts) > 0 || pcBlocked > 0 {
+		// Pick the top direct blocker PID as a concrete drill-down target.
+		topPID := int32(0)
+		topCnt := 0
+		for pid, cnt := range blockingCounts {
+			if cnt > topCnt || (cnt == topCnt && (topPID == 0 || pid < topPID)) {
+				topPID = pid
+				topCnt = cnt
+			}
+		}
+		entries = append(entries, nextEntry{Command: "kbdiag lock --tree", Note: "inspect full lock blocking tree"})
+		if topPID > 0 {
+			entries = append(entries, nextEntry{Command: fmt.Sprintf("kbdiag session %d", topPID), Note: "inspect top direct blocker"})
+		}
+		if pcBlocked > 0 {
+			entries = append(entries, nextEntry{Command: "kbdiag txn", Note: "inspect prepared transactions (2PC)"})
 		}
 	}
-	width := termWidth(w)
-	fmt.Fprintf(w, "\n%s\n", pal.cyan("[NEXT]"))
-	writeNextLine(w, pal, r, "  - inspect full lock blocking tree: ", "kbdiag lock --tree", "", width)
-	if topPID > 0 {
-		writeNextLine(w, pal, r, "  - inspect top direct blocker: ", fmt.Sprintf("kbdiag session %d", topPID), "", width)
+	for _, f := range r.Findings {
+		for _, n := range f.Next {
+			entries = append(entries, nextEntry{Command: n.Command, SQL: n.SQL, Note: n.Note})
+		}
 	}
-	if pcBlocked > 0 {
-		writeNextLine(w, pal, r, "  - inspect prepared transactions (2PC): ", "kbdiag txn", "", width)
-	}
+	_ = writeNextSection(w, pal, r, entries, termWidth(w))
 }
 
 func isNonIdleWait(s facts.Session) bool {
@@ -607,7 +623,7 @@ func (v *sessionsView) writeList(w io.Writer, pal palette, blockingCounts map[in
 	if sortMode != "xact" {
 		meta += fmt.Sprintf(", sorted by %s age", sortMode)
 	}
-	fmt.Fprintf(w, "\n%s\n", pal.cyan(fmt.Sprintf("[%s (%s)]", section, meta)))
+	_ = writeSection(w, pal, fmt.Sprintf("%s (%s)", section, meta))
 	if filtered {
 		fmt.Fprintln(w, "  (filters affect text list only; summary, findings, and JSON remain unfiltered)")
 	}
@@ -704,16 +720,16 @@ func (v *sessionsView) writeList(w io.Writer, pal palette, blockingCounts map[in
 		}
 		mainRows[i] = row
 
-		// Compact secondary line: "    > user/db | sql..." (or user/db (app) | sql...
+		// Compact secondary line: "    user/db | sql..." (or "    user/db (app) | sql..."
 		// on narrow <=99-col terminals) filling the terminal cleanly without wrapping.
 		var base string
 		if narrow {
 			uName := fitWidthSafe(name(s.Usename), 12)
 			dName := fitWidthSafe(name(s.Datname), 12)
 			appName := fitWidthSafe(name(s.ApplicationName), 18)
-			base = fitWidthSafe(fmt.Sprintf("    > %s/%s (%s)", uName, dName, appName), width)
+			base = fitWidthSafe(fmt.Sprintf("    %s/%s (%s)", uName, dName, appName), width)
 		} else {
-			base = fmt.Sprintf("    > %s/%s", name(s.Usename), name(s.Datname))
+			base = fmt.Sprintf("    %s/%s", name(s.Usename), name(s.Datname))
 		}
 		prefix := base + " | "
 		sql := "-"
@@ -773,6 +789,13 @@ func writeTableWithSublines(w io.Writer, indent string, pal palette, header []st
 		return strings.TrimRight(b.String(), " ")
 	}
 	if _, err := fmt.Fprintln(w, pal.bold(formatRow(header))); err != nil {
+		return err
+	}
+	dashes := make([]string, n)
+	for i, cw := range widths {
+		dashes[i] = strings.Repeat("-", cw)
+	}
+	if _, err := fmt.Fprintln(w, formatRow(dashes)); err != nil {
 		return err
 	}
 	for i, r := range rows {

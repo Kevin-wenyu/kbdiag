@@ -24,7 +24,8 @@ func (v *slotsView) write(w io.Writer) error {
 		fmt.Fprintln(w, "\nNo replication slots observed")
 		return nil
 	}
-	fmt.Fprintf(w, "\nslots: %d\n", len(v.list.Rows))
+	fmt.Fprintln(w, "\nslots")
+	writeKV(w, 0, [][2]string{{"count", fmt.Sprint(len(v.list.Rows))}})
 	rows := append([]facts.Slot(nil), v.list.Rows...)
 	sort.SliceStable(rows, func(i, j int) bool {
 		a, b := rows[i], rows[j]
@@ -50,11 +51,17 @@ func (v *slotsView) write(w io.Writer) error {
 	for _, s := range rows {
 		catalog = catalog || s.CatalogXmin != nil
 	}
-	header := []string{"name", "type", "active", "retained", "xmin"}
-	if catalog {
-		header = append(header, "catalog xmin")
+	cols := []TableCol{
+		{Title: "name", Align: AlignLeft},
+		{Title: "type", Align: AlignLeft},
+		{Title: "active", Align: AlignLeft},
+		{Title: "retained", Align: AlignRight},
+		{Title: "xmin", Align: AlignLeft},
 	}
-	header = append(header, "xmin age", "restart_lsn")
+	if catalog {
+		cols = append(cols, TableCol{Title: "catalog xmin", Align: AlignLeft})
+	}
+	cols = append(cols, TableCol{Title: "xmin age", Align: AlignRight}, TableCol{Title: "restart_lsn", Align: AlignLeft})
 	out := make([][]string, len(rows))
 	for i, s := range rows {
 		active := "no"
@@ -74,16 +81,5 @@ func (v *slotsView) write(w io.Writer) error {
 		}
 		out[i] = append(row, cell(s.XminAge), cell(s.RestartLSN))
 	}
-	if tableFitsWidth("  ", header, out, layoutWidth(w)) {
-		return domainTable(w, "  ", header, out)
-	}
-	for _, row := range out {
-		fmt.Fprintf(w, "  %s  %s  active=%s  retained=%s\n", row[0], row[1], row[2], row[3])
-		if catalog {
-			fmt.Fprintf(w, "    xmin=%s  catalog_xmin=%s  xmin_age=%s  restart_lsn=%s\n", row[4], row[5], row[6], row[7])
-		} else {
-			fmt.Fprintf(w, "    xmin=%s  xmin_age=%s  restart_lsn=%s\n", row[4], row[5], row[6])
-		}
-	}
-	return nil
+	return writeAlignedTable(w, "  ", cols, out, layoutWidth(w))
 }

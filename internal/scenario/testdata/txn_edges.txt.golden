@@ -1,45 +1,51 @@
 txn  WARN  (primary, system@local, 2026-09-26T19:40:48+08:00)
 
-[COVERAGE]
+COVERAGE
+--------
   slot.list: skipped (slot horizon not collected)
 
-[REDACTED]
+REDACTED
+--------
   session.activity: 1 rows, 12 fields masked (insufficient_privilege: client_addr, client_port, backend_type,
     backend_age_s, state, xact_age_s, query_age_s, state_age_s, wait_event_type, wait_event, blocking_pids, query)
 
-[WARN] txn.long  session 1 has had a transaction open for 7200s, now active
-  verify: kbdiag session 1  # what it is running, which locks it holds, whether it blocks anyone
-
-[WARN] txn.long  session 2 has had a transaction open for 3600s, now active
-  verify: kbdiag session 2  # what it is running, which locks it holds, whether it blocks anyone
-
-[WARN] txn.prepared  two-phase transaction g'\x1b1 prepared 3600s ago and not finished, holding back the vacuum horizon
-  verify: kbdiag txn --json  # the gid has control characters and the text shows it escaped: take the raw gid from JSON
-    and check the 2PC coordinator before commit or rollback
-
-[OVERVIEW]
+OVERVIEW
+--------
   oldest observed xid/xmin : 4294967290
-  +- horizon holder : backend PID 1 xid (transaction owner)
-  +- horizon holder : backend PID 2 xmin (snapshot horizon)
-  incomplete : slot.list not collected
-  > an older horizon holder may exist
+  horizon holder : backend PID 1 xid (transaction owner)
+  horizon holder : backend PID 2 xmin (snapshot horizon)
+  incomplete : slot.list not collected (an older horizon holder may exist)
 
-[OPEN TRANSACTIONS]
+OPEN TRANSACTIONS
+-----------------
   open : 4 | hidden/untracked without visible xid : 1
-  +- PID 1 | active | xact 2h 0m
-     > xid=4294967290 xmin=- | app/\u5e93
-     > update t set x = x + 1
-  +- PID 2 | active | xact 1h 0m
-     > xid=5 xmin=4294967290 | app/\u5e93
-     > update t set x = x + 1
+  PID 1 active xact=2h 0m
+    xid=4294967290 xmin=- app/\u5e93
+    sql : update t set x = x + 1
+  PID 2 active xact=1h 0m
+    xid=5 xmin=4294967290 app/\u5e93
+    sql : update t set x = x + 1
   ... 2 more transactions (--limit 0)
 
-[PREPARED TRANSACTIONS]
-  prepared : 1
-  Check the 2PC coordinator before deciding to commit or roll back.
-  +- 2PC | xid 4294967291 | age 1h 0m
-     > gid=g'\x1b1 | app/test
+PREPARED TRANSACTIONS
+---------------------
+  prepared : 1 (check 2PC coordinator before commit/rollback)
+  xid           age  gid      owner/db
+  ----------  -----  -------  --------
+  4294967291  1h 0m  g'\x1b1  app/test
 
-[NEXT]
-  - inspect horizon/transaction: kbdiag session 1
-  - check 2PC coordinator before commit/rollback: kbdiag txn --json
+FINDINGS
+--------
+  [WARN] txn.long  session 1 has had a transaction open for 7200s, now active
+  [WARN] txn.long  session 2 has had a transaction open for 3600s, now active
+  [WARN] txn.prepared two-phase transaction g'\x1b1 prepared 3600s ago and not finished, holding back the vacuum horizon
+
+NEXT
+----
+  kbdiag session 1  # inspect horizon/transaction
+  kbdiag txn --json  # check 2PC coordinator before commit/rollback
+  kbdiag session 1  # what it is running, which locks it holds, whether it blocks anyone
+  kbdiag session 2  # what it is running, which locks it holds, whether it blocks anyone
+  kbdiag txn --json
+    # the gid has control characters and the text shows it escaped: take the raw gid from JSON and check the 2PC
+    # coordinator before commit or rollback

@@ -52,7 +52,8 @@ func (v *freezeView) write(r *Report, w io.Writer) error {
 	if p := r.Data[facts.FreezeDatabasesID]; p.Status != facts.StatusOK {
 		writeNotOKAs(w, "databases", p.Status, reasonOf(p))
 	} else {
-		fmt.Fprintf(w, "\ndatabases: %d\n", len(p.Rows))
+		fmt.Fprintln(w, "\ndatabases")
+		writeKV(w, 0, [][2]string{{"count", fmt.Sprint(len(p.Rows))}})
 		dbs := p.rows()
 		sort.SliceStable(dbs, func(i, j int) bool {
 			xa, _ := number(dbs[i]["xid_age"])
@@ -82,15 +83,15 @@ func (v *freezeView) write(r *Report, w io.Writer) error {
 			rows = append(rows, []string{name(row["datname"]), cell(row["xid_age"]), of, cell(row["mxid_age"]), left})
 		}
 		if len(rows) > 0 {
-			headers := []string{"name", "xid age", "of freeze max", "mxid age", "xids left"}
-			if tableFitsWidth("  ", headers, rows, layoutWidth(w)) {
-				if err := domainTable(w, "  ", headers, rows); err != nil {
-					return err
-				}
-			} else {
-				for _, row := range rows {
-					fmt.Fprintf(w, "  %s  xid_age=%s (%s)  mxid_age=%s  xids_left=%s\n", row[0], row[1], row[2], row[3], row[4])
-				}
+			cols := []TableCol{
+				{Title: "name", Align: AlignLeft},
+				{Title: "xid age", Align: AlignRight},
+				{Title: "of freeze max", Align: AlignRight},
+				{Title: "mxid age", Align: AlignRight},
+				{Title: "xids left", Align: AlignRight},
+			}
+			if err := writeAlignedTable(w, "  ", cols, rows, layoutWidth(w)); err != nil {
+				return err
 			}
 		}
 	}
@@ -103,7 +104,8 @@ func (v *freezeView) write(r *Report, w io.Writer) error {
 		writeNotOKAs(w, title, p.Status, reasonOf(p))
 		return nil
 	}
-	fmt.Fprintf(w, "\n%s: %d, oldest first\n", title, len(p.Rows)+p.Truncated)
+	fmt.Fprintf(w, "\n%s\n", title)
+	writeKV(w, 0, [][2]string{{"count", fmt.Sprintf("%d (oldest first)", len(p.Rows)+p.Truncated)}})
 	var rows [][]string
 	for _, row := range p.rows() {
 		v, _ := number(row["heap_bytes_est"])
@@ -111,16 +113,15 @@ func (v *freezeView) write(r *Report, w io.Writer) error {
 		rows = append(rows, []string{escapeControl(fullCell(row["relation"])), relkind(cell(row["relkind"])), cell(row["xid_age"]), cell(row["mxid_age"]), sz})
 	}
 	if len(rows) > 0 {
-		headers := []string{"relation", "kind", "xid age", "mxid age", "heap (est.)"}
-		if tableFitsWidth("  ", headers, rows, layoutWidth(w)) {
-			if err := domainTable(w, "  ", headers, rows); err != nil {
-				return err
-			}
-		} else {
-			for _, row := range rows {
-				fmt.Fprintf(w, "  %s  %s\n", row[0], row[1])
-				fmt.Fprintf(w, "    xid_age=%s  mxid_age=%s  heap_est=%s\n", row[2], row[3], row[4])
-			}
+		cols := []TableCol{
+			{Title: "relation", Align: AlignLeft},
+			{Title: "kind", Align: AlignLeft},
+			{Title: "xid age", Align: AlignRight},
+			{Title: "mxid age", Align: AlignRight},
+			{Title: "heap (est.)", Align: AlignRight},
+		}
+		if err := writeAlignedTable(w, "  ", cols, rows, layoutWidth(w)); err != nil {
+			return err
 		}
 	}
 	writeTruncated(w, p.Truncated)

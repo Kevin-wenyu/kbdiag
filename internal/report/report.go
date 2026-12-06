@@ -45,11 +45,12 @@ type Context struct {
 }
 
 type Probe struct {
-	Status    facts.Status `json:"status"`
-	Reason    *string      `json:"reason"`
-	Columns   []string     `json:"columns"`
-	Rows      [][]any      `json:"rows"`
-	Truncated int          `json:"truncated"`
+	Status    facts.Status   `json:"status"`
+	Reason    *string        `json:"reason"`
+	Columns   []string       `json:"columns"`
+	Rows      [][]any        `json:"rows"`
+	Truncated int            `json:"truncated"`
+	Meta      map[string]any `json:"meta,omitempty"`
 }
 
 type Finding struct {
@@ -124,10 +125,10 @@ func withConnectionTarget(command string, c facts.Context) string {
 	if host == "" && c.Location == "local" {
 		host = "/tmp"
 	}
-	if host != "" {
+	if host != "" && !hasFlag(command, "-h", "--host") {
 		args = append(args, "-h", shellWord(host))
 	}
-	if c.Port != 0 {
+	if c.Port != 0 && !hasFlag(command, "-p", "--port") {
 		args = append(args, "-p", fmt.Sprint(c.Port))
 	}
 	if c.User != "" && !hasFlag(command, "-U", "--user") {
@@ -177,6 +178,20 @@ func (r *Report) AddProbe(id string, st facts.Status, reason string, cols []stri
 		}
 		p.Rows = append(p.Rows, rows...)
 	}
+	r.Data[id] = p
+}
+
+// SetProbeMeta attaches optional additive metadata to an already recorded probe
+// without modifying its columns or rows contract.
+func (r *Report) SetProbeMeta(id string, meta map[string]any) {
+	if len(meta) == 0 {
+		return
+	}
+	p, ok := r.Data[id]
+	if !ok {
+		return
+	}
+	p.Meta = meta
 	r.Data[id] = p
 }
 

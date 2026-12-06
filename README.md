@@ -37,7 +37,7 @@ echo $?                  # 0 OK, 1 WARN, 2 FAIL, 3 UNKNOWN
 
 ## Commands
 
-The canonical CLI has 17 visible diagnostic top-level commands in seven help sections:
+The canonical CLI has 18 visible diagnostic top-level commands in seven help sections:
 
 | Command | Routes and options | Help section |
 |---|---|---|
@@ -47,6 +47,7 @@ The canonical CLI has 17 visible diagnostic top-level commands in seven help sec
 | `txn` | `--xid; --gid; --limit` | Runtime & Concurrency |
 | `progress` | `—` | Runtime & Concurrency |
 | `sql` | `top; show --id=<signed-int64>; --by; --limit; --sql-db; --sql-user` | Workload |
+| `profile` | `--duration` | Workload |
 | `space` | `—` | Storage & Objects |
 | `object` | `summary; table [name]; index [name]; seq [name]; --schema; --all-schemas; --by; --limit; --exact; --exact-budget; --partitioned; --unused; --invalid` | Storage & Objects |
 | `vacuum` | `--schema; --all-schemas` | Storage & Objects |
@@ -86,23 +87,33 @@ Precedence is explicit CLI flag > `KINGBASE_*` > `PG*` > default. Every connecti
 ## Output
 
 ```text
-locks  WARN  (KingbaseES V008R006C009B0014, primary, system@local, endpoint=/tmp/.s.KINGBASE.54321,
+lock  WARN  (KingbaseES V008R006C009B0014, primary, system@local, endpoint=/tmp/.s.KINGBASE.54321,
     db=test, 2026-12-06T09:08:05Z)
 
-[OVERVIEW]
+OVERVIEW
+--------
   waiting : 1 sessions, 1 lock requests
 
-[BLOCKERS]  1 rows
-  +- PID 803881 (idle in transaction)  blocking 1  APP pay-worker
-     > holds AccessExclusiveLock on public.orders
-     > sql: UPDATE public.orders SET status = 'PAID' WHERE id = 101
+BLOCKERS
+--------
+  PID 803881 [root holder]  (blocks 1 sessions)
+    holds   : public.orders AccessExclusiveLock
+    session : user=system app=pay-worker
+    sql     : UPDATE public.orders SET status = 'PAID' WHERE id = 101
 
-[WAITING]  1 rows
-  +- PID 803890  waited 14s  wants AccessShareLock  on public.orders  by 803881
+WAITING
+-------
+  PID 803890  waited 14s  by 803881
+    lock  : AccessShareLock  public.orders
 
-[NEXT]
-  - inspect blocker: kbdiag -h '/tmp' -p 54321 -U 'system' -d 'test' session 803881
-  - inspect full chain: kbdiag -h '/tmp' -p 54321 -U 'system' -d 'test' lock --tree
+FINDINGS
+--------
+  [WARN] lock.waiting session 803890 has waited 14s for AccessShareLock on public.orders, blocked by 803881
+
+NEXT
+----
+  kbdiag -h '/tmp' -p 54321 -U 'system' -d 'test' session 803881  # inspect blocker (1 waiter)
+  kbdiag -h '/tmp' -p 54321 -U 'system' -d 'test' lock --tree  # inspect full blocking chain
 ```
 
 - First line: command/operation ID, verdict, and target context (`role`, `user@location`, `endpoint`, `db`, timestamp; version shown when known).
@@ -165,7 +176,7 @@ echo $?                  # 0 OK，1 WARN，2 FAIL，3 UNKNOWN
 
 ## 命令
 
-当前规范 CLI 有 17 个可见诊断顶层命令，分为七组：
+当前规范 CLI 有 18 个可见诊断顶层命令，分为七组：
 
 | 命令 | 入口与选项 | 帮助分组 |
 |---|---|---|
@@ -175,6 +186,7 @@ echo $?                  # 0 OK，1 WARN，2 FAIL，3 UNKNOWN
 | `txn` | `--xid; --gid; --limit` | 运行与并发 |
 | `progress` | `—` | 运行与并发 |
 | `sql` | `top; show --id=<signed-int64>; --by; --limit; --sql-db; --sql-user` | 工作负载 |
+| `profile` | `--duration` | 工作负载 |
 | `space` | `—` | 存储与对象 |
 | `object` | `summary; table [name]; index [name]; seq [name]; --schema; --all-schemas; --by; --limit; --exact; --exact-budget; --partitioned; --unused; --invalid` | 存储与对象 |
 | `vacuum` | `--schema; --all-schemas` | 存储与对象 |
@@ -214,23 +226,33 @@ JSON 的 `Report.Command`、probe_id、finding.id 与 evidence 契约保持兼�
 ## 输出
 
 ```text
-locks  WARN  (KingbaseES V008R006C009B0014, primary, system@local, endpoint=/tmp/.s.KINGBASE.54321,
+lock  WARN  (KingbaseES V008R006C009B0014, primary, system@local, endpoint=/tmp/.s.KINGBASE.54321,
     db=test, 2026-12-06T09:08:05Z)
 
-[OVERVIEW]
+OVERVIEW
+--------
   waiting : 1 sessions, 1 lock requests
 
-[BLOCKERS]  1 rows
-  +- PID 803881 (idle in transaction)  blocking 1  APP pay-worker
-     > holds AccessExclusiveLock on public.orders
-     > sql: UPDATE public.orders SET status = 'PAID' WHERE id = 101
+BLOCKERS
+--------
+  PID 803881 [root holder]  (blocks 1 sessions)
+    holds   : public.orders AccessExclusiveLock
+    session : user=system app=pay-worker
+    sql     : UPDATE public.orders SET status = 'PAID' WHERE id = 101
 
-[WAITING]  1 rows
-  +- PID 803890  waited 14s  wants AccessShareLock  on public.orders  by 803881
+WAITING
+-------
+  PID 803890  waited 14s  by 803881
+    lock  : AccessShareLock  public.orders
 
-[NEXT]
-  - inspect blocker: kbdiag -h '/tmp' -p 54321 -U 'system' -d 'test' session 803881
-  - inspect full chain: kbdiag -h '/tmp' -p 54321 -U 'system' -d 'test' lock --tree
+FINDINGS
+--------
+  [WARN] lock.waiting session 803890 has waited 14s for AccessShareLock on public.orders, blocked by 803881
+
+NEXT
+----
+  kbdiag -h '/tmp' -p 54321 -U 'system' -d 'test' session 803881  # inspect blocker (1 waiter)
+  kbdiag -h '/tmp' -p 54321 -U 'system' -d 'test' lock --tree  # inspect full blocking chain
 ```
 
 - 第一行：命令（或 operation ID）、结论和上下文（角色、用户@位置、连接端点 `endpoint`、库 `db`、采集时间；已识别版本时附带版本）。

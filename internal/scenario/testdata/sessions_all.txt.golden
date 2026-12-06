@@ -1,45 +1,55 @@
-sessions  WARN  (primary, system@local, 2026-09-26T19:41:16+08:00)
+session  WARN  (primary, system@local, 2026-09-26T19:41:16+08:00)
 
-[WARN] session.idle_in_txn  session 801150 has been idle in transaction for 13s
-  verify: kbdiag session 801150  # which locks it holds, whether it blocks anyone
-
-[OVERVIEW]
+OVERVIEW
+--------
   connected   : 5 client sessions (not counting kbdiag), 1 walsender, 7 background
   states      : active=1, idle-in-txn=1, idle=3
   wait events : Client=1, Timeout=1 (excl. idle Client/Activity)
 
-[ALL SESSIONS (13)]
+ALL SESSIONS (13)
+-----------------
   PID     APP                   TYPE                          STATE        XACT  QUERY  STATE_AGE  WAIT               BLOCK
+  ------  --------------------  ----------------------------  -----------  ----  -----  ---------  -----------------  -----
   801150  kbdiag_inj_idle_txn   client backend                idle in txn  15s   14s    13s        Client:ClientRead  ?
-    > system/test | select txid_current() as kbdiag_last, pg_sleep(1);
+    system/test | select txid_current() as kbdiag_last, pg_sleep(1);
   801314  kbdiag_inj_long_q...  client backend                active       13s   13s    13s        Timeout:PgSleep    ?
-    > system/test | select pg_sleep(3600);
+    system/test | select pg_sleep(3600);
   3271    check pointer         checkpointer                  -            -     -      -          -                  ?
-    > -/-
+    -/-
   3272    background flush      background writer             -            -     -      -          -                  ?
-    > -/-
+    -/-
   3273    wal flush             walwriter                     -            -     -      -          -                  ?
-    > -/-
+    -/-
   3274    auto vacuum           autovacuum launcher           -            -     -      -          -                  ?
-    > -/-
+    -/-
   3279    ksh writer            ksh writer                    idle         -     0s     0s         -                  ?
-    > system/kingbase | select pg_catalog.metric_update_timer();
+    system/kingbase | select pg_catalog.metric_update_timer();
   3280    sys_ksh collector     ksh collector                 idle         -     -      1s         -                  ?
-    > system/-
+    system/-
   3281    logical replication   logical replication launcher  -            -     -      -          -                  ?
-    > system/-
+    system/-
   3294    internal_rwcmgr       client backend                idle         -     0s     0s         -                  ?
-    > esrep/esrep | SELECT n.node_id as nodeId, n.type as nodeType, n.upstream_node_id as upstreamNodeId, n.node_nam...
+    esrep/esrep | SELECT n.node_id as nodeId, n.type as nodeType, n.upstream_node_id as upstreamNodeId, n.node_name ...
   179417  internal_rwcmgr       client backend                idle         -     2s     2s         -                  ?
-    > esrep/esrep | SELECT pg_catalog.pg_is_in_recovery()
+    esrep/esrep | SELECT pg_catalog.pg_is_in_recovery()
   759699  internal_rwcmgr       client backend                idle         -     0s     0s         -                  ?
-    > esrep/esrep | SELECT state,sync_state FROM pg_stat_replication where application_name = 'node2'
+    esrep/esrep | SELECT state,sync_state FROM pg_stat_replication where application_name = 'node2'
   784848  node2                 walsender                     active       -     -      43m 11s    -                  ?
-    > esrep/-
+    esrep/-
 
-[TOP SOURCES (4 groups)]
+TOP SOURCES (4 GROUPS)
+----------------------
   COUNT  ACT  TXN  USER    DB     APP                    CLIENT
-  2      0    0    esrep   esrep  internal_rwcmgr        192.168.105.10
-  1      1    0    system  test   kbdiag_inj_long_query  local
-  1      0    1    system  test   kbdiag_inj_idle_txn    local
-  1      0    0    esrep   esrep  internal_rwcmgr        192.168.105.11
+  -----  ---  ---  ------  -----  ---------------------  --------------
+      2    0    0  esrep   esrep  internal_rwcmgr        192.168.105.10
+      1    1    0  system  test   kbdiag_inj_long_query  local
+      1    0    1  system  test   kbdiag_inj_idle_txn    local
+      1    0    0  esrep   esrep  internal_rwcmgr        192.168.105.11
+
+FINDINGS
+--------
+  [WARN] session.idle_in_txn  session 801150 has been idle in transaction for 13s
+
+NEXT
+----
+  kbdiag session 801150  # which locks it holds, whether it blocks anyone

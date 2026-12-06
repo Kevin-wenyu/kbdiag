@@ -1,19 +1,44 @@
 cluster  OK  (standby, system@local, db=esrep, 2026-09-27T21:20:09+08:00)
-[NODES]
-  2  (repmgr metadata in database esrep)
+
+NODES
+-----
+  count : 2  (repmgr metadata in database esrep)
   id  name   type     upstream  active  priority  location  slot
-  1   node1  primary  -         yes     100       default   repmgr_slot_1
-  2   node2  standby  node1     yes     100       default   repmgr_slot_2
+  --  -----  -------  --------  ------  --------  --------  -------------
+  1   node1  primary  -         yes          100  default   repmgr_slot_1
+  2   node2  standby  node1     yes          100  default   repmgr_slot_2
   this node is node2: repmgr says standby, the database is a standby
-[EVENTS]
-  showing 5 of 20 collected (latest first; --events-limit 0 shows all collected)
-  2026-09-27T13:51:14+08:00  node1  child_node_reconnect  ok=yes
-    standby node "node2" (ID: 2) has reconnected after 6 seconds
-  2026-09-27T13:51:07+08:00  node1  child_node_disconnect  ok=yes
-    standby node "node2" (ID: 2) has disconnected
-  2026-09-27T13:38:16+08:00  node1  child_node_reconnect  ok=yes
-    standby node "node2" (ID: 2) has reconnected after 19 seconds
-  2026-09-27T13:37:56+08:00  node1  child_node_disconnect  ok=yes
-    standby node "node2" (ID: 2) has disconnected
-  2026-09-26T23:24:40+08:00  node2  standby_recovery  ok=yes
-    reconnected to local node "node2" (ID: 2), marking active
+
+EVENTS
+------
+  showing : 5 of 20 collected (latest first; --events-limit 0 shows all collected)
+  row 1
+    time    : 2026-09-27T13:51:14+08:00
+    node    : node1
+    event   : child_node_reconnect
+    ok      : yes
+    details : standby node "node2" (ID: 2) has reconnected after 6 seconds
+  row 2
+    time    : 2026-09-27T13:51:07+08:00
+    node    : node1
+    event   : child_node_disconnect
+    ok      : yes
+    details : standby node "node2" (ID: 2) has disconnected
+  row 3
+    time    : 2026-09-27T13:38:16+08:00
+    node    : node1
+    event   : child_node_reconnect
+    ok      : yes
+    details : standby node "node2" (ID: 2) has reconnected after 19 seconds
+  row 4
+    time    : 2026-09-27T13:37:56+08:00
+    node    : node1
+    event   : child_node_disconnect
+    ok      : yes
+    details : standby node "node2" (ID: 2) has disconnected
+  row 5
+    time    : 2026-09-26T23:24:40+08:00
+    node    : node2
+    event   : standby_recovery
+    ok      : yes
+    details : reconnected to local node "node2" (ID: 2), marking active

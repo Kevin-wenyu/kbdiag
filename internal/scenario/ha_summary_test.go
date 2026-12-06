@@ -139,7 +139,16 @@ func TestDomainASCIIWidthAndJSONStability(t *testing.T) {
 				if !bytes.Equal(before.Bytes(), after.Bytes()) {
 					t.Fatal("text mutated JSON contract")
 				}
-				for _, s := range []string{rep.Command + "  ", "endpoint=host:54321"} {
+				wantLabel := rep.Command
+				switch wantLabel {
+				case "ha.summary":
+					wantLabel = "ha"
+				case "maint.summary":
+					wantLabel = "maint"
+				case "inst.summary":
+					wantLabel = "server"
+				}
+				for _, s := range []string{wantLabel + "  ", "endpoint=host:54321"} {
 					if !strings.Contains(out.String(), s) {
 						t.Fatalf("missing %s: %s", s, out.String())
 					}

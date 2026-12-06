@@ -180,7 +180,7 @@ func TestSessionsLimit(t *testing.T) {
 			t.Fatal(err)
 		}
 		out := buf.String()
-		if !strings.Contains(out, "\n  3      3    0    app   test  web  local\n") {
+		if !strings.Contains(out, "\n      3    3    0  app   test  web  local\n") {
 			t.Errorf("limit %d: the summary must count every session:\n%s", x.limit, out)
 		}
 		if n := strings.Count(out, "select 1"); n != x.shown {
@@ -189,7 +189,7 @@ func TestSessionsLimit(t *testing.T) {
 		if got := strings.Contains(out, fmt.Sprintf("... %d more rows not shown (use --limit 0 to show all)", 3-x.shown)); got != x.more {
 			t.Errorf("limit %d: truncation note = %v:\n%s", x.limit, got, out)
 		}
-		if !strings.Contains(out, "[ACTIVE & IN-TXN SESSIONS (3)]\n") {
+		if !strings.Contains(out, "ACTIVE & IN-TXN SESSIONS (3)\n----------------------------\n") {
 			t.Errorf("limit %d: header must count every not-idle session:\n%s", x.limit, out)
 		}
 	}
@@ -278,7 +278,7 @@ func TestSessionsPolishFeatures(t *testing.T) {
 		t.Fatal(err)
 	}
 	out := buf.String()
-	for _, want := range []string{"blocking 1", "by 10", "update orders set x = 1", "sorted by query age", "[BLOCKING FOCUS]", "[NEXT]"} {
+	for _, want := range []string{"blocking 1", "by 10", "update orders set x = 1", "SORTED BY QUERY AGE", "BLOCKING FOCUS\n--------------", "NEXT\n----"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("missing %q in:\n%s", want, out)
 		}
@@ -293,7 +293,7 @@ func TestSessionsPolishFeatures(t *testing.T) {
 	if err := rep.WriteText(&buf); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(buf.String(), "[MATCHING SESSIONS (user=app) (2)]\n") {
+	if !strings.Contains(buf.String(), "MATCHING SESSIONS (USER=APP) (2)\n--------------------------------\n") {
 		t.Errorf("hidden session of another user leaked into --session-user app header:\n%s", buf.String())
 	}
 

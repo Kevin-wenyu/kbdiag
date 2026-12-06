@@ -3,7 +3,6 @@ package report
 import (
 	"fmt"
 	"io"
-	"strings"
 	"time"
 
 	"github.com/Kevin-wenyu/kbdiag/internal/facts"
@@ -52,18 +51,14 @@ func (v *archiveView) write(r *Report, w io.Writer) error {
 		}
 		fmt.Fprintf(w, "\narchiver%s\n", since)
 		rows := [][]string{archiverRow("archived", a.ArchivedCount, a.LastArchivedWAL, a.LastArchivedAgeS), archiverRow("failed", a.FailedCount, a.LastFailedWAL, a.LastFailedAgeS)}
-		if tableFitsWidth("  ", nil, rows, layoutWidth(w)) {
-			if err := domainTable(w, "  ", nil, rows); err != nil {
-				return err
-			}
-		} else {
-			for _, row := range rows {
-				if len(row) >= 4 {
-					fmt.Fprintf(w, "  %s: count=%s  last=%s (%s)\n", row[0], row[1], strings.TrimPrefix(row[2], "last "), row[3])
-				} else {
-					fmt.Fprintf(w, "  %s: count=%s\n", row[0], row[1])
-				}
-			}
+		cols := []TableCol{
+			{Title: "status", Align: AlignLeft},
+			{Title: "count", Align: AlignRight},
+			{Title: "last_wal", Align: AlignLeft},
+			{Title: "age", Align: AlignRight},
+		}
+		if err := writeAlignedTable(w, "  ", cols, rows, layoutWidth(w)); err != nil {
+			return err
 		}
 	}
 	p := r.Data[facts.ArchiveReadyID]
@@ -72,19 +67,22 @@ func (v *archiveView) write(r *Report, w io.Writer) error {
 		return nil
 	}
 	for _, row := range p.rows() {
-		fmt.Fprintf(w, "\nwaiting: %s .ready, %s .done", cell(row["ready"]), cell(row["done"]))
+		fmt.Fprintln(w, "\nwaiting")
+		line := fmt.Sprintf("%s .ready, %s .done", cell(row["ready"]), cell(row["done"]))
 		if s, ok := number(row["oldest_ready_age_s"]); ok {
-			fmt.Fprintf(w, "  (oldest .ready %s)", duration(s))
+			line += fmt.Sprintf("  (oldest .ready %s)", duration(s))
 		}
-		fmt.Fprintln(w)
+		writeKV(w, 0, [][2]string{{"files", line}})
 	}
 	return nil
 }
 
 func archiverRow(what string, n int64, wal *string, age *float64) []string {
-	row := []string{what, fmt.Sprint(n)}
+	walStr := "-"
+	ageStr := "-"
 	if wal != nil {
-		row = append(row, "last "+escapeControl(*wal), ago(age))
+		walStr = escapeControl(*wal)
+		ageStr = ago(age)
 	}
-	return row
+	return []string{what, fmt.Sprint(n), walStr, ageStr}
 }

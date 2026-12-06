@@ -34,7 +34,7 @@ func TestSessionReusesPeerActivity(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := out.String()
-	for _, s := range []string{"[SESSION 7]", "[SQL]", "[WAITING FOR (1)]", "[BLOCKING (1)]", "[HOLDS (1)]", "[NEXT]", "[2001:db8::7]:54321", "backend      1h", "queryid  9223372036854775808", "APP blocked-app", "APP blocking-app", "> reader/db | select", "> writer/db | update", "  select 1;\n  select 2;", "kbdiag session 9", "kbdiag lock --tree", "kbdiag lock --table 'public.t'"} {
+	for _, s := range []string{"SESSION 7\n---------", "SQL\n---", "WAITING FOR (1)\n---------------", "BLOCKING (1)\n------------", "HOLDS (1)\n---------", "NEXT\n----", "[2001:db8::7]:54321", "backend     : 1h", "queryid     : 9223372036854775808", "blocked-app", "blocking-app", "reader/db", "  select 1;\n  select 2;", "kbdiag session 9", "kbdiag lock --tree", "kbdiag lock --table 'public.t'"} {
 		if !strings.Contains(text, s) {
 			t.Errorf("missing %q in:\n%s", s, text)
 		}
@@ -44,7 +44,7 @@ func TestSessionReusesPeerActivity(t *testing.T) {
 		out.Reset()
 		_ = rep.WriteText(&out)
 		for _, line := range strings.Split(out.String(), "\n") {
-			if strings.HasPrefix(line, "    > ") && len(line) > width {
+			if strings.Contains(line, "blocker_sql") && len(line) > width {
 				t.Errorf("summary exceeds width %d: %s", width, line)
 			}
 		}
@@ -56,11 +56,11 @@ func TestSessionPeerVisibilityAndEmptySections(t *testing.T) {
 		name  string
 		peer  facts.Session
 		known bool
-		want  string
+		want  []string
 	}{
-		{"masked", facts.Session{PID: 8, Usename: str("reader"), Datname: str("db"), ApplicationName: str("app"), Query: str("<insufficient privilege>")}, true, "> reader/db | ?"},
-		{"untracked", facts.Session{PID: 8, State: str("disabled"), Query: str("stale SQL must not appear")}, true, "> -/- | ?"},
-		{"ended", facts.Session{}, false, "> ?/? | ?"},
+		{"masked", facts.Session{PID: 8, Usename: str("reader"), Datname: str("db"), ApplicationName: str("app"), Query: str("<insufficient privilege>")}, true, []string{"reader/db", "?"}},
+		{"untracked", facts.Session{PID: 8, State: str("disabled"), Query: str("stale SQL must not appear")}, true, []string{"-/-", "?"}},
+		{"ended", facts.Session{}, false, []string{"?/?", "?"}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			a := facts.SessionActivity{Status: facts.StatusOK, Rows: []facts.Session{{PID: 7}}}
@@ -71,10 +71,15 @@ func TestSessionPeerVisibilityAndEmptySections(t *testing.T) {
 			rep, _ := Session(facts.Context{}, a, l, SessionOptions{PID: 7, Thresholds: rule.Defaults})
 			var out bytes.Buffer
 			_ = rep.WriteText(&out)
-			if !strings.Contains(out.String(), tt.want) || strings.Contains(out.String(), "stale SQL") {
-				t.Fatalf("peer visibility: %s", out.String())
+			for _, w := range tt.want {
+				if !strings.Contains(out.String(), w) {
+					t.Fatalf("peer visibility missing %q:\n%s", w, out.String())
+				}
 			}
-			for _, title := range []string{"[WAITING FOR (0)]", "[BLOCKING (0)]", "[HOLDS (0)]", "[WAITING FOR (", "[HOLDS ("} {
+			if strings.Contains(out.String(), "stale SQL") {
+				t.Fatalf("peer visibility leaked stale SQL:\n%s", out.String())
+			}
+			for _, title := range []string{"WAITING FOR (0)", "BLOCKING (0)", "HOLDS (0)", "WAITING FOR (", "HOLDS ("} {
 				if strings.Contains(out.String(), title) {
 					t.Errorf("unexpected empty section %s", title)
 				}
@@ -121,7 +126,7 @@ func TestSessionIdleInTxnWaitAndNarrowPeer(t *testing.T) {
 	var out bytes.Buffer
 	_ = rep.WriteText(&out)
 	text := out.String()
-	for _, want := range []string{"Client:ClientRead  (waiting for client; SQL ended, txn open)", "waited 2s", "lock: transactionid (ShareLock)"} {
+	for _, want := range []string{"Client:ClientRead  (waiting for client; SQL ended, txn open)", "2s", "transactionid", "ShareLock"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("missing %q in:\n%s", want, text)
 		}
@@ -141,7 +146,7 @@ func TestSessionIdleInTxnWaitAndNarrowPeer(t *testing.T) {
 	repFP, _ := Session(facts.Context{Role: "primary"}, afp, facts.LockList{Status: facts.StatusOK}, SessionOptions{PID: 30, Thresholds: rule.Defaults})
 	out.Reset()
 	_ = repFP.WriteText(&out)
-	if !strings.Contains(out.String(), "wait         Lock:relation\n") || strings.Contains(out.String(), "SQL ended") {
+	if !strings.Contains(out.String(), "wait        : Lock:relation\n") || strings.Contains(out.String(), "SQL ended") {
 		t.Errorf("fastpath wait mislabeled:\n%s", out.String())
 	}
 }

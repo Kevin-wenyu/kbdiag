@@ -1,19 +1,21 @@
-top  OK  (primary, system@local, db=, 2026-09-27T21:20:09+08:00)
+sql top  OK  (primary, system@local, db=, 2026-09-27T21:20:09+08:00)
 
-[STATEMENTS]
-  +- 8 profiles, by mean execution time; cumulative since last reset (time unknown); read/temp in blocks
-  +- scope: instance-wide across all databases (no --sql-db/--sql-user filter; header shows connection db)
-  +- track=none: retained profiles were collected earlier or under other role/database settings
-  +- queryid=1480111386685905898 user=system database=test
-  |  total=1.75 s share=0.0% calls=1 mean=1.75 s rows=200000 read=2 temp=342
-  |  SQL: insert into public.kbdiag_inj_top select g, md5(g::text) from generate_series($1,$2) g
-  +- queryid=2032348613423320804 user=system database=test
-  |  total=503 ms share=0.0% calls=1 mean=503 ms rows=1 read=0 temp=0
-  |  SQL: select pg_sleep($1)
-  +- queryid=5152014867410234633 user=system database=test
-  |  total=395 ms share=0.0% calls=1 mean=395 ms rows=1 read=0 temp=347
-  |  SQL: select count(*) from public.kbdiag_inj_top a join public.kbdiag_inj_top b using(id) where a.id<$1
-  +- 5 more profiles; use --limit 0 to show all
+STATEMENTS
+----------
+  8 profiles, by mean execution time; cumulative since last reset (time unknown); read/temp in blocks
+  scope: instance-wide across all databases (no --sql-db/--sql-user filter; header shows connection db)
+  track=none: retained profiles were collected earlier or under other role/database settings
+  queryid=1480111386685905898 user=system database=test
+  total=1.75 s share=0.0% calls=1 mean=1.75 s rows=200000 read=2 temp=342
+  sql=insert into public.kbdiag_inj_top select g, md5(g::text) from generate_series($1,$2) g
+  queryid=2032348613423320804 user=system database=test
+  total=503 ms share=0.0% calls=1 mean=503 ms rows=1 read=0 temp=0
+  sql=select pg_sleep($1)
+  queryid=5152014867410234633 user=system database=test
+  total=395 ms share=0.0% calls=1 mean=395 ms rows=1 read=0 temp=347
+  sql=select count(*) from public.kbdiag_inj_top a join public.kbdiag_inj_top b using(id) where a.id<$1
+  5 more profiles; use --limit 0 to show all
 
-[NEXT]
-  +- kbdiag sql show --id=1480111386685905898
+NEXT
+----
+  kbdiag sql show --id=1480111386685905898  # inspect statement profile

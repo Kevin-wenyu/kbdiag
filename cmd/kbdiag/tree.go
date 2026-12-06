@@ -49,7 +49,7 @@ func addCommandTree(root *cobra.Command, g *globalFlags, stdout, stderr io.Write
 	}{
 		{"entry", []*cobra.Command{newStatus(g, stdout)}},
 		{"runtime", []*cobra.Command{newSessionTree(g, stdout, stderr), newLockTree(g, stdout), newTxn(g, stdout), newProgress(g, stdout)}},
-		{"workload", []*cobra.Command{sql}},
+		{"workload", []*cobra.Command{sql, newProfile(g, stdout)}},
 		{"storage", []*cobra.Command{newSpace(g, stdout), object, vac, fr}},
 		{"durability", []*cobra.Command{wal, newCheckpoint(g, stdout)}},
 		{"server", []*cobra.Command{newRepl(g, stdout), newSlots(g, stdout), newCluster(g, stdout), server}},
@@ -241,6 +241,14 @@ func validateCommandFlags(cmd *cobra.Command, args []string, g *globalFlags) err
 		for _, flagName := range []string{"exact", "exact-budget", "limit", "by", "partitioned"} {
 			if f := cmd.Flags().Lookup(flagName); f != nil && f.Changed {
 				return fmt.Errorf("--%s applies only to table lists, not single-table lookup", flagName)
+			}
+		}
+	}
+
+	if cmd.Name() == "profile" {
+		if dur, err := cmd.Flags().GetDuration("duration"); err == nil {
+			if err := validateProfileFlags(dur, g.totalTimeout); err != nil {
+				return err
 			}
 		}
 	}

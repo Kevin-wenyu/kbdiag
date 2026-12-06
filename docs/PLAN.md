@@ -48,8 +48,8 @@
 |---|---|---|
 | **v2.0.0 – v2.0.2 基线** | 核心只读底座、17 规范命令切齐、双语站整站翻新、凭据脱敏、锁边与 `--total-timeout` 安全加固，分别于 `v2.0.0` / `v2.0.1` / `v2.0.2` 发布 | ✅ 已发布 |
 | **v2.1.0（Batch C 定点深钻 + 跨域排障闭环）** | 3 个 L2 深钻（`slots <name>`、`txn --xid/--gid`、`object index <name>`）+ 4 条跨域链路实测闭环 + `-W` 前置校验收口（`06b9044` / `31a06d1` / `4f8dddd`），已打 tag `v2.1.0` (`a6f14e7`) | ✅ 已发布 |
-| **v2.1.1（Batch C.1 真实场景、MECE 矩阵与红队收口）** | 新增 `cmd/kbdiag-lab`、`e2e/matrix` MECE 全量矩阵及双语 `command-matrix`、修复 `indislive`/`LIKE` 转义/`kbdiag-lab` 清理边界/`[NEXT]` 连接透传与续行/文档与 CI `-race` + Manifest 门禁对齐 | ✅ 已完成 |
-| **v2.2.0（Batch D 全局极简对齐输出与 OS 级排障）** | 用户确认的“极简对齐风”17 命令输出统一改版 + `object index <name>` 跳父表 `[NEXT]` + `EmptySchemas` JSON 契约 + `trace <pid>`（`/proc` 只读 + 可选 `--perf`，严禁 `pstack`/`gdb`）+ `profile 10s` / `bundle` | ⏳ 待开始 |
+| **v2.1.1（Batch C.1 真实场景、MECE 矩阵与红队收口）** | 新增 `cmd/kbdiag-lab`、`e2e/matrix` MECE 全量矩阵及双语 `command-matrix`、修复 `indislive`/`LIKE` 转义/`kbdiag-lab` 清理边界/`[NEXT]` 连接透传与续行/文档与 CI `-race` + Manifest 门禁对齐，已发布 `v2.1.1` (`11e2d98`) | ✅ 已发布 |
+| **v2.2.0（Batch D 全局极简对齐输出 + `profile` + `#16`/`#17`）** | 经 Codex 对抗审查锁定的 5 个极简对齐输出原语迁移全部 17 命令 + `object index <name>` 归属表 `NEXT` (`#16`) + `obj.summary` 可选 `meta.empty_schemas` (`#17`) + 第 18 个规范命令 `kbdiag profile`（默认 10s 增量采样，V8/V9 对齐 `sys_stat_database`、`datid` + `stats_reset` 校验、中断回退最近成功快照 `t0 -> t_last`、真机 4 节点及双语文档闭环） | 🔄 进行中 |
 
 ### `v2.1.x` 阶段门禁与 4 条跨域排障链路发布硬 Gate
 

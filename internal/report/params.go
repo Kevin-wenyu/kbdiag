@@ -31,21 +31,20 @@ func (v *paramsView) write(w io.Writer) error {
 			pending = append(pending, []string{escapeControl(x.Name), paramDisplay(x), paramFile(x)})
 		}
 	}
-	fmt.Fprintf(w, "\npending restart: %d\n", len(pending))
+	fmt.Fprintln(w, "\npending restart")
+	writeKV(w, 0, [][2]string{{"count", fmt.Sprint(len(pending))}})
 	if len(pending) > 0 {
-		headers := []string{"name", "running", "file"}
-		if tableFitsWidth("  ", headers, pending, layoutWidth(w)) {
-			if err := domainTable(w, "  ", headers, pending); err != nil {
-				return err
-			}
-		} else {
-			for _, row := range pending {
-				fmt.Fprintf(w, "  %s = %s\n", row[0], row[1])
-				fmt.Fprintf(w, "    file=%s\n", row[2])
-			}
+		cols := []TableCol{
+			{Title: "name", Align: AlignLeft},
+			{Title: "running", Align: AlignLeft},
+			{Title: "file", Align: AlignLeft},
+		}
+		if err := writeAlignedTable(w, "  ", cols, pending, layoutWidth(w)); err != nil {
+			return err
 		}
 	}
-	fmt.Fprintf(w, "\nchanged: %d parameters not at their default (sources other than default, override and this connection)\n", len(v.p.Rows))
+	fmt.Fprintln(w, "\nchanged")
+	writeKV(w, 0, [][2]string{{"count", fmt.Sprintf("%d parameters not at their default (sources other than default, override and this connection)", len(v.p.Rows))}})
 	fmt.Fprintln(w, "  this connection sets application_name, default_transaction_read_only, lock_timeout and statement_timeout itself, so their configured values are not shown; per-role and per-database settings show only for this role and database")
 	if len(v.p.Rows) == 0 {
 		return nil
@@ -54,16 +53,14 @@ func (v *paramsView) write(w io.Writer) error {
 	for _, x := range v.p.Rows {
 		rows = append(rows, []string{escapeControl(x.Name), paramDisplay(x), escapeControl(x.Source), paramFile(x)})
 	}
-	headers := []string{"name", "setting", "source", "file"}
-	if tableFitsWidth("  ", headers, rows, layoutWidth(w)) {
-		if err := domainTable(w, "  ", headers, rows); err != nil {
-			return err
-		}
-	} else {
-		for _, row := range rows {
-			fmt.Fprintf(w, "  %s = %s\n", row[0], row[1])
-			fmt.Fprintf(w, "    source=%s  file=%s\n", row[2], row[3])
-		}
+	cols := []TableCol{
+		{Title: "name", Align: AlignLeft},
+		{Title: "setting", Align: AlignLeft},
+		{Title: "source", Align: AlignLeft},
+		{Title: "file", Align: AlignLeft},
+	}
+	if err := writeAlignedTable(w, "  ", cols, rows, layoutWidth(w)); err != nil {
+		return err
 	}
 	if len(v.p.Redacted()) > 0 {
 		fmt.Fprintln(w, "  only the parameters this account may read: superuser-only ones are not listed")

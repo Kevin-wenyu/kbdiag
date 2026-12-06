@@ -1,18 +1,21 @@
-license  UNKNOWN  (KingbaseES V008R006C009B0014, primary, system@local,
+server license  UNKNOWN  (KingbaseES V008R006C009B0014, primary, system@local,
     2026-09-27T21:20:09+08:00)
 
-[COVERAGE]
+COVERAGE
+--------
   Incomplete evidence: some fields cannot be judged; inspect probe details below.
-[LICENSE]
-  left             - (get_license_validdays() returned NULL)
-  file             -
-  product          KES\x1b[2J\u202e
-  edition          -
-  version          -
-  produced on      -
-  validity         -
-  floating base    -
-  mac              -
-  max connections  -
+
+LICENSE
+-------
+  left            : - (get_license_validdays() returned NULL)
+  file            : -
+  product         : KES\x1b[2J\u202e
+  edition         : -
+  version         : -
+  produced on     : -
+  validity        : -
+  floating base   : -
+  mac             : -
+  max connections : -
   KES checks the license only when the instance starts
   note: file path and MAC are shown verbatim (not redacted); scrub before sharing

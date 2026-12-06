@@ -126,7 +126,7 @@ func TestArchiveNarrowAndStatsResetTimezone(t *testing.T) {
 		t.Fatal(err)
 	}
 	out := buf.String()
-	for _, want := range []string{"2026-11-29T09:11:20Z", "archived: count=123456  last=00000001"} {
+	for _, want := range []string{"2026-11-29T09:11:20Z", "archived", "123456", "00000001"} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("missing %q in archive output:\n%s", want, out)
 		}

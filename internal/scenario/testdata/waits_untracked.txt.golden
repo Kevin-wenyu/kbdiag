@@ -1,13 +1,16 @@
-waits  UNKNOWN  (primary, system@local, 2026-09-26T19:43:18+08:00)
+session waits  UNKNOWN  (primary, system@local, 2026-09-26T19:43:18+08:00)
 
-[REDACTED]
+REDACTED
+--------
   wait.summary: 1 rows, 3 fields masked (track_activities_off: wait_event_type, wait_event, state)
 
-[OVERVIEW]
+OVERVIEW
+--------
   active/waiting : 0 visible (1 unknown: masked or untracked)
   No visible active or waiting sessions (1 hidden/untracked; state unknown)
 
-[COUNTED ONLY]
+COUNTED ONLY
+------------
   - 3 idle
   - 8 background
   - 1 untracked (state unknown)

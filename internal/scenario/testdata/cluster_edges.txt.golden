@@ -1,25 +1,41 @@
 cluster  WARN  (primary, system@local, db=esrep, 2026-09-27T21:20:09+08:00)
 
-[COVERAGE]
+COVERAGE
+--------
   cluster.sync: skipped (this node is not identified in repmgr.nodes, so its repmgr.conf is unknown)
-[FINDINGS]
-  WARN cluster.primaries: repmgr lists 2 active primaries (node1, node2): its metadata says split brain; whether both
-    accept writes shows only on each node
-  WARN cluster.inactive: repmgr marks standby node node\x1b[2J3 inactive: it counts it as failed or removed, so the
-    cluster has one node less to fail over to
-[NODES]
-  3  (repmgr metadata in database esrep)
+
+NODES
+-----
+  count : 3  (repmgr metadata in database esrep)
   id  name          type     upstream  active  priority  location  slot
-  1   node1         primary  -         yes     -         -         repmgr_slot_1
-  2   node2         primary  -         yes     -         -         repmgr_slot_2
-  3   node\x1b[2J3  standby  node1     no      -         -         -
+  --  ------------  -------  --------  ------  --------  --------  -------------
+  1   node1         primary  -         yes            -  -         repmgr_slot_1
+  2   node2         primary  -         yes            -  -         repmgr_slot_2
+  3   node\x1b[2J3  standby  node1     no             -  -         -
   this node: not identified (no unambiguous repmgr ID, primary_slot_name or recovery-role match)
-[SYNCHRONOUS]
+
+SYNCHRONOUS
+-----------
   skipped  (this node is not identified in repmgr.nodes, so its repmgr.conf is unknown)
-[EVENTS]
-  showing 1 of 1 collected (latest first; --events-limit 0 shows all collected)
-  2026-09-27T21:18:39+08:00  9  standby_promote  ok=no
-    promotion failed: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx...
-[NEXT]
-  verify: kbdiag status  # run on each of them: which one is out of recovery
-  verify: kbdiag status  # run on node\x1b[2J3: is it up, and in which role
+
+EVENTS
+------
+  showing : 1 of 1 collected (latest first; --events-limit 0 shows all collected)
+  row 1
+    time    : 2026-09-27T21:18:39+08:00
+    node    : 9
+    event   : standby_promote
+    ok      : no
+    details : promotion failed: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx...
+
+FINDINGS
+--------
+  [WARN] cluster.primaries repmgr lists 2 active primaries (node1, node2): its metadata says split brain; whether both
+    accept writes shows only on each node
+  [WARN] cluster.inactive repmgr marks standby node node\x1b[2J3 inactive: it counts it as failed or removed, so the
+    cluster has one node less to fail over to
+
+NEXT
+----
+  kbdiag status  # run on each of them: which one is out of recovery
+  kbdiag status  # run on node\x1b[2J3: is it up, and in which role

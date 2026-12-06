@@ -31,13 +31,21 @@ func (r *Report) SetSession(pid int32, a facts.SessionActivity, l facts.LockList
 }
 
 func (v *sessionView) write(r *Report, w io.Writer) error {
+	pal := paletteFor(w)
+	width := termWidth(w)
 	if !v.found {
-		fmt.Fprintf(w, "\n%s\n  not found (it may have ended)\n", paletteFor(w).bold(fmt.Sprintf("[SESSION %d]", v.pid)))
+		if err := writeSection(w, pal, fmt.Sprintf("SESSION %d", v.pid)); err != nil {
+			return err
+		}
+		fmt.Fprintln(w, "  not found (it may have ended)")
+		_ = writeCompactFindings(w, pal, r.Findings, width)
 		v.writeNext(r, w)
 		return nil
 	}
 	if v.activity.Status != facts.StatusOK {
-		fmt.Fprintf(w, "\n%s\n", paletteFor(w).bold(fmt.Sprintf("[SESSION %d]", v.pid)))
+		if err := writeSection(w, pal, fmt.Sprintf("SESSION %d", v.pid)); err != nil {
+			return err
+		}
 		p := Probe{Status: v.activity.Status}
 		if v.activity.Reason != "" {
 			p.Reason = &v.activity.Reason
@@ -54,6 +62,7 @@ func (v *sessionView) write(r *Report, w io.Writer) error {
 			p.Reason = &v.locks.Reason
 		}
 		writeNotOK(w, facts.LockListID, p)
+		_ = writeCompactFindings(w, pal, r.Findings, width)
 		v.writeNext(r, w)
 		return nil
 	}
@@ -66,11 +75,16 @@ func (v *sessionView) write(r *Report, w io.Writer) error {
 	if err := v.writeHolds(w); err != nil {
 		return err
 	}
+	if err := writeCompactFindings(w, pal, r.Findings, width); err != nil {
+		return err
+	}
 	v.writeNext(r, w)
 	return nil
 }
 
 func (v *sessionView) writeActivity(w io.Writer, s facts.Session) {
+	pal := paletteFor(w)
+	width := termWidth(w)
 	hidden := func(x any) string {
 		if s.Masked() {
 			return "?"
@@ -103,31 +117,31 @@ func (v *sessionView) writeActivity(w io.Writer, s facts.Session) {
 	if !s.Masked() && s.BackendAgeS != nil {
 		backend = duration(*s.BackendAgeS)
 	}
-	fmt.Fprintf(w, "\n%s\n", paletteFor(w).bold(fmt.Sprintf("[SESSION %d]", s.PID)))
-	writeKV(w, 0, [][2]string{
-		{"user", name(s.Usename)},
-		{"database", name(s.Datname)},
-		{"application", name(s.ApplicationName)},
-		{"client", client(s)},
-		{"type", hidden(s.BackendType)},
-		{"backend", backend},
-		{"state", state},
-		{"xact", age(s.XactAgeS)},
-		{"query", age(s.QueryAgeS)},
-		{"wait", wait},
-		{"xid / xmin", cell(s.BackendXID) + " / " + cell(s.BackendXmin)},
-	})
-
-	if !s.Masked() && s.QueryID != nil && *s.QueryID != "" {
-		writeKV(w, 0, [][2]string{{"queryid", escapeControl(*s.QueryID)}})
+	_ = writeSection(w, pal, fmt.Sprintf("SESSION %d", s.PID))
+	items := []kvItem{
+		{Key: "user", Value: name(s.Usename)},
+		{Key: "database", Value: name(s.Datname)},
+		{Key: "application", Value: name(s.ApplicationName)},
+		{Key: "client", Value: client(s)},
+		{Key: "type", Value: hidden(s.BackendType)},
+		{Key: "backend", Value: backend},
+		{Key: "state", Value: state},
+		{Key: "xact", Value: age(s.XactAgeS)},
+		{Key: "query", Value: age(s.QueryAgeS)},
+		{Key: "wait", Value: wait},
+		{Key: "xid / xmin", Value: cell(s.BackendXID) + " / " + cell(s.BackendXmin)},
 	}
+	if !s.Masked() && s.QueryID != nil && *s.QueryID != "" {
+		items = append(items, kvItem{Key: "queryid", Value: escapeControl(*s.QueryID)})
+	}
+	_ = writeKVBlock(w, "  ", items, width)
 
 	// The whole statement: this is the command for reading one session's SQL.
 	title := "SQL"
 	if !s.Masked() && !s.Untracked() && s.State != nil && *s.State != "active" {
 		title = "LAST SQL" // idle ones show the statement that already ended
 	}
-	fmt.Fprintf(w, "\n%s\n", paletteFor(w).bold("["+title+"]"))
+	_ = writeSection(w, pal, title)
 	switch {
 	case s.Masked():
 		fmt.Fprintln(w, "  ?")
@@ -153,7 +167,21 @@ func sqlLines(q string) []string {
 
 func (v *sessionView) mine(l facts.Lock) bool { return l.PID != nil && *l.PID == v.pid }
 
-// writeWaitingFor lists the locks this session waits for.
+func (v *sessionView) peerFields(pid int32) (app, identity, sql string) {
+	s, ok := v.peers[pid]
+	if !ok {
+		return "?", "?/?", "?"
+	}
+	app = name(s.ApplicationName)
+	identity = name(s.Usename) + "/" + name(s.Datname)
+	sql = "?"
+	if !s.Masked() && !s.Untracked() {
+		sql = fitWidth(escapeControl(strings.Join(strings.Fields(derefQuery(s.Query)), " ")), maxCell)
+	}
+	return app, identity, sql
+}
+
+// writeWaitingFor lists the locks this session waits for as a borderless aligned table.
 func (v *sessionView) writeWaitingFor(w io.Writer) error {
 	var waits []facts.Lock
 	for _, l := range v.locks.Rows {
@@ -165,17 +193,41 @@ func (v *sessionView) writeWaitingFor(w io.Writer) error {
 		return nil
 	}
 	pal := paletteFor(w)
-	fmt.Fprintf(w, "\n%s\n", pal.yellow(fmt.Sprintf("[WAITING FOR (%d)]", len(waits))))
+	width := termWidth(w)
+	if err := writeSection(w, pal, fmt.Sprintf("WAITING FOR (%d)", len(waits))); err != nil {
+		return err
+	}
+	cols := []TableCol{
+		{Title: "object", Align: AlignLeft},
+		{Title: "mode", Align: AlignLeft},
+		{Title: "waited", Align: AlignRight},
+		{Title: "blocked_by", Align: AlignLeft},
+		{Title: "blocker_app", Align: AlignLeft},
+		{Title: "blocker_sql", Align: AlignLeft},
+	}
+	var rows [][]string
 	for _, l := range waits {
-		fmt.Fprintf(w, "  %s | %s | waited %s\n", objectName(l), escapeControl(l.Mode), waited(l))
-		for _, pid := range l.Blockers() {
-			v.writePeer(w, pid, "blocked by", "", "")
+		bs := l.Blockers()
+		if len(bs) == 0 {
+			by := "-"
+			if l.BlockedBy == nil {
+				by = "?"
+			}
+			rows = append(rows, []string{objectName(l), escapeControl(l.Mode), waited(l), by, "-", "-"})
+			continue
+		}
+		for _, pid := range bs {
+			app, _, sql := v.peerFields(pid)
+			if pid == facts.PreparedBlocker {
+				app, sql = "2PC", "-"
+			}
+			rows = append(rows, []string{objectName(l), escapeControl(l.Mode), waited(l), blockerName(pid), app, sql})
 		}
 	}
-	return nil
+	return writeAlignedTable(w, "  ", cols, rows, width)
 }
 
-// writeBlocking lists the waiting lock rows directly blocked by this PID.
+// writeBlocking lists the waiting lock rows directly blocked by this PID as a table.
 func (v *sessionView) writeBlocking(w io.Writer) error {
 	var waits []facts.Lock
 	for _, l := range v.locks.Rows {
@@ -191,41 +243,37 @@ func (v *sessionView) writeBlocking(w io.Writer) error {
 	if len(waits) == 0 {
 		return nil
 	}
-	fmt.Fprintf(w, "\n%s\n", paletteFor(w).yellow(fmt.Sprintf("[BLOCKING (%d)]", len(waits))))
-	for _, l := range waits {
-		v.writePeer(w, *l.PID, "PID", "waited "+waited(l), objectName(l)+" ("+escapeControl(l.Mode)+")")
-	}
-	return nil
-}
-
-func (v *sessionView) writePeer(w io.Writer, pid int32, label, suffix, lockDetail string) {
-	s, ok := v.peers[pid]
-	app, identity, sql := "?", "?/?", "?"
-	if ok {
-		app = name(s.ApplicationName)
-		identity = name(s.Usename) + "/" + name(s.Datname)
-		if !s.Masked() && !s.Untracked() {
-			sql = escapeControl(strings.Join(strings.Fields(derefQuery(s.Query)), " "))
-		}
-	}
-	line := fmt.Sprintf("%s %s | APP %s", label, blockerName(pid), app)
-	if suffix != "" {
-		line += " | " + suffix
-	}
+	pal := paletteFor(w)
 	width := termWidth(w)
-	fmt.Fprintln(w, "  "+fitWidth(line, max(1, width-2)))
-	if lockDetail != "" {
-		fmt.Fprintln(w, "    lock: "+fitWidth(lockDetail, max(1, width-10)))
+	if err := writeSection(w, pal, fmt.Sprintf("BLOCKING (%d)", len(waits))); err != nil {
+		return err
 	}
-	if pid != facts.PreparedBlocker {
-		fmt.Fprintln(w, "    "+paletteFor(w).dim(fitWidth("> "+identity+" | "+sql, max(1, width-4))))
+	cols := []TableCol{
+		{Title: "pid", Align: AlignLeft},
+		{Title: "app", Align: AlignLeft},
+		{Title: "user/db", Align: AlignLeft},
+		{Title: "waited", Align: AlignRight},
+		{Title: "object", Align: AlignLeft},
+		{Title: "mode", Align: AlignLeft},
+		{Title: "sql", Align: AlignLeft},
 	}
+	rows := make([][]string, 0, len(waits))
+	for _, l := range waits {
+		app, identity, sql := v.peerFields(*l.PID)
+		rows = append(rows, []string{fmt.Sprint(*l.PID), app, identity, waited(l), objectName(l), escapeControl(l.Mode), sql})
+	}
+	return writeAlignedTable(w, "  ", cols, rows, width)
 }
 
 func (v *sessionView) writeNext(r *Report, w io.Writer) {
 	pal := paletteFor(w)
 	width := termWidth(w)
-	fmt.Fprintf(w, "\n%s\n", pal.bold("[NEXT]"))
+	var entries []nextEntry
+	for _, f := range r.Findings {
+		for _, n := range f.Next {
+			entries = append(entries, nextEntry{Command: n.Command, SQL: n.SQL, Note: n.Note})
+		}
+	}
 	seenBlocker := map[int32]bool{}
 	emittedBlockers := 0
 	has2PC := false
@@ -243,16 +291,16 @@ func (v *sessionView) writeNext(r *Report, w io.Writer) {
 			}
 			seenBlocker[pid] = true
 			if emittedBlockers < 2 {
-				writeNextLine(w, pal, r, "  ", fmt.Sprintf("kbdiag session %d", pid), "inspect upstream blocker", width)
+				entries = append(entries, nextEntry{Command: fmt.Sprintf("kbdiag session %d", pid), Note: "inspect upstream blocker"})
 				emittedBlockers++
 			}
 		}
 	}
-	writeNextLine(w, pal, r, "  ", "kbdiag lock --tree", "global blocking picture", width)
+	entries = append(entries, nextEntry{Command: "kbdiag lock --tree", Note: "global blocking picture"})
 	if has2PC {
-		writeNextLine(w, pal, r, "  ", "kbdiag txn", "inspect blocking prepared transaction (2PC) and horizon", width)
+		entries = append(entries, nextEntry{Command: "kbdiag txn", Note: "inspect blocking prepared transaction (2PC) and horizon"})
 	} else {
-		writeNextLine(w, pal, r, "  ", "kbdiag txn", "transaction horizon and prepared transactions", width)
+		entries = append(entries, nextEntry{Command: "kbdiag txn", Note: "transaction horizon and prepared transactions"})
 	}
 	contested := map[string]bool{}
 	for _, l := range v.locks.Rows {
@@ -262,10 +310,10 @@ func (v *sessionView) writeNext(r *Report, w io.Writer) {
 	}
 	emitTable := func(rel string) {
 		if escapeControl(rel) != rel {
-			writeNextLine(w, pal, r, "  ", "kbdiag session "+fmt.Sprint(v.pid)+" --json", "retrieve the raw relation name", width)
+			entries = append(entries, nextEntry{Command: "kbdiag session " + fmt.Sprint(v.pid) + " --json", Note: "retrieve the raw relation name"})
 			return
 		}
-		writeNextLine(w, pal, r, "  ", "kbdiag lock --table "+shellQuote(rel), "held relation locks", width)
+		entries = append(entries, nextEntry{Command: "kbdiag lock --table " + shellQuote(rel), Note: "held relation locks"})
 	}
 	seen := map[string]bool{}
 	emittedTables := 0
@@ -288,6 +336,7 @@ func (v *sessionView) writeNext(r *Report, w io.Writer) {
 			}
 		}
 	}
+	_ = writeNextSection(w, pal, r, entries, width)
 }
 
 // writeHolds lists the locks this session holds. Every transaction holds
@@ -319,8 +368,14 @@ func (v *sessionView) writeHolds(w io.Writer) error {
 	if len(rows) == 0 {
 		return nil
 	}
-	fmt.Fprintf(w, "\n%s\n", paletteFor(w).bold(fmt.Sprintf("[HOLDS (%d)]", len(rows))))
-	return writeTable(w, "  ", []string{"object", "mode"}, rows)
+	pal := paletteFor(w)
+	if err := writeSection(w, pal, fmt.Sprintf("HOLDS (%d)", len(rows))); err != nil {
+		return err
+	}
+	return writeAlignedTable(w, "  ", []TableCol{
+		{Title: "object", Align: AlignLeft},
+		{Title: "mode", Align: AlignLeft},
+	}, rows, termWidth(w))
 }
 
 func objectName(l facts.Lock) string { return fitWidth(escapeControl(objectOf(l).label()), maxName) }

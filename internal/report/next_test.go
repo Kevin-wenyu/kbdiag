@@ -110,3 +110,51 @@ func TestWriteNextCommandPreservesSpacesWrapsWithBackslashAndTarget(t *testing.T
 		t.Fatalf("expected suppressed command for non-ASCII database, got:\n%s", b.String())
 	}
 }
+
+func TestWrapCommandTokensLongIndivisibleTokenRoundTrip(t *testing.T) {
+	longSchema := "very_long_enterprise_analytics_schema"
+	longTable := "customer_order_settlement_ledger_2026_q4"
+	target := tableTarget(longSchema, longTable)
+	r := &Report{
+		Context: Context{Endpoint: "db-prod-01.internal:54321", User: "ops_reader", Database: "prod_core", Location: "remote"},
+		connTarget: facts.Context{
+			Host: "db-prod-01.internal", Port: 54321, User: "ops_reader", Database: "prod_core",
+			Endpoint: "db-prod-01.internal:54321", SSLMode: "verify-full", Location: "remote",
+		},
+	}
+	var b strings.Builder
+	writeNextLine(&b, palette{}, r, "  ", "kbdiag object table "+target, "inspect oversized quoted relation", 80)
+	got := b.String()
+
+	// Every continuation boundary before the final command line must end with " \".
+	var cmdLines []string
+	for _, line := range strings.Split(strings.TrimSuffix(got, "\n"), "\n") {
+		if strings.HasPrefix(strings.TrimSpace(line), "#") {
+			continue
+		}
+		cmdLines = append(cmdLines, line)
+	}
+	if len(cmdLines) < 2 {
+		t.Fatalf("expected wrapped multi-line command at 80 cols, got:\n%s", got)
+	}
+	for i, line := range cmdLines[:len(cmdLines)-1] {
+		if !strings.HasSuffix(line, " \\") {
+			t.Fatalf("line %d missing continuation backslash:\n%s", i, got)
+		}
+	}
+
+	// Verify sh -n parses cleanly and shell reconstruction recovers exact argv tokens.
+	script := "set -- " + strings.TrimPrefix(strings.Join(cmdLines, "\n"), "  ") + "\nprintf '%s\\n' \"$@\""
+	if err := exec.Command("sh", "-n", "-c", script).Run(); err != nil {
+		t.Fatalf("wrapped NEXT failed sh -n (%v):\n%s", err, got)
+	}
+	out, err := exec.Command("sh", "-c", script).Output()
+	if err != nil {
+		t.Fatalf("wrapped NEXT failed execution (%v):\n%s", err, got)
+	}
+	args := strings.Split(strings.TrimSuffix(string(out), "\n"), "\n")
+	wantLast := `"` + longSchema + `"."` + longTable + `"`
+	if len(args) == 0 || args[len(args)-1] != wantLast {
+		t.Fatalf("shell token reconstruction lost target: got %v, want last=%q\n%s", args, wantLast, got)
+	}
+}

@@ -24,7 +24,7 @@ func TestObjIndexDetailLayout(t *testing.T) {
 			if err := r.WriteText(&b); err != nil {
 				t.Fatal(err)
 			}
-			for _, text := range []string{"INDEX DETAIL", "public.idx oid=1", "table=public.tbl oid=2", "estimated=8192 bytes", "exact=-", "seq_scan=", "idx_scan=", "INDEX DEFINITION", "CREATE INDEX idx"} {
+			for _, text := range []string{"INDEX DETAIL", "public.idx oid=1", "public.tbl oid=2", "estimated=8192 bytes", "exact=-", "seq_scan=", "idx_scan=", "INDEX DEFINITION", "CREATE INDEX idx", `kbdiag object table '"public"."tbl"'`} {
 				if !strings.Contains(b.String(), text) {
 					t.Errorf("missing %q in %s", text, b.String())
 				}
@@ -61,7 +61,7 @@ func TestObjIndexDetailEmptyLayoutSnapshot(t *testing.T) {
 	if err := r.layout(r, &b); err != nil {
 		t.Fatal(err)
 	}
-	const want = "\n[INDEX DETAIL]\n  +- target=missing\n  +- no matching index in the searched schema scope\n"
+	const want = "\nINDEX DETAIL\n------------\n  target=missing\n  no matching index in the searched schema scope\n"
 	if b.String() != want {
 		t.Fatalf("got %q want %q", b.String(), want)
 	}
@@ -98,5 +98,53 @@ func TestObjIndexDetailPartialAndAmbiguousLayout(t *testing.T) {
 		if len(d.Candidates) > 1 && !strings.Contains(b.String(), "b.i") {
 			t.Fatal(b.String())
 		}
+	}
+}
+
+func TestObjIndexDetailNextOwningTableVariants(t *testing.T) {
+	// Non-default database preserved in NEXT when endpoint is unset; parent/leaf use TableSchema/TableName.
+	r := New("obj.indexes", facts.Context{Database: "kbdiag_lab_shop"}, rule.Result{Verdict: rule.VerdictOK})
+	r.SetObjIndexDetail(facts.ObjIndexDetail{
+		Status: facts.StatusOK,
+		Target: "idx_part_parent",
+		Rows: []facts.ObjIndexDetailRow{{
+			OID: 10, Schema: "sales", Name: "idx_part_parent",
+			TableSchema: "sales", TableName: "orders_part", TableOID: 11, AccessMethod: "btree",
+		}},
+	})
+	var b bytes.Buffer
+	if err := r.WriteText(&b); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(b.String(), `kbdiag object table -d kbdiag_lab_shop '"sales"."orders_part"'  # inspect owning table`) {
+		t.Fatalf("missing owning-table NEXT:\n%s", b.String())
+	}
+
+	// Ambiguous match emits no owning-table NEXT.
+	amb := New("obj.indexes", facts.Context{Database: "test"}, rule.Result{Verdict: rule.VerdictUNKNOWN})
+	amb.SetObjIndexDetail(facts.ObjIndexDetail{
+		Status: facts.StatusOK, Target: "idx_dup",
+		Candidates: []facts.ObjIndex{{Schema: "s1", Name: "idx_dup", TableSchema: "s1", TableName: "t1"}, {Schema: "s2", Name: "idx_dup", TableSchema: "s2", TableName: "t2"}},
+	})
+	b.Reset()
+	if err := amb.WriteText(&b); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(b.String(), "kbdiag object table") {
+		t.Fatalf("ambiguous index should not emit owning-table NEXT:\n%s", b.String())
+	}
+
+	// Non-ASCII owning table falls back to JSON guidance instead of broken command.
+	nonASCII := New("obj.indexes", facts.Context{Database: "test"}, rule.Result{Verdict: rule.VerdictOK})
+	nonASCII.SetObjIndexDetail(facts.ObjIndexDetail{
+		Status: facts.StatusOK, Target: "idx_cn",
+		Rows: []facts.ObjIndexDetailRow{{OID: 12, Schema: "public", Name: "idx_cn", TableSchema: "public", TableName: "订单表"}},
+	})
+	b.Reset()
+	if err := nonASCII.WriteText(&b); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(b.String(), "kbdiag object table") || !strings.Contains(b.String(), "--json") {
+		t.Fatalf("expected --json fallback for non-ASCII owning table:\n%s", b.String())
 	}
 }

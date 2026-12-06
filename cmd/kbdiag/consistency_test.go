@@ -124,8 +124,8 @@ func TestDocsListTheRealCommands(t *testing.T) {
 		}
 	}
 	sort.Strings(want)
-	if len(want) != 17 {
-		t.Fatalf("canonical count = %d, want 17", len(want))
+	if len(want) != 18 {
+		t.Fatalf("canonical count = %d, want 18", len(want))
 	}
 	data, err := os.ReadFile("../../README.md")
 	if err != nil {

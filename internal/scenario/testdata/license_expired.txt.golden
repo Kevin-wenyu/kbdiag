@@ -1,23 +1,30 @@
-license  FAIL  (KingbaseES V008R006C009B0014, standby, system@local,
+server license  FAIL  (KingbaseES V008R006C009B0014, standby, system@local,
     2026-09-27T21:20:09+08:00)
-[FINDINGS]
-  FAIL license.expired: the license has expired: the instance keeps running, but it will not start again after a restart
-[LICENSE]
-  left             expired (-1)
-  file             /home/kingbase/cluster/install/kingbase/bin/../../license.dat
-  product          KingbaseES V8
-  edition          SALES-\u4f01\u4e1a\u7248 V8R6
-  version          V008R006C
-  produced on      2021-10-13
-  validity         0
-  floating base    off (counts from the production date)
-  mac              00:00:00:00:00:00
-  max connections  0
+
+LICENSE
+-------
+  left            : expired (-1)
+  file            : /home/kingbase/cluster/install/kingbase/bin/../../license.dat
+  product         : KingbaseES V8
+  edition         : SALES-\u4f01\u4e1a\u7248 V8R6
+  version         : V008R006C
+  produced on     : 2021-10-13
+  validity        : 0
+  floating base   : off (counts from the production date)
+  mac             : 00:00:00:00:00:00
+  max connections : 0
   KES checks the license only when the instance starts
   note: file path and MAC are shown verbatim (not redacted); scrub before sharing
-[NEXT]
-  fix: SELECT sys_reload_license('<new license.dat>')  # do not restart this instance before the new license is loaded;
-    the license itself comes from the vendor's sales; or sys_ctl reload_license <file> (V8R6) / sys_ctl -D <data>
+
+FINDINGS
+--------
+  [FAIL] license.expired the license has expired: the instance keeps running, but it will not start again after a
+    restart
+
+NEXT
+----
+  SELECT sys_reload_license('<new license.dat>') # do not restart this instance before the new license is loaded; the
+    license itself comes from the vendor's sales; or sys_ctl reload_license <file> (V8R6) / sys_ctl -D <data>
     reload_license -L <file> (V9); the KES FAQ says no restart is needed, not tried by kbdiag: check with the verify
     step
-  verify: SELECT get_license_validdays()  # after the new license.dat is in place: -2 is permanent, else the days left
+  SELECT get_license_validdays()  # after the new license.dat is in place: -2 is permanent, else the days left

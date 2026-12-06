@@ -70,7 +70,7 @@ func TestWALNarrow80ColsLongSlotAndNext(t *testing.T) {
 		t.Fatal(err)
 	}
 	out := buf.String()
-	for _, want := range []string{"max_wal_size       1024 MB", "slots (2):", "very_long_logical_replication_slot_name_exceeding_45_chars:", "[NEXT]", "kbdiag slots", "kbdiag wal archive"} {
+	for _, want := range []string{"max_wal_size", "1024 MB", "slots (2):", "very_long_logical_replication_slot_name_exceeding_45_chars:", "NEXT\n----", "kbdiag slots", "kbdiag wal archive"} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("missing %q in narrow WAL output:\n%s", want, out)
 		}

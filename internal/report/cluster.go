@@ -58,7 +58,8 @@ func (v *clusterView) write(r *Report, w io.Writer) error {
 	if limit > 0 && len(events) > limit {
 		events = events[:limit]
 	}
-	fmt.Fprintf(w, "\nevents: showing %d of %d collected (latest first; --events-limit 0 shows all collected)\n", len(events), len(v.e.Rows))
+	fmt.Fprintln(w, "\nevents")
+	writeKV(w, 0, [][2]string{{"showing", fmt.Sprintf("%d of %d collected (latest first; --events-limit 0 shows all collected)", len(events), len(v.e.Rows))}})
 	var rows [][]string
 	for _, x := range events {
 		node, ok := names[x.NodeID]
@@ -73,18 +74,15 @@ func (v *clusterView) write(r *Report, w io.Writer) error {
 		}
 		rows = append(rows, []string{x.Time.Format(time.RFC3339), escapeControl(node), escapeControl(x.Event), map[bool]string{true: "yes", false: "no"}[x.Successful], details})
 	}
-	headers := []string{"time", "node", "event", "ok", "details"}
-	if tableFitsWidth("  ", headers, rows, layoutWidth(w)) {
-		if err := domainTable(w, "  ", headers, rows); err != nil {
-			return err
-		}
-	} else {
-		for _, row := range rows {
-			fmt.Fprintf(w, "  %s  %s  %s  ok=%s\n", row[0], row[1], row[2], row[3])
-			if row[4] != "-" {
-				fmt.Fprintf(w, "    %s\n", row[4])
-			}
-		}
+	cols := []TableCol{
+		{Title: "time", Align: AlignLeft},
+		{Title: "node", Align: AlignLeft},
+		{Title: "event", Align: AlignLeft},
+		{Title: "ok", Align: AlignLeft},
+		{Title: "details", Align: AlignLeft},
+	}
+	if err := writeAlignedTable(w, "  ", cols, rows, layoutWidth(w)); err != nil {
+		return err
 	}
 	v.writeNextHint(r, w)
 	return nil
@@ -109,7 +107,8 @@ func (v *clusterView) writeNextHint(r *Report, w io.Writer) {
 }
 
 func (v *clusterView) writeNodes(r *Report, w io.Writer, names map[int32]string) error {
-	fmt.Fprintf(w, "\nnodes: %d  (repmgr metadata in database %s)\n", len(v.n.Rows), escapeControl(r.Context.Database))
+	fmt.Fprintln(w, "\nnodes")
+	writeKV(w, 0, [][2]string{{"count", fmt.Sprintf("%d  (repmgr metadata in database %s)", len(v.n.Rows), escapeControl(r.Context.Database))}})
 	if len(v.n.Rows) == 0 {
 		return nil
 	}
@@ -129,16 +128,18 @@ func (v *clusterView) writeNodes(r *Report, w io.Writer, names map[int32]string)
 		rows = append(rows, []string{fmt.Sprint(x.NodeID), escapeControl(x.NodeName), escapeControl(x.Type), up, map[bool]string{true: "yes", false: "no"}[x.Active],
 			cell(x.Priority), cell(x.Location), cell(x.SlotName)})
 	}
-	headers := []string{"id", "name", "type", "upstream", "active", "priority", "location", "slot"}
-	if tableFitsWidth("  ", headers, rows, layoutWidth(w)) {
-		if err := domainTable(w, "  ", headers, rows); err != nil {
-			return err
-		}
-	} else {
-		for _, row := range rows {
-			fmt.Fprintf(w, "  #%s %s  type=%s  active=%s  upstream=%s\n", row[0], row[1], row[2], row[4], row[3])
-			fmt.Fprintf(w, "    priority=%s  location=%s  slot=%s\n", row[5], row[6], row[7])
-		}
+	cols := []TableCol{
+		{Title: "id", Align: AlignLeft},
+		{Title: "name", Align: AlignLeft},
+		{Title: "type", Align: AlignLeft},
+		{Title: "upstream", Align: AlignLeft},
+		{Title: "active", Align: AlignLeft},
+		{Title: "priority", Align: AlignRight},
+		{Title: "location", Align: AlignLeft},
+		{Title: "slot", Align: AlignLeft},
+	}
+	if err := writeAlignedTable(w, "  ", cols, rows, layoutWidth(w)); err != nil {
+		return err
 	}
 	if local == nil {
 		fmt.Fprintln(w, "  this node: not identified (no unambiguous repmgr ID, primary_slot_name or recovery-role match)")

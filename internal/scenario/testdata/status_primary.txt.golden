@@ -1,15 +1,22 @@
 status  OK  (KingbaseES V008R006C009B0014, primary, system@local,
     2026-09-26T18:28:09+08:00)
-[INSTANCE]
-  uptime       5d 20h  (since 2026-09-20 22:19:13)
-  data_dir     /home/kingbase/cluster/install/kingbase/data  (port 54321)
-  connections  6 / 97  (max 100, reserved 3)
-  activity     0 active, 0 waiting, 0 idle-in-txn
-  license      permanent
-[REPLICATION]
-  downstreams  1
+
+INSTANCE
+--------
+  uptime      : 5d 20h  (since 2026-09-20 22:19:13)
+  data_dir    : /home/kingbase/cluster/install/kingbase/data  (port 54321)
+  connections : 6 / 97  (max 100, reserved 3)
+  activity    : 0 active, 0 waiting, 0 idle-in-txn
+  license     : permanent
+
+REPLICATION
+-----------
+  downstreams : 1
   name   address         state      sync    replay_lag
-  node2  192.168.105.11  streaming  quorum  0 bytes
-[STORAGE]
-  databases    5, total 382 MB  (largest: test 325 MB)
-  data_disk    14 GB / 199 GB used (7%), 185 GB free
+  -----  --------------  ---------  ------  ----------
+  node2  192.168.105.11  streaming  quorum     0 bytes
+
+STORAGE
+-------
+  databases   : 5, total 382 MB  (largest: test 325 MB)
+  data_disk   : 14 GB / 199 GB used (7%), 185 GB free

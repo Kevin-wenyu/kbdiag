@@ -30,14 +30,14 @@ func TestUnifiedDomainCoverageAndCleanOutput(t *testing.T) {
 					t.Fatal("text changed JSON")
 				}
 				text := out.String()
-				if !strings.HasPrefix(text, op+"  OK  (") {
+				if !strings.HasPrefix(text, displayCommandLabel(op)+"  OK  (") {
 					t.Fatal(text)
 				}
-				if strings.Contains(text, "Repeat this command") || strings.Contains(text, "No WARN/FAIL") || strings.Contains(text, "[FINDINGS]") {
+				if strings.Contains(text, "Repeat this command") || strings.Contains(text, "No WARN/FAIL") || strings.Contains(text, "FINDINGS\n--------") {
 					t.Fatal(text)
 				}
 				if status != facts.StatusOK {
-					i := strings.Index(text, "[COVERAGE]")
+					i := strings.Index(text, "COVERAGE\n--------")
 					if i < 0 || i > strings.Index(text, "observed") {
 						t.Fatal(text)
 					}
@@ -132,7 +132,7 @@ func TestRedactionsPrecedeEvidenceAndPreserveJSON(t *testing.T) {
 	if !bytes.Equal(before.Bytes(), after.Bytes()) {
 		t.Fatal("redaction rendering changed JSON")
 	}
-	if i := strings.Index(out.String(), "[REDACTED]"); i < 0 || i > strings.Index(out.String(), "observed") {
+	if i := strings.Index(out.String(), "REDACTED\n--------"); i < 0 || i > strings.Index(out.String(), "observed") {
 		t.Fatal(out.String())
 	}
 }

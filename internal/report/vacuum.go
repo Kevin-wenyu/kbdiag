@@ -85,16 +85,18 @@ func (v *vacuumView) write(r *Report, w io.Writer) error {
 		rows = append(rows, []string{fitWidth(escapeControl(x.Schemaname+"."+x.Relname), 2*maxName), fmt.Sprint(x.NDeadTup), fmt.Sprint(x.NLiveTup),
 			threshold, due, auto, ago(x.LastAutovacuumAgeS), ago(x.LastVacuumAgeS)})
 	}
-	headers := []string{"table", "dead", "live", "threshold", "due", "autovacuum", "last autovacuum", "last vacuum"}
-	if tableFitsWidth("  ", headers, rows, layoutWidth(w)) {
-		if err := domainTable(w, "  ", headers, rows); err != nil {
-			return err
-		}
-	} else {
-		for _, row := range rows {
-			fmt.Fprintf(w, "  %s  due=%s  autovacuum=%s\n", row[0], row[4], row[5])
-			fmt.Fprintf(w, "    dead=%s  live=%s  threshold=%s  last_auto=%s  last_vac=%s\n", row[1], row[2], row[3], row[6], row[7])
-		}
+	cols := []TableCol{
+		{Title: "table", Align: AlignLeft},
+		{Title: "dead", Align: AlignRight},
+		{Title: "live", Align: AlignRight},
+		{Title: "threshold", Align: AlignRight},
+		{Title: "due", Align: AlignLeft},
+		{Title: "autovacuum", Align: AlignLeft},
+		{Title: "last autovacuum", Align: AlignRight},
+		{Title: "last vacuum", Align: AlignRight},
+	}
+	if err := writeAlignedTable(w, "  ", cols, rows, layoutWidth(w)); err != nil {
+		return err
 	}
 	writeTruncated(w, len(v.tables.Rows)-len(shown))
 	return nil
@@ -156,13 +158,14 @@ func writeVacuumRuns(w io.Writer, p Probe) error {
 		}
 		rows = append(rows, []string{cell(row["pid"]), kind, name(row["datname"]), fitWidth(cell(row["relation"]), 2*maxName), phase, scanned, running(row["xact_age_s"])})
 	}
-	headers := []string{"pid", "kind", "database", "relation", "phase", "scanned", "running"}
-	if tableFitsWidth("  ", headers, rows, layoutWidth(w)) {
-		return domainTable(w, "  ", headers, rows)
+	cols := []TableCol{
+		{Title: "pid", Align: AlignLeft},
+		{Title: "kind", Align: AlignLeft},
+		{Title: "database", Align: AlignLeft},
+		{Title: "relation", Align: AlignLeft},
+		{Title: "phase", Align: AlignLeft},
+		{Title: "scanned", Align: AlignRight},
+		{Title: "running", Align: AlignRight},
 	}
-	for _, row := range rows {
-		fmt.Fprintf(w, "  pid %s  %s  db=%s  rel=%s  %s\n", row[0], row[1], row[2], row[3], row[6])
-		fmt.Fprintf(w, "    phase=%s  scanned=%s\n", row[4], row[5])
-	}
-	return nil
+	return writeAlignedTable(w, "  ", cols, rows, layoutWidth(w))
 }

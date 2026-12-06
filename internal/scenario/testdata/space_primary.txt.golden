@@ -1,22 +1,36 @@
 space  OK  (primary, system@local, 2026-09-27T21:20:09+08:00)
-[DISK]
-  1 filesystem
-  holds                used   size    free    use
-  data_directory, wal  14 GB  199 GB  185 GB  7%
-[WAL]
-  177 files, 2656 MB
-  max_wal_size  1024 MB
-  wal_keep      8192 MB  (512 x 16 MB)
-[DATABASES]
-  5, total 382 MB
+
+DISK
+----
+  filesystems : 1
+  holds                 used    size    free  use
+  -------------------  -----  ------  ------  ---
+  data_directory, wal  14 GB  199 GB  185 GB   7%
+
+WAL
+---
+  files        : 177 files
+  total_size   : 2656 MB
+  max_wal_size : 1024 MB
+  wal_keep     : 8192 MB  (512 x 16 MB)
+
+DATABASES
+---------
+  count : 5
+  total : 382 MB
+  database    size
+  --------  ------
   test      325 MB
-  esrep     15 MB
-  mydb      14 MB
-  kingbase  14 MB
-  security  14 MB
-[TABLESPACES]
-  3
-  name         location             size
+  esrep      15 MB
+  mydb       14 MB
+  kingbase   14 MB
+  security   14 MB
+
+TABLESPACES
+-----------
+  count : 3
+  name         location               size
+  -----------  -------------------  ------
   sys_default  (in data_directory)  411 MB
   sys_global   (in data_directory)  735 kB
-  sysaudit     (in data_directory)  24 kB
+  sysaudit     (in data_directory)   24 kB

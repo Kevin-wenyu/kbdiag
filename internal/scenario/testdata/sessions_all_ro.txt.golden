@@ -1,38 +1,42 @@
-sessions  UNKNOWN  (primary, kbdiag_ro@remote, 2026-09-26T19:41:10+08:00)
+session  UNKNOWN  (primary, kbdiag_ro@remote, 2026-09-26T19:41:10+08:00)
 
-[REDACTED]
+REDACTED
+--------
   session.activity: 12 rows, 12 fields masked (insufficient_privilege: client_addr, client_port, backend_type,
     backend_age_s, state, xact_age_s, query_age_s, state_age_s, wait_event_type, wait_event, blocking_pids, query)
 
-[OVERVIEW]
+OVERVIEW
+--------
   connected   : 1 walsender, 12 hidden
   states      : hidden=12
 
-[ALL SESSIONS (13)]
+ALL SESSIONS (13)
+-----------------
   PID     APP                   TYPE       STATE   XACT  QUERY  STATE_AGE  WAIT  BLOCK
+  ------  --------------------  ---------  ------  ----  -----  ---------  ----  -----
   3271    check pointer         ?          ?       ?     ?      ?          ?     ?
-    > -/- | ?
+    -/- | ?
   3272    background flush      ?          ?       ?     ?      ?          ?     ?
-    > -/- | ?
+    -/- | ?
   3273    wal flush             ?          ?       ?     ?      ?          ?     ?
-    > -/- | ?
+    -/- | ?
   3274    auto vacuum           ?          ?       ?     ?      ?          ?     ?
-    > -/- | ?
+    -/- | ?
   3279    -                     ?          ?       ?     ?      ?          ?     ?
-    > system/kingbase | ?
+    system/kingbase | ?
   3280    sys_ksh collector     ?          ?       ?     ?      ?          ?     ?
-    > system/- | ?
+    system/- | ?
   3281    logical replication   ?          ?       ?     ?      ?          ?     ?
-    > system/- | ?
+    system/- | ?
   3294    internal_rwcmgr       ?          ?       ?     ?      ?          ?     ?
-    > esrep/esrep | ?
+    esrep/esrep | ?
   179417  internal_rwcmgr       ?          ?       ?     ?      ?          ?     ?
-    > esrep/esrep | ?
+    esrep/esrep | ?
   759699  internal_rwcmgr       ?          ?       ?     ?      ?          ?     ?
-    > esrep/esrep | ?
+    esrep/esrep | ?
   784848  node2                 walsender  active  -     -      43m 5s     -     ?
-    > esrep/-
+    esrep/-
   801150  kbdiag_inj_idle_txn   ?          ?       ?     ?      ?          ?     ?
-    > system/test | ?
+    system/test | ?
   801314  kbdiag_inj_long_q...  ?          ?       ?     ?      ?          ?     ?
-    > system/test | ?
+    system/test | ?

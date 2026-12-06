@@ -42,37 +42,35 @@ func (v *txnView) write(r *Report, w io.Writer) error {
 		return err
 	}
 	width := termWidth(w)
-	nextStarted := false
-	next := func() {
-		if !nextStarted {
-			diagnosticSection(w, pal, "NEXT")
-			nextStarted = true
-		}
+	if err := writeCompactFindings(w, pal, r.Findings, width); err != nil {
+		return err
 	}
+	var entries []nextEntry
 	rows := append([]facts.Session(nil), v.activity.Rows...)
 	sort.SliceStable(rows, func(i, j int) bool { return txnPriorityLess(rows[i], rows[j], v.xid64) })
 	for _, s := range rows {
 		if v.activity.Status == facts.StatusOK && (s.BackendXID != nil || s.BackendXmin != nil || (!s.Masked() && !s.Untracked() && s.XactAgeS != nil)) {
-			next()
-			writeNextLine(w, pal, r, "  - inspect horizon/transaction: ", fmt.Sprintf("kbdiag session %d", s.PID), "", width)
+			entries = append(entries, nextEntry{Command: fmt.Sprintf("kbdiag session %d", s.PID), Note: "inspect horizon/transaction"})
 			break
 		}
 	}
 	if v.slots != nil && v.slots.Status == facts.StatusOK {
 		for _, s := range v.slots.Rows {
 			if s.Xmin != nil || s.CatalogXmin != nil {
-				next()
-				writeNextLine(w, pal, r, "  - inspect slot horizon: ", "kbdiag slots", "", width)
+				entries = append(entries, nextEntry{Command: "kbdiag slots", Note: "inspect slot horizon"})
 				break
 			}
 		}
 	}
 	if len(v.prepared.Rows) > 0 && v.prepared.Status == facts.StatusOK {
-		next()
-		writeNextLine(w, pal, r, "  - check 2PC coordinator before commit/rollback: ", "kbdiag txn --json", "", width)
+		entries = append(entries, nextEntry{Command: "kbdiag txn --json", Note: "check 2PC coordinator before commit/rollback"})
 	}
-
-	return nil
+	for _, f := range r.Findings {
+		for _, n := range f.Next {
+			entries = append(entries, nextEntry{Command: n.Command, SQL: n.SQL, Note: n.Note})
+		}
+	}
+	return writeNextSection(w, pal, r, entries, width)
 }
 
 func sessionHorizon(s facts.Session, xid64 bool) (id uint64, hasID, isXID bool) {
@@ -184,13 +182,12 @@ func (v *txnView) writeOldest(w io.Writer) {
 		diagnosticLine(w, pal, fmt.Sprintf("  oldest observed xid/xmin : %d", oldest), "1;33")
 		for _, h := range hs {
 			if h.xid == oldest {
-				diagnosticLine(w, pal, "  +- horizon holder : "+h.label, "1;33")
+				diagnosticLine(w, pal, "  horizon holder          : "+h.label, "1;33")
 			}
 		}
 	}
 	if len(missing) > 0 {
-		diagnosticLine(w, pal, "  incomplete : "+strings.Join(missing, ", ")+" not collected", "1;33")
-		diagnosticLine(w, pal, "  > an older horizon holder may exist", "2")
+		diagnosticLine(w, pal, "  incomplete              : "+strings.Join(missing, ", ")+" not collected (an older horizon holder may exist)", "1;33")
 	}
 }
 func (v *txnView) writeOpen(w io.Writer) error {
@@ -239,12 +236,12 @@ func (v *txnView) writeOpen(w io.Writer) error {
 				xact = duration(*s.XactAgeS)
 			}
 		}
-		diagnosticLine(w, pal, fmt.Sprintf("  +- PID %d | %s | xact %s", s.PID, state, xact), "1")
-		diagnosticLine(w, pal, fmt.Sprintf("     > xid=%s xmin=%s | %s/%s", cell(s.BackendXID), cell(s.BackendXmin), cell(s.Usename), cell(s.Datname)), "")
+		diagnosticLine(w, pal, fmt.Sprintf("  PID %d  %s  xact=%s", s.PID, state, xact), "1")
+		diagnosticLine(w, pal, fmt.Sprintf("    xid=%s xmin=%s  %s/%s", cell(s.BackendXID), cell(s.BackendXmin), cell(s.Usename), cell(s.Datname)), "")
 		if sql == "" {
 			sql = "-"
 		}
-		diagnosticLine(w, pal, "     > "+sql, "2")
+		diagnosticLine(w, pal, "    sql : "+sql, "2")
 	}
 	if len(shown) < total {
 		diagnosticLine(w, pal, fmt.Sprintf("  ... %d more transactions (--limit 0)", total-len(shown)), "2")
@@ -262,13 +259,18 @@ func (v *txnView) writePrepared(w io.Writer) error {
 		return nil
 	}
 	diagnosticSection(w, pal, "PREPARED TRANSACTIONS")
-	diagnosticLine(w, pal, fmt.Sprintf("  prepared : %d", len(v.prepared.Rows)), "")
-	diagnosticLine(w, pal, "  Check the 2PC coordinator before deciding to commit or roll back.", "1;33")
-	for _, p := range v.prepared.Rows {
-		diagnosticLine(w, pal, fmt.Sprintf("  +- 2PC | xid %d | age %s", p.Transaction, duration(p.AgeS)), "1;33")
-		diagnosticLine(w, pal, "     > gid="+p.GID+" | "+p.Owner+"/"+p.Database, "")
+	diagnosticLine(w, pal, fmt.Sprintf("  prepared : %d (check 2PC coordinator before commit/rollback)", len(v.prepared.Rows)), "")
+	cols := []TableCol{
+		{Title: "xid", Align: AlignLeft},
+		{Title: "age", Align: AlignRight},
+		{Title: "gid", Align: AlignLeft},
+		{Title: "owner/db", Align: AlignLeft},
 	}
-	return nil
+	rows := make([][]string, 0, len(v.prepared.Rows))
+	for _, p := range v.prepared.Rows {
+		rows = append(rows, []string{fmt.Sprint(p.Transaction), duration(p.AgeS), p.GID, p.Owner + "/" + p.Database})
+	}
+	return writeAlignedTable(w, "  ", cols, rows, termWidth(w))
 }
 
 // Shared status rendering keeps absent data explicit rather than implying OK.

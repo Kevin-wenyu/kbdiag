@@ -1,5 +1,6 @@
-waits  OK  (primary, system@local, 2026-09-26T19:40:48+08:00)
+session waits  OK  (primary, system@local, 2026-09-26T19:40:48+08:00)
 
-[OVERVIEW]
+OVERVIEW
+--------
   active/waiting : 0 sessions
   No active or waiting sessions observed

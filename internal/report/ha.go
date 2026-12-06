@@ -31,37 +31,7 @@ func renderDomainBody(r *Report, w io.Writer) error {
 	}
 	line := func(s string) error { return domainLine(w, s, width) }
 	section := func(s string) error {
-		var label bytes.Buffer
-		if err := domainLine(&label, "["+s+"]", width); err != nil {
-			return err
-		}
-		for _, l := range strings.Split(strings.TrimSuffix(label.String(), "\n"), "\n") {
-			if _, err := fmt.Fprintln(w, p.bold(l)); err != nil {
-				return err
-			}
-		}
-		return nil
-	}
-	if len(r.Findings) > 0 {
-		if err := section("FINDINGS"); err != nil {
-			return err
-		}
-	}
-	for i, f := range r.Findings {
-		if strings.HasSuffix(r.Command, ".summary") && i == 8 {
-			if err := line(fmt.Sprintf("  ... %d more findings; use --json or the domain drilldown", len(r.Findings)-i)); err != nil {
-				return err
-			}
-			break
-		}
-		if err := line("  " + string(f.Level) + " " + f.ID + ": " + f.Symptom); err != nil {
-			return err
-		}
-		if f.Cause != nil {
-			if err := line("    cause: " + *f.Cause); err != nil {
-				return err
-			}
-		}
+		return writeSection(w, p, s)
 	}
 	body := domainLayoutBuffer{width: width}
 	var err error
@@ -116,7 +86,24 @@ func renderDomainBody(r *Report, w io.Writer) error {
 			return err
 		}
 	}
+	if len(r.Findings) > 0 {
+		findingsToPrint := r.Findings
+		truncatedNote := ""
+		if strings.HasSuffix(r.Command, ".summary") && len(findingsToPrint) > 8 {
+			truncatedNote = fmt.Sprintf("  ... %d more findings; use --json or the domain drilldown", len(findingsToPrint)-8)
+			findingsToPrint = findingsToPrint[:8]
+		}
+		if err := writeCompactFindings(w, p, findingsToPrint, width); err != nil {
+			return err
+		}
+		if truncatedNote != "" {
+			if err := line(truncatedNote); err != nil {
+				return err
+			}
+		}
+	}
 	seen := map[string]bool{}
+	var nextEntries []nextEntry
 	maxNext := 0
 	if strings.HasSuffix(r.Command, ".summary") {
 		maxNext = 8
@@ -127,20 +114,16 @@ func renderDomainBody(r *Report, w io.Writer) error {
 			if action == "" {
 				action = n.SQL
 			}
-			s := n.Kind + ": " + action + "  # " + n.Note
+			s := action + "\x00" + n.Note
 			if action != "" && !seen[s] && (maxNext == 0 || len(seen) < maxNext) {
-				if len(seen) == 0 {
-					if err := section("NEXT"); err != nil {
-						return err
-					}
-				}
-				if n.Command != "" && displayWidth("  "+n.Kind+": "+escapeControl(n.Command)) > width {
-					writeRawShellNext(w, p, "  "+n.Kind+": ", n.Command, n.Note, width)
-				} else if err := line("  " + s); err != nil {
-					return err
-				}
+				nextEntries = append(nextEntries, nextEntry{Command: n.Command, SQL: n.SQL, Note: n.Note})
 				seen[s] = true
 			}
+		}
+	}
+	if len(nextEntries) > 0 {
+		if err := writeNextSection(w, p, r, nextEntries, width); err != nil {
+			return err
 		}
 	}
 	var drilldowns []string
@@ -157,15 +140,13 @@ func renderDomainBody(r *Report, w io.Writer) error {
 		drilldowns = []string{"kbdiag server params", "kbdiag server license"}
 	}
 	if len(drilldowns) > 0 && len(seen) == 0 {
-		if err := section("NEXT"); err != nil {
+		var entries []nextEntry
+		for _, cmd := range drilldowns {
+			entries = append(entries, nextEntry{Command: cmd, Note: "inspect full domain evidence"})
+		}
+		if err := writeNextSection(w, p, r, entries, width); err != nil {
 			return err
 		}
-	}
-	for _, cmd := range drilldowns {
-		writeNextLine(w, p, r, "  ", cmd, "inspect full domain evidence", width)
-	}
-	if len(drilldowns) > 0 {
-		return nil
 	}
 	return nil
 }
@@ -186,43 +167,33 @@ func domainTable(w io.Writer, indent string, headers []string, rows [][]string) 
 	if b, ok := w.(*domainLayoutBuffer); ok {
 		width = b.width
 	}
-	var widths []int
-	for _, row := range append([][]string{headers}, rows...) {
-		for i, s := range row {
-			for len(widths) <= i {
-				widths = append(widths, 0)
-			}
-			widths[i] = max(widths[i], len(domainASCII(s)))
+	if len(headers) == 0 {
+		n := 0
+		for _, row := range rows {
+			n = max(n, len(row))
 		}
-	}
-	total := len(indent) + max(0, len(widths)-1)*2
-	for _, n := range widths {
-		total += n
-	}
-	if total <= width {
-		return writeTable(w, indent, headers, rows)
-	}
-	for i, row := range rows {
-		if len(headers) > 0 {
-			fmt.Fprintf(w, "%srow %d\n", indent, i+1)
+		if n == 2 && tableFitsWidth(indent, nil, rows, width) {
+			return writeTable(w, indent, nil, rows)
 		}
-		for j, s := range row {
-			label := ""
-			if j < len(headers) {
-				label = headers[j] + ": "
-			}
-			if len(headers) == 0 && len(row) == 2 {
-				if j == 0 {
-					continue
+		for i, row := range rows {
+			if len(row) == 2 {
+				if err := domainLine(w, fmt.Sprintf("%s  %s : %s", indent, row[0], row[1]), width); err != nil {
+					return err
 				}
-				label = row[0] + ": "
+				continue
 			}
-			if err := domainLine(w, indent+"  "+label+s, width); err != nil {
+			_ = i
+			if err := domainLine(w, indent+"  "+strings.Join(row, "  "), width); err != nil {
 				return err
 			}
 		}
+		return nil
 	}
-	return nil
+	cols := make([]TableCol, len(headers))
+	for i, h := range headers {
+		cols[i] = TableCol{Title: h, Align: AlignLeft}
+	}
+	return writeAlignedTable(w, indent, cols, rows, width)
 }
 
 // domainASCII keeps even server-supplied non-ASCII names readable on legacy

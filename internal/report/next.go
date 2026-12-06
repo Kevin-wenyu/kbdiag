@@ -189,16 +189,36 @@ func wrapPlainText(text, contIndent string, width int) []string {
 		return nil
 	}
 	var lines []string
-	cur := lead + words[0]
+	flushHard := func(s string) string {
+		for displayWidth(s) > width {
+			cut := 0
+			w := 0
+			for i, r := range s {
+				rw := displayWidth(string(r))
+				if w+rw > width && i > 0 {
+					break
+				}
+				w += rw
+				cut = i + len(string(r))
+			}
+			if cut <= 0 || cut >= len(s) {
+				break
+			}
+			lines = append(lines, strings.TrimRight(s[:cut], " "))
+			s = contIndent + strings.TrimLeft(s[cut:], " ")
+		}
+		return s
+	}
+	cur := flushHard(lead + words[0])
 	for _, w := range words[1:] {
 		if displayWidth(cur+" "+w) > width {
-			lines = append(lines, cur)
-			cur = contIndent + w
+			lines = append(lines, strings.TrimRight(cur, " "))
+			cur = flushHard(contIndent + w)
 		} else {
 			cur += " " + w
 		}
 	}
-	return append(lines, cur)
+	return append(lines, strings.TrimRight(cur, " "))
 }
 
 func wrapCommandTokens(firstIndent string, toks []string, contIndent string, width int) []string {
@@ -217,11 +237,7 @@ func wrapCommandTokens(firstIndent string, toks []string, contIndent string, wid
 			checkWidth += 2
 		}
 		if width > 0 && checkWidth > width {
-			if displayWidth(cur+" \\") <= width || cur == firstIndent+toks[0] {
-				lines = append(lines, cur+" \\")
-			} else {
-				lines = append(lines, cur)
-			}
+			lines = append(lines, cur+" \\")
 			cur = contIndent + tok
 		} else {
 			cur = candidate

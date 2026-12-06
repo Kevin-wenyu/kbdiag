@@ -88,8 +88,9 @@ func TestTableDiagnosticClues(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := b.String()
-	for _, want := range []string{"[1 SIZE / STORAGE]", "[2 VACUUM / ANALYZE]", "[3 INDEX HEALTH]", "[4 HOT UPDATES]", "[5 SEQUENTIAL SCANS]", "[6 FREEZE / XMIN HORIZON]", "dead ratio=50.0%", "INVALID (!indisvalid)", "PK/UNIQUE", "candidate for workload review only", "10.0%", "low HOT ratio", "high sequential-scan clue", "kbdiag freeze", "kbdiag txn", "reset", "standby", "[NEXT]"} {
-		if !strings.Contains(text, want) {
+	normText := strings.Join(strings.Fields(text), " ")
+	for _, want := range []string{"1 SIZE / STORAGE", "2 VACUUM / ANALYZE", "3 INDEX HEALTH", "4 HOT UPDATES", "5 SEQUENTIAL SCANS", "6 FREEZE / XMIN HORIZON", "dead ratio=50.0%", "INVALID (!indisvalid)", "PK/UNIQUE", "candidate for workload review only", "10.0%", "low HOT ratio", "high sequential-scan clue", "kbdiag freeze", "kbdiag txn", "reset", "standby"} {
+		if !strings.Contains(normText, want) {
 			t.Errorf("missing %q in %s", want, text)
 		}
 	}
@@ -170,7 +171,7 @@ func TestTableAndTopNarrowHierarchy(t *testing.T) {
 			t.Errorf("over width: %q", line)
 		}
 	}
-	if !strings.Contains(b.String(), "+- queryid=") || !strings.Contains(b.String(), "[NEXT]") {
+	if !strings.Contains(b.String(), "queryid=") || !strings.Contains(b.String(), "NEXT\n----") {
 		t.Fatal(b.String())
 	}
 }

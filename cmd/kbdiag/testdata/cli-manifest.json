@@ -279,6 +279,29 @@
   },
   {
     "operations": [
+      "profile"
+    ],
+    "path": "kbdiag profile",
+    "group": "workload",
+    "hidden": false,
+    "aliases": null,
+    "flags": [
+      "dbname",
+      "debug",
+      "duration",
+      "help",
+      "host",
+      "json",
+      "password",
+      "port",
+      "sslmode",
+      "timeout",
+      "total-timeout",
+      "user"
+    ]
+  },
+  {
+    "operations": [
       "space"
     ],
     "path": "kbdiag space",

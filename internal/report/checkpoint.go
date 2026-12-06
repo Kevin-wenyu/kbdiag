@@ -83,8 +83,9 @@ func (v *checkpointView) write(r *Report, w io.Writer) error {
 		if standby {
 			checkpoints = fmt.Sprintf("%d timed, %d requested restartpoint attempts (a standby counts every try, one every 15s while no new checkpoint record has arrived)", b.CheckpointsTimed, b.CheckpointsReq)
 		}
-		fmt.Fprintf(w, "\nstatistics: %s\n", since)
+		fmt.Fprintln(w, "\nstatistics")
 		statKV := [][2]string{
+			{"window", since},
 			{"checkpoints", checkpoints},
 			{"write, sync time", execTime(b.CheckpointWriteS) + ", " + execTime(b.CheckpointSyncS)},
 			// the third share includes relation extension, VACUUM and COPY

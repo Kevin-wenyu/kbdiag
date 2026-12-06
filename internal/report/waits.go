@@ -89,14 +89,23 @@ func (v *waitsView) write(r *Report, w io.Writer) error {
 	}
 	if len(shown) > 0 {
 		diagnosticSection(w, pal, "ACTIVE / WAITING")
+		cols := []TableCol{
+			{Title: "wait_event", Align: AlignLeft},
+			{Title: "sessions", Align: AlignRight},
+			{Title: "state", Align: AlignLeft},
+			{Title: "pids", Align: AlignLeft},
+		}
+		var rows [][]string
 		for _, g := range shown {
-			state := waitStateLabel(g)
-			style := "1"
-			if g.WaitEventType != nil && *g.WaitEventType == "Lock" {
-				style = "1;33"
-			}
-			diagnosticLine(w, pal, fmt.Sprintf("  +- %s | %d sessions | %s", waitLabel(g), g.Sessions-g.Masked, state), style)
-			diagnosticLine(w, pal, "     > PIDs: "+pidList(g.PIDs), "")
+			rows = append(rows, []string{
+				waitLabel(g),
+				fmt.Sprint(g.Sessions - g.Masked),
+				waitStateLabel(g),
+				pidList(g.PIDs),
+			})
+		}
+		if err := writeAlignedTable(w, "  ", cols, rows, termWidth(w)); err != nil {
+			return err
 		}
 	} else if unknown > 0 {
 		diagnosticLine(w, pal, fmt.Sprintf("  No visible active or waiting sessions (%d hidden/untracked; state unknown)", unknown), "2")
@@ -128,21 +137,28 @@ func (v *waitsView) write(r *Report, w io.Writer) error {
 	}
 
 	width := termWidth(w)
+	if err := writeCompactFindings(w, pal, r.Findings, width); err != nil {
+		return err
+	}
+	var nextEntries []nextEntry
 	for _, g := range shown {
 		if len(g.PIDs) > 0 && g.Masked == 0 {
-			diagnosticSection(w, pal, "NEXT")
-			writeNextLine(w, pal, r, "  - inspect session: ", fmt.Sprintf("kbdiag session %d", g.PIDs[0]), "", width)
+			nextEntries = append(nextEntries, nextEntry{Command: fmt.Sprintf("kbdiag session %d", g.PIDs[0]), Note: "inspect session"})
 			for _, group := range shown {
 				if group.WaitEventType != nil && *group.WaitEventType == "Lock" {
-					writeNextLine(w, pal, r, "  - inspect lock queues: ", "kbdiag lock --tree", "", width)
+					nextEntries = append(nextEntries, nextEntry{Command: "kbdiag lock --tree", Note: "inspect lock queues"})
 					break
 				}
 			}
 			break
 		}
 	}
-
-	return nil
+	for _, f := range r.Findings {
+		for _, n := range f.Next {
+			nextEntries = append(nextEntries, nextEntry{Command: n.Command, SQL: n.SQL, Note: n.Note})
+		}
+	}
+	return writeNextSection(w, pal, r, nextEntries, width)
 }
 
 func waitStateLabel(g facts.Wait) string {

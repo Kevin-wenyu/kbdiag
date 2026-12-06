@@ -28,7 +28,7 @@ func TestObjNextCommandsIncludeExecutable(t *testing.T) {
 			if err := tc.write(&b, &Report{}); err != nil {
 				t.Fatal(err)
 			}
-			_, next, ok := strings.Cut(b.String(), "[NEXT]\n")
+			_, next, ok := strings.Cut(b.String(), "NEXT\n----\n")
 			if !ok {
 				t.Fatal("missing NEXT section")
 			}
@@ -48,7 +48,7 @@ func TestObjNextPreservesNonDefaultDatabase(t *testing.T) {
 		if err := writeObjSummary(&b, r, facts.ObjSummary{Status: facts.StatusOK}, facts.ObjSummaryOptions{Schemas: []string{"public"}}); err != nil {
 			t.Fatal(err)
 		}
-		_, next, ok := strings.Cut(b.String(), "[NEXT]\n")
+		_, next, ok := strings.Cut(b.String(), "NEXT\n----\n")
 		if !ok {
 			t.Fatalf("db=%q: missing NEXT section", db)
 		}
@@ -79,17 +79,17 @@ func TestObjTablesNoDoubleCountAndSummaryRetryNext(t *testing.T) {
 	if err := writeObjTables(&b, r, facts.ObjTables{Status: facts.StatusOK, Rows: rows}, facts.ObjTablesOptions{Limit: 1}); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(b.String(), "[TABLES]  3 rows") || strings.Contains(b.String(), "5 rows") {
+	if !strings.Contains(b.String(), "  rows : 3  (by=size)") || strings.Contains(b.String(), "5  (by=size)") {
 		t.Fatalf("header double-counted truncated rows:\n%s", b.String())
 	}
 
-	// Non-OK obj.summary must still emit retry [NEXT].
+	// Non-OK obj.summary must still emit retry NEXT.
 	b.Reset()
 	if err := writeObjSummary(&b, &Report{}, facts.ObjSummary{Status: facts.StatusError, Reason: "boom"}, facts.ObjSummaryOptions{}); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(b.String(), "[NEXT]\n  kbdiag object summary  # retry after restoring coverage") {
-		t.Fatalf("missing reachable retry [NEXT] on failed obj.summary:\n%s", b.String())
+	if !strings.Contains(b.String(), "NEXT\n----\n  kbdiag object summary  # retry after restoring coverage") {
+		t.Fatalf("missing reachable retry NEXT on failed obj.summary:\n%s", b.String())
 	}
 
 	// Budget exhaustion doubles budget >= 50; non-budget partial suggests lock check.

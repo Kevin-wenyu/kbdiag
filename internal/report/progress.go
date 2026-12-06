@@ -38,7 +38,8 @@ func (v *progressView) write(r *Report, w io.Writer) error {
 		}
 		return nil
 	}
-	fmt.Fprintf(w, "\nrunning: %d\n", len(ops))
+	fmt.Fprintln(w, "\nrunning")
+	writeKV(w, 0, [][2]string{{"count", fmt.Sprint(len(ops))}})
 	var rows [][]string
 	hasWaiting := false
 	for _, o := range ops {
@@ -72,16 +73,17 @@ func (v *progressView) write(r *Report, w io.Writer) error {
 			domainASCII(running(o.RunningS)),
 		})
 	}
-	headers := []string{"pid", "command", "database", "relation", "phase", "progress", "running"}
-	if tableFitsWidth("  ", headers, rows, layoutWidth(w)) {
-		if err := domainTable(w, "  ", headers, rows); err != nil {
-			return err
-		}
-	} else {
-		for _, row := range rows {
-			fmt.Fprintf(w, "  pid %s  %s  db=%s  rel=%s  %s\n", row[0], row[1], row[2], row[3], row[6])
-			fmt.Fprintf(w, "    phase=%s  progress=%s\n", row[4], row[5])
-		}
+	cols := []TableCol{
+		{Title: "pid", Align: AlignLeft},
+		{Title: "command", Align: AlignLeft},
+		{Title: "database", Align: AlignLeft},
+		{Title: "relation", Align: AlignLeft},
+		{Title: "phase", Align: AlignLeft},
+		{Title: "progress", Align: AlignRight},
+		{Title: "running", Align: AlignRight},
+	}
+	if err := writeAlignedTable(w, "  ", cols, rows, layoutWidth(w)); err != nil {
+		return err
 	}
 	if hasWaiting {
 		if cmd, ok := r.formatNextCommand("kbdiag lock"); ok {

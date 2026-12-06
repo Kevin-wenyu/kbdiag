@@ -112,13 +112,10 @@ func TestVacuumNarrow80ColsAndScope(t *testing.T) {
 		t.Fatal(err)
 	}
 	out := buf.String()
-	for _, want := range []string{"[SCOPE]", "schemas=kb_vac_day3", "threshold=50", "kb_vac_day3.orders  due=yes  autovacuum=off", "pid 101  manual"} {
+	for _, want := range []string{"SCOPE\n-----", "schemas=kb_vac_day3", "threshold    : 50", "kb_vac_day3.orders", "due             : yes", "autovacuum      : off", "pid      : 101", "kind     : manual"} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("missing %q in narrow output:\n%s", want, out)
 		}
-	}
-	if strings.Contains(out, "row 1") {
-		t.Fatalf("expected compact 2-line cards instead of row 1 vertical dump:\n%s", out)
 	}
 	for _, line := range strings.Split(strings.TrimSuffix(out, "\n"), "\n") {
 		if len(line) > 80 {

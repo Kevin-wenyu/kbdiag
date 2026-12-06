@@ -7,7 +7,6 @@ import (
 	"reflect"
 	"sort"
 	"strings"
-	"text/tabwriter"
 	"unicode"
 	"unicode/utf8"
 
@@ -48,103 +47,50 @@ func (r *Report) WriteTextAt(w io.Writer, endpoint string) error {
 		return text.layout(&text, w)
 	}
 	pal := paletteFor(w)
+	width := termWidth(w)
 	if r.locks != nil && (r.locks.opts.FilterPID != 0 || r.locks.opts.FilterTable != "") {
-		fmt.Fprintln(w, "\n[GLOBAL FINDINGS]")
+		_ = writeSection(w, pal, "GLOBAL FINDINGS")
 		writeWrappedLine(w, pal, "  Verdict and findings cover all collected locks; focus filters only the chain below.", "    ", "")
 	}
-	// Symptoms and next steps quote server strings (relation names, gids):
-	// they are escaped like every table cell.
-	wrapFindings := r.sessions != nil || r.locks != nil || r.txn != nil || r.Command == "table" || r.Command == "seq" || strings.HasPrefix(r.Command, "obj.")
-	for _, f := range r.Findings {
-		if wrapFindings {
-			fmt.Fprintln(w)
-			line := fmt.Sprintf("[%s] %s  %s", f.Level, f.ID, sanitizeDiagnostic(escapeControl(f.Symptom), false))
-			writeWrappedLine(w, pal, line, "  ", "")
-			if f.Cause != nil {
-				writeWrappedLine(w, pal, "  cause: "+sanitizeDiagnostic(escapeControl(*f.Cause), false), "    ", "")
-			}
-			if r.locks != nil {
-				// Locks deduplicates and prioritizes actionable drilldowns once in [NEXT].
-				continue
-			}
-			for _, n := range f.Next {
-				if n.Command != "" {
-					prefix := "  " + n.Kind + ": "
-					safeCmd := escapeControl(n.Command)
-					if displayWidth(prefix+safeCmd) > termWidth(w) {
-						writeRawShellNext(w, pal, prefix, safeCmd, n.Note, termWidth(w))
-						continue
-					}
-					nLine := fmt.Sprintf("%s%s  # %s", prefix, safeCmd, sanitizeDiagnostic(escapeControl(n.Note), false))
-					writeWrappedLine(w, pal, nLine, "    ", "")
-					continue
-				}
-				nLine := fmt.Sprintf("  %s: %s  # %s", n.Kind, sanitizeDiagnostic(escapeControl(n.SQL), false), sanitizeDiagnostic(escapeControl(n.Note), false))
-				writeWrappedLine(w, pal, nLine, "    ", "")
-			}
-			continue
-		}
-		fmt.Fprintf(w, "\n[%s] %s  %s\n", f.Level, f.ID, escapeControl(f.Symptom))
-		if f.Cause != nil {
-			fmt.Fprintf(w, "  cause: %s\n", escapeControl(*f.Cause))
-		}
-		for _, n := range f.Next {
-			action := n.Command
-			if action == "" {
-				action = n.SQL
-			}
-			fmt.Fprintf(w, "  %s: %s  # %s\n", n.Kind, escapeControl(action), escapeControl(n.Note))
-		}
-	}
+	// Render body sections first, then unified FINDINGS and NEXT (except legacy
+	// custom layouts that handle their own NEXT/FINDINGS internally).
+	var bodyErr error
 	switch {
 	case r.sessions != nil:
-		if err := r.sessions.write(r, w, r.Data[facts.SessionActivityID]); err != nil {
-			return err
-		}
-		// Redactions are shown with coverage above.
-		return nil
+		bodyErr = r.sessions.write(r, w, r.Data[facts.SessionActivityID])
 	case r.slots != nil:
-		if err := r.slots.write(w); err != nil {
-			return err
-		}
-		// Redactions are shown with coverage above.
-		return nil
+		bodyErr = r.slots.write(w)
 	case r.waits != nil:
-		if err := r.waits.write(r, w); err != nil {
-			return err
-		}
-		// Redactions are shown with coverage above.
-		return nil
+		bodyErr = r.waits.write(r, w)
 	case r.txn != nil:
-		if err := r.txn.write(r, w); err != nil {
-			return err
-		}
-		// Redactions are shown with coverage above.
-		return nil
+		bodyErr = r.txn.write(r, w)
 	case r.session != nil:
-		if err := r.session.write(r, w); err != nil {
-			return err
-		}
-		// Redactions are shown with coverage above.
-		return nil
+		bodyErr = r.session.write(r, w)
 	case r.locks != nil:
-		if err := r.locks.write(r, w, r.Data[facts.LockListID]); err != nil {
-			return err
-		}
-		// Redactions are shown with coverage above.
-		return nil
+		bodyErr = r.locks.write(r, w, r.Data[facts.LockListID])
 	case r.layout != nil:
-		if err := r.layout(r, w); err != nil {
-			return err
-		}
-		// Redactions are shown with coverage above.
-		return nil
+		bodyErr = r.layout(r, w)
 	case r.Command == "status":
-		if err := r.writeStatus(w); err != nil {
+		bodyErr = r.writeStatus(w)
+	default:
+		bodyErr = r.writeTables(w)
+	}
+	if bodyErr != nil {
+		return bodyErr
+	}
+	// Legacy locks/sessions/txn/obj/table/top/sql.show emit their own NEXT or
+	// embed findings; standalone table/default reports render unified FINDINGS + NEXT here.
+	if r.sessions == nil && r.slots == nil && r.waits == nil && r.txn == nil && r.session == nil && r.locks == nil && r.layout == nil && r.Command != "status" {
+		if err := writeCompactFindings(w, pal, r.Findings, width); err != nil {
 			return err
 		}
-	default:
-		if err := r.writeTables(w); err != nil {
+		var next []nextEntry
+		for _, f := range r.Findings {
+			for _, n := range f.Next {
+				next = append(next, nextEntry{Command: n.Command, SQL: n.SQL, Note: n.Note})
+			}
+		}
+		if err := writeNextSection(w, pal, r, next, width); err != nil {
 			return err
 		}
 	}
@@ -167,6 +113,8 @@ func writeNotOK(w io.Writer, id string, p Probe) {
 
 // writeTables prints each probe as a table, in probe_id order.
 func (r *Report) writeTables(w io.Writer) error {
+	pal := paletteFor(w)
+	width := termWidth(w)
 	ids := make([]string, 0, len(r.Data))
 	for id := range r.Data {
 		ids = append(ids, id)
@@ -174,22 +122,31 @@ func (r *Report) writeTables(w io.Writer) error {
 	sort.Strings(ids)
 	for _, id := range ids {
 		p := r.Data[id]
+		if err := writeSection(w, pal, strings.ToUpper(strings.ReplaceAll(id, ".", " "))); err != nil {
+			return err
+		}
 		if p.Status != "ok" {
 			reason := ""
 			if p.Reason != nil {
 				reason = *p.Reason
 			}
-			fmt.Fprintf(w, "\n%s: %s  %s\n", id, p.Status, escapeControl(reason))
+			_ = writeKVBlock(w, "  ", []kvItem{{Key: "status", Value: string(p.Status)}, {Key: "reason", Value: reason}}, width)
 			continue
 		}
 		if len(p.Rows) == 0 {
-			fmt.Fprintf(w, "\n%s: No rows observed\n", id)
+			fmt.Fprintln(w, "  No rows observed")
 			continue
 		}
-		fmt.Fprintf(w, "\n%s: %d rows\n", id, len(p.Rows))
-		tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
-		fmt.Fprintln(tw, strings.Join(p.Columns, "\t"))
-		for _, row := range p.Rows {
+		cols := make([]TableCol, len(p.Columns))
+		for i, colName := range p.Columns {
+			align := AlignLeft
+			if strings.HasSuffix(colName, "_bytes") || strings.HasSuffix(colName, "_s") || strings.HasSuffix(colName, "_count") || colName == "calls" || colName == "rows" {
+				align = AlignRight
+			}
+			cols[i] = TableCol{Title: colName, Align: align}
+		}
+		rowsOut := make([][]string, len(p.Rows))
+		for rIdx, row := range p.Rows {
 			cells := make([]string, len(row))
 			for i, v := range row {
 				cells[i] = cell(v)
@@ -197,13 +154,13 @@ func (r *Report) writeTables(w io.Writer) error {
 					cells[i] = bytesCell(v)
 				}
 			}
-			fmt.Fprintln(tw, strings.Join(cells, "\t"))
+			rowsOut[rIdx] = cells
 		}
-		if err := tw.Flush(); err != nil {
+		if err := writeAlignedTable(w, "  ", cols, rowsOut, width); err != nil {
 			return err
 		}
 		if p.Truncated > 0 {
-			fmt.Fprintf(w, "... %d more rows not shown (use --limit 0 to show all)\n", p.Truncated)
+			fmt.Fprintf(w, "  ... %d more rows not shown (use --limit 0 to show all)\n", p.Truncated)
 		}
 	}
 	return nil
@@ -299,13 +256,15 @@ func writeTextHeader(r *Report, w io.Writer, endpoint string) error {
 		parts = append(parts, "db="+escapeControl(c.Database))
 	}
 	parts = append(parts, escapeControl(c.CollectedAt))
-	if err := domainLine(w, fmt.Sprintf("%s  %s  (%s)", r.Command, r.Verdict, strings.Join(parts, ", ")), min(80, termWidth(w))); err != nil {
+	if err := domainLine(w, fmt.Sprintf("%s  %s  (%s)", displayCommandLabel(r.Command), r.Verdict, strings.Join(parts, ", ")), min(80, termWidth(w))); err != nil {
 		return err
 	}
 	return writeCoverage(r, w)
 }
 
 func writeCoverage(r *Report, w io.Writer) error {
+	pal := paletteFor(w)
+	width := termWidth(w)
 	ids := make([]string, 0)
 	for id, p := range r.Data {
 		if p.Status == facts.StatusSkipped || p.Status == facts.StatusError ||
@@ -315,15 +274,15 @@ func writeCoverage(r *Report, w io.Writer) error {
 	}
 	sort.Strings(ids)
 	if len(ids) == 0 && len(r.Redacted) == 0 && r.Verdict == "UNKNOWN" {
-		if _, err := fmt.Fprintln(w, "\n[COVERAGE]"); err != nil {
+		if err := writeSection(w, pal, "COVERAGE"); err != nil {
 			return err
 		}
-		if err := domainLine(w, "  Incomplete evidence: some fields cannot be judged; inspect probe details below.", termWidth(w)); err != nil {
+		if err := domainLine(w, "  Incomplete evidence: some fields cannot be judged; inspect probe details below.", width); err != nil {
 			return err
 		}
 	}
 	if len(ids) > 0 {
-		if _, err := fmt.Fprintln(w, "\n[COVERAGE]"); err != nil {
+		if err := writeSection(w, pal, "COVERAGE"); err != nil {
 			return err
 		}
 	}
@@ -336,12 +295,14 @@ func writeCoverage(r *Report, w io.Writer) error {
 			}
 			note += "local disk was not inspected"
 		}
-		if err := domainLine(w, "  "+id+": "+string(p.Status)+" ("+note+")", termWidth(w)); err != nil {
+		if err := domainLine(w, "  "+id+": "+string(p.Status)+" ("+note+")", width); err != nil {
 			return err
 		}
 	}
 	if len(r.Redacted) > 0 {
-		fmt.Fprintln(w, "\n[REDACTED]")
+		if err := writeSection(w, pal, "REDACTED"); err != nil {
+			return err
+		}
 	}
 	type redactKey struct {
 		probe, reason string

@@ -39,7 +39,7 @@ func TestHeaderContextMatrixPreservesJSON(t *testing.T) {
 			if strings.Contains(header, "db=app") != tc.db {
 				t.Errorf("database visibility: %s", header)
 			}
-			for _, want := range []string{tc.op, "reader@remote", "endpoint=[::1]:54322", "2026-11-29T12:00:00+08:00"} {
+			for _, want := range []string{displayCommandLabel(tc.op), "reader@remote", "endpoint=[::1]:54322", "2026-11-29T12:00:00+08:00"} {
 				if !strings.Contains(header, want) {
 					t.Errorf("header missing %q: %s", want, header)
 				}
@@ -49,6 +49,10 @@ func TestHeaderContextMatrixPreservesJSON(t *testing.T) {
 			}
 			if !bytes.Equal(before.Bytes(), after.Bytes()) || !strings.Contains(after.String(), version) {
 				t.Error("text rendering changed JSON context")
+			}
+			// JSON command operation ID must remain unchanged regardless of text display label.
+			if !strings.Contains(after.String(), `"command": "`+tc.op+`"`) {
+				t.Errorf("JSON command operation ID mutated for %q:\n%s", tc.op, after.String())
 			}
 		})
 	}

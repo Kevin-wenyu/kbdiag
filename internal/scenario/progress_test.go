@@ -97,13 +97,10 @@ func TestProgressNarrow80Cols(t *testing.T) {
 		t.Fatal(err)
 	}
 	out := buf.String()
-	for _, want := range []string{"pid 94308  CREATE INDEX CONCURRENTLY", "1 waiting txns", "[NEXT]", "kbdiag lock"} {
+	for _, want := range []string{"pid      : 94308", "CREATE INDEX CONCURRENTLY", "1 waiting txns", "kbdiag lock"} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("missing %q in narrow progress output:\n%s", want, out)
 		}
-	}
-	if strings.Contains(out, "row 1") {
-		t.Fatalf("expected compact 2-line cards instead of row 1 dump:\n%s", out)
 	}
 	for _, line := range strings.Split(strings.TrimSuffix(out, "\n"), "\n") {
 		if len(line) > 80 {

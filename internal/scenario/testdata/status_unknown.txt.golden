@@ -1,21 +1,29 @@
 status  UNKNOWN  (KingbaseES V008R006C009B0014, standby, system@local,
     2026-09-26T18:28:10+08:00)
 
-[COVERAGE]
+COVERAGE
+--------
   inst.disk: skipped (inst.info was not collected, so data_directory is unknown)
   inst.info: error (42P01: relation does not exist)
 
-[REDACTED]
+REDACTED
+--------
   inst.upstream.status: 1 rows (insufficient_privilege)
-[INSTANCE]
-  instance     unavailable (42P01: relation does not exist)
-  activity     0 active, 0 waiting, 0 idle-in-txn
-  license      permanent
-[REPLICATION]
-  upstream     - from -:- (slot -, msg unavailable)
-  replay       active, lag 0 bytes
-  downstreams  0
-[STORAGE]
-  databases    5, total 382 MB  (largest: test 325 MB)
-  data_disk    unavailable (inst.info was not collected, so data_directory is
+
+INSTANCE
+--------
+  instance    : unavailable (42P01: relation does not exist)
+  activity    : 0 active, 0 waiting, 0 idle-in-txn
+  license     : permanent
+
+REPLICATION
+-----------
+  upstream    : - from -:- (slot -, msg unavailable)
+  replay      : active, lag 0 bytes
+  downstreams : 0
+
+STORAGE
+-------
+  databases   : 5, total 382 MB  (largest: test 325 MB)
+  data_disk   : unavailable (inst.info was not collected, so data_directory is
     unknown)

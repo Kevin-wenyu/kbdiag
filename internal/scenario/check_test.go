@@ -119,14 +119,14 @@ func TestCheckVerdictCoverage(t *testing.T) {
 				t.Fatal(err)
 			}
 			last := -1
-			for _, title := range []string{"check  ", "[SUMMARY]", "[DOMAIN MATRIX]"} {
+			for _, title := range []string{"check  ", "SUMMARY", "DOMAIN MATRIX"} {
 				i := strings.Index(out.String(), title)
 				if i <= last {
 					t.Fatalf("section %s missing or misplaced", title)
 				}
 				last = i
 			}
-			if tt.missing != "" && !strings.Contains(out.String(), "Missing domains: "+tt.missing) {
+			if tt.missing != "" && !strings.Contains(out.String(), tt.missing) {
 				t.Fatalf("missing coverage not explicit: %s", out.String())
 			}
 			for _, r := range out.String() {
@@ -404,23 +404,23 @@ func TestCheckPrioritizesFailNextNoTruncatedSummaryAndPartialDisk(t *testing.T) 
 		t.Fatal(err)
 	}
 	text := out.String()
-	if strings.Count(text, "[COVERAGE]") > 1 {
-		t.Errorf("duplicate [COVERAGE] section:\n%s", text)
+	if strings.Count(text, "COVERAGE\n--------") > 1 {
+		t.Errorf("duplicate COVERAGE section:\n%s", text)
 	}
-	_, nextSec, hasNext := strings.Cut(text, "[NEXT]\n")
+	_, nextSec, hasNext := strings.Cut(text, "NEXT\n----\n")
 	if !hasNext {
-		t.Fatalf("missing [NEXT] section:\n%s", text)
+		t.Fatalf("missing NEXT section:\n%s", text)
 	}
 	freezeIdx := strings.Index(nextSec, "kbdiag freeze")
 	spaceIdx := strings.Index(nextSec, "kbdiag space")
 	sessIdx := strings.Index(nextSec, "kbdiag session")
 	if freezeIdx < 0 || spaceIdx < 0 {
-		t.Errorf("confirmed FAIL domains missing from [NEXT]:\n%s", nextSec)
+		t.Errorf("confirmed FAIL domains missing from NEXT:\n%s", nextSec)
 	}
 	if sessIdx >= 0 && (freezeIdx > sessIdx || spaceIdx > sessIdx) {
-		t.Errorf("coverage-only drilldown ranked ahead of FAIL in [NEXT]:\n%s", nextSec)
+		t.Errorf("coverage-only drilldown ranked ahead of FAIL in NEXT:\n%s", nextSec)
 	}
-	if strings.Contains(strings.Split(text, "[NEXT]")[0], "...") {
+	if strings.Contains(strings.Split(text, "NEXT\n----")[0], "...") {
 		t.Errorf("destructive summary truncation in matrix:\n%s", text)
 	}
 	for _, line := range strings.Split(strings.TrimSuffix(text, "\n"), "\n") {

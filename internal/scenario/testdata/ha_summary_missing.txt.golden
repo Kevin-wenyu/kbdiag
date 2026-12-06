@@ -1,6 +1,7 @@
-ha.summary  UNKNOWN  (primary, reader@remote, 2026-09-27T21:20:09+08:00)
+ha  UNKNOWN  (primary, reader@remote, 2026-09-27T21:20:09+08:00)
 
-[COVERAGE]
+COVERAGE
+--------
   archive.ready: skipped (not collected: total budget exhausted, cancelled, or source unavailable)
   archive.status: skipped (not collected: total budget exhausted, cancelled, or source unavailable)
   cluster.events: skipped (not collected: total budget exhausted, cancelled, or source unavailable)
@@ -13,43 +14,69 @@ ha.summary  UNKNOWN  (primary, reader@remote, 2026-09-27T21:20:09+08:00)
   slot.list: skipped (not collected: total budget exhausted, cancelled, or source unavailable)
   space.wal: skipped (not collected: total budget exhausted, cancelled, or source unavailable)
   wal.position: skipped (not collected: total budget exhausted, cancelled, or source unavailable)
-[ARCHIVE.READY]
+
+ARCHIVE.READY
+-------------
   skipped, 0 rows
   not collected: total budget exhausted, cancelled, or source unavailable
-[ARCHIVE.STATUS]
+
+ARCHIVE.STATUS
+--------------
   skipped, 0 rows
   not collected: total budget exhausted, cancelled, or source unavailable
-[CLUSTER.EVENTS]
+
+CLUSTER.EVENTS
+--------------
   skipped, 0 rows
   not collected: total budget exhausted, cancelled, or source unavailable
-[CLUSTER.NODES]
+
+CLUSTER.NODES
+-------------
   skipped, 0 rows
   not collected: total budget exhausted, cancelled, or source unavailable
-[CLUSTER.SYNC]
+
+CLUSTER.SYNC
+------------
   skipped, 0 rows
   not collected: total budget exhausted, cancelled, or source unavailable
-[INST.UPSTREAM]
+
+INST.UPSTREAM
+-------------
   skipped, 0 rows
   not collected: total budget exhausted, cancelled, or source unavailable
-[REPL.DOWNSTREAMS]
+
+REPL.DOWNSTREAMS
+----------------
   skipped, 0 rows
   not collected: total budget exhausted, cancelled, or source unavailable
-[REPL.REPLAY]
+
+REPL.REPLAY
+-----------
   skipped, 0 rows
   not collected: total budget exhausted, cancelled, or source unavailable
-[REPL.SYNC]
+
+REPL.SYNC
+---------
   skipped, 0 rows
   not collected: total budget exhausted, cancelled, or source unavailable
-[SLOT.LIST]
+
+SLOT.LIST
+---------
   skipped, 0 rows
   not collected: total budget exhausted, cancelled, or source unavailable
-[SPACE.WAL]
+
+SPACE.WAL
+---------
   skipped, 0 rows
   not collected: total budget exhausted, cancelled, or source unavailable
-[WAL.POSITION]
+
+WAL.POSITION
+------------
   skipped, 0 rows
   not collected: total budget exhausted, cancelled, or source unavailable
-[NEXT]
+
+NEXT
+----
   kbdiag cluster  # inspect full domain evidence
   kbdiag repl  # inspect full domain evidence
   kbdiag slots  # inspect full domain evidence

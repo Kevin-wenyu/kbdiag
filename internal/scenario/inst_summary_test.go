@@ -32,7 +32,7 @@ func TestInstSummaryIdentityAndHighlights(t *testing.T) {
 	if err := report.RenderInstSummary(r, &out); err != nil {
 		t.Fatal(err)
 	}
-	for _, s := range []string{"database_mode=oracle", "shared_buffers", "pending_restart=true", "valid_days=5", "[NEXT]"} {
+	for _, s := range []string{"database_mode=oracle", "shared_buffers", "pending_restart=true", "valid_days=5", "NEXT\n----"} {
 		if !strings.Contains(out.String(), s) {
 			t.Fatalf("missing %q: %s", s, out.String())
 		}
@@ -83,7 +83,11 @@ func TestInstSummary80ColsLicenseAndParams(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := out.String()
-	joined := strings.NewReplacer("\n    ", "", "\n  ", "").Replace(text)
+	var joinedParts []string
+	for _, l := range strings.Split(text, "\n") {
+		joinedParts = append(joinedParts, strings.TrimSpace(l))
+	}
+	joined := strings.Join(joinedParts, "")
 	if !strings.Contains(joined, "enterprise_prod_license.dat") {
 		t.Errorf("license path clipped in:\n%s", text)
 	}

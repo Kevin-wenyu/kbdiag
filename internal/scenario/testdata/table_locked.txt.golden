@@ -1,51 +1,65 @@
-table  WARN  (primary, system@local, db=test, 2026-09-27T22:42:52+08:00)
+object table  WARN  (primary, system@local, db=test, 2026-09-27T22:42:52+08:00)
 
-[COVERAGE]
+COVERAGE
+--------
   table.size: skipped (timeout 55P03: canceling statement due to lock timeout)
 
-[WARN] freeze.table_age  table app.Q\x1b[2J is 250000000 xids old, past autovacuum_freeze_max_age 200000000 (1896483647
-  xids left before new transaction IDs are refused): the anti-wraparound autovacuum is due or cannot finish
-  verify: kbdiag txn  # the oldest transaction or 2PC holding back freezing
-  verify: kbdiag slots  # a replication slot's xmin holds it back too
-  fix: VACUUM (FREEZE, VERBOSE) <table>  # the name has control characters and is shown escaped: use it as you gave it;
-    on the primary, connected to database test
+TABLE
+-----
+  app.Q\x1b[2J (table, unlogged)
+  oid=0 estimated rows=1e+06 pages=0 reloptions=autovacuum_enabled=false,fillfactor=70
 
-[WARN] vacuum.disabled  autovacuum=off, track_counts=on: no table is vacuumed automatically any more (only the
-  anti-wraparound vacuum still runs), so dead tuples pile up
-  fix: ALTER SYSTEM SET autovacuum = on  # then SELECT sys_reload_conf(); unless it was turned off on purpose
+1 SIZE / STORAGE
+----------------
+  unavailable: skipped timeout 55P03: canceling statement due to lock timeout
+  relation-local storage; partition leaves report their own heap/indexes/TOAST
+  kbdiag object table --schema 'app'  # inspect partition leaves separately before summing storage
 
-[TABLE]
-  +- app.Q\x1b[2J (table, unlogged)
-  |  oid=0 estimated rows=1e+06 pages=0 reloptions=autovacuum_enabled=false,fillfactor=70
+2 VACUUM / ANALYZE
+------------------
+  unavailable: table statistics were not collected or have no row
+  next: Review kbdiag vacuum --schema 'app' and table statistics on the primary; check collection and last maintenance
+  times
 
-[1 SIZE / STORAGE]
-  +- unavailable: skipped timeout 55P03: canceling statement due to lock timeout
-  +- relation-local storage; partition leaves report their own heap/indexes/TOAST
-  [NEXT] kbdiag object table --schema 'app'  # inspect partition leaves separately before summing storage
+3 INDEX HEALTH
+--------------
+  q_idx: INVALID (!indisvalid), investigate interrupted build or validation; counts since unknown reset, node-local
+  (standby counters are unavailable)
+  next: Inspect validity and constraints; zero scans alone never justify removal; verify reset window and standby role
 
-[2 VACUUM / ANALYZE]
-  +- unavailable: table statistics were not collected or have no row
-  [NEXT] Review kbdiag vacuum --schema 'app' and table statistics on the primary; check collection and last maintenance
-         times
+4 HOT UPDATES
+-------------
+  unavailable: no collected update counters
+  next: Review indexed columns and page free space/fillfactor against the actual update workload
 
-[3 INDEX HEALTH]
-  +- q_idx: INVALID (!indisvalid), investigate interrupted build or validation; counts since unknown reset, node-local
-     (standby counters are unavailable)
-  [NEXT] Inspect validity and constraints; zero scans alone never justify removal; verify reset window and standby role
+5 SEQUENTIAL SCANS
+------------------
+  unavailable: no collected scan counters
+  next: Review kbdiag sql top and workload selectivity; sequential scans can be appropriate for bulk reads
 
-[4 HOT UPDATES]
-  +- unavailable: no collected update counters
-  [NEXT] Review indexed columns and page free space/fillfactor against the actual update workload
+6 FREEZE / XMIN HORIZON
+-----------------------
+  frozen XID age=250000000; age alone does not identify the xmin holder; autovacuum_freeze_max_age=200000000
+  next: kbdiag freeze; kbdiag txn  # inspect old transactions, prepared transactions and slot xmin before remediation
 
-[5 SEQUENTIAL SCANS]
-  +- unavailable: no collected scan counters
-  [NEXT] Review kbdiag sql top and workload selectivity; sequential scans can be appropriate for bulk reads
+INDEX DETAILS
+-------------
+  counters are cumulative, node-local; reset time is unknown
+  index     size  scans  valid  pk     unique  definition
+  -----  -------  -----  -----  -----  ------  ---------------------------------------------
+  q_idx  1024 MB      -  false  false  false   CREATE INDEX q_idx ON app."Q" USING btree (a)
 
-[6 FREEZE / XMIN HORIZON]
-  +- frozen XID age=250000000; age alone does not identify the xmin holder; autovacuum_freeze_max_age=200000000
-  [NEXT] kbdiag freeze; kbdiag txn  # inspect old transactions, prepared transactions and slot xmin before remediation
+FINDINGS
+--------
+  [WARN] freeze.table_age table app.Q\x1b[2J is 250000000 xids old, past autovacuum_freeze_max_age 200000000 (1896483647
+    xids left before new transaction IDs are refused): the anti-wraparound autovacuum is due or cannot finish
+  [WARN] vacuum.disabled autovacuum=off, track_counts=on: no table is vacuumed automatically any more (only the
+    anti-wraparound vacuum still runs), so dead tuples pile up
 
-[INDEX DETAILS]
-  +- counters are cumulative, node-local; reset time is unknown
-  +- q_idx size=1024 MB scans=- valid=false PK=false UNIQUE=false
-  |  CREATE INDEX q_idx ON app."Q" USING btree (a)
+NEXT
+----
+  kbdiag txn  # the oldest transaction or 2PC holding back freezing
+  kbdiag slots  # a replication slot's xmin holds it back too
+  VACUUM (FREEZE, VERBOSE) <table> # the name has control characters and is shown escaped: use it as you gave it; on the
+    primary, connected to database test
+  ALTER SYSTEM SET autovacuum = on  # then SELECT sys_reload_conf(); unless it was turned off on purpose

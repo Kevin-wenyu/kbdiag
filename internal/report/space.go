@@ -77,14 +77,17 @@ func (v *spaceView) writeDisk(w io.Writer) error {
 		}
 		f.holds = append(f.holds, what)
 	}
-	fmt.Fprintf(w, "\ndisk: %s\n", plural(len(order), "filesystem", "filesystems"))
+	fmt.Fprintln(w, "\ndisk")
+	var kv [][2]string
+	kv = append(kv, [2]string{"filesystems", fmt.Sprint(len(order))})
 	if v.disk.Status != facts.StatusOK {
 		status := string(v.disk.Status)
 		if v.disk.Reason != "" {
 			status += " (" + escapeControl(v.disk.Reason) + ")"
 		}
-		fmt.Fprintf(w, "  partial: %s\n", status)
+		kv = append(kv, [2]string{"partial", status})
 	}
+	writeKV(w, 0, kv)
 	var rows [][]string
 	for _, id := range order {
 		f := byID[id]
@@ -100,15 +103,14 @@ func (v *spaceView) writeDisk(w io.Writer) error {
 			domainASCII(use),
 		})
 	}
-	headers := []string{"holds", "used", "size", "free", "use"}
-	if tableFitsWidth("  ", headers, rows, layoutWidth(w)) {
-		return domainTable(w, "  ", headers, rows)
+	cols := []TableCol{
+		{Title: "holds", Align: AlignLeft},
+		{Title: "used", Align: AlignRight},
+		{Title: "size", Align: AlignRight},
+		{Title: "free", Align: AlignRight},
+		{Title: "use", Align: AlignRight},
 	}
-	for _, row := range rows {
-		fmt.Fprintf(w, "  %s\n", row[0])
-		fmt.Fprintf(w, "    used=%s  size=%s  free=%s  use=%s\n", row[1], row[2], row[3], row[4])
-	}
-	return nil
+	return writeAlignedTable(w, "  ", cols, rows, layoutWidth(w))
 }
 
 // writeWAL gives the settings WAL is measured against, and points at who
@@ -118,8 +120,11 @@ func writeWAL(w io.Writer, p Probe) {
 	for _, row := range p.rows() {
 		files, _ := number(row["files"])
 		bytes, _ := number(row["bytes"])
-		fmt.Fprintf(w, "\nwal: %s, %s\n", plural(int(files), "file", "files"), size(bytes))
-		var kv [][2]string
+		fmt.Fprintln(w, "\nwal")
+		kv := [][2]string{
+			{"files", plural(int(files), "file", "files")},
+			{"total_size", size(bytes)},
+		}
 		limit := 0.0
 		hasMax, hasKeep := false, false
 		if v, ok := number(row["max_wal_size_bytes"]); ok {
@@ -138,13 +143,14 @@ func writeWAL(w io.Writer, p Probe) {
 		}
 		writeKV(w, 0, kv)
 		if hasMax && hasKeep && bytes > limit {
-			fmt.Fprintln(w, "  more than max_wal_size plus wal_keep retention: see kbdiag slots (replication slots), kbdiag wal archive (failed archiving)")
+			fmt.Fprintln(w, "  note: exceeds max_wal_size + wal_keep; check kbdiag slots or kbdiag wal archive")
 		}
 	}
 }
 
 func writeTablespaces(w io.Writer, p Probe) error {
-	fmt.Fprintf(w, "\ntablespaces: %d\n", len(p.Rows))
+	fmt.Fprintln(w, "\ntablespaces")
+	writeKV(w, 0, [][2]string{{"count", fmt.Sprint(len(p.Rows))}})
 	if len(p.Rows) == 0 {
 		return nil
 	}
@@ -154,19 +160,16 @@ func writeTablespaces(w io.Writer, p Probe) error {
 		if !isNil(row["location"]) && cell(row["location"]) != "" {
 			loc = escapeControl(*row["location"].(*string)) // a path: never cut
 		}
-		sz := "?"
+		sz := "-"
 		if v, ok := number(row["size_bytes"]); ok {
 			sz = size(v)
 		}
 		rows = append(rows, []string{domainASCII(cell(row["spcname"])), domainASCII(loc), domainASCII(sz)})
 	}
-	headers := []string{"name", "location", "size"}
-	if tableFitsWidth("  ", headers, rows, layoutWidth(w)) {
-		return domainTable(w, "  ", headers, rows)
+	cols := []TableCol{
+		{Title: "name", Align: AlignLeft},
+		{Title: "location", Align: AlignLeft},
+		{Title: "size", Align: AlignRight},
 	}
-	for _, row := range rows {
-		fmt.Fprintf(w, "  %s  size=%s\n", row[0], row[2])
-		fmt.Fprintf(w, "    location=%s\n", row[1])
-	}
-	return nil
+	return writeAlignedTable(w, "  ", cols, rows, layoutWidth(w))
 }

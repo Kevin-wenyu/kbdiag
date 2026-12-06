@@ -1,11 +1,16 @@
-seq  UNKNOWN  (primary, kbdiag_ro@remote, db=test, 2026-09-27T21:20:09+08:00)
+object seq  UNKNOWN  (primary, kbdiag_ro@remote, db=test,
+    2026-09-27T21:20:09+08:00)
 
-[REDACTED]
+REDACTED
+--------
   seq.list.last_value: 16 rows (insufficient_privilege)
-[SEQUENCES IN TEST]
+
+SEQUENCES IN TEST
+-----------------
   16, most used first
-  sequence                              type     last  limit       used  left
-  kdb_schedule.kdb_action_acid_seq      integer  ?     2147483647  ?     ?
-  kdb_schedule.kdb_exception_jexid_seq  integer  ?     2147483647  ?     ?
-  kdb_schedule.kdb_job_action_jaid_seq  integer  ?     2147483647  ?     ?
+  sequence                              type     last       limit  used  left
+  ------------------------------------  -------  ----  ----------  ----  ----
+  kdb_schedule.kdb_action_acid_seq      integer     ?  2147483647     ?     ?
+  kdb_schedule.kdb_exception_jexid_seq  integer     ?  2147483647     ?     ?
+  kdb_schedule.kdb_job_action_jaid_seq  integer     ?  2147483647     ?     ?
   ... 13 more not shown (--limit 0 shows all)

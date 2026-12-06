@@ -1,14 +1,22 @@
 wal  OK  (primary, system@local, 2026-09-27T21:20:09+08:00)
-[POSITION]
-  lsn   0/A9128C08
-  file  0000000300000000000000A9
-[SYS_WAL]
-  179 files, 2688 MB
-[WHAT KEEPS WAL HERE]
-  max_wal_size       1024 MB
-  wal_keep_segments  8192 MB  (512 x 16 MB)
-  archiving          1 .ready file waiting
+
+POSITION
+--------
+  lsn  : 0/A9128C08
+  file : 0000000300000000000000A9
+
+SYS_WAL
+-------
+  usage : 179 files, 2688 MB
+
+WHAT KEEPS WAL HERE
+-------------------
+  max_wal_size      : 1024 MB
+  wal_keep_segments : 8192 MB  (512 x 16 MB)
+  archiving         : 1 .ready file waiting
   slots (1):
     repmgr_slot_2: 0 bytes (active)
-[NEXT]
+
+NEXT
+----
   kbdiag wal archive  # inspect pending .ready WAL archive files

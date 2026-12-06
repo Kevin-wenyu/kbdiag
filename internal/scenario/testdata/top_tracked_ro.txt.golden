@@ -1,30 +1,32 @@
-top  UNKNOWN  (primary, kbdiag_ro@remote, db=, 2026-09-27T21:20:09+08:00)
+sql top  UNKNOWN  (primary, kbdiag_ro@remote, db=, 2026-09-27T21:20:09+08:00)
 
-[REDACTED]
+REDACTED
+--------
   sql.top: 7 rows, 2 fields masked (insufficient_privilege: query, queryid)
 
-[STATEMENTS]
-  +- 7 profiles, by total execution time; cumulative since last reset (time unknown); read/temp in blocks
-  +- scope: instance-wide across all databases (no --sql-db/--sql-user filter; header shows connection db)
-  +- track=none: retained profiles were collected earlier or under other role/database settings
-  +- queryid=- user=system database=test
-  |  total=1.75 s share=59.4% calls=1 mean=1.75 s rows=200000 read=2 temp=342
-  |  SQL: ?
-  +- queryid=- user=system database=test
-  |  total=503 ms share=17.0% calls=1 mean=503 ms rows=1 read=0 temp=0
-  |  SQL: ?
-  +- queryid=- user=system database=test
-  |  total=395 ms share=13.4% calls=1 mean=395 ms rows=1 read=0 temp=347
-  |  SQL: ?
-  +- queryid=- user=system database=test
-  |  total=218 ms share=7.4% calls=2 mean=109 ms rows=2 read=0 temp=0
-  |  SQL: ?
-  +- queryid=- user=system database=test
-  |  total=74 ms share=2.5% calls=1 mean=74 ms rows=0 read=1 temp=0
-  |  SQL: ?
-  +- queryid=- user=system database=test
-  |  total=6.56 ms share=0.2% calls=1 mean=6.56 ms rows=0 read=0 temp=0
-  |  SQL: ?
-  +- queryid=- user=system database=test
-  |  total=0.09 ms share=0.0% calls=1 mean=0.09 ms rows=0 read=0 temp=0
-  |  SQL: ?
+STATEMENTS
+----------
+  7 profiles, by total execution time; cumulative since last reset (time unknown); read/temp in blocks
+  scope: instance-wide across all databases (no --sql-db/--sql-user filter; header shows connection db)
+  track=none: retained profiles were collected earlier or under other role/database settings
+  queryid=- user=system database=test
+  total=1.75 s share=59.4% calls=1 mean=1.75 s rows=200000 read=2 temp=342
+  sql=?
+  queryid=- user=system database=test
+  total=503 ms share=17.0% calls=1 mean=503 ms rows=1 read=0 temp=0
+  sql=?
+  queryid=- user=system database=test
+  total=395 ms share=13.4% calls=1 mean=395 ms rows=1 read=0 temp=347
+  sql=?
+  queryid=- user=system database=test
+  total=218 ms share=7.4% calls=2 mean=109 ms rows=2 read=0 temp=0
+  sql=?
+  queryid=- user=system database=test
+  total=74 ms share=2.5% calls=1 mean=74 ms rows=0 read=1 temp=0
+  sql=?
+  queryid=- user=system database=test
+  total=6.56 ms share=0.2% calls=1 mean=6.56 ms rows=0 read=0 temp=0
+  sql=?
+  queryid=- user=system database=test
+  total=0.09 ms share=0.0% calls=1 mean=0.09 ms rows=0 read=0 temp=0
+  sql=?

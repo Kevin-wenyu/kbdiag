@@ -34,37 +34,47 @@ func (r *Report) writeCheck(w io.Writer) error {
 		}
 	}
 	width := max(20, termWidth(w))
-	fmt.Fprintf(w, "\n[SUMMARY]\n  %d FAIL, %d WARN | covered %d/9 | missing %d\n", fails, warns, covered, len(missing))
+	if err := writeSection(w, pal, "SUMMARY"); err != nil {
+		return err
+	}
+	summaryItems := []kvItem{
+		{Key: "findings", Value: fmt.Sprintf("%d FAIL, %d WARN", fails, warns)},
+		{Key: "coverage", Value: fmt.Sprintf("%d/9 covered, %d missing", covered, len(missing))},
+	}
 	if len(missing) > 0 {
-		_ = domainLine(w, "  Missing domains: "+strings.Join(missing, ", "), width)
+		summaryItems = append(summaryItems, kvItem{Key: "missing", Value: strings.Join(missing, ", ")})
 	}
-	if len(r.Findings) > 0 {
-		fmt.Fprintln(w, "\n[FINDINGS]")
+	if err := writeKVBlock(w, "  ", summaryItems, width); err != nil {
+		return err
 	}
-	for _, f := range r.Findings {
-		fmt.Fprintf(w, "  %s %s\n", pal.verdict(string(f.Level)), escapeControl(f.ID))
-		_ = domainLine(w, "    "+f.Symptom, width)
+	if err := writeSection(w, pal, "DOMAIN MATRIX"); err != nil {
+		return err
 	}
-	fmt.Fprintf(w, "\n%s\n", pal.bold("[DOMAIN MATRIX]"))
-	if width < 60 {
-		fmt.Fprintln(w, "  DOMAIN | STATUS | VERDICT\n    SUMMARY\n    DRILLDOWN")
-	} else {
-		fmt.Fprintln(w, "  DOMAIN | STATUS | VERDICT | SUMMARY | DRILLDOWN")
+	cols := []TableCol{
+		{Title: "DOMAIN", Align: AlignLeft},
+		{Title: "STATUS", Align: AlignLeft},
+		{Title: "VERDICT", Align: AlignLeft},
+		{Title: "SUMMARY", Align: AlignLeft},
+		{Title: "DRILLDOWN", Align: AlignLeft},
 	}
+	matrixRows := make([][]string, 0, len(r.Data[CheckDomainsID].Rows))
 	for _, row := range r.Data[CheckDomainsID].Rows {
-		prefix := fmt.Sprintf("  %s | %s | %s | ", row[0], row[1], row[2])
-		summaryText := checkSummary(row)
-		suffix := " | " + fmt.Sprint(row[4])
-		if width >= 60 && len(prefix)+len(domainASCII(summaryText))+len(suffix) <= width {
-			fmt.Fprintf(w, "  %s | %s | %s | %s%s\n", row[0], row[1], pal.verdict(fmt.Sprint(row[2])), domainASCII(summaryText), suffix)
-			continue
-		}
-		fmt.Fprintf(w, "  %s | %s | %s\n", row[0], row[1], pal.verdict(fmt.Sprint(row[2])))
-		_ = domainLine(w, "    "+summaryText, width)
-		fmt.Fprintln(w, "    "+pal.cyan(fmt.Sprint(row[4])))
+		matrixRows = append(matrixRows, []string{
+			fmt.Sprint(row[0]),
+			fmt.Sprint(row[1]),
+			fmt.Sprint(row[2]),
+			checkSummary(row),
+			fmt.Sprint(row[4]),
+		})
+	}
+	if err := writeAlignedTable(w, "  ", cols, matrixRows, width); err != nil {
+		return err
+	}
+	if err := writeCompactFindings(w, pal, r.Findings, width); err != nil {
+		return err
 	}
 	seen := map[string]bool{}
-	var nextLines []string
+	var nextEntries []nextEntry
 	// Prioritize confirmed FAIL and WARN domains ahead of missing coverage so a
 	// 3-item coverage cap never hides an active incident.
 	for tier := 0; tier < 3; tier++ {
@@ -87,16 +97,10 @@ func (r *Report) writeCheck(w io.Writer) error {
 			if verdict == "FAIL" || verdict == "WARN" {
 				note = "investigate " + verdict + " finding"
 			}
-			nextLines = append(nextLines, fmt.Sprintf("  %s  # %s: %s", pal.cyan(cmd), row[0], note))
+			nextEntries = append(nextEntries, nextEntry{Command: cmd, Note: fmt.Sprintf("%s: %s", row[0], note)})
 		}
 	}
-	if len(nextLines) > 0 {
-		fmt.Fprintln(w, "\n[NEXT]")
-		for _, nl := range nextLines {
-			fmt.Fprintln(w, nl)
-		}
-	}
-	return nil
+	return writeNextSection(w, pal, r, nextEntries, width)
 }
 
 func checkSummary(row []any) string {

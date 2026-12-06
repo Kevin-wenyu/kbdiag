@@ -101,6 +101,12 @@ func newDiagnosticWriter(w io.Writer) *diagnosticWriter {
 
 func (h *diagnosticWriter) line(prefix, text string) {
 	text = domainASCII(text)
+	if prefix == "+- " || prefix == "|  " || prefix == "  " {
+		prefix = ""
+	}
+	if strings.HasPrefix(prefix, "|  ") {
+		prefix = strings.TrimPrefix(prefix, "|  ")
+	}
 	available := max(1, h.width-len(prefix)-2)
 	for {
 		part := text
@@ -125,10 +131,10 @@ func (h *diagnosticWriter) line(prefix, text string) {
 
 func (h *diagnosticWriter) section(label, detail string) {
 	if h.err == nil {
-		_, h.err = fmt.Fprintln(h.w, "\n"+h.pal.bold("["+label+"]"))
+		h.err = writeSection(h.w, h.pal, label)
 	}
 	if detail != "" {
-		h.line("+- ", detail)
+		h.line("", detail)
 	}
 }
 
@@ -170,9 +176,9 @@ func (r *Report) SetTableDiagnostics(i facts.TableInfos, z facts.TableSizes, s f
 		}
 		scope, safeScope := objScopeArgs([]string{t.Schemaname}, false)
 		if safeScope {
-			writeNextLine(w, h.pal, r, "  [NEXT] ", "kbdiag object table"+dbArg+scope, "inspect partition leaves separately before summing storage", h.width)
+			writeNextLine(w, h.pal, r, "  ", "kbdiag object table"+dbArg+scope, "inspect partition leaves separately before summing storage", h.width)
 		} else {
-			h.line("[NEXT] ", "Inspect raw schema identifiers with --json before choosing a drilldown")
+			h.line("", "Inspect raw schema identifiers with --json before choosing a drilldown")
 		}
 		for _, clue := range rule.TableClues(i, s, x, l) {
 			h.section(clue.Title, clue.Detail)
@@ -188,21 +194,51 @@ func (r *Report) SetTableDiagnostics(i facts.TableInfos, z facts.TableSizes, s f
 				next = strings.ReplaceAll(next, "kbdiag freeze", "kbdiag freeze"+dbArg)
 			}
 			if strings.HasPrefix(next, "kbdiag ") && r.targetContext().Endpoint != "" {
-				writeNextLine(w, h.pal, r, "  [NEXT] ", next, "", h.width)
+				writeNextLine(w, h.pal, r, "  ", next, "", h.width)
 			} else {
-				h.line("[NEXT] ", next)
+				h.line("", "next: "+next)
 			}
 		}
 		h.section("INDEX DETAILS", "counters are cumulative, node-local; reset time is unknown")
 		if x.Status != facts.StatusOK {
-			h.line("+- ", "unavailable: "+string(x.Status)+" "+x.Reason)
-		}
-		for _, idx := range x.Rows {
-			if x.Status != facts.StatusOK {
-				break
+			h.line("  ", "unavailable: "+string(x.Status)+" "+x.Reason)
+		} else if len(x.Rows) > 0 {
+			cols := []TableCol{
+				{Title: "index", Align: AlignLeft},
+				{Title: "size", Align: AlignRight},
+				{Title: "scans", Align: AlignRight},
+				{Title: "valid", Align: AlignLeft},
+				{Title: "pk", Align: AlignLeft},
+				{Title: "unique", Align: AlignLeft},
+				{Title: "definition", Align: AlignLeft},
 			}
-			h.line("+- ", fmt.Sprintf("%s size=%s scans=%s valid=%t PK=%t UNIQUE=%t", idx.Name, sizeOf(idx.Bytes), cell(idx.IdxScan), idx.IsValid, idx.IsPrimary, idx.IsUnique))
-			h.line("|  ", idx.Definition)
+			var rows [][]string
+			for _, idx := range x.Rows {
+				rows = append(rows, []string{
+					idx.Name,
+					sizeOf(idx.Bytes),
+					cell(idx.IdxScan),
+					fmt.Sprint(idx.IsValid),
+					fmt.Sprint(idx.IsPrimary),
+					fmt.Sprint(idx.IsUnique),
+					idx.Definition,
+				})
+			}
+			if h.err == nil {
+				h.err = writeAlignedTable(h.w, "  ", cols, rows, h.width)
+			}
+		}
+		if h.err == nil {
+			h.err = writeCompactFindings(h.w, h.pal, r.Findings, h.width)
+		}
+		var next []nextEntry
+		for _, f := range r.Findings {
+			for _, n := range f.Next {
+				next = append(next, nextEntry{Command: n.Command, SQL: n.SQL, Note: n.Note})
+			}
+		}
+		if h.err == nil {
+			h.err = writeNextSection(h.w, h.pal, r, next, h.width)
 		}
 		return h.err
 	}

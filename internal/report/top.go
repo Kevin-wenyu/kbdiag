@@ -59,21 +59,23 @@ func (v *topView) write(r *Report, w io.Writer) error {
 		if total > 0 {
 			share = fmt.Sprintf("%.1f%%", s.TotalExecS*100/total)
 		}
-		h.line("+- ", "queryid="+cell(s.QueryID)+" user="+orSQLName(s.Username)+" database="+orSQLName(s.Datname))
-		h.line("|  ", fmt.Sprintf("total=%s share=%s calls=%d mean=%s rows=%d read=%d temp=%d", execTime(s.TotalExecS), share, s.Calls, execTime(s.MeanExecS), s.Rows, s.SharedBlksRead, s.TempBlksWritten))
 		q := "?"
 		if !s.Masked() {
 			q = orSQLName(s.Query)
 		}
-		h.line("|  SQL: ", q)
+		h.line("", "queryid="+cell(s.QueryID)+" user="+orSQLName(s.Username)+" database="+orSQLName(s.Datname))
+		h.line("  ", fmt.Sprintf("total=%s share=%s calls=%d mean=%s rows=%d read=%d temp=%d", execTime(s.TotalExecS), share, s.Calls, execTime(s.MeanExecS), s.Rows, s.SharedBlksRead, s.TempBlksWritten))
+		h.line("  ", "sql="+q)
 	}
 	if len(v.t.Rows) > len(shown) {
-		h.line("+- ", fmt.Sprintf("%d more profiles; use --limit 0 to show all", len(v.t.Rows)-len(shown)))
+		h.line("  ", fmt.Sprintf("%d more profiles; use --limit 0 to show all", len(v.t.Rows)-len(shown)))
 	}
-
+	if h.err == nil {
+		h.err = writeCompactFindings(w, h.pal, r.Findings, h.width)
+	}
+	var next []nextEntry
 	for _, statement := range shown {
 		if statement.QueryID != nil {
-			h.section("NEXT", "")
 			cmd := fmt.Sprintf("kbdiag sql show --id=%d", *statement.QueryID)
 			if v.sqlDB != "" {
 				cmd += " --sql-db=" + shellQuote(v.sqlDB)
@@ -81,9 +83,17 @@ func (v *topView) write(r *Report, w io.Writer) error {
 			if v.sqlUser != "" {
 				cmd += " --sql-user=" + shellQuote(v.sqlUser)
 			}
-			writeNextLine(w, h.pal, r, "  +- ", cmd, "", h.width)
+			next = append(next, nextEntry{Command: cmd, Note: "inspect statement profile"})
 			break
 		}
+	}
+	for _, f := range r.Findings {
+		for _, n := range f.Next {
+			next = append(next, nextEntry{Command: n.Command, SQL: n.SQL, Note: n.Note})
+		}
+	}
+	if h.err == nil {
+		h.err = writeNextSection(w, h.pal, r, next, h.width)
 	}
 
 	return h.err

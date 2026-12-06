@@ -117,7 +117,18 @@ func (r *Report) writeStatus(w io.Writer) error {
 			table = append(table, []string{cell(row["application_name"]), cell(row["client_addr"]), cell(row["state"]), cell(row["sync_state"]), lag})
 		}
 		if len(table) > 0 {
-			if err := domainTable(w, "  ", []string{"name", "address", "state", "sync", "replay_lag"}, table); err != nil {
+			cols := []TableCol{
+				{Title: "name", Align: AlignLeft},
+				{Title: "address", Align: AlignLeft},
+				{Title: "state", Align: AlignLeft},
+				{Title: "sync", Align: AlignLeft},
+				{Title: "replay_lag", Align: AlignRight},
+			}
+			width := termWidth(w)
+			if b, ok := w.(*domainLayoutBuffer); ok {
+				width = b.width
+			}
+			if err := writeAlignedTable(w, "  ", cols, table, width); err != nil {
 				return err
 			}
 		}
@@ -226,14 +237,16 @@ func writeDatabases(w io.Writer, p Probe, title string) error {
 		}
 		return a.name < b.name
 	})
-	fmt.Fprintf(w, "\n%s: %d", title, len(dbs))
+	fmt.Fprintf(w, "\n%s\n", title)
+	var kv [][2]string
+	kv = append(kv, [2]string{"count", fmt.Sprint(len(dbs))})
 	if len(dbs) > hidden {
-		fmt.Fprintf(w, ", total %s", size(total))
+		kv = append(kv, [2]string{"total", size(total)})
 	}
 	if hidden > 0 {
-		fmt.Fprintf(w, "  (size of %d not visible)", hidden)
+		kv = append(kv, [2]string{"hidden_sizes", fmt.Sprint(hidden)})
 	}
-	fmt.Fprintln(w)
+	writeKV(w, 0, kv)
 	var rows [][]string
 	for _, d := range dbs {
 		sz := "-"
@@ -242,16 +255,23 @@ func writeDatabases(w io.Writer, p Probe, title string) error {
 		}
 		rows = append(rows, []string{domainASCII(d.name), domainASCII(sz)})
 	}
-	return domainTable(w, "  ", nil, rows)
+	width := termWidth(w)
+	if b, ok := w.(*domainLayoutBuffer); ok {
+		width = b.width
+	}
+	return writeAlignedTable(w, "  ", []TableCol{
+		{Title: "database", Align: AlignLeft},
+		{Title: "size", Align: AlignRight},
+	}, rows, width)
 }
 
-// writeKV aligns values after the widest key, or after width if wider.
+// writeKV aligns values with " : " after the widest key, or after width if wider.
 func writeKV(w io.Writer, width int, kv [][2]string) {
 	for _, x := range kv {
 		width = max(width, len(x[0]))
 	}
 	for _, x := range kv {
-		fmt.Fprintf(w, "  %-*s  %s\n", width, x[0], x[1])
+		fmt.Fprintf(w, "  %-*s : %s\n", width, x[0], x[1])
 	}
 }
 

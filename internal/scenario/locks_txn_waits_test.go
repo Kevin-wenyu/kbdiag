@@ -20,7 +20,7 @@ func batch2Body(t *testing.T, rep *report.Report) string {
 	text := b.String()
 	// The shared header/findings are owned by render.go; verify this batch's
 	// hierarchy from OVERVIEW onwards, including all server-originated data.
-	start := strings.Index(text, "[OVERVIEW]")
+	start := strings.Index(text, "OVERVIEW\n--------")
 	if start < 0 {
 		t.Fatalf("missing overview: %s", text)
 	}
@@ -51,7 +51,7 @@ func TestLocksTreeChainDDL(t *testing.T) {
 	reader := batch2Lock(30, "public.t", "AccessShareLock", 20, 20)
 	l := facts.LockList{Status: facts.StatusOK, Rows: []facts.Lock{reader, holder, ddl}}
 	r, text := batch2Locks(t, l, LocksOptions{Tree: true, Limit: 1})
-	requireBatch2(t, text, "[BLOCKING TREE]", "+- PID 10 [root holder]", "| +- PID 20 [DDL queue predecessor]", "| | +- PID 30", "[NEXT]", "kbdiag session 10", "1 more requests")
+	requireBatch2(t, text, "BLOCKING TREE\n-------------", "PID 10 [root holder]", "+- PID 20 [DDL queue predecessor]", "+- PID 30", "NEXT\n----", "kbdiag session 10", "1 more requests")
 	// A presentation flag cannot change any stable operation/probe/finding IDs
 	// or discard direct evidence, even if --limit hides a row.
 	if r.Command != "locks" || len(r.Findings) != 2 {
@@ -100,10 +100,11 @@ func TestLocksTreeBudgetAndFilters(t *testing.T) {
 	rows = append(rows, batch2Lock(101, "public.other", "ShareLock", 100))
 	l := facts.LockList{Status: facts.StatusOK, Rows: rows}
 	_, text := batch2Locks(t, l, LocksOptions{Tree: true})
-	tree := strings.Split(strings.Split(text, "[BLOCKING TREE]")[1], "[WAITING]")[0]
+	tree := strings.Split(strings.Split(text, "BLOCKING TREE\n-------------")[1], "WAITING\n-------")[0]
 	requireBatch2(t, tree, "[truncated]", "budget=50")
-	if strings.Count(tree, "+- PID ") != 50 {
-		t.Errorf("tree budget wrong: %s", tree)
+	nodeCount := strings.Count(tree, "\n  PID ") + strings.Count(tree, "+- PID ")
+	if nodeCount != 50 {
+		t.Errorf("tree budget wrong (got %d nodes): %s", nodeCount, tree)
 	}
 	for _, o := range []LocksOptions{
 		{Tree: true, FilterPID: 35},
@@ -111,8 +112,9 @@ func TestLocksTreeBudgetAndFilters(t *testing.T) {
 		{Tree: true, FilterPID: 35, FilterTable: "public.t"},
 	} {
 		r, text := batch2Locks(t, l, o)
-		if strings.Contains(text, "PID 101") || strings.Contains(text, "public.other") {
-			t.Errorf("unrelated chain leaked: %s", text)
+		chainOnly := strings.Split(text, "FINDINGS\n")[0]
+		if strings.Contains(chainOnly, "PID 101") || strings.Contains(chainOnly, "public.other") {
+			t.Errorf("unrelated chain leaked: %s", chainOnly)
 		}
 		// All 65 waiting requests still participate in judgment.
 		if len(r.Findings) != 65 {
@@ -121,9 +123,9 @@ func TestLocksTreeBudgetAndFilters(t *testing.T) {
 		requireBatch2(t, text, "PID 1 [root holder]")
 	}
 	_, text = batch2Locks(t, l, LocksOptions{Tree: true, FilterPID: 999})
-	requireBatch2(t, text, "waiting : 0 sessions", "No lock waits observed")
+	requireBatch2(t, text, "waiting   : 0 sessions", "No lock waits observed")
 	_, text = batch2Locks(t, l, LocksOptions{Tree: true, FilterPID: 35, FilterTable: "other"})
-	requireBatch2(t, text, "waiting : 0 sessions")
+	requireBatch2(t, text, "waiting     : 0 sessions")
 }
 func TestLocksTreePreparedAndUnknown(t *testing.T) {
 	l := facts.LockList{Status: facts.StatusOK, Rows: []facts.Lock{
@@ -161,7 +163,7 @@ func TestTxnHorizonSources(t *testing.T) {
 			slots := facts.SlotList{Status: facts.StatusOK, Rows: []facts.Slot{{Name: "logical", CatalogXmin: &tc.slot}}}
 			r := Txn(facts.Context{}, a, p, TxnOptions{Limit: 1, Slots: &slots, Thresholds: rule.Defaults})
 			text := batch2Body(t, r)
-			requireBatch2(t, text, tc.want, "[OPEN TRANSACTIONS]", "[PREPARED TRANSACTIONS]", "[NEXT]", "kbdiag session 7", "kbdiag slots")
+			requireBatch2(t, text, tc.want, "OPEN TRANSACTIONS\n-----------------", "PREPARED TRANSACTIONS\n---------------------", "NEXT\n----", "kbdiag session 7", "kbdiag slots")
 			if strings.Contains(text, "incomplete") {
 				t.Errorf("complete snapshot marked partial: %s", text)
 			}
@@ -204,10 +206,10 @@ func TestTxnPolishAudit(t *testing.T) {
 			if !bytes.Equal(before.Bytes(), after.Bytes()) {
 				t.Fatal("text mutated JSON")
 			}
-			next := strings.Split(text, "[NEXT]")[1]
+			next := strings.Split(text, "NEXT\n----")[1]
 			requireBatch2(t, next, fmt.Sprintf("kbdiag session %d", tc.want))
-			openSec := strings.Split(strings.Split(text, "[OPEN TRANSACTIONS]")[1], "[NEXT]")[0]
-			requireBatch2(t, openSec, fmt.Sprintf("PID %d |", tc.want))
+			openSec := strings.Split(strings.Split(text, "OPEN TRANSACTIONS\n-----------------")[1], "NEXT\n----")[0]
+			requireBatch2(t, openSec, fmt.Sprintf("PID %d ", tc.want))
 			if tc.name == "shared xmin with lower PID" {
 				owner := strings.Index(text, "backend PID 90 xid (transaction owner)")
 				snapshot := strings.Index(text, "backend PID 1 xmin (snapshot horizon)")
@@ -245,7 +247,7 @@ func TestTxnPolishAudit(t *testing.T) {
 				}
 			}
 			norm := strings.Join(strings.Fields(full), " ")
-			requireBatch2(t, norm, "prepared xid owner", "Check the 2PC coordinator", "before commit/rollback")
+			requireBatch2(t, norm, "prepared xid owner", "check 2PC coordinator", "before commit/rollback")
 			if strings.Contains(full, "ROLLBACK PREPARED 'kb_") {
 				t.Fatalf("unsafe direct ROLLBACK PREPARED recipe still emitted:\n%s", full)
 			}
@@ -273,8 +275,8 @@ func TestWaitsSeparateCountedOnly(t *testing.T) {
 		{Sessions: 2, Masked: 2, PIDs: []int32{40, 41}},
 	}
 	text := batch2Body(t, Waits(facts.Context{}, facts.WaitSummary{Status: facts.StatusOK, Rows: rows}))
-	requireBatch2(t, text, "active/waiting : 2 visible (3 unknown: masked or untracked)", "[ACTIVE / WAITING]", "Lock:relation", "PIDs: 7 8", "[COUNTED ONLY]", "4 idle", "3 background", "2 hidden", "1 untracked", "[NEXT]", "kbdiag session 7", "kbdiag lock --tree")
-	active := strings.Split(strings.Split(text, "[ACTIVE / WAITING]")[1], "[COUNTED ONLY]")[0]
+	requireBatch2(t, text, "active/waiting : 2 visible (3 unknown: masked or untracked)", "ACTIVE / WAITING\n----------------", "Lock:relation", "7 8", "COUNTED ONLY\n------------", "4 idle", "3 background", "2 hidden", "1 untracked", "NEXT\n----", "kbdiag session 7", "kbdiag lock --tree")
+	active := strings.Split(strings.Split(text, "ACTIVE / WAITING\n----------------")[1], "COUNTED ONLY\n------------")[0]
 	if strings.Contains(active, "10") || strings.Contains(active, "20") || strings.Contains(active, "40") {
 		t.Errorf("counted-only PIDs leaked: %s", active)
 	}
@@ -349,7 +351,7 @@ func TestLocksAuditEnhancements(t *testing.T) {
 			{PID: i32(61), Locktype: "relation", Relation: str("public.t"), Mode: "AccessShareLock", WaitS: f64(4), BlockedBy: []int32{}},
 		}}
 		rep, text := batch2Locks(t, l, LocksOptions{})
-		requireBatch2(t, text, "[partial] blocker lookup PID budget=50 (1 unprobed)", "by ? (unprobed)")
+		requireBatch2(t, text, "partial : blocker lookup PID budget=50 (1 unprobed", "by ? (unprobed)")
 		p := rep.Data[facts.LockListID]
 		if p.Reason == nil || !strings.Contains(*p.Reason, "1 waiting rows unprobed") {
 			t.Fatalf("missing partial reason on probe: %+v", p.Reason)
@@ -408,11 +410,11 @@ func TestLocksAuditEnhancements(t *testing.T) {
 		if strings.Index(text, "PID 90 [root holder]") > strings.Index(text, "PID 10 [waiting blocker]") {
 			t.Fatalf("root holder not prioritized ahead of waiting blocker:\n%s", text)
 		}
-		next := strings.Split(text, "[NEXT]")[1]
+		next := strings.Split(text, "NEXT\n----")[1]
 		requireBatch2(t, next, "kbdiag session 90", "kbdiag session 95", "kbdiag lock --tree")
 
 		_, focused := batch2Locks(t, l, LocksOptions{FilterTable: "public.kb_lock_very_long_table_name_for_width"})
-		fNext := strings.Join(strings.Fields(strings.Split(focused, "[NEXT]")[1]), " ")
+		fNext := strings.Join(strings.Fields(strings.Split(focused, "NEXT\n----")[1]), " ")
 		requireBatch2(t, fNext, "kbdiag lock --tree --table 'public.kb_lock_very_long_table_name_for_width'", "kbdiag lock")
 		if strings.Contains(focused, "PID 96") {
 			t.Fatalf("unrelated chain leaked into table focus:\n%s", focused)

@@ -1,15 +1,21 @@
-top-objects  UNKNOWN  (primary, system@local, db=test,
-    2026-09-27T21:20:09+08:00)
+object top  UNKNOWN  (primary, system@local, db=test, 2026-09-27T21:20:09+08:00)
 
-[COVERAGE]
+COVERAGE
+--------
   object.indexes: skipped (timeout 55P03: canceling statement due to lock timeout)
 
-tables in test: 3, largest first  (total = heap + indexes + TOAST)
-  table                 kind         total    heap     indexes  toast    rows (est.)
-  public.events_2026    table        3072 GB  3071 GB  1024 MB  -        0
+TABLES (TEST)
+-------------
+  count : 3 (largest first, total = heap + indexes + TOAST)
+  table                 kind           total     heap  indexes    toast  rows (est.)
+  --------------------  -----------  -------  -------  -------  -------  -----------
+  public.events_2026    table        3072 GB  3071 GB  1024 MB        -            0
   app.log               matview      5120 MB  4096 MB  1024 MB  0 bytes  12000000000
-  public.events\x1b[2J  partitioned  0 bytes  0 bytes  0 bytes  -        0
-  a partitioned table holds nothing itself: its partitions are listed on their own
+  public.events\x1b[2J  partitioned  0 bytes  0 bytes  0 bytes        -            0
+  note: a partitioned table holds no heap itself; its partitions are listed separately
 
-indexes in test: skipped  (timeout 55P03: canceling statement due to lock timeout)
+INDEXES (TEST)
+--------------
+  status : skipped
+  reason : timeout 55P03: canceling statement due to lock timeout
   a relation is locked exclusively (VACUUM FULL, TRUNCATE, ALTER TABLE ...): kbdiag lock shows who holds it

@@ -16,35 +16,47 @@ func (r *Report) SetTxnTarget(args ...any) {
 			target = v
 		}
 	}
-	r.layout = func(_ *Report, w io.Writer) error {
+	r.layout = func(r *Report, w io.Writer) error {
 		pal := paletteFor(w)
+		width := termWidth(w)
 		diagnosticSection(w, pal, "TARGET")
+		var items []kvItem
 		if target.TargetKind == "xid" {
-			diagnosticLine(w, pal, "  target : xid "+deref(target.TargetXID), "")
+			items = append(items, kvItem{Key: "target", Value: "xid " + deref(target.TargetXID)})
 		} else {
-			diagnosticLine(w, pal, "  target : gid "+deref(target.TargetGID), "")
+			items = append(items, kvItem{Key: "target", Value: "gid " + deref(target.TargetGID)})
 		}
-		diagnosticLine(w, pal, "  match  : "+target.MatchKind, "")
+		items = append(items, kvItem{Key: "match", Value: target.MatchKind})
 		if len(target.OwnerPIDs) > 0 {
-			diagnosticLine(w, pal, fmt.Sprintf("  owner pids : %v", target.OwnerPIDs), "")
+			items = append(items, kvItem{Key: "owner_pids", Value: fmt.Sprintf("%v", target.OwnerPIDs)})
 		}
-		if len(target.HorizonRefs) > 0 {
-			for _, h := range target.HorizonRefs {
-				diagnosticLine(w, pal, "  horizon : "+h, "")
-			}
+		for _, h := range target.HorizonRefs {
+			items = append(items, kvItem{Key: "horizon", Value: h})
 		}
 		if target.PreparedGID != nil {
-			diagnosticLine(w, pal, "  prepared gid : "+deref(target.PreparedGID), "")
+			items = append(items, kvItem{Key: "prepared_gid", Value: deref(target.PreparedGID)})
 		}
 		if target.PreparedOwner != nil {
-			diagnosticLine(w, pal, "  prepared owner : "+deref(target.PreparedOwner), "")
+			items = append(items, kvItem{Key: "prepared_owner", Value: deref(target.PreparedOwner)})
 		}
 		if len(target.BlockingPIDs) > 0 {
-			diagnosticLine(w, pal, fmt.Sprintf("  blocking pids : %v", target.BlockingPIDs), "")
+			items = append(items, kvItem{Key: "blocking_pids", Value: fmt.Sprintf("%v", target.BlockingPIDs)})
 		}
 		if len(target.BlockedByPIDs) > 0 {
-			diagnosticLine(w, pal, fmt.Sprintf("  blocked by pids : %v", target.BlockedByPIDs), "")
+			items = append(items, kvItem{Key: "blocked_by_pids", Value: fmt.Sprintf("%v", target.BlockedByPIDs)})
 		}
-		return nil
+		if err := writeKVBlock(w, "  ", items, width); err != nil {
+			return err
+		}
+		if err := writeCompactFindings(w, pal, r.Findings, width); err != nil {
+			return err
+		}
+		var next []nextEntry
+		for _, f := range r.Findings {
+			for _, n := range f.Next {
+				next = append(next, nextEntry{Command: n.Command, SQL: n.SQL, Note: n.Note})
+			}
+		}
+		return writeNextSection(w, pal, r, next, width)
 	}
 }

@@ -158,9 +158,10 @@ func TestClusterNarrow80ColsAndNextHints(t *testing.T) {
 	}
 	text := buf.String()
 	for _, want := range []string{
-		"repmgr.conf                quorum",
-		"#1 primary-db-node-01  type=primary  active=yes  upstream=-",
-		"primary-db-node-01  child_node_reconnect  ok=yes",
+		"repmgr.conf               : quorum",
+		"name     : primary-db-node-01",
+		"event   : child_node_reconnect",
+		"ok      : yes",
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("missing %q in:\n%s", want, text)
@@ -192,7 +193,11 @@ func TestClusterNarrow80ColsAndNextHints(t *testing.T) {
 	if strings.Contains(edgeText, longDetail[:80]) && !strings.Contains(edgeText, "dddddddddd") {
 		t.Errorf("unexpected truncation in:\n%s", edgeText)
 	}
-	compactJoin := strings.NewReplacer("\n    ", "", "\n  ", "").Replace(edgeText)
+	var joinedLines []string
+	for _, l := range strings.Split(edgeText, "\n") {
+		joinedLines = append(joinedLines, strings.TrimSpace(l))
+	}
+	compactJoin := strings.Join(joinedLines, "")
 	if !strings.Contains(compactJoin, longDetail) {
 		t.Errorf("long 90-char detail lost content in:\n%s", edgeText)
 	}
@@ -212,7 +217,7 @@ func TestClusterNarrow80ColsAndNextHints(t *testing.T) {
 	if err := noRepmgr.WriteText(&buf); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(buf.String(), "[NEXT]\n  kbdiag cluster -d esrep  # connect to the repmgr metadata database") {
+	if !strings.Contains(buf.String(), "NEXT\n----\n  kbdiag cluster -d esrep  # connect to the repmgr metadata database") {
 		t.Errorf("missing no-repmgr next hint in:\n%s", buf.String())
 	}
 
@@ -225,7 +230,7 @@ func TestClusterNarrow80ColsAndNextHints(t *testing.T) {
 	if err := ro.WriteText(&buf); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(buf.String(), "[NEXT]\n  kbdiag cluster -U system  # or grant USAGE/SELECT on schema repmgr") {
+	if !strings.Contains(buf.String(), "NEXT\n----\n  kbdiag cluster -U system  # or grant USAGE/SELECT on schema repmgr") {
 		t.Errorf("missing ro next hint in:\n%s", buf.String())
 	}
 }

@@ -19,7 +19,7 @@ func TestSetSlotDetailLayoutOnly(t *testing.T) {
 	if err := r.layout(r, &b); err != nil {
 		t.Fatal(err)
 	}
-	const want = "\n[SLOT DETAIL]\n  +- target=slot\n  +- slot_name: slot\n  +- plugin: -\n  +- slot_type: physical\n  +- database: -\n  +- temporary: false\n  +- active: true\n  +- active_pid: -\n  +- xmin: -\n  +- catalog_xmin: -\n  +- xmin_age: -\n  +- restart_lsn: -\n  +- confirmed_flush_lsn: -\n  +- retained_wal_bytes: -\n  +- wal_status: unavailable on this server version\n"
+	const want = "\nSLOT DETAIL\n-----------\n  target=slot\n  slot_name           : slot\n  plugin              : -\n  slot_type           : physical\n  database            : -\n  temporary           : false\n  active              : true\n  active_pid          : -\n  xmin                : -\n  catalog_xmin        : -\n  xmin_age            : -\n  restart_lsn         : -\n  confirmed_flush_lsn : -\n  retained_wal_bytes  : -\n  wal_status          : unavailable on this server version\n"
 	if b.String() != want {
 		t.Fatalf("want %q\ngot %q", want, b.String())
 	}

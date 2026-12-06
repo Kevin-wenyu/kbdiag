@@ -1,30 +1,34 @@
 txn  WARN  (primary, system@local, 2026-09-26T19:41:17+08:00)
 
-[COVERAGE]
+COVERAGE
+--------
   slot.list: skipped (slot horizon not collected)
 
-[WARN] txn.long  session 801150 has had a transaction open for 16s, now idle in transaction
-  verify: kbdiag session 801150  # what it is running, which locks it holds, whether it blocks anyone
-
-[WARN] txn.long  session 801314 has had a transaction open for 14s, now active
-  verify: kbdiag session 801314  # what it is running, which locks it holds, whether it blocks anyone
-
-[OVERVIEW]
+OVERVIEW
+--------
   oldest observed xid/xmin : 6170
-  +- horizon holder : backend PID 801150 xid (transaction owner)
-  +- horizon holder : backend PID 801314 xmin (snapshot horizon)
-  incomplete : slot.list not collected
-  > an older horizon holder may exist
+  horizon holder : backend PID 801150 xid (transaction owner)
+  horizon holder : backend PID 801314 xmin (snapshot horizon)
+  incomplete : slot.list not collected (an older horizon holder may exist)
 
-[OPEN TRANSACTIONS]
+OPEN TRANSACTIONS
+-----------------
   open : 2 | hidden/untracked without visible xid : 0
-  +- PID 801150 | idle in transaction | xact 16s
-     > xid=6170 xmin=- | system/test
-     > select txid_current() as kbdiag_last, pg_sleep(1);
-  +- PID 801314 | active | xact 14s
-     > xid=- xmin=6170 | system/test
-     > select pg_sleep(3600);
+  PID 801150 idle in transaction xact=16s
+    xid=6170 xmin=- system/test
+    sql : select txid_current() as kbdiag_last, pg_sleep(1);
+  PID 801314 active xact=14s
+    xid=- xmin=6170 system/test
+    sql : select pg_sleep(3600);
   No prepared transactions observed
 
-[NEXT]
-  - inspect horizon/transaction: kbdiag session 801150
+FINDINGS
+--------
+  [WARN] txn.long  session 801150 has had a transaction open for 16s, now idle in transaction
+  [WARN] txn.long  session 801314 has had a transaction open for 14s, now active
+
+NEXT
+----
+  kbdiag session 801150  # inspect horizon/transaction
+  kbdiag session 801150  # what it is running, which locks it holds, whether it blocks anyone
+  kbdiag session 801314  # what it is running, which locks it holds, whether it blocks anyone

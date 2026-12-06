@@ -1,10 +1,18 @@
-archive  OK  (standby, system@local, 2026-09-27T21:20:09+08:00)
-[SETTINGS]
-  archive_mode     on  (a standby archives only with always)
-  archive_command  (empty)
-  archive_timeout  60s
-[ARCHIVER]
-  archived  0
-  failed    3  last 00000001\u202e0001  20m 9s ago
-[WAITING]
-  250 .ready, 0 .done  (oldest .ready 1d 1h)
+wal archive  OK  (standby, system@local, 2026-09-27T21:20:09+08:00)
+
+SETTINGS
+--------
+  archive_mode    : on  (a standby archives only with always)
+  archive_command : (empty)
+  archive_timeout : 60s
+
+ARCHIVER
+--------
+  status    count  last_wal                   age
+  --------  -----  ------------------  ----------
+  archived      0  -                            -
+  failed        3  00000001\u202e0001  20m 9s ago
+
+WAITING
+-------
+  files : 250 .ready, 0 .done  (oldest .ready 1d 1h)

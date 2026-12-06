@@ -1,19 +1,25 @@
-sessions  UNKNOWN  (primary, system@local, 2026-09-26T19:43:16+08:00)
+session  UNKNOWN  (primary, system@local, 2026-09-26T19:43:16+08:00)
 
-[REDACTED]
+REDACTED
+--------
   session.activity: 1 rows, 6 fields masked (track_activities_off: state, state_age_s, wait_event_type, wait_event,
     blocking_pids, query)
 
-[OVERVIEW]
+OVERVIEW
+--------
   connected   : 4 client sessions (not counting kbdiag), 1 walsender, 7 background
   states      : idle=3, untracked=1
 
-[ACTIVE & IN-TXN SESSIONS (1)]
+ACTIVE & IN-TXN SESSIONS (1)
+----------------------------
   PID     APP                   STATE     XACT  QUERY  STATE_AGE  WAIT  BLOCK
+  ------  --------------------  --------  ----  -----  ---------  ----  -----
   809073  kbdiag_inj_untracked  disabled  ?     ?      ?          -     ?
 
-[TOP SOURCES (3 groups)]
+TOP SOURCES (3 GROUPS)
+----------------------
   COUNT  ACT  TXN  USER    DB     APP                   CLIENT
-  2      0    0    esrep   esrep  internal_rwcmgr       192.168.105.10
-  1      0    0    esrep   esrep  internal_rwcmgr       192.168.105.11
-  1      0    0    system  test   kbdiag_inj_untracked  local
+  -----  ---  ---  ------  -----  --------------------  --------------
+      2    0    0  esrep   esrep  internal_rwcmgr       192.168.105.10
+      1    0    0  esrep   esrep  internal_rwcmgr       192.168.105.11
+      1    0    0  system  test   kbdiag_inj_untracked  local

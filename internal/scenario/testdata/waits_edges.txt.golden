@@ -1,38 +1,70 @@
-waits  UNKNOWN  (primary, system@local, 2026-09-26T19:40:48+08:00)
+session waits  UNKNOWN  (primary, system@local, 2026-09-26T19:40:48+08:00)
 
-[REDACTED]
+REDACTED
+--------
   wait.summary: 3 rows, 3 fields masked (insufficient_privilege: wait_event_type, wait_event, state)
   wait.summary: 2 rows, 3 fields masked (track_activities_off: wait_event_type, wait_event, state)
 
-[OVERVIEW]
+OVERVIEW
+--------
   active/waiting : 52 visible (5 unknown: masked or untracked)
 
-[ACTIVE / WAITING]
-  +- Lock:transactionid | 40 sessions | active
-     > PIDs: 1000 1001 1002 1003 1004 1005 1006 1007 1008 1009 ... (+30)
-  +- (running) | 3 sessions | active
-     > PIDs: 7 8 9
-  +- LWLock:buffer_content | 3 sessions | active
-     > PIDs: 4 5 6
-  +- (running) | 1 sessions | active
-     > PIDs: 10
-  +- IO:DataFileRead | 1 sessions | active
-     > PIDs: 12
-  +- (running) | 1 sessions | fastpath function call
-     > PIDs: 2
-  +- BufferPin:BufferPin | 1 sessions | (background)
-     > PIDs: 41
-  +- Client:ClientRead | 1 sessions | idle in transaction (aborted)
-     > PIDs: 3
-  +- IO:DataFileSync | 1 sessions | (background)
-     > PIDs: 40
+ACTIVE / WAITING
+----------------
+  row 1
+    wait_event : Lock:transactionid
+    sessions   : 40
+    state      : active
+    pids       : 1000 1001 1002 1003 1004 1005 1006 1007 1008 1009 ... (+30)
+  row 2
+    wait_event : (running)
+    sessions   : 3
+    state      : active
+    pids       : 7 8 9
+  row 3
+    wait_event : LWLock:buffer_content
+    sessions   : 3
+    state      : active
+    pids       : 4 5 6
+  row 4
+    wait_event : (running)
+    sessions   : 1
+    state      : active
+    pids       : 10
+  row 5
+    wait_event : IO:DataFileRead
+    sessions   : 1
+    state      : active
+    pids       : 12
+  row 6
+    wait_event : (running)
+    sessions   : 1
+    state      : fastpath function call
+    pids       : 2
+  row 7
+    wait_event : BufferPin:BufferPin
+    sessions   : 1
+    state      : (background)
+    pids       : 41
+  row 8
+    wait_event : Client:ClientRead
+    sessions   : 1
+    state      : idle in transaction (aborted)
+    pids       : 3
+  row 9
+    wait_event : IO:DataFileSync
+    sessions   : 1
+    state      : (background)
+    pids       : 40
 
-[COUNTED ONLY]
+COUNTED ONLY
+------------
   - 9 idle
   - 6 background
   - 3 hidden (state unknown)
   - 2 untracked (state unknown)
 
-[NEXT]
-  - inspect session: kbdiag session 1000
-  - inspect lock queues: kbdiag lock --tree
+NEXT
+----
+  kbdiag session 1000  # inspect session
+  kbdiag lock --tree  # inspect lock queues
