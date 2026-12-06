@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Run the MECE command matrix (e2e/matrix/cases.json) locally and across V8/V9 barn nodes."""
 
+import argparse
 import datetime
 import hashlib
 import json
@@ -207,36 +208,93 @@ PYEOF"""
 
 
 def git_provenance():
-    rev = sh(["git", "rev-parse", "--short", "HEAD"], cwd=str(ROOT)).stdout.strip() or "unknown"
+    rev = sh(["git", "rev-parse", "HEAD"], cwd=str(ROOT)).stdout.strip() or "unknown"
     dirty = sh(["git", "status", "--porcelain"], cwd=str(ROOT)).stdout.strip()
-    if dirty:
-        rev += " (dirty)"
-    return rev
+    return rev, bool(dirty)
+
+
+def inspect_node_info(node):
+    try:
+        out = barn_bash(
+            node,
+            "uname -m; ksql 'host=/tmp port=54321 dbname=test user=system' -Atc "
+            "\"select split_part(version(), ' on ', 1), case when sys_is_in_recovery() then 'standby' else 'primary' end\" 2>/dev/null || echo 'unknown|unknown'",
+        ).strip().splitlines()
+        arch = out[0].strip() if len(out) >= 1 else "unknown"
+        db_line = out[1].strip() if len(out) >= 2 else "unknown|unknown"
+        ver, role = (db_line.split("|", 1) + ["unknown"])[:2]
+        return {"arch": arch, "version": ver, "role": role}
+    except Exception as exc:
+        return {"arch": "unknown", "version": f"error: {exc}", "role": "unknown"}
+
+
+def verify_completeness(cases, results):
+    expected = set()
+    for c in cases:
+        if c["target_role"] == "host":
+            expected.add(("host", c["id"]))
+        elif c["target_role"] == "primary":
+            for label, _, _, _ in CLUSTERS:
+                expected.add((f"{label}-primary", c["id"]))
+        elif c["target_role"] == "standby":
+            for label, _, _, _ in CLUSTERS:
+                expected.add((f"{label}-standby", c["id"]))
+
+    seen = {}
+    duplicates = []
+    for r in results:
+        key = (r[0], r[1]["id"])
+        if key in seen:
+            duplicates.append(key)
+        seen[key] = r
+    missing = sorted(expected - set(seen))
+    unexpected = sorted(set(seen) - expected)
+    return missing, duplicates, unexpected
 
 
 def main():
-    cases = json.loads(CASES_PATH.read_text())
-    report_path = Path(sys.argv[1]) if len(sys.argv) > 1 else DEFAULT_REPORT
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("legacy_out", nargs="?", help="Optional positional report path (backward-compatible)")
+    parser.add_argument("--out", type=Path, default=None, help="Output report Markdown path")
+    parser.add_argument("--binary", type=Path, default=None, help="Prebuilt linux/arm64 binary (e.g. Draft Release artifact) to deploy and test")
+    parser.add_argument("--expected-sha256", default="", help="Required full 64-char SHA-256 for --binary")
+    args = parser.parse_args()
 
-    git_rev = git_provenance()
-    cases_sha = sha256_file(CASES_PATH)[:12]
+    cases = json.loads(CASES_PATH.read_text())
+    report_path = args.out or (Path(args.legacy_out) if args.legacy_out else DEFAULT_REPORT)
+
+    git_sha, is_dirty = git_provenance()
+    git_display = f"{git_sha} (dirty)" if is_dirty else git_sha
+    cases_sha = sha256_file(CASES_PATH)
     host_bin = "/tmp/kbdiag-matrix-host"
-    arm64_bin = "/tmp/kbdiag-matrix-arm64"
+    temp_arm64 = "/tmp/kbdiag-matrix-arm64"
+    arm64_bin = str(args.binary) if args.binary else temp_arm64
 
     b = sh(["go", "build", "-o", host_bin, "./cmd/kbdiag"], cwd=str(ROOT))
     if b.returncode != 0:
         print("Build host binary failed:", b.stderr, file=sys.stderr)
         return 1
 
-    env_arm64 = os.environ.copy()
-    env_arm64.update({"GOOS": "linux", "GOARCH": "arm64", "CGO_ENABLED": "0"})
-    b_arm = sh(["go", "build", "-trimpath", "-ldflags", f"-s -w -X main.version={git_rev.split()[0]}", "-o", arm64_bin, "./cmd/kbdiag"], cwd=str(ROOT), env=env_arm64)
-    if b_arm.returncode != 0:
-        print("Build arm64 binary failed:", b_arm.stderr, file=sys.stderr)
-        return 1
-    arm64_sha = sha256_file(arm64_bin)
+    if args.binary is not None:
+        if not args.binary.is_file():
+            print(f"--binary not found: {args.binary}", file=sys.stderr)
+            return 1
+        arm64_sha = sha256_file(args.binary)
+        if args.expected_sha256 and arm64_sha != args.expected_sha256.lower():
+            print(f"Prebuilt --binary sha256 mismatch: got {arm64_sha}, want {args.expected_sha256}", file=sys.stderr)
+            return 1
+    else:
+        env_arm64 = os.environ.copy()
+        env_arm64.update({"GOOS": "linux", "GOARCH": "arm64", "CGO_ENABLED": "0"})
+        b_arm = sh(["go", "build", "-trimpath", "-ldflags", f"-s -w -X main.version={git_sha[:7]}", "-o", arm64_bin, "./cmd/kbdiag"], cwd=str(ROOT), env=env_arm64)
+        if b_arm.returncode != 0:
+            print("Build arm64 binary failed:", b_arm.stderr, file=sys.stderr)
+            return 1
+        arm64_sha = sha256_file(arm64_bin)
 
     results = []
+    node_meta = {}
+    run_error = None
     t0 = time.monotonic()
 
     try:
@@ -258,6 +316,7 @@ def main():
                 deployed = ensure_remote_binary(node, arm64_bin, arm64_sha)
                 if deployed:
                     print(f"[{node}] deployed updated arm64 kbdiag (sha256={arm64_sha[:12]})")
+                node_meta[node] = inspect_node_info(node)
             ensure_lab_running(primary, standby_ip)
             tokens = resolve_tokens(primary)
             print(f"[{label}] lab active; tokens={tokens}")
@@ -270,60 +329,92 @@ def main():
                     c = by_id[row["id"]]
                     fails = check_result(c, row["argv"], row["rc"], row["stdout"], row["stderr"], html_check=row.get("html_check"), timed_out=row.get("timed_out", False))
                     results.append((target_label, c, row["argv"], row["rc"], fails, row["stdout"], row["stderr"]))
+    except Exception as exc:
+        run_error = str(exc)
     finally:
-        for tmp in (host_bin, arm64_bin):
+        for tmp in (host_bin, temp_arm64):
             if os.path.exists(tmp):
                 os.remove(tmp)
 
-    elapsed = time.monotonic() - t0
-    passed = [r for r in results if not r[4]]
-    failed = [r for r in results if r[4]]
-    ts = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        elapsed = time.monotonic() - t0
+        missing, duplicates, unexpected = verify_completeness(cases, results)
+        passed = [r for r in results if not r[4]]
+        failed = [r for r in results if r[4]]
+        ts = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
-    lines = [
-        f"# kbdiag MECE Full Regression Report ({elapsed:.1f}s)",
-        "",
-        f"- Generated at (UTC): `{ts}`",
-        f"- Git revision: `{git_rev}`",
-        f"- Remote binary (`linux/arm64` SHA-256): `{arm64_sha[:16]}`",
-        f"- Cases fingerprint (`cases.json` SHA-256): `{cases_sha}`",
-        f"- Total executions: **{len(results)}** (host={len([r for r in results if r[0]=='host'])}, v8={len([r for r in results if r[0].startswith('v8')])}, v9={len([r for r in results if r[0].startswith('v9')])})",
-        f"- Passed: **{len(passed)}**",
-        f"- Failed: **{len(failed)}**",
-        "",
-    ]
-    if failed:
-        lines.append("## Failures")
-        lines.append("")
-        for target, c, argv, rc, fails, out, err in failed:
-            lines.append(f"### [{target}] `{c['id']}` (`{c['command_path']}`)")
-            lines.append(f"- argv: `{argv}`")
-            lines.append(f"- failure: `{'; '.join(fails)}` (got exit `{rc}`, expected `{c['expected_exits']}`)")
-            snippet = (out + "\n" + err).strip()[:500]
-            lines.append("```text\n" + snippet + "\n```")
+        lines = [
+            f"# kbdiag MECE Full Regression Report ({elapsed:.1f}s)",
+            "",
+            f"- Generated at (UTC): `{ts}`",
+            f"- Git revision: `{git_display}`",
+            f"- Remote binary (`linux/arm64` SHA-256): `{arm64_sha}`",
+            f"- Cases fingerprint (`cases.json` SHA-256): `{cases_sha}`",
+            f"- Total executions: **{len(results)}** (host={len([r for r in results if r[0]=='host'])}, v8={len([r for r in results if r[0].startswith('v8')])}, v9={len([r for r in results if r[0].startswith('v9')])})",
+            f"- Passed: **{len(passed)}**",
+            f"- Failed: **{len(failed)}**",
+            f"- Missing expected pairs: **{len(missing)}** | Duplicates: **{len(duplicates)}** | Unexpected: **{len(unexpected)}**",
+            "",
+        ]
+        if run_error:
+            lines.extend(["## Runner Error", "", f"```text\n{run_error}\n```", ""])
+
+        if node_meta:
+            lines.extend(["## Environment Matrix", "", "| Node | Role | Arch | KES Version |", "|---|---|---|---|"])
+            for n in sorted(node_meta):
+                m = node_meta[n]
+                lines.append(f"| `{n}` | `{m['role']}` | `{m['arch']}` | `{m['version']}` |")
             lines.append("")
 
-    summary_targets = {}
-    for r in results:
-        t = r[0]
-        summary_targets.setdefault(t, [0, 0])
-        if r[4]:
-            summary_targets[t][1] += 1
-        else:
-            summary_targets[t][0] += 1
-    lines.append("## Target Summary")
-    lines.append("")
-    lines.append("| Target | Passed | Failed |")
-    lines.append("|---|---|---|")
-    for t, (ok_n, fail_n) in summary_targets.items():
-        lines.append(f"| `{t}` | {ok_n} | {fail_n} |")
+        if failed:
+            lines.append("## Failures")
+            lines.append("")
+            for target, c, argv, rc, fails, out, err in failed:
+                lines.append(f"### [{target}] `{c['id']}` (`{c['command_path']}`)")
+                lines.append(f"- argv: `{argv}`")
+                lines.append(f"- failure: `{'; '.join(fails)}` (got exit `{rc}`, expected `{c['expected_exits']}`)")
+                snippet = (out + "\n" + err).strip()[:500]
+                lines.append("```text\n" + snippet + "\n```")
+                lines.append("")
 
-    report_path.parent.mkdir(parents=True, exist_ok=True)
-    report_path.write_text("\n".join(lines) + "\n")
-    print(f"Executed {len(results)} cases in {elapsed:.1f}s (git={git_rev}, sha256={arm64_sha[:12]}): passed={len(passed)}, failed={len(failed)}")
+        summary_targets = {}
+        for r in results:
+            t = r[0]
+            summary_targets.setdefault(t, [0, 0])
+            if r[4]:
+                summary_targets[t][1] += 1
+            else:
+                summary_targets[t][0] += 1
+        lines.extend(["## Target Summary", "", "| Target | Passed | Failed |", "|---|---|---|"])
+        for t, (ok_n, fail_n) in summary_targets.items():
+            lines.append(f"| `{t}` | {ok_n} | {fail_n} |")
+        lines.append("")
+
+        lines.extend(["## Case Execution Detail", "", "| Target | Case ID | Command | Expected Exits | Actual Exit | Status |", "|---|---|---|---|---|---|"])
+        for target, c, argv, rc, fails, _, _ in results:
+            cmd_str = f"`{c['command_path']} {' '.join(argv)}`"
+            status = "PASS" if not fails else "FAIL"
+            lines.append(f"| `{target}` | `{c['id']}` | {cmd_str} | `{c['expected_exits']}` | `{rc}` | {status} |")
+        lines.append("")
+
+        lines.extend([
+            "## NOT RUN",
+            "",
+            "- `linux/amd64` binary runtime execution (the 4 `barn` VMs are `aarch64` / `linux/arm64` only; `amd64` is verified via `GOOS=linux GOARCH=amd64 go vet` and unit tests).",
+            "- Destructive cluster stop-line branches (`space.disk_full` real disk exhaustion, `freeze` 2^31 XID wraparound stop line) remain `L1/L2_only` per `docs/PLAN.md` safety rules.",
+        ])
+        for target, cid in missing:
+            lines.append(f"- Missing expected matrix execution: `{target}` / `{cid}`")
+        lines.append("")
+
+        report_path.parent.mkdir(parents=True, exist_ok=True)
+        report_path.write_text("\n".join(lines) + "\n")
+
+    print(f"Executed {len(results)} cases in {elapsed:.1f}s (git={git_display}, sha256={arm64_sha[:12]}): passed={len(passed)}, failed={len(failed)}, missing={len(missing)}")
     for t, (ok_n, fail_n) in summary_targets.items():
         print(f"  {t:12s}: passed={ok_n} failed={fail_n}")
-    return 1 if failed else 0
+    if run_error or failed or missing or duplicates or unexpected:
+        return 1
+    return 0
 
 
 if __name__ == "__main__":
