@@ -1,0 +1,2864 @@
+[
+  {
+    "id": "A-global-help",
+    "domain": "A",
+    "command_path": "kbdiag",
+    "flags_covered": [
+      "--help"
+    ],
+    "target_role": "host",
+    "db_user": "none",
+    "db_name": "default",
+    "args": [
+      "--help"
+    ],
+    "expected_exits": [
+      0
+    ],
+    "assert_contains": [
+      "Usage:",
+      "status"
+    ],
+    "purpose": "Show root help without connecting to a database.",
+    "purpose_zh": "显示根命令帮助，不连接数据库。",
+    "doc_ref": "reference/status.md"
+  },
+  {
+    "id": "A-global-version",
+    "domain": "A",
+    "command_path": "kbdiag",
+    "flags_covered": [
+      "--version"
+    ],
+    "target_role": "host",
+    "db_user": "none",
+    "db_name": "default",
+    "args": [
+      "--version"
+    ],
+    "expected_exits": [
+      0
+    ],
+    "assert_contains": [
+      "kbdiag version"
+    ],
+    "purpose": "Show the build version without connecting to a database.",
+    "purpose_zh": "显示构建版本，不连接数据库。",
+    "doc_ref": "reference/status.md"
+  },
+  {
+    "id": "A-global-valid-flags",
+    "domain": "A",
+    "command_path": "kbdiag status",
+    "flags_covered": [
+      "--dbname",
+      "--debug",
+      "--host",
+      "--json",
+      "--port",
+      "--sslmode",
+      "--timeout",
+      "--total-timeout",
+      "--user"
+    ],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "kbdiag_lab_shop",
+    "args": [
+      "--sslmode",
+      "disable",
+      "--timeout",
+      "10s",
+      "--total-timeout",
+      "30s",
+      "--json",
+      "--debug"
+    ],
+    "expected_exits": [
+      0,
+      1,
+      3
+    ],
+    "assert_contains": [
+      "\"command\": \"status\"",
+      "probe=identify"
+    ],
+    "purpose": "Exercise explicit valid connection, JSON, debug, and timeout flags together on the primary.",
+    "purpose_zh": "在主库上组合验证显式连接参数、JSON、debug 和超时标志的有效值。",
+    "doc_ref": "reference/status.md"
+  },
+  {
+    "id": "A-global-invalid-port-zero",
+    "domain": "A",
+    "command_path": "kbdiag status",
+    "flags_covered": [
+      "--port"
+    ],
+    "target_role": "host",
+    "db_user": "system",
+    "db_name": "test",
+    "args": [
+      "--port=0"
+    ],
+    "expected_exits": [
+      64
+    ],
+    "assert_contains": [
+      "between 1 and 65535"
+    ],
+    "purpose": "Reject port zero before attempting a connection.",
+    "purpose_zh": "在连接前拒绝端口 0。",
+    "doc_ref": "reference/status.md"
+  },
+  {
+    "id": "A-global-invalid-sslmode",
+    "domain": "A",
+    "command_path": "kbdiag status",
+    "flags_covered": [
+      "--sslmode"
+    ],
+    "target_role": "host",
+    "db_user": "system",
+    "db_name": "test",
+    "args": [
+      "--sslmode=bogus"
+    ],
+    "expected_exits": [
+      64
+    ],
+    "assert_contains": [
+      "--sslmode must be one of"
+    ],
+    "purpose": "Reject an unsupported SSL mode before prompting or connecting.",
+    "purpose_zh": "在提示密码或连接前拒绝不支持的 SSL 模式。",
+    "doc_ref": "reference/status.md"
+  },
+  {
+    "id": "A-global-timeout-zero",
+    "domain": "A",
+    "command_path": "kbdiag status",
+    "flags_covered": [
+      "--timeout"
+    ],
+    "target_role": "host",
+    "db_user": "system",
+    "db_name": "test",
+    "args": [
+      "--timeout=0s"
+    ],
+    "expected_exits": [
+      64
+    ],
+    "assert_contains": [
+      "--timeout must be positive"
+    ],
+    "purpose": "Reject a zero per-query timeout rather than allowing unbounded queries.",
+    "purpose_zh": "拒绝每条查询超时为 0，避免查询不受限。",
+    "doc_ref": "reference/status.md"
+  },
+  {
+    "id": "A-global-total-timeout-zero",
+    "domain": "A",
+    "command_path": "kbdiag status",
+    "flags_covered": [
+      "--total-timeout"
+    ],
+    "target_role": "host",
+    "db_user": "system",
+    "db_name": "test",
+    "args": [
+      "--total-timeout=0s"
+    ],
+    "expected_exits": [
+      64
+    ],
+    "assert_contains": [
+      "--total-timeout must be positive"
+    ],
+    "purpose": "Reject a zero overall deadline before attempting a connection.",
+    "purpose_zh": "在连接前拒绝总期限为 0。",
+    "doc_ref": "reference/status.md"
+  },
+  {
+    "id": "A-global-unreachable-host",
+    "domain": "A",
+    "command_path": "kbdiag status",
+    "flags_covered": [
+      "--host",
+      "--port",
+      "--total-timeout"
+    ],
+    "target_role": "host",
+    "db_user": "system",
+    "db_name": "test",
+    "args": [
+      "--host",
+      "192.0.2.1",
+      "--port",
+      "54321",
+      "--total-timeout=2s"
+    ],
+    "expected_exits": [
+      69
+    ],
+    "assert_contains": [
+      "kbdiag:"
+    ],
+    "purpose": "Verify that an unreachable endpoint maps to the unavailable exit code.",
+    "purpose_zh": "验证不可达端点返回连接不可用退出码。",
+    "doc_ref": "reference/status.md"
+  },
+  {
+    "id": "A-global-password-nontty",
+    "domain": "A",
+    "command_path": "kbdiag status",
+    "flags_covered": [
+      "--password",
+      "-W"
+    ],
+    "target_role": "host",
+    "db_user": "system",
+    "db_name": "test",
+    "args": [
+      "-W"
+    ],
+    "expected_exits": [
+      64
+    ],
+    "assert_contains": [
+      "interactive TTY"
+    ],
+    "purpose": "Verify that password prompting from non-TTY stdin fails as a usage error.",
+    "purpose_zh": "验证非 TTY 标准输入下的密码提示以用法错误退出。",
+    "doc_ref": "reference/status.md"
+  },
+  {
+    "id": "A-status-primary",
+    "domain": "A",
+    "command_path": "kbdiag status",
+    "flags_covered": [],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "kbdiag_lab_shop",
+    "args": [],
+    "expected_exits": [
+      0,
+      1
+    ],
+    "assert_contains": [
+      "status"
+    ],
+    "purpose": "Capture the primary's baseline instance, replication, and capacity status.",
+    "purpose_zh": "采集主库实例、复制和容量状态基线。",
+    "doc_ref": "reference/status.md"
+  },
+  {
+    "id": "A-status-standby-monitor",
+    "domain": "A",
+    "command_path": "kbdiag status",
+    "flags_covered": [],
+    "target_role": "standby",
+    "db_user": "kbdiag_lab_mon",
+    "db_name": "kbdiag_lab_crm",
+    "args": [],
+    "expected_exits": [
+      0,
+      1,
+      3
+    ],
+    "assert_contains": [
+      "status"
+    ],
+    "purpose": "Check standby status and role-aware replay reporting using the monitoring account.",
+    "purpose_zh": "使用监控账号检查备库状态及按角色选择的回放信息。",
+    "doc_ref": "reference/status.md"
+  },
+  {
+    "id": "A-session-filter-options",
+    "domain": "A",
+    "command_path": "kbdiag session",
+    "flags_covered": [
+      "--all",
+      "--app",
+      "--limit",
+      "--session-db",
+      "--session-user",
+      "--sort",
+      "--state",
+      "--wait-type",
+      "--wide"
+    ],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "kbdiag_lab_shop",
+    "args": [
+      "--all",
+      "--wide",
+      "--sort=xact",
+      "--session-user=kbdiag_lab_order",
+      "--session-db=kbdiag_lab_shop",
+      "--app=kbdiag-lab",
+      "--state=active",
+      "--wait-type=Lock",
+      "--limit=0"
+    ],
+    "expected_exits": [
+      0,
+      1,
+      3
+    ],
+    "assert_contains": [
+      "session"
+    ],
+    "purpose": "Exercise session display, identity, application, wait-type, state, sorting, and unlimited-row filters.",
+    "purpose_zh": "验证会话展示、身份、应用、等待类型、状态、排序和不限行数过滤。",
+    "doc_ref": "reference/session.md"
+  },
+  {
+    "id": "A-session-sort-query-waiting",
+    "domain": "A",
+    "command_path": "kbdiag session",
+    "flags_covered": [
+      "--sort",
+      "--state"
+    ],
+    "target_role": "primary",
+    "db_user": "kbdiag_lab_mon",
+    "db_name": "kbdiag_lab_shop",
+    "args": [
+      "--sort=query",
+      "--state=waiting"
+    ],
+    "expected_exits": [
+      0,
+      1,
+      3
+    ],
+    "assert_contains": [
+      "session"
+    ],
+    "purpose": "Exercise the alternate query-age sort and waiting-state filter with the monitoring account.",
+    "purpose_zh": "使用监控账号验证按查询年龄排序及 waiting 状态过滤。",
+    "doc_ref": "reference/session.md"
+  },
+  {
+    "id": "A-session-state-idle",
+    "domain": "A",
+    "command_path": "kbdiag session",
+    "flags_covered": [
+      "--state"
+    ],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "kbdiag_lab_shop",
+    "args": [
+      "--state=idle"
+    ],
+    "expected_exits": [
+      0,
+      1
+    ],
+    "assert_contains": [
+      "session"
+    ],
+    "purpose": "Exercise the idle state filter independently.",
+    "purpose_zh": "单独验证 idle 状态过滤。",
+    "doc_ref": "reference/session.md"
+  },
+  {
+    "id": "A-session-state-idle-in-txn",
+    "domain": "A",
+    "command_path": "kbdiag session",
+    "flags_covered": [
+      "--state"
+    ],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "kbdiag_lab_shop",
+    "args": [
+      "--state=idle-in-txn"
+    ],
+    "expected_exits": [
+      0,
+      1
+    ],
+    "assert_contains": [
+      "idle"
+    ],
+    "purpose": "Exercise the idle-in-transaction filter against the lab's open-transaction fixture.",
+    "purpose_zh": "针对实验环境的未提交事务夹具验证 idle-in-txn 过滤。",
+    "doc_ref": "reference/session.md"
+  },
+  {
+    "id": "A-session-warnings-and-zero-boundaries",
+    "domain": "A",
+    "command_path": "kbdiag session",
+    "flags_covered": [
+      "--idle-in-txn-warn",
+      "--limit",
+      "--lock-wait-warn",
+      "--min-xact-age",
+      "--sql-len"
+    ],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "kbdiag_lab_shop",
+    "args": [
+      "--all",
+      "--idle-in-txn-warn=0",
+      "--lock-wait-warn=0",
+      "--min-xact-age=0",
+      "--sql-len=0",
+      "--limit=0"
+    ],
+    "expected_exits": [
+      0,
+      1,
+      3
+    ],
+    "assert_contains": [
+      "session"
+    ],
+    "purpose": "Cover zero thresholds, zero minimum age, unlimited SQL width, and zero-as-unlimited row limit.",
+    "purpose_zh": "覆盖阈值为 0、最小事务年龄为 0、SQL 宽度不限及行数限制 0 表示不限。",
+    "doc_ref": "reference/session.md"
+  },
+  {
+    "id": "A-session-negative-min-age",
+    "domain": "A",
+    "command_path": "kbdiag session",
+    "flags_covered": [
+      "--min-xact-age"
+    ],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "test",
+    "args": [
+      "--min-xact-age=-1"
+    ],
+    "expected_exits": [
+      64
+    ],
+    "assert_contains": [
+      "--min-xact-age must be finite and non-negative"
+    ],
+    "purpose": "Reject a negative minimum transaction age before connecting.",
+    "purpose_zh": "在连接前拒绝负的最小事务年龄。",
+    "doc_ref": "reference/session.md"
+  },
+  {
+    "id": "A-session-negative-idle-threshold",
+    "domain": "A",
+    "command_path": "kbdiag session",
+    "flags_covered": [
+      "--idle-in-txn-warn"
+    ],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "test",
+    "args": [
+      "--idle-in-txn-warn=-1"
+    ],
+    "expected_exits": [
+      64
+    ],
+    "assert_contains": [
+      "--idle-in-txn-warn must be finite and non-negative"
+    ],
+    "purpose": "Reject a negative idle-in-transaction warning threshold before connecting.",
+    "purpose_zh": "在连接前拒绝负的空闲事务告警阈值。",
+    "doc_ref": "reference/session.md"
+  },
+  {
+    "id": "A-session-negative-lock-threshold",
+    "domain": "A",
+    "command_path": "kbdiag session",
+    "flags_covered": [
+      "--lock-wait-warn"
+    ],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "test",
+    "args": [
+      "--lock-wait-warn=-1"
+    ],
+    "expected_exits": [
+      64
+    ],
+    "assert_contains": [
+      "--lock-wait-warn must be finite and non-negative"
+    ],
+    "purpose": "Reject a negative lock-wait warning threshold before connecting.",
+    "purpose_zh": "在连接前拒绝负的锁等待告警阈值。",
+    "doc_ref": "reference/session.md"
+  },
+  {
+    "id": "A-session-negative-limit",
+    "domain": "A",
+    "command_path": "kbdiag session",
+    "flags_covered": [
+      "--limit"
+    ],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "test",
+    "args": [
+      "--limit=-1"
+    ],
+    "expected_exits": [
+      64
+    ],
+    "assert_contains": [
+      "--limit must be non-negative"
+    ],
+    "purpose": "Reject a negative session display limit.",
+    "purpose_zh": "拒绝负的会话显示行数限制。",
+    "doc_ref": "reference/session.md"
+  },
+  {
+    "id": "A-session-negative-sql-len",
+    "domain": "A",
+    "command_path": "kbdiag session",
+    "flags_covered": [
+      "--sql-len"
+    ],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "test",
+    "args": [
+      "--sql-len=-1"
+    ],
+    "expected_exits": [
+      64
+    ],
+    "assert_contains": [
+      "--sql-len must be non-negative"
+    ],
+    "purpose": "Reject a negative explicitly supplied SQL width.",
+    "purpose_zh": "拒绝显式指定的负 SQL 宽度。",
+    "doc_ref": "reference/session.md"
+  },
+  {
+    "id": "A-session-detail-waiter",
+    "domain": "A",
+    "command_path": "kbdiag session",
+    "flags_covered": [
+      "--idle-in-txn-warn",
+      "--lock-wait-warn"
+    ],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "kbdiag_lab_shop",
+    "args": [
+      "{{WAIT_PID}}",
+      "--idle-in-txn-warn=0",
+      "--lock-wait-warn=0"
+    ],
+    "expected_exits": [
+      0,
+      1,
+      3
+    ],
+    "assert_contains": [
+      "session"
+    ],
+    "purpose": "Inspect the live lock-wait session and verify its detailed waits, locks, and blocker context.",
+    "purpose_zh": "检查实时锁等待会话，验证详细等待、锁及阻塞者信息。",
+    "doc_ref": "reference/session.md"
+  },
+  {
+    "id": "A-session-detail-nonmonitor",
+    "domain": "A",
+    "command_path": "kbdiag session",
+    "flags_covered": [
+      "--host",
+      "--json",
+      "--port",
+      "--user",
+      "--dbname"
+    ],
+    "target_role": "primary",
+    "db_user": "kbdiag_lab_order",
+    "db_name": "kbdiag_lab_shop",
+    "args": [
+      "{{BLOCKER_PID}}",
+      "--json"
+    ],
+    "expected_exits": [
+      1,
+      3
+    ],
+    "assert_contains": [
+      "<insufficient privilege>"
+    ],
+    "purpose": "Check non-monitor visibility for another session over TCP; the harness supplies password KbLab_T3st9.",
+    "purpose_zh": "通过 TCP 检查非监控账号查看其他会话时的权限遮蔽；测试框架提供密码 KbLab_T3st9。",
+    "doc_ref": "reference/session.md"
+  },
+  {
+    "id": "A-session-invalid-pid",
+    "domain": "A",
+    "command_path": "kbdiag session",
+    "flags_covered": [],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "test",
+    "args": [
+      "0"
+    ],
+    "expected_exits": [
+      64
+    ],
+    "assert_contains": [
+      "unknown command or argument"
+    ],
+    "purpose": "Reject a zero PID before connecting.",
+    "purpose_zh": "在连接前拒绝 PID 0。",
+    "doc_ref": "reference/session.md"
+  },
+  {
+    "id": "A-session-waits-primary",
+    "domain": "A",
+    "command_path": "kbdiag session waits",
+    "flags_covered": [],
+    "target_role": "primary",
+    "db_user": "kbdiag_lab_mon",
+    "db_name": "kbdiag_lab_shop",
+    "args": [],
+    "expected_exits": [
+      0,
+      1,
+      3
+    ],
+    "assert_contains": [
+      "wait"
+    ],
+    "purpose": "Summarize live waits from the monitoring account during the lab lock incident.",
+    "purpose_zh": "在实验环境锁事件期间使用监控账号汇总实时等待。",
+    "doc_ref": "reference/session.md"
+  },
+  {
+    "id": "A-session-waits-standby",
+    "domain": "A",
+    "command_path": "kbdiag session waits",
+    "flags_covered": [],
+    "target_role": "standby",
+    "db_user": "system",
+    "db_name": "kbdiag_lab_shop",
+    "args": [],
+    "expected_exits": [
+      0,
+      1,
+      3
+    ],
+    "assert_contains": [
+      "wait"
+    ],
+    "purpose": "Verify the waits command handles the standby role without assuming primary-only activity.",
+    "purpose_zh": "验证 waits 命令在备库角色下不会假设存在仅主库才有的活动。",
+    "doc_ref": "reference/session.md"
+  },
+  {
+    "id": "A-lock-tree-incident",
+    "domain": "A",
+    "command_path": "kbdiag lock",
+    "flags_covered": [
+      "--limit",
+      "--lock-wait-warn",
+      "--table",
+      "--tree"
+    ],
+    "target_role": "primary",
+    "db_user": "kbdiag_lab_mon",
+    "db_name": "kbdiag_lab_shop",
+    "args": [
+      "{{WAIT_PID}}",
+      "--tree",
+      "--table=public.orders",
+      "--lock-wait-warn=0",
+      "--limit=0"
+    ],
+    "expected_exits": [
+      0,
+      1,
+      3
+    ],
+    "assert_contains": [
+      "lock"
+    ],
+    "purpose": "Trace the live waiter and queued blockers on public.orders using the monitoring account.",
+    "purpose_zh": "使用监控账号追踪 public.orders 上的实时等待者及排队阻塞者。",
+    "doc_ref": "reference/lock.md"
+  },
+  {
+    "id": "A-lock-table-filter",
+    "domain": "A",
+    "command_path": "kbdiag lock",
+    "flags_covered": [
+      "--table",
+      "--tree"
+    ],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "kbdiag_lab_shop",
+    "args": [
+      "--table=public.orders",
+      "--tree=false"
+    ],
+    "expected_exits": [
+      0,
+      1,
+      3
+    ],
+    "assert_contains": [
+      "lock"
+    ],
+    "purpose": "Exercise relation filtering with the blocking tree explicitly disabled.",
+    "purpose_zh": "验证按关系过滤并显式关闭阻塞树。",
+    "doc_ref": "reference/lock.md"
+  },
+  {
+    "id": "A-lock-negative-limit",
+    "domain": "A",
+    "command_path": "kbdiag lock",
+    "flags_covered": [
+      "--limit"
+    ],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "test",
+    "args": [
+      "--limit=-1"
+    ],
+    "expected_exits": [
+      64
+    ],
+    "assert_contains": [
+      "--limit must be non-negative"
+    ],
+    "purpose": "Reject a negative lock display limit.",
+    "purpose_zh": "拒绝负的锁显示行数限制。",
+    "doc_ref": "reference/lock.md"
+  },
+  {
+    "id": "A-lock-invalid-pid",
+    "domain": "A",
+    "command_path": "kbdiag lock",
+    "flags_covered": [],
+    "target_role": "host",
+    "db_user": "system",
+    "db_name": "test",
+    "args": [
+      "abc"
+    ],
+    "expected_exits": [
+      64
+    ],
+    "assert_contains": [
+      "unknown command or argument"
+    ],
+    "purpose": "Reject an invalid lock PID before connecting.",
+    "purpose_zh": "在连接前拒绝无效的锁 PID。",
+    "doc_ref": "reference/lock.md"
+  },
+  {
+    "id": "A-lock-extra-args",
+    "domain": "A",
+    "command_path": "kbdiag lock",
+    "flags_covered": [],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "test",
+    "args": [
+      "1",
+      "2"
+    ],
+    "expected_exits": [
+      64
+    ],
+    "assert_contains": [
+      "expected at most one positive int32 PID"
+    ],
+    "purpose": "Reject multiple positional lock PIDs.",
+    "purpose_zh": "拒绝多个位置参数锁 PID。",
+    "doc_ref": "reference/lock.md"
+  },
+  {
+    "id": "A-txn-slot-horizon",
+    "domain": "A",
+    "command_path": "kbdiag txn",
+    "flags_covered": [
+      "--limit",
+      "--prepared-warn",
+      "--xact-warn",
+      "--xid"
+    ],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "kbdiag_lab_shop",
+    "args": [
+      "--xid={{SLOT_XMIN}}",
+      "--limit=0",
+      "--xact-warn=0",
+      "--prepared-warn=0"
+    ],
+    "expected_exits": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "assert_contains": [
+      "txn"
+    ],
+    "purpose": "Drill into the slot xmin horizon and cover zero transaction thresholds and unlimited rows.",
+    "purpose_zh": "深入检查复制槽 xmin 视界，并覆盖事务阈值为 0 和不限行数。",
+    "doc_ref": "reference/txn.md"
+  },
+  {
+    "id": "A-txn-prepared-gid",
+    "domain": "A",
+    "command_path": "kbdiag txn",
+    "flags_covered": [
+      "--gid"
+    ],
+    "target_role": "primary",
+    "db_user": "kbdiag_lab_mon",
+    "db_name": "kbdiag_lab_shop",
+    "args": [
+      "--gid=kbdiag_lab_2pc_shop"
+    ],
+    "expected_exits": [
+      0,
+      1,
+      3
+    ],
+    "assert_contains": [
+      "kbdiag_lab_2pc_shop"
+    ],
+    "purpose": "Inspect the lab's prepared transaction by its exact GID with the monitoring account.",
+    "purpose_zh": "使用监控账号按精确 GID 检查实验环境的 prepared 事务。",
+    "doc_ref": "reference/txn.md"
+  },
+  {
+    "id": "A-txn-standby",
+    "domain": "A",
+    "command_path": "kbdiag txn",
+    "flags_covered": [],
+    "target_role": "standby",
+    "db_user": "system",
+    "db_name": "kbdiag_lab_shop",
+    "args": [],
+    "expected_exits": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "assert_contains": [
+      "txn"
+    ],
+    "purpose": "Verify standby transaction reporting does not assume primary-only prepared transactions.",
+    "purpose_zh": "验证备库事务报告不会假设备库可见仅主库存在的 prepared 事务。",
+    "doc_ref": "reference/txn.md"
+  },
+  {
+    "id": "A-txn-xid-gid-conflict",
+    "domain": "A",
+    "command_path": "kbdiag txn",
+    "flags_covered": [
+      "--gid",
+      "--xid"
+    ],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "test",
+    "args": [
+      "--xid=123",
+      "--gid=kbdiag_lab_2pc_shop"
+    ],
+    "expected_exits": [
+      64
+    ],
+    "assert_contains": [
+      "mutually exclusive"
+    ],
+    "purpose": "Reject simultaneous XID and GID drill-down selectors.",
+    "purpose_zh": "拒绝同时指定 XID 和 GID 深入查询条件。",
+    "doc_ref": "reference/txn.md"
+  },
+  {
+    "id": "A-txn-zero-xid-invalid",
+    "domain": "A",
+    "command_path": "kbdiag txn",
+    "flags_covered": [
+      "--xid"
+    ],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "test",
+    "args": [
+      "--xid=0"
+    ],
+    "expected_exits": [
+      64
+    ],
+    "assert_contains": [
+      "xid"
+    ],
+    "purpose": "Reject zero as an invalid transaction XID drill-down value.",
+    "purpose_zh": "拒绝将 0 作为有效事务 XID 深入查询值。",
+    "doc_ref": "reference/txn.md"
+  },
+  {
+    "id": "A-txn-negative-limit",
+    "domain": "A",
+    "command_path": "kbdiag txn",
+    "flags_covered": [
+      "--limit"
+    ],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "test",
+    "args": [
+      "--limit=-1"
+    ],
+    "expected_exits": [
+      64
+    ],
+    "assert_contains": [
+      "--limit must be non-negative"
+    ],
+    "purpose": "Reject a negative transaction display limit.",
+    "purpose_zh": "拒绝负的事务显示行数限制。",
+    "doc_ref": "reference/txn.md"
+  },
+  {
+    "id": "A-txn-negative-xact-threshold",
+    "domain": "A",
+    "command_path": "kbdiag txn",
+    "flags_covered": [
+      "--xact-warn"
+    ],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "test",
+    "args": [
+      "--xact-warn=-1"
+    ],
+    "expected_exits": [
+      64
+    ],
+    "assert_contains": [
+      "--xact-warn must be finite and non-negative"
+    ],
+    "purpose": "Reject a negative long-transaction warning threshold.",
+    "purpose_zh": "拒绝负的长事务告警阈值。",
+    "doc_ref": "reference/txn.md"
+  },
+  {
+    "id": "A-txn-negative-prepared-threshold",
+    "domain": "A",
+    "command_path": "kbdiag txn",
+    "flags_covered": [
+      "--prepared-warn"
+    ],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "test",
+    "args": [
+      "--prepared-warn=-1"
+    ],
+    "expected_exits": [
+      64
+    ],
+    "assert_contains": [
+      "--prepared-warn must be finite and non-negative"
+    ],
+    "purpose": "Reject a negative prepared-transaction warning threshold.",
+    "purpose_zh": "拒绝负的 prepared 事务告警阈值。",
+    "doc_ref": "reference/txn.md"
+  },
+  {
+    "id": "A-progress-primary-index",
+    "domain": "A",
+    "command_path": "kbdiag progress",
+    "flags_covered": [],
+    "target_role": "primary",
+    "db_user": "kbdiag_lab_mon",
+    "db_name": "kbdiag_lab_shop",
+    "args": [],
+    "expected_exits": [
+      0,
+      1,
+      3
+    ],
+    "assert_contains": [
+      "progress"
+    ],
+    "purpose": "Observe the live CREATE INDEX progress fixture on public.orders as the monitoring account.",
+    "purpose_zh": "使用监控账号观察 public.orders 上实时 CREATE INDEX 进度夹具。",
+    "doc_ref": "reference/progress.md"
+  },
+  {
+    "id": "A-progress-standby",
+    "domain": "A",
+    "command_path": "kbdiag progress",
+    "flags_covered": [],
+    "target_role": "standby",
+    "db_user": "system",
+    "db_name": "kbdiag_lab_shop",
+    "args": [],
+    "expected_exits": [
+      0,
+      1,
+      3
+    ],
+    "assert_contains": [
+      "progress"
+    ],
+    "purpose": "Verify progress reporting on a standby without assuming primary-only operations.",
+    "purpose_zh": "验证备库上的进度报告不会假设存在仅主库才有的操作。",
+    "doc_ref": "reference/progress.md"
+  },
+  {
+    "id": "A-check-primary-html",
+    "domain": "A",
+    "command_path": "kbdiag check",
+    "flags_covered": [
+      "--html",
+      "--html-raw-sql"
+    ],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "kbdiag_lab_shop",
+    "args": [
+      "--html=/tmp/kbdiag-matrix-check.html",
+      "--html-raw-sql"
+    ],
+    "expected_exits": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "assert_contains": [
+      "check"
+    ],
+    "purpose": "Run the comprehensive primary health check and write an HTML report with raw SQL included.",
+    "purpose_zh": "执行主库综合健康检查，并生成包含原始 SQL 的 HTML 报告。",
+    "doc_ref": "reference/check.md"
+  },
+  {
+    "id": "A-check-standby-monitor",
+    "domain": "A",
+    "command_path": "kbdiag check",
+    "flags_covered": [],
+    "target_role": "standby",
+    "db_user": "kbdiag_lab_mon",
+    "db_name": "kbdiag_lab_crm",
+    "args": [],
+    "expected_exits": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "assert_contains": [
+      "check"
+    ],
+    "purpose": "Exercise health-check coverage and role applicability on a standby with monitoring privileges.",
+    "purpose_zh": "使用监控权限在备库验证健康检查覆盖范围及角色适用性。",
+    "doc_ref": "reference/check.md"
+  },
+  {
+    "id": "A-check-extra-arg",
+    "domain": "A",
+    "command_path": "kbdiag check",
+    "flags_covered": [],
+    "target_role": "host",
+    "db_user": "system",
+    "db_name": "test",
+    "args": [
+      "unexpected"
+    ],
+    "expected_exits": [
+      64
+    ],
+    "assert_contains": [
+      "unknown command"
+    ],
+    "purpose": "Reject positional arguments because check accepts no arguments.",
+    "purpose_zh": "拒绝位置参数，因为 check 不接受参数。",
+    "doc_ref": "reference/check.md"
+  },
+  {
+    "id": "sql-default-path",
+    "domain": "B",
+    "command_path": "kbdiag sql",
+    "flags_covered": [
+      "--by",
+      "--limit",
+      "--sql-db",
+      "--sql-user"
+    ],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "kbdiag_lab_shop",
+    "args": [
+      "--by=time",
+      "--limit=20",
+      "--sql-db=kbdiag_lab_shop",
+      "--sql-user=system"
+    ],
+    "expected_exits": [
+      0,
+      3
+    ],
+    "assert_contains": [
+      "top"
+    ],
+    "purpose": "Verify the default SQL route ranks cumulative statements with database and user filters.",
+    "purpose_zh": "验证 sql 默认入口按累计耗时排序，并应用数据库和用户筛选。",
+    "doc_ref": "reference/sql.md"
+  },
+  {
+    "id": "sql-top-zero-limit",
+    "domain": "B",
+    "command_path": "kbdiag sql top",
+    "flags_covered": [
+      "--by",
+      "--limit"
+    ],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "kbdiag_lab_shop",
+    "args": [
+      "--by=io",
+      "--limit=0"
+    ],
+    "expected_exits": [
+      0,
+      3
+    ],
+    "assert_contains": [
+      "top"
+    ],
+    "purpose": "Check the explicit top route, I/O ordering, and zero-limit display boundary.",
+    "purpose_zh": "验证显式 top 子命令、I/O 排序及 limit 0 显示边界。",
+    "doc_ref": "reference/sql.md"
+  },
+  {
+    "id": "sql-top-limited-user",
+    "domain": "B",
+    "command_path": "kbdiag sql top",
+    "flags_covered": [
+      "--by",
+      "--limit",
+      "--sql-db",
+      "--sql-user"
+    ],
+    "target_role": "primary",
+    "db_user": "kbdiag_lab_order",
+    "db_name": "kbdiag_lab_shop",
+    "args": [
+      "--by=calls",
+      "--limit=5",
+      "--sql-db=kbdiag_lab_shop",
+      "--sql-user=kbdiag_lab_order"
+    ],
+    "expected_exits": [
+      0,
+      3
+    ],
+    "assert_contains": [
+      "top"
+    ],
+    "purpose": "Exercise filtered SQL statistics collection under the restricted lab account.",
+    "purpose_zh": "使用受限实验账号验证 SQL 统计筛选与权限分支。",
+    "doc_ref": "reference/sql.md"
+  },
+  {
+    "id": "sql-show-by-id",
+    "domain": "B",
+    "command_path": "kbdiag sql show",
+    "flags_covered": [
+      "--id",
+      "--sql-db",
+      "--sql-user"
+    ],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "kbdiag_lab_shop",
+    "args": [
+      "--id={{TOP_QUERYID}}",
+      "--sql-db=kbdiag_lab_shop",
+      "--sql-user=system"
+    ],
+    "expected_exits": [
+      0,
+      3
+    ],
+    "assert_contains": [
+      "query"
+    ],
+    "purpose": "Inspect the captured query profile and matching active sessions with statement filters.",
+    "purpose_zh": "按语句过滤检查已捕获的 queryid 档案及匹配会话。",
+    "doc_ref": "reference/sql.md"
+  },
+  {
+    "id": "sql-show-restricted-user",
+    "domain": "B",
+    "command_path": "kbdiag sql show",
+    "flags_covered": [
+      "--id",
+      "--sql-db",
+      "--sql-user"
+    ],
+    "target_role": "primary",
+    "db_user": "kbdiag_lab_order",
+    "db_name": "kbdiag_lab_shop",
+    "args": [
+      "--id={{TOP_QUERYID}}",
+      "--sql-db=kbdiag_lab_shop",
+      "--sql-user=kbdiag_lab_order"
+    ],
+    "expected_exits": [
+      0,
+      3
+    ],
+    "assert_contains": [
+      "query"
+    ],
+    "purpose": "Check query-profile visibility and graceful restricted-privilege handling for the lab account.",
+    "purpose_zh": "验证实验账号的查询档案可见性及受限权限处理。",
+    "doc_ref": "reference/sql.md"
+  },
+  {
+    "id": "sql-show-conflicting-id",
+    "domain": "B",
+    "command_path": "kbdiag sql show",
+    "flags_covered": [
+      "--id"
+    ],
+    "target_role": "host",
+    "db_user": "none",
+    "db_name": "default",
+    "args": [
+      "--id={{TOP_QUERYID}}",
+      "{{TOP_QUERYID}}"
+    ],
+    "expected_exits": [
+      64
+    ],
+    "assert_contains": [
+      "--id"
+    ],
+    "purpose": "Confirm the explicit and positional query ID forms are rejected when combined.",
+    "purpose_zh": "确认显式 --id 与位置参数同时提供时返回用法错误。",
+    "doc_ref": "reference/sql.md"
+  },
+  {
+    "id": "space-local-host",
+    "domain": "B",
+    "command_path": "kbdiag space",
+    "flags_covered": [],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "test",
+    "args": [],
+    "expected_exits": [
+      0,
+      3
+    ],
+    "assert_contains": [
+      "[DISK]",
+      "[WAL]",
+      "[DATABASES]"
+    ],
+    "purpose": "Check local filesystem, WAL, database-size, and tablespace collection.",
+    "purpose_zh": "检查本机文件系统、WAL、数据库大小和表空间采集。",
+    "doc_ref": "reference/space.md"
+  },
+  {
+    "id": "object-root-all-exact",
+    "domain": "B",
+    "command_path": "kbdiag object",
+    "flags_covered": [
+      "--all-schemas",
+      "--exact",
+      "--exact-budget"
+    ],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "kbdiag_lab_shop",
+    "args": [
+      "--all-schemas",
+      "--exact",
+      "--exact-budget=20"
+    ],
+    "expected_exits": [
+      0,
+      1,
+      3
+    ],
+    "assert_contains": [
+      "obj.summary"
+    ],
+    "purpose": "Exercise the summary shorthand across all schemas with bounded exact sizing.",
+    "purpose_zh": "验证汇总快捷入口的全 schema 范围和预算内精确测量。",
+    "doc_ref": "reference/object.md"
+  },
+  {
+    "id": "object-root-schema-filter",
+    "domain": "B",
+    "command_path": "kbdiag object",
+    "flags_covered": [
+      "--schema"
+    ],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "kbdiag_lab_shop",
+    "args": [
+      "--schema=kbdiag_lab_s1",
+      "--schema=kbdiag_lab_s2"
+    ],
+    "expected_exits": [
+      0,
+      1,
+      3
+    ],
+    "assert_contains": [
+      "kbdiag_lab_s1",
+      "kbdiag_lab_s2"
+    ],
+    "purpose": "Filter root object summary to specific repeatable --schema targets.",
+    "purpose_zh": "验证 object 默认总览按可重复 --schema 过滤指定 schema。",
+    "doc_ref": "reference/object.md"
+  },
+  {
+    "id": "object-summary-schema-exact",
+    "domain": "B",
+    "command_path": "kbdiag object summary",
+    "flags_covered": [
+      "--schema",
+      "--exact",
+      "--exact-budget"
+    ],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "kbdiag_lab_shop",
+    "args": [
+      "--schema=kbdiag_lab_s1",
+      "--schema=kbdiag_lab_s2",
+      "--exact",
+      "--exact-budget=1"
+    ],
+    "expected_exits": [
+      0,
+      1,
+      3
+    ],
+    "assert_contains": [
+      "obj.summary"
+    ],
+    "purpose": "Verify repeatable schema scoping and a tight exact-size budget.",
+    "purpose_zh": "验证 schema 可重复筛选及较小的精确测量预算。",
+    "doc_ref": "reference/object.md"
+  },
+  {
+    "id": "object-summary-scope-conflict",
+    "domain": "B",
+    "command_path": "kbdiag object summary",
+    "flags_covered": [
+      "--schema",
+      "--all-schemas"
+    ],
+    "target_role": "host",
+    "db_user": "none",
+    "db_name": "default",
+    "args": [
+      "--schema=kbdiag_lab_s1",
+      "--all-schemas"
+    ],
+    "expected_exits": [
+      64
+    ],
+    "assert_contains": [
+      "--schema and --all-schemas are mutually exclusive"
+    ],
+    "purpose": "Verify mutually exclusive object-summary scope selectors fail before connecting.",
+    "purpose_zh": "确认对象汇总的互斥范围选项在连接前报错。",
+    "doc_ref": "reference/object.md"
+  },
+  {
+    "id": "object-table-zero-limit",
+    "domain": "B",
+    "command_path": "kbdiag object table",
+    "flags_covered": [
+      "--schema",
+      "--by",
+      "--limit",
+      "--partitioned"
+    ],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "kbdiag_lab_shop",
+    "args": [
+      "--schema=kbdiag_lab_s1",
+      "--schema=kbdiag_lab_s2",
+      "--by=dead",
+      "--limit=0",
+      "--partitioned"
+    ],
+    "expected_exits": [
+      0,
+      1,
+      3
+    ],
+    "assert_contains": [
+      "TABLES"
+    ],
+    "purpose": "Cover schema-filtered dead-tuple ordering, partition visibility, and unlimited display.",
+    "purpose_zh": "验证 schema 筛选、死元组排序、分区展示和 limit 0。",
+    "doc_ref": "reference/object.md"
+  },
+  {
+    "id": "object-table-exact",
+    "domain": "B",
+    "command_path": "kbdiag object table",
+    "flags_covered": [
+      "--schema",
+      "--by",
+      "--limit",
+      "--exact",
+      "--exact-budget"
+    ],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "kbdiag_lab_shop",
+    "args": [
+      "--schema=kbdiag_lab_s1",
+      "--by=size",
+      "--limit=20",
+      "--exact",
+      "--exact-budget=20"
+    ],
+    "expected_exits": [
+      0,
+      1,
+      3
+    ],
+    "assert_contains": [
+      "obj.tables",
+      "kbdiag_lab_s1.item_ref"
+    ],
+    "purpose": "Measure exact table sizes within the safe fixture schema, avoiding the incident-locked public.orders.",
+    "purpose_zh": "在安全的实验 schema 内测量精确表大小，避开事故模式下被锁定的 public.orders。",
+    "doc_ref": "reference/object.md"
+  },
+  {
+    "id": "object-table-scope-conflict",
+    "domain": "B",
+    "command_path": "kbdiag object table",
+    "flags_covered": [
+      "--schema",
+      "--all-schemas"
+    ],
+    "target_role": "host",
+    "db_user": "none",
+    "db_name": "default",
+    "args": [
+      "--schema=kbdiag_lab_s1",
+      "--all-schemas"
+    ],
+    "expected_exits": [
+      64
+    ],
+    "assert_contains": [
+      "--schema and --all-schemas are mutually exclusive"
+    ],
+    "purpose": "Verify invalid table-list scope combinations are rejected before database access.",
+    "purpose_zh": "确认表清单的互斥范围选项在访问数据库前被拒绝。",
+    "doc_ref": "reference/object.md"
+  },
+  {
+    "id": "object-index-unused-zero-limit",
+    "domain": "B",
+    "command_path": "kbdiag object index",
+    "flags_covered": [
+      "--all-schemas",
+      "--by",
+      "--unused",
+      "--limit"
+    ],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "kbdiag_lab_shop",
+    "args": [
+      "--all-schemas",
+      "--by=scans",
+      "--unused",
+      "--limit=0"
+    ],
+    "expected_exits": [
+      0,
+      1,
+      3
+    ],
+    "assert_contains": [
+      "obj.indexes",
+      "idx_shared"
+    ],
+    "purpose": "List zero-scan indexes across schemas with scan ordering and no display cap.",
+    "purpose_zh": "全 schema 检查零扫描索引，按扫描数排序且不限制显示条数。",
+    "doc_ref": "reference/object.md"
+  },
+  {
+    "id": "object-index-invalid",
+    "domain": "B",
+    "command_path": "kbdiag object index",
+    "flags_covered": [
+      "--schema",
+      "--by",
+      "--invalid",
+      "--limit"
+    ],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "kbdiag_lab_shop",
+    "args": [
+      "--schema=public",
+      "--by=size",
+      "--invalid",
+      "--limit=0"
+    ],
+    "expected_exits": [
+      0,
+      1,
+      3
+    ],
+    "assert_contains": [
+      "obj.indexes",
+      "idx_bad_unique"
+    ],
+    "purpose": "Verify the invalid-index review filter exposes the known lab fixture.",
+    "purpose_zh": "验证 invalid 索引筛选能发现已知实验索引。",
+    "doc_ref": "reference/object.md"
+  },
+  {
+    "id": "object-index-exact-target",
+    "domain": "B",
+    "command_path": "kbdiag object index",
+    "flags_covered": [
+      "--schema",
+      "--exact",
+      "--exact-budget",
+      "--by",
+      "--limit"
+    ],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "kbdiag_lab_shop",
+    "args": [
+      "--schema=public",
+      "--exact",
+      "--exact-budget=1",
+      "--by=size",
+      "--limit=20",
+      "idx_orders_merchant_created"
+    ],
+    "expected_exits": [
+      0,
+      1,
+      3
+    ],
+    "assert_contains": [
+      "idx_orders_merchant_created"
+    ],
+    "purpose": "Inspect one known fast exact-size index target within a minimal budget.",
+    "purpose_zh": "在最小预算内检查已知可快速精确测量的索引目标。",
+    "doc_ref": "reference/object.md"
+  },
+  {
+    "id": "object-index-target-filter-conflict",
+    "domain": "B",
+    "command_path": "kbdiag object index",
+    "flags_covered": [
+      "--unused"
+    ],
+    "target_role": "host",
+    "db_user": "none",
+    "db_name": "default",
+    "args": [
+      "--unused",
+      "idx_shared"
+    ],
+    "expected_exits": [
+      64
+    ],
+    "assert_contains": [
+      "--unused and --invalid cannot be used with a target index name"
+    ],
+    "purpose": "Confirm list-only index filters cannot be combined with a targeted index lookup.",
+    "purpose_zh": "确认仅适用于列表的索引筛选不能与指定索引查询组合。",
+    "doc_ref": "reference/object.md"
+  },
+  {
+    "id": "object-seq-schema-zero-limit",
+    "domain": "B",
+    "command_path": "kbdiag object seq",
+    "flags_covered": [
+      "--schema",
+      "--limit"
+    ],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "kbdiag_lab_shop",
+    "args": [
+      "--schema=kbdiag_lab_s1",
+      "--limit=0"
+    ],
+    "expected_exits": [
+      0,
+      1,
+      3
+    ],
+    "assert_contains": [
+      "seq"
+    ],
+    "purpose": "Check sequence range exhaustion across the selected fixture schema with unlimited display.",
+    "purpose_zh": "检查指定实验 schema 的序列范围风险，并验证 limit 0。",
+    "doc_ref": "reference/object.md"
+  },
+  {
+    "id": "object-seq-all-schemas-standby",
+    "domain": "B",
+    "command_path": "kbdiag object seq",
+    "flags_covered": [
+      "--all-schemas",
+      "--limit"
+    ],
+    "target_role": "standby",
+    "db_user": "system",
+    "db_name": "kbdiag_lab_shop",
+    "args": [
+      "--all-schemas",
+      "--limit=20"
+    ],
+    "expected_exits": [
+      0,
+      1,
+      3
+    ],
+    "assert_contains": [
+      "seq"
+    ],
+    "purpose": "Exercise sequence inventory on a standby with all-schema scope.",
+    "purpose_zh": "在备库全 schema 范围内检查序列清单。",
+    "doc_ref": "reference/object.md"
+  },
+  {
+    "id": "vacuum-schema-zero-limit",
+    "domain": "B",
+    "command_path": "kbdiag vacuum",
+    "flags_covered": [
+      "--schema",
+      "--limit"
+    ],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "kbdiag_lab_shop",
+    "args": [
+      "--schema=public",
+      "--limit=0"
+    ],
+    "expected_exits": [
+      0,
+      1,
+      3
+    ],
+    "assert_contains": [
+      "vacuum"
+    ],
+    "purpose": "Check all in-scope vacuum findings while removing the table display cap.",
+    "purpose_zh": "检查范围内全部 vacuum 判定，并取消表格显示上限。",
+    "doc_ref": "reference/vacuum.md"
+  },
+  {
+    "id": "vacuum-all-schemas-standby",
+    "domain": "B",
+    "command_path": "kbdiag vacuum",
+    "flags_covered": [
+      "--all-schemas",
+      "--limit"
+    ],
+    "target_role": "standby",
+    "db_user": "system",
+    "db_name": "kbdiag_lab_shop",
+    "args": [
+      "--all-schemas",
+      "--limit=20"
+    ],
+    "expected_exits": [
+      0,
+      3
+    ],
+    "assert_contains": [
+      "vacuum"
+    ],
+    "purpose": "Verify all-schema vacuum reporting and standby not-applicable handling.",
+    "purpose_zh": "验证备库全 schema vacuum 报告及 not_applicable 处理。",
+    "doc_ref": "reference/vacuum.md"
+  },
+  {
+    "id": "vacuum-restricted-user",
+    "domain": "B",
+    "command_path": "kbdiag vacuum",
+    "flags_covered": [
+      "--schema",
+      "--limit"
+    ],
+    "target_role": "primary",
+    "db_user": "kbdiag_lab_order",
+    "db_name": "kbdiag_lab_shop",
+    "args": [
+      "--schema=public",
+      "--limit=20"
+    ],
+    "expected_exits": [
+      0,
+      1,
+      3
+    ],
+    "assert_contains": [
+      "vacuum"
+    ],
+    "purpose": "Exercise vacuum catalogue visibility and incomplete-probe reporting as the restricted lab account.",
+    "purpose_zh": "使用受限实验账号验证 vacuum 目录可见性和采集不完整时的报告。",
+    "doc_ref": "reference/vacuum.md"
+  },
+  {
+    "id": "vacuum-scope-conflict",
+    "domain": "B",
+    "command_path": "kbdiag vacuum",
+    "flags_covered": [
+      "--schema",
+      "--all-schemas"
+    ],
+    "target_role": "host",
+    "db_user": "none",
+    "db_name": "default",
+    "args": [
+      "--schema=public",
+      "--all-schemas"
+    ],
+    "expected_exits": [
+      64
+    ],
+    "assert_contains": [
+      "--schema and --all-schemas are mutually exclusive"
+    ],
+    "purpose": "Confirm vacuum scope selectors reject conflicting input before connecting.",
+    "purpose_zh": "确认 vacuum 范围选项冲突时在连接前返回用法错误。",
+    "doc_ref": "reference/vacuum.md"
+  },
+  {
+    "id": "freeze-schema-zero-limit",
+    "domain": "B",
+    "command_path": "kbdiag freeze",
+    "flags_covered": [
+      "--schema",
+      "--limit"
+    ],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "kbdiag_lab_shop",
+    "args": [
+      "--schema=kbdiag_lab_s1",
+      "--limit=0"
+    ],
+    "expected_exits": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "assert_contains": [
+      "freeze"
+    ],
+    "purpose": "Inspect instance-wide XID risk and every selected-schema relation without a display limit.",
+    "purpose_zh": "检查实例级 XID 风险及指定 schema 全部关系，不限制显示条数。",
+    "doc_ref": "reference/freeze.md"
+  },
+  {
+    "id": "freeze-all-schemas-standby",
+    "domain": "B",
+    "command_path": "kbdiag freeze",
+    "flags_covered": [
+      "--all-schemas",
+      "--limit"
+    ],
+    "target_role": "standby",
+    "db_user": "system",
+    "db_name": "kbdiag_lab_shop",
+    "args": [
+      "--all-schemas",
+      "--limit=20"
+    ],
+    "expected_exits": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "assert_contains": [
+      "freeze"
+    ],
+    "purpose": "Verify all-schema freeze reporting on a standby while retaining cluster-wide database judgment.",
+    "purpose_zh": "验证备库全 schema freeze 报告，同时保留集群级数据库判定。",
+    "doc_ref": "reference/freeze.md"
+  },
+  {
+    "id": "freeze-scope-conflict",
+    "domain": "B",
+    "command_path": "kbdiag freeze",
+    "flags_covered": [
+      "--schema",
+      "--all-schemas"
+    ],
+    "target_role": "host",
+    "db_user": "none",
+    "db_name": "default",
+    "args": [
+      "--schema=kbdiag_lab_s1",
+      "--all-schemas"
+    ],
+    "expected_exits": [
+      64
+    ],
+    "assert_contains": [
+      "--schema and --all-schemas are mutually exclusive"
+    ],
+    "purpose": "Confirm freeze scope selectors reject conflicting input before database access.",
+    "purpose_zh": "确认 freeze 范围选项冲突时在访问数据库前返回用法错误。",
+    "doc_ref": "reference/freeze.md"
+  },
+  {
+    "id": "sql-top-by-temp",
+    "domain": "B",
+    "command_path": "kbdiag sql top",
+    "flags_covered": [
+      "--by",
+      "--sql-db",
+      "--limit"
+    ],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "kbdiag_lab_shop",
+    "args": [
+      "--by=temp",
+      "--sql-db=kbdiag_lab_shop",
+      "--limit=5"
+    ],
+    "expected_exits": [
+      0,
+      3
+    ],
+    "assert_contains": [
+      "temporary blocks written",
+      "scope filter:"
+    ],
+    "purpose": "Verify temp spill ranking and scope annotation on kbdiag_lab_shop.",
+    "purpose_zh": "验证按临时块溢写排序及库级作用域提示。",
+    "doc_ref": "reference/sql.md"
+  },
+  {
+    "id": "sql-top-by-mean",
+    "domain": "B",
+    "command_path": "kbdiag sql top",
+    "flags_covered": [
+      "--by"
+    ],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "kbdiag_lab_shop",
+    "args": [
+      "--by=mean",
+      "--limit=5"
+    ],
+    "expected_exits": [
+      0,
+      3
+    ],
+    "assert_contains": [
+      "mean execution time"
+    ],
+    "purpose": "Verify mean execution time sorting option for sql top.",
+    "purpose_zh": "验证 sql top 按平均耗时排序。",
+    "doc_ref": "reference/sql.md"
+  },
+  {
+    "id": "object-table-target-exact",
+    "domain": "B",
+    "command_path": "kbdiag object table",
+    "flags_covered": [
+      "--exact"
+    ],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "kbdiag_lab_shop",
+    "args": [
+      "kbdiag_lab_s1.item_ref",
+      "--exact"
+    ],
+    "expected_exits": [
+      0,
+      1,
+      3
+    ],
+    "assert_contains": [
+      "kbdiag_lab_s1.item_ref"
+    ],
+    "purpose": "Drill down into a single schema-qualified table with bounded --exact size.",
+    "purpose_zh": "定点钻取单张带 schema 前缀的表并启用 --exact 精确大小。",
+    "doc_ref": "reference/object.md"
+  },
+  {
+    "id": "object-index-target-invalid",
+    "domain": "B",
+    "command_path": "kbdiag object index",
+    "flags_covered": [],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "kbdiag_lab_shop",
+    "args": [
+      "idx_bad_unique"
+    ],
+    "expected_exits": [
+      1
+    ],
+    "assert_contains": [
+      "obj.index_invalid",
+      "valid=false"
+    ],
+    "purpose": "Detect failed CONCURRENTLY unique index and report WARN (1).",
+    "purpose_zh": "精准命中失效索引 idx_bad_unique 并返回 WARN (1)。",
+    "doc_ref": "reference/object.md"
+  },
+  {
+    "id": "object-index-target-ambiguous",
+    "domain": "B",
+    "command_path": "kbdiag object index",
+    "flags_covered": [],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "kbdiag_lab_shop",
+    "args": [
+      "idx_shared"
+    ],
+    "expected_exits": [
+      3
+    ],
+    "assert_contains": [
+      "obj.index_ambiguous",
+      "kbdiag_lab_s1.idx_shared",
+      "kbdiag_lab_s2.idx_shared"
+    ],
+    "purpose": "Confirm unqualified multi-schema index returns obj.index_ambiguous and exit 3.",
+    "purpose_zh": "确认跨 schema 重名索引报错 obj.index_ambiguous 并退出 3。",
+    "doc_ref": "reference/object.md"
+  },
+  {
+    "id": "object-index-target-standby-null",
+    "domain": "B",
+    "command_path": "kbdiag object index",
+    "flags_covered": [],
+    "target_role": "standby",
+    "db_user": "system",
+    "db_name": "kbdiag_lab_shop",
+    "args": [
+      "idx_orders_merchant_created"
+    ],
+    "expected_exits": [
+      0,
+      1
+    ],
+    "assert_contains": [
+      "idx_scan=NULL (standby)",
+      "table: seq_scan=NULL (standby)"
+    ],
+    "purpose": "Verify standby index detail reports NULL (standby) for all 5 scan counters.",
+    "purpose_zh": "验证备库单索引钻取将 5 项扫描计数标为 NULL (standby)。",
+    "doc_ref": "reference/object.md"
+  },
+  {
+    "id": "object-index-empty-target",
+    "domain": "B",
+    "command_path": "kbdiag object index",
+    "flags_covered": [],
+    "target_role": "host",
+    "db_user": "none",
+    "db_name": "default",
+    "args": [
+      ""
+    ],
+    "expected_exits": [
+      64
+    ],
+    "assert_contains": [
+      "must not be empty"
+    ],
+    "purpose": "Reject empty positional index target before connecting with exit 64.",
+    "purpose_zh": "空索引名参数在连库前以 64 用法错误拒绝。",
+    "doc_ref": "reference/object.md"
+  },
+  {
+    "id": "C-wal-primary",
+    "domain": "C",
+    "command_path": "kbdiag wal",
+    "flags_covered": [],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "test",
+    "args": [],
+    "expected_exits": [
+      0,
+      1,
+      3
+    ],
+    "assert_contains": [
+      "wal"
+    ],
+    "purpose": "Check primary WAL position, sys_wal retention, slots, and archive readiness.",
+    "purpose_zh": "检查主库 WAL 位置、sys_wal 保留、槽位与归档就绪态。",
+    "doc_ref": "reference/wal.md"
+  },
+  {
+    "id": "C-wal-standby",
+    "domain": "C",
+    "command_path": "kbdiag wal",
+    "flags_covered": [],
+    "target_role": "standby",
+    "db_user": "system",
+    "db_name": "test",
+    "args": [],
+    "expected_exits": [
+      0,
+      1,
+      3
+    ],
+    "assert_contains": [
+      "wal",
+      "replay"
+    ],
+    "purpose": "Verify standby uses replay LSN instead of primary current LSN.",
+    "purpose_zh": "验证备库改用回放 LSN，不因主库 WAL 函数报错。",
+    "doc_ref": "reference/wal.md"
+  },
+  {
+    "id": "C-wal-archive-primary",
+    "domain": "C",
+    "command_path": "kbdiag wal archive",
+    "flags_covered": [],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "test",
+    "args": [],
+    "expected_exits": [
+      0,
+      1,
+      3
+    ],
+    "assert_contains": [
+      "archive"
+    ],
+    "purpose": "Check archive_mode, archiver stats, and ready WAL backlog on primary.",
+    "purpose_zh": "检查主库归档模式、成功/失败计数与待归档文件。",
+    "doc_ref": "reference/wal.md"
+  },
+  {
+    "id": "C-wal-archive-standby",
+    "domain": "C",
+    "command_path": "kbdiag wal archive",
+    "flags_covered": [],
+    "target_role": "standby",
+    "db_user": "system",
+    "db_name": "test",
+    "args": [],
+    "expected_exits": [
+      0,
+      1,
+      3
+    ],
+    "assert_contains": [
+      "archive"
+    ],
+    "purpose": "Verify standby archive probe degrades safely according to standby role.",
+    "purpose_zh": "验证备库归档探针按角色安全判定或标记不适用。",
+    "doc_ref": "reference/wal.md"
+  },
+  {
+    "id": "C-checkpoint-primary",
+    "domain": "C",
+    "command_path": "kbdiag checkpoint",
+    "flags_covered": [],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "test",
+    "args": [],
+    "expected_exits": [
+      0,
+      1,
+      3
+    ],
+    "assert_contains": [
+      "checkpoint"
+    ],
+    "purpose": "Check timed vs requested checkpoints, write/sync timing, and checkpoint settings.",
+    "purpose_zh": "检查定时/请求检查点比例、刷盘耗时与检查点配置。",
+    "doc_ref": "reference/checkpoint.md"
+  },
+  {
+    "id": "C-checkpoint-standby",
+    "domain": "C",
+    "command_path": "kbdiag checkpoint",
+    "flags_covered": [],
+    "target_role": "standby",
+    "db_user": "system",
+    "db_name": "test",
+    "args": [],
+    "expected_exits": [
+      0,
+      1,
+      3
+    ],
+    "assert_contains": [
+      "checkpoint"
+    ],
+    "purpose": "Verify restartpoint/checkpoint reporting on a streaming standby.",
+    "purpose_zh": "验证备库上的 restartpoint/检查点输出。",
+    "doc_ref": "reference/checkpoint.md"
+  },
+  {
+    "id": "C-repl-primary",
+    "domain": "C",
+    "command_path": "kbdiag repl",
+    "flags_covered": [],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "test",
+    "args": [],
+    "expected_exits": [
+      0,
+      1,
+      3
+    ],
+    "assert_contains": [
+      "repl"
+    ],
+    "purpose": "Inspect downstream standby lag and synchronous commit settings on primary.",
+    "purpose_zh": "检查主库下游备库延迟与同步复制配置。",
+    "doc_ref": "reference/repl.md"
+  },
+  {
+    "id": "C-repl-standby",
+    "domain": "C",
+    "command_path": "kbdiag repl",
+    "flags_covered": [],
+    "target_role": "standby",
+    "db_user": "system",
+    "db_name": "test",
+    "args": [],
+    "expected_exits": [
+      0,
+      1,
+      3
+    ],
+    "assert_contains": [
+      "repl"
+    ],
+    "purpose": "Inspect WAL receiver status and receive/replay lag on standby.",
+    "purpose_zh": "检查备库 WAL 接收器状态与接收/回放延迟。",
+    "doc_ref": "reference/repl.md"
+  },
+  {
+    "id": "C-repl-nonmonitor",
+    "domain": "C",
+    "command_path": "kbdiag repl",
+    "flags_covered": [],
+    "target_role": "primary",
+    "db_user": "kbdiag_lab_order",
+    "db_name": "kbdiag_lab_shop",
+    "args": [],
+    "expected_exits": [
+      0,
+      1,
+      3
+    ],
+    "assert_contains": [
+      "repl"
+    ],
+    "purpose": "Verify non-monitor account permission handling on replication status.",
+    "purpose_zh": "验证非监控账号查看复制状态时的权限降级表现。",
+    "doc_ref": "reference/repl.md"
+  },
+  {
+    "id": "C-slots-overview-primary",
+    "domain": "C",
+    "command_path": "kbdiag slots",
+    "flags_covered": [],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "test",
+    "args": [],
+    "expected_exits": [
+      0,
+      1
+    ],
+    "assert_contains": [
+      "slot"
+    ],
+    "purpose": "List all replication slots and flag inactive WAL-retaining slots.",
+    "purpose_zh": "列出全部复制槽并标记非活跃滞留 WAL 槽位。",
+    "doc_ref": "reference/slots.md"
+  },
+  {
+    "id": "C-slots-target-active",
+    "domain": "C",
+    "command_path": "kbdiag slots",
+    "flags_covered": [],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "test",
+    "args": [
+      "repmgr_slot_2"
+    ],
+    "expected_exits": [
+      0
+    ],
+    "assert_contains": [
+      "repmgr_slot_2"
+    ],
+    "purpose": "Drill down into active cluster physical slot repmgr_slot_2.",
+    "purpose_zh": "定点钻取活跃集群物理槽 repmgr_slot_2。",
+    "doc_ref": "reference/slots.md"
+  },
+  {
+    "id": "C-slots-target-inactive-warn",
+    "domain": "C",
+    "command_path": "kbdiag slots",
+    "flags_covered": [],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "test",
+    "args": [
+      "kbdiag_lab_standby_slot"
+    ],
+    "expected_exits": [
+      1
+    ],
+    "assert_contains": [
+      "slot.inactive",
+      "kbdiag_lab_standby_slot"
+    ],
+    "purpose": "Drill down into inactive kbdiag_lab_standby_slot retaining WAL and assert WARN (1).",
+    "purpose_zh": "定点钻取滞留 WAL 的非活跃槽 kbdiag_lab_standby_slot 并断言 WARN (1)。",
+    "doc_ref": "reference/slots.md"
+  },
+  {
+    "id": "C-slots-target-standby-missing",
+    "domain": "C",
+    "command_path": "kbdiag slots",
+    "flags_covered": [],
+    "target_role": "standby",
+    "db_user": "system",
+    "db_name": "test",
+    "args": [
+      "kbdiag_lab_no_such_slot"
+    ],
+    "expected_exits": [
+      3
+    ],
+    "assert_contains": [
+      "slot.not_found"
+    ],
+    "purpose": "Confirm missing slot returns slot.not_found and exit 3 on standby.",
+    "purpose_zh": "确认备库查不存在槽位返回 slot.not_found 与退出码 3。",
+    "doc_ref": "reference/slots.md"
+  },
+  {
+    "id": "C-slots-empty-name",
+    "domain": "C",
+    "command_path": "kbdiag slots",
+    "flags_covered": [],
+    "target_role": "host",
+    "db_user": "none",
+    "db_name": "default",
+    "args": [
+      ""
+    ],
+    "expected_exits": [
+      64
+    ],
+    "assert_contains": [
+      "must not be empty"
+    ],
+    "purpose": "Reject empty positional slot name with usage exit 64 before connecting.",
+    "purpose_zh": "空槽位名参数在连库前以 64 用法错误拒绝。",
+    "doc_ref": "reference/slots.md"
+  },
+  {
+    "id": "C-slots-nonmonitor",
+    "domain": "C",
+    "command_path": "kbdiag slots",
+    "flags_covered": [],
+    "target_role": "primary",
+    "db_user": "kbdiag_lab_order",
+    "db_name": "kbdiag_lab_shop",
+    "args": [],
+    "expected_exits": [
+      0,
+      1,
+      3
+    ],
+    "assert_contains": [
+      "slots"
+    ],
+    "purpose": "Verify non-monitor role can still read slots overview cleanly.",
+    "purpose_zh": "验证非监控账号仍可正常查询复制槽总览。",
+    "doc_ref": "reference/slots.md"
+  },
+  {
+    "id": "C-cluster-default-esrep",
+    "domain": "C",
+    "command_path": "kbdiag cluster",
+    "flags_covered": [
+      "--events-limit"
+    ],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "default",
+    "args": [
+      "--events-limit=5"
+    ],
+    "expected_exits": [
+      0,
+      1,
+      3
+    ],
+    "assert_contains": [
+      "cluster"
+    ],
+    "purpose": "Connect automatically to default repmgr database esrep with bounded event display.",
+    "purpose_zh": "未显式指定 -d 时自动探连 esrep 并按 --events-limit 显示事件。",
+    "doc_ref": "reference/cluster.md"
+  },
+  {
+    "id": "C-cluster-all-events-standby",
+    "domain": "C",
+    "command_path": "kbdiag cluster",
+    "flags_covered": [
+      "--events-limit"
+    ],
+    "target_role": "standby",
+    "db_user": "system",
+    "db_name": "default",
+    "args": [
+      "--events-limit=0"
+    ],
+    "expected_exits": [
+      0,
+      1,
+      3
+    ],
+    "assert_contains": [
+      "cluster"
+    ],
+    "purpose": "Show all collected repmgr events (--events-limit=0) from standby perspective.",
+    "purpose_zh": "在备库侧显示全部已采集的 repmgr 事件（--events-limit=0）。",
+    "doc_ref": "reference/cluster.md"
+  },
+  {
+    "id": "C-cluster-explicit-non-repmgr-db",
+    "domain": "C",
+    "command_path": "kbdiag cluster",
+    "flags_covered": [],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "kbdiag_lab_shop",
+    "args": [],
+    "expected_exits": [
+      3
+    ],
+    "assert_contains": [
+      "no repmgr schema"
+    ],
+    "purpose": "Confirm explicit -d non-repmgr DB reports skipped/UNKNOWN instead of silently switching DBs.",
+    "purpose_zh": "确认显式 -d 指向非 repmgr 库时报告缺失 repmgr schema 并退 3。",
+    "doc_ref": "reference/cluster.md"
+  },
+  {
+    "id": "C-cluster-negative-events-limit",
+    "domain": "C",
+    "command_path": "kbdiag cluster",
+    "flags_covered": [
+      "--events-limit"
+    ],
+    "target_role": "host",
+    "db_user": "none",
+    "db_name": "default",
+    "args": [
+      "--events-limit=-1"
+    ],
+    "expected_exits": [
+      64
+    ],
+    "assert_contains": [
+      "--events-limit must be non-negative"
+    ],
+    "purpose": "Reject negative --events-limit with exit 64 before connecting.",
+    "purpose_zh": "负数 --events-limit 在连库前以 64 用法错误拒绝。",
+    "doc_ref": "reference/cluster.md"
+  },
+  {
+    "id": "C-server-summary",
+    "domain": "C",
+    "command_path": "kbdiag server",
+    "flags_covered": [],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "test",
+    "args": [],
+    "expected_exits": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "assert_contains": [
+      "inst"
+    ],
+    "purpose": "Run server summary (instance info, changed parameters, license status).",
+    "purpose_zh": "运行 server 默认摘要（实例信息、修改参数与许可状态）。",
+    "doc_ref": "reference/server.md"
+  },
+  {
+    "id": "C-server-params-primary",
+    "domain": "C",
+    "command_path": "kbdiag server params",
+    "flags_covered": [],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "test",
+    "args": [],
+    "expected_exits": [
+      0,
+      1,
+      3
+    ],
+    "assert_contains": [
+      "params"
+    ],
+    "purpose": "List non-default server parameters, sources, and pending-restart changes.",
+    "purpose_zh": "列出非默认参数、配置来源及待重启生效项。",
+    "doc_ref": "reference/server.md"
+  },
+  {
+    "id": "C-server-params-nonmonitor",
+    "domain": "C",
+    "command_path": "kbdiag server params",
+    "flags_covered": [],
+    "target_role": "primary",
+    "db_user": "kbdiag_lab_order",
+    "db_name": "kbdiag_lab_shop",
+    "args": [],
+    "expected_exits": [
+      0,
+      1,
+      3
+    ],
+    "assert_contains": [
+      "params"
+    ],
+    "purpose": "Verify non-monitor account permission handling for config source/settings.",
+    "purpose_zh": "验证非监控账号查看参数配置来源的权限降级表现。",
+    "doc_ref": "reference/server.md"
+  },
+  {
+    "id": "C-server-license",
+    "domain": "C",
+    "command_path": "kbdiag server license",
+    "flags_covered": [],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "test",
+    "args": [],
+    "expected_exits": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "assert_contains": [
+      "license"
+    ],
+    "purpose": "Check license validity, remaining days, edition, and max connections.",
+    "purpose_zh": "检查许可有效期、剩余天数、版本与连接上限。",
+    "doc_ref": "reference/server.md"
+  },
+  {
+    "id": "C-compat-01-sessions",
+    "domain": "C",
+    "command_path": "kbdiag sessions",
+    "flags_covered": [],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "kbdiag_lab_shop",
+    "args": [],
+    "expected_exits": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "assert_contains": [],
+    "purpose": "Backwards-compatibility smoke test for hidden alias 'kbdiag sessions'.",
+    "purpose_zh": "隐藏兼容路由 'kbdiag sessions' 的向后兼容冒烟验证。",
+    "doc_ref": "README.md"
+  },
+  {
+    "id": "C-compat-02-locks",
+    "domain": "C",
+    "command_path": "kbdiag locks",
+    "flags_covered": [],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "kbdiag_lab_shop",
+    "args": [
+      "--limit=5"
+    ],
+    "expected_exits": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "assert_contains": [],
+    "purpose": "Backwards-compatibility smoke test for hidden alias 'kbdiag locks'.",
+    "purpose_zh": "隐藏兼容路由 'kbdiag locks' 的向后兼容冒烟验证。",
+    "doc_ref": "README.md"
+  },
+  {
+    "id": "C-compat-03-waits",
+    "domain": "C",
+    "command_path": "kbdiag waits",
+    "flags_covered": [],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "test",
+    "args": [],
+    "expected_exits": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "assert_contains": [],
+    "purpose": "Backwards-compatibility smoke test for hidden alias 'kbdiag waits'.",
+    "purpose_zh": "隐藏兼容路由 'kbdiag waits' 的向后兼容冒烟验证。",
+    "doc_ref": "README.md"
+  },
+  {
+    "id": "C-compat-04-progress",
+    "domain": "C",
+    "command_path": "kbdiag session progress",
+    "flags_covered": [],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "test",
+    "args": [],
+    "expected_exits": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "assert_contains": [],
+    "purpose": "Backwards-compatibility smoke test for hidden alias 'kbdiag session progress'.",
+    "purpose_zh": "隐藏兼容路由 'kbdiag session progress' 的向后兼容冒烟验证。",
+    "doc_ref": "README.md"
+  },
+  {
+    "id": "C-compat-05-top",
+    "domain": "C",
+    "command_path": "kbdiag top",
+    "flags_covered": [],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "test",
+    "args": [
+      "--limit=3"
+    ],
+    "expected_exits": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "assert_contains": [],
+    "purpose": "Backwards-compatibility smoke test for hidden alias 'kbdiag top'.",
+    "purpose_zh": "隐藏兼容路由 'kbdiag top' 的向后兼容冒烟验证。",
+    "doc_ref": "README.md"
+  },
+  {
+    "id": "C-compat-06-top-objects",
+    "domain": "C",
+    "command_path": "kbdiag top-objects",
+    "flags_covered": [],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "kbdiag_lab_shop",
+    "args": [
+      "--limit=3"
+    ],
+    "expected_exits": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "assert_contains": [],
+    "purpose": "Backwards-compatibility smoke test for hidden alias 'kbdiag top-objects'.",
+    "purpose_zh": "隐藏兼容路由 'kbdiag top-objects' 的向后兼容冒烟验证。",
+    "doc_ref": "README.md"
+  },
+  {
+    "id": "C-compat-07-obj",
+    "domain": "C",
+    "command_path": "kbdiag obj",
+    "flags_covered": [],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "kbdiag_lab_shop",
+    "args": [],
+    "expected_exits": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "assert_contains": [],
+    "purpose": "Backwards-compatibility smoke test for hidden alias 'kbdiag obj'.",
+    "purpose_zh": "隐藏兼容路由 'kbdiag obj' 的向后兼容冒烟验证。",
+    "doc_ref": "README.md"
+  },
+  {
+    "id": "C-compat-08-table",
+    "domain": "C",
+    "command_path": "kbdiag table",
+    "flags_covered": [],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "kbdiag_lab_shop",
+    "args": [
+      "kbdiag_lab_s1.item_ref"
+    ],
+    "expected_exits": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "assert_contains": [],
+    "purpose": "Backwards-compatibility smoke test for hidden alias 'kbdiag table'.",
+    "purpose_zh": "隐藏兼容路由 'kbdiag table' 的向后兼容冒烟验证。",
+    "doc_ref": "README.md"
+  },
+  {
+    "id": "C-compat-09-seq",
+    "domain": "C",
+    "command_path": "kbdiag seq",
+    "flags_covered": [],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "kbdiag_lab_shop",
+    "args": [
+      "--limit=3"
+    ],
+    "expected_exits": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "assert_contains": [],
+    "purpose": "Backwards-compatibility smoke test for hidden alias 'kbdiag seq'.",
+    "purpose_zh": "隐藏兼容路由 'kbdiag seq' 的向后兼容冒烟验证。",
+    "doc_ref": "README.md"
+  },
+  {
+    "id": "C-compat-10-vacuum",
+    "domain": "C",
+    "command_path": "kbdiag maint vacuum",
+    "flags_covered": [],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "kbdiag_lab_shop",
+    "args": [
+      "--limit=3"
+    ],
+    "expected_exits": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "assert_contains": [],
+    "purpose": "Backwards-compatibility smoke test for hidden alias 'kbdiag maint vacuum'.",
+    "purpose_zh": "隐藏兼容路由 'kbdiag maint vacuum' 的向后兼容冒烟验证。",
+    "doc_ref": "README.md"
+  },
+  {
+    "id": "C-compat-11-freeze",
+    "domain": "C",
+    "command_path": "kbdiag maint freeze",
+    "flags_covered": [],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "kbdiag_lab_shop",
+    "args": [
+      "--limit=3"
+    ],
+    "expected_exits": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "assert_contains": [],
+    "purpose": "Backwards-compatibility smoke test for hidden alias 'kbdiag maint freeze'.",
+    "purpose_zh": "隐藏兼容路由 'kbdiag maint freeze' 的向后兼容冒烟验证。",
+    "doc_ref": "README.md"
+  },
+  {
+    "id": "C-compat-12-checkpoint",
+    "domain": "C",
+    "command_path": "kbdiag wal checkpoint",
+    "flags_covered": [],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "test",
+    "args": [],
+    "expected_exits": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "assert_contains": [],
+    "purpose": "Backwards-compatibility smoke test for hidden alias 'kbdiag wal checkpoint'.",
+    "purpose_zh": "隐藏兼容路由 'kbdiag wal checkpoint' 的向后兼容冒烟验证。",
+    "doc_ref": "README.md"
+  },
+  {
+    "id": "C-compat-13-archive",
+    "domain": "C",
+    "command_path": "kbdiag archive",
+    "flags_covered": [],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "test",
+    "args": [],
+    "expected_exits": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "assert_contains": [],
+    "purpose": "Backwards-compatibility smoke test for hidden alias 'kbdiag archive'.",
+    "purpose_zh": "隐藏兼容路由 'kbdiag archive' 的向后兼容冒烟验证。",
+    "doc_ref": "README.md"
+  },
+  {
+    "id": "C-compat-14-repl",
+    "domain": "C",
+    "command_path": "kbdiag ha repl",
+    "flags_covered": [],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "test",
+    "args": [],
+    "expected_exits": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "assert_contains": [],
+    "purpose": "Backwards-compatibility smoke test for hidden alias 'kbdiag ha repl'.",
+    "purpose_zh": "隐藏兼容路由 'kbdiag ha repl' 的向后兼容冒烟验证。",
+    "doc_ref": "README.md"
+  },
+  {
+    "id": "C-compat-15-license",
+    "domain": "C",
+    "command_path": "kbdiag inst license",
+    "flags_covered": [],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "test",
+    "args": [],
+    "expected_exits": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "assert_contains": [],
+    "purpose": "Backwards-compatibility smoke test for hidden alias 'kbdiag inst license'.",
+    "purpose_zh": "隐藏兼容路由 'kbdiag inst license' 的向后兼容冒烟验证。",
+    "doc_ref": "README.md"
+  },
+  {
+    "id": "C-compat-16-params",
+    "domain": "C",
+    "command_path": "kbdiag params",
+    "flags_covered": [],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "test",
+    "args": [],
+    "expected_exits": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "assert_contains": [],
+    "purpose": "Backwards-compatibility smoke test for hidden alias 'kbdiag params'.",
+    "purpose_zh": "隐藏兼容路由 'kbdiag params' 的向后兼容冒烟验证。",
+    "doc_ref": "README.md"
+  },
+  {
+    "id": "C-compat-17-license",
+    "domain": "C",
+    "command_path": "kbdiag license",
+    "flags_covered": [],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "test",
+    "args": [],
+    "expected_exits": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "assert_contains": [],
+    "purpose": "Backwards-compatibility smoke test for hidden alias 'kbdiag license'.",
+    "purpose_zh": "隐藏兼容路由 'kbdiag license' 的向后兼容冒烟验证。",
+    "doc_ref": "README.md"
+  }
+]
