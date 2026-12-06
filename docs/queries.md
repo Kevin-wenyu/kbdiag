@@ -1,6 +1,6 @@
 # kbdiag 2.0 查询与验证状态总表
 
-状态: active | 最后核对: 2026-12-06（同步 `v2.1.0` 发布与 `v2.1.1` MECE 矩阵 / 红队收口验证结果）
+状态: active | 最后核对: 2026-12-06（同步 `v2.2.0` 发布与 `v2.1.1` MECE 矩阵 / 红队收口验证结果）
 
 **职责**：统一记录所有命令的 `probe_id`、依赖开关、采集策略与风险级别、以及在 `barn` 双版本集群（`kes8`: `V008R006C009B0014`；`kes9`: `V009R002C016`）上的真实证据状态。
 
@@ -8,7 +8,7 @@
 
 ## 0. 当前 CLI 路由（7 个帮助分组，与 `README.md` / `cli-manifest.json` 同步）
 
-当前规范 CLI 有 17 个可见诊断顶层命令，分为七组：
+当前规范 CLI 有 18 个可见诊断顶层命令，分为七组：
 
 | 命令 | 入口与选项 | 帮助分组 |
 |---|---|---|
@@ -18,6 +18,7 @@
 | `txn` | `--xid=<id>; --gid=<gid>; --limit` | 运行与并发 |
 | `progress` | `—` | 运行与并发 |
 | `sql` | `top; show --id=<signed-int64>; --by; --limit; --sql-db; --sql-user` | 工作负载 |
+| `profile` | `--duration` | 工作负载 |
 | `space` | `—` | 存储与对象 |
 | `object` | `summary; table [name]; index [name]; seq [name]; --schema; --all-schemas; --by; --limit; --exact; --exact-budget; --partitioned; --unused; --invalid` | 存储与对象 |
 | `vacuum` | `--schema; --all-schemas` | 存储与对象 |
@@ -29,15 +30,6 @@
 | `cluster` | `default database: esrep` | 复制与实例 |
 | `server` | `params; license` | 复制与实例 |
 | `check` | `--html <file>; --html-raw-sql` | 综合巡检 |
-| `object` | `summary; table [name]; index [name]; seq [name]; --schema; --all-schemas` | 存储与对象 |
-| `vacuum` | `--schema; --all-schemas` | 存储与对象 |
-| `freeze` | `--schema; --all-schemas` | 存储与对象 |
-| `wal` | `archive` | 持久化与刷盘 |
-| `checkpoint` | `—` | 持久化与刷盘 |
-| `repl` | `—` | 复制与实例 |
-| `slots` | `—` | 复制与实例 |
-| `cluster` | `default database: esrep` | 复制与实例 |
-| `server` | `params; license` | 复制与实例 |
 
 对象、vacuum 和 freeze 支持可重复的 `--schema`；与 `--all-schemas` 互斥。带 schema 的目标必须在所选范围内。默认无锁估算；显式 `--exact` 才在预算内测量大小。
 
@@ -80,7 +72,8 @@ JSON 的 `Report.Command`、probe_id、finding.id 与 evidence 契约保持兼�
 ## 2. 后续版本（与 `docs/PLAN.md` 冻结线对齐）
 
 - **`v2.1.0` / `v2.1.1` 已完成**：17 规范命令树、`check --html`、`v2.1` L2 深钻（`slots`/`txn`/`object index`）、`cmd/kbdiag-lab`、`e2e/matrix` 全量回归与红队收口（双仓 Manifest 守卫 + 可执行 `[NEXT]`）。
-- **`v2.2.0` 规划（待立项）**：全局“极简对齐风”输出改版、`object index <name>` 跳回父表 `[NEXT]`、`EmptySchemas` JSON 契约、`profile 10s`、`trace <pid>`（仅无暂停 `/proc`/`perf`，严禁 `pstack`/`gdb`）及 `bundle` 脱敏取证包。
+- **`v2.2.0` 已发布**：全局“极简对齐风”输出改版、`object index <name>` 跳回父表 `[NEXT]`、`EmptySchemas` JSON 契约、`profile 10s`（18 规范命令闭环）。
+- **后续规划（待立项）**：`trace <pid>`（仅无暂停 `/proc`/`perf`，严禁 `pstack`/`gdb`）及 `bundle` 脱敏取证包。
 
 ---
 

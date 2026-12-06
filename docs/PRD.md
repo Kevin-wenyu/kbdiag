@@ -39,9 +39,9 @@
 
 ## 4. 命令模型
 
-### 当前 2.1.x CLI（7 个帮助分组，17 个可见规范命令）
+### 当前 2.2.x CLI（7 个帮助分组，18 个可见规范命令）
 
-当前规范 CLI 有 17 个可见诊断顶层命令，分为七组：
+当前规范 CLI 有 18 个可见诊断顶层命令，分为七组：
 
 | 命令 | 入口与选项 | 帮助分组 |
 |---|---|---|
@@ -51,6 +51,7 @@
 | `txn` | `--xid=<id>; --gid=<gid>; --limit` | Runtime & Concurrency（运行与并发） |
 | `progress` | `—` | Runtime & Concurrency（运行与并发） |
 | `sql` | `top; show --id=<signed-int64>; --by; --limit; --sql-db; --sql-user` | Workload（工作负载） |
+| `profile` | `--duration` | Workload（工作负载） |
 | `space` | `—` | Storage & Objects（存储与对象） |
 | `object` | `summary; table [name]; index [name]; seq [name]; --schema; --all-schemas; --by; --limit; --exact; --exact-budget; --partitioned; --unused; --invalid` | Storage & Objects（存储与对象） |
 | `vacuum` | `--schema; --all-schemas` | Storage & Objects（存储与对象） |
@@ -611,7 +612,7 @@ v0.2 的命令不再逐条写 JSON 示例（形状和 5.1 相同），这里登�
 | F-03 | 连接族 | DS-01~04；DS-04 对照组（持排他锁的 idle-in-txn）**不得**被标记为可安全终止 | 已实现（`session` / `status`，只读不终止） |
 | F-04 | 锁族：多级阻塞链、按等待时长分级、DDL 专项建议 | DS-05~09；修 GAP-1/2/3 | 已实现：`lock --tree` 多级阻塞链、DDL 队列标注与定点钻取 |
 | F-05 | SQL 族：Top N 截断必须提示"还有 M 条未显示" | DS-10/11/15；修 GAP-4 | 已实现：`sql top` 截断提示、全实例作用域说明与 `sql show` |
-| F-06 | 等待 + 主机负载：区分"累计值"和"当前值"，读 `/proc` 给 CPU/IO 实时指标 | DS-12~14；修 GAP-5/8 | 部分：`sql top` 标明累计值；瞬时采样子命令延至 `v2.2.0` |
+| F-06 | 等待 + 主机负载：区分"累计值"和"当前值"，读 `/proc` 给 CPU/IO 实时指标 | DS-12~14；修 GAP-5/8 | 已实现：`sql top` 标明累计值，`profile` 提供有界时间窗增量采样（`v2.2.0`） |
 | F-07 | vacuum 族：膨胀、停滞原因（关联阻挡 xmin 的会话）、冻结余量 | DS-17~19；修 GAP-6 | 部分：冻结余量（`freeze`）、停滞原因指向 `txn`/`slots`；深度膨胀分析待后续 |
 | F-08 | WAL 族 | DS-16/22 | 已实现：`wal`、`wal archive`、`slots`、`space` |
 | F-09 | HA 族：延迟、断连原因提示（崩溃 vs 网络）、切换就绪检查 | DS-20~24；修 GAP-7 | 已实现：`repl`、`cluster` 覆盖复制状态与 repmgr 角色/同步核对 |
@@ -635,7 +636,7 @@ v0.2 的命令不再逐条写 JSON 示例（形状和 5.1 相同），这里登�
 - 不做常驻进程/监控/历史存储（只做"此刻"的快照；趋势靠外部监控或 `watch`）
 - 不做 TUI/GUI，不开交互式 SQL 会话
 - 不做自动修复（包括不提供 `kill` 写操作，仅给处置 SQL 由人确认执行）
-- 保留内部兼容路由：17 个可见规范命令以外的 v2.0 旧路径（`maint`/`inst`/`obj`/`ha` 等）保留为隐藏兼容别名以维持兼容性，JSON `Report.Command` 与字段保持稳定
+- 保留内部兼容路由：18 个可见规范命令以外的 v2.0 旧路径（`maint`/`inst`/`obj`/`ha` 等）保留为隐藏兼容别名以维持兼容性，JSON `Report.Command` 与字段保持稳定
 - 不支持 Windows 目标机
 
 ## 9. 开放问题

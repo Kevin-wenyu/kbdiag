@@ -59,7 +59,7 @@ internal/
 
 常用命令：
 ```bash
-go vet ./... && go test ./...
+go vet ./... && go test -race -count=1 ./...
 barn status
 barn start kes8-node1 kes8-node2
 barn start kes9-node1 kes9-node2
