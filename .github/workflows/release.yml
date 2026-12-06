@@ -1,0 +1,104 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v2.*'
+
+permissions:
+  contents: read
+
+jobs:
+  verify-gates:
+    name: Verify release gates
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      checks: read
+      actions: read
+    outputs:
+      peeled_sha: ${{ steps.gates.outputs.peeled_sha }}
+      docs_sha: ${{ steps.gates.outputs.docs_sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: kbdiag
+          fetch-depth: 0
+      - uses: actions/checkout@v4
+        with:
+          repository: Kevin-wenyu/kbdiag-docs
+          ref: main
+          path: kbdiag-docs
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: kbdiag/go.mod
+      - name: Cross-repo CLI & matrix parity check
+        working-directory: kbdiag
+        run: |
+          python3 scripts/sync-cli-docs.py --check --docs-repo ../kbdiag-docs
+          python3 e2e/matrix/export_docs.py --check
+      - name: Verify CI success, docs build, and chronicle handoff
+        id: gates
+        working-directory: kbdiag
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 scripts/release_check.py verify-gates \
+            --tag "${GITHUB_REF_NAME}" \
+            --repo "${GITHUB_REPOSITORY}" \
+            --kbdiag-dir . \
+            --docs-dir ../kbdiag-docs
+
+  build-draft-release:
+    name: Build static binaries & Draft Release
+    needs: verify-gates
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.verify-gates.outputs.peeled_sha }}
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Build linux/amd64 and linux/arm64 static binaries
+        run: |
+          mkdir -p dist
+          TAG="${GITHUB_REF_NAME}"
+          for arch in amd64 arm64; do
+            GOOS=linux GOARCH="${arch}" CGO_ENABLED=0 go build \
+              -trimpath \
+              -ldflags "-s -w -X main.version=${TAG}" \
+              -o "dist/kbdiag_${TAG}_linux_${arch}" \
+              ./cmd/kbdiag
+          done
+          (cd dist && sha256sum "kbdiag_${TAG}_linux_amd64" "kbdiag_${TAG}_linux_arm64" > SHA256SUMS.txt)
+          {
+            echo "tag=${TAG}"
+            echo "peeled_sha=${{ needs.verify-gates.outputs.peeled_sha }}"
+            echo "docs_main_sha=${{ needs.verify-gates.outputs.docs_sha }}"
+            echo "go_version=$(go version)"
+            cat dist/SHA256SUMS.txt
+          } > "dist/provenance_${TAG}.txt"
+      - name: Generate categorized Release Notes
+        run: |
+          python3 scripts/release_check.py release-notes \
+            --tag "${GITHUB_REF_NAME}" \
+            --peeled-sha "${{ needs.verify-gates.outputs.peeled_sha }}" \
+            --docs-sha "${{ needs.verify-gates.outputs.docs_sha }}" \
+            --out dist/RELEASE_NOTES.md
+      - name: Create Draft Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          gh release create "${TAG}" \
+            --repo "${GITHUB_REPOSITORY}" \
+            --draft \
+            --title "kbdiag ${TAG}" \
+            --notes-file dist/RELEASE_NOTES.md \
+            "dist/kbdiag_${TAG}_linux_amd64" \
+            "dist/kbdiag_${TAG}_linux_arm64" \
+            dist/SHA256SUMS.txt \
+            "dist/provenance_${TAG}.txt"

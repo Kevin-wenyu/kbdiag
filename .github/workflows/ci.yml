@@ -22,7 +22,9 @@ jobs:
       - name: compile vm e2e tests
         run: go test -tags vm -c ./e2e -o /dev/null
       - name: python syntax check
-        run: python3 -m py_compile e2e/matrix/run.py e2e/matrix/export_docs.py scripts/sync-cli-docs.py
+        run: python3 -m py_compile e2e/matrix/run.py e2e/matrix/export_docs.py scripts/sync-cli-docs.py scripts/pr_gate.py scripts/release_check.py scripts/publish_release.py
+      - name: python unit tests
+        run: python3 -m unittest discover -s scripts -p 'test_*.py'
       - name: CLI docs parity check
         run: python3 scripts/sync-cli-docs.py --check-main
       # Doc hygiene: keep docs/ strictly equal to the 4 live docs in AGENTS.md
