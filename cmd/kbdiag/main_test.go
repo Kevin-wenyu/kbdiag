@@ -355,21 +355,34 @@ func TestV21DrillPreConnectExit64(t *testing.T) {
 }
 
 func TestPasswordPromptBudgetAndCancellation(t *testing.T) {
-	t.Run("bad selector exits 64 before password prompt", func(t *testing.T) {
-		orig := promptPasswordFn
-		prompted := false
-		promptPasswordFn = func(context.Context, *os.File, io.Writer) (string, error) {
-			prompted = true
-			return "", errors.New("should not prompt")
-		}
-		defer func() { promptPasswordFn = orig }()
+	invalidCases := []struct {
+		name string
+		args []string
+	}{
+		{"txn bad xid", []string{"txn", "--xid=0", "-W"}},
+		{"slots empty target", []string{"slots", "", "-W"}},
+		{"object index unused conflict", []string{"object", "index", "i", "--unused=false", "-W"}},
+		{"object index invalid conflict", []string{"object", "index", "i", "--invalid", "-W"}},
+		{"object index empty target", []string{"object", "index", "", "-W"}},
+		{"session bad pid", []string{"session", "abc", "-W"}},
+	}
+	for _, tc := range invalidCases {
+		t.Run("reject before prompt "+tc.name, func(t *testing.T) {
+			orig := promptPasswordFn
+			prompted := false
+			promptPasswordFn = func(context.Context, *os.File, io.Writer) (string, error) {
+				prompted = true
+				return "", errors.New("should not prompt")
+			}
+			defer func() { promptPasswordFn = orig }()
 
-		var stdout, stderr bytes.Buffer
-		code := run([]string{"txn", "--xid=0", "-W"}, &stdout, &stderr)
-		if code != report.ExitUsage || prompted {
-			t.Fatalf("code=%d prompted=%t stderr=%q", code, prompted, stderr.String())
-		}
-	})
+			var stdout, stderr bytes.Buffer
+			code := run(tc.args, &stdout, &stderr)
+			if code != report.ExitUsage || prompted {
+				t.Fatalf("args=%v code=%d prompted=%t stderr=%q", tc.args, code, prompted, stderr.String())
+			}
+		})
+	}
 
 	for _, tc := range []struct {
 		name string

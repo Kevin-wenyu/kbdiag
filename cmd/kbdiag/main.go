@@ -80,13 +80,14 @@ func run(args []string, stdout, stderr io.Writer) int {
 }
 
 type globalFlags struct {
-	cfg          conn.Config
-	json         bool
-	totalTimeout time.Duration
-	debug        bool
-	password     bool
-	stderr       io.Writer
-	cancel       context.CancelFunc
+	cfg              conn.Config
+	json             bool
+	totalTimeout     time.Duration
+	debug            bool
+	password         bool
+	passwordPrompted bool
+	stderr           io.Writer
+	cancel           context.CancelFunc
 }
 
 func newRoot(stdout, stderr io.Writer) (*cobra.Command, func()) {
@@ -123,17 +124,6 @@ func newRoot(stdout, stderr io.Writer) (*cobra.Command, func()) {
 				ctx = probe.WithDebug(ctx, stderr)
 			}
 			cmd.SetContext(ctx)
-			if g.password {
-				password, err := promptPasswordFn(ctx, os.Stdin, stderr)
-				if err != nil {
-					if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
-						return &exitError{code: report.ExitCode(rule.VerdictUNKNOWN), err: err}
-					}
-					return err
-				}
-				g.cfg.Password = password
-				g.cfg.PasswordSet = true
-			}
 			return nil
 		},
 	}
@@ -157,10 +147,32 @@ func newRoot(stdout, stderr io.Writer) (*cobra.Command, func()) {
 	}
 }
 
+// ensurePassword prompts once right before connecting so every subcommand's
+// flag/argument validation rejects invalid invocations with 64 before -W.
+func ensurePassword(ctx context.Context, g *globalFlags) error {
+	if !g.password || g.passwordPrompted {
+		return nil
+	}
+	password, err := promptPasswordFn(ctx, os.Stdin, g.stderr)
+	if err != nil {
+		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+			return &exitError{code: report.ExitCode(rule.VerdictUNKNOWN), err: err}
+		}
+		return err
+	}
+	g.cfg.Password = password
+	g.cfg.PasswordSet = true
+	g.passwordPrompted = true
+	return nil
+}
+
 // diagnose opens the connection, identifies the instance and hands both to
 // build. A failed identify is exit 3: we reached the server but cannot say
 // what it is, which is not "unavailable".
 func diagnose(ctx context.Context, g *globalFlags, stdout io.Writer, build func(*pgx.Conn, facts.Context) *report.Report) error {
+	if err := ensurePassword(ctx, g); err != nil {
+		return err
+	}
 	x, err := conn.Open(ctx, g.cfg)
 	if err != nil {
 		return &exitError{code: report.ExitUnavailable, err: connectionError(err)}
@@ -672,6 +684,9 @@ func newCluster(g *globalFlags, stdout io.Writer) *cobra.Command {
 			}
 			if f := cmd.Flag("dbname"); f != nil && f.Changed {
 				return diagnose(ctx, g, stdout, build("", true))
+			}
+			if err := ensurePassword(ctx, g); err != nil {
+				return err
 			}
 			// no esrep database: not a KES repmgr cluster; the default
 			// database then says so (no repmgr schema: not_applicable).
