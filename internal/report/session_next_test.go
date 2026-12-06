@@ -15,7 +15,7 @@ func TestSessionNextSupportsIndexRelationLocks(t *testing.T) {
 		{PID: &pid, Locktype: "relation", Relation: &rel, Granted: true, Mode: "RowExclusiveLock"},
 	}}}
 	var out bytes.Buffer
-	v.writeNext(&out)
+	v.writeNext(&Report{}, &out)
 	if !strings.Contains(out.String(), "kbdiag lock --table 'kb_s1.target_pkey'") {
 		t.Fatalf("missing relation lock drill-down: %s", &out)
 	}

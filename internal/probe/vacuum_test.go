@@ -9,13 +9,17 @@ import (
 func TestVacuumScopePredicate(t *testing.T) {
 	t.Run("default excludes internal schemas only", func(t *testing.T) {
 		pred, args := vacuumScopePredicate(nil, false)
-		if !strings.Contains(pred, "<> all($1::text[])") || !strings.Contains(pred, "like any($2::text[])") {
+		if !strings.Contains(pred, "<> all($1::text[])") || !strings.Contains(pred, `like p escape '\'`) {
 			t.Fatalf("unexpected predicate: %s", pred)
 		}
 		if len(args) != 2 {
 			t.Fatalf("expected 2 args, got %d", len(args))
 		}
 		exact := args[0].([]string)
+		patterns := args[1].([]string)
+		if !slices.Contains(patterns, `pg\_temp%`) || !slices.Contains(patterns, `pg\_toast\_temp%`) {
+			t.Fatalf("expected escaped patterns, got %#v", patterns)
+		}
 		for _, sys := range []string{"pg_catalog", "sys_catalog", "sysmac", "sys_hm", "kdb_schedule"} {
 			if !slices.Contains(exact, sys) {
 				t.Errorf("default exclusions missing %s", sys)

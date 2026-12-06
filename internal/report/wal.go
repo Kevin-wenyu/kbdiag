@@ -18,10 +18,10 @@ type walView struct {
 
 func (r *Report) SetWAL(p facts.WALPosition, w facts.SpaceWAL, s facts.SlotList, a facts.ArchiveReady) {
 	v := &walView{p: p, w: w, s: s, a: a}
-	r.layout = func(r *Report, w io.Writer) error { return v.write(w) }
+	r.layout = func(r *Report, w io.Writer) error { return v.write(r, w) }
 }
 
-func (v *walView) write(w io.Writer) error {
+func (v *walView) write(r *Report, w io.Writer) error {
 	if v.p.Status != facts.StatusOK || len(v.p.Rows) == 0 {
 		writeNotOKAs(w, "position", v.p.Status, v.p.Reason)
 	} else {
@@ -96,17 +96,27 @@ func (v *walView) write(w io.Writer) error {
 			fmt.Fprintf(w, "    %s: %s (%s)\n", escapeControl(s.Name), kept, state)
 		}
 	}
-	var nextLines []string
+	var nextLines [][2]string
 	if hasInactiveSlot {
-		nextLines = append(nextLines, "kbdiag slots  # inspect inactive replication slot retaining WAL")
+		nextLines = append(nextLines, [2]string{"kbdiag slots", "inspect inactive replication slot retaining WAL"})
 	}
 	if readyWaiting > 0 {
-		nextLines = append(nextLines, "kbdiag wal archive  # inspect pending .ready WAL archive files")
+		nextLines = append(nextLines, [2]string{"kbdiag wal archive", "inspect pending .ready WAL archive files"})
 	}
 	if len(nextLines) > 0 {
-		fmt.Fprintf(w, "next: %s\n", nextLines[0])
+		cmd, _ := r.formatNextCommand(nextLines[0][0])
+		if cmd == "" {
+			fmt.Fprintln(w, "next: # target database name contains unsupported characters; inspect raw identifiers with --json")
+		} else {
+			fmt.Fprintf(w, "next: %s  # %s\n", cmd, nextLines[0][1])
+		}
 		for _, n := range nextLines[1:] {
-			fmt.Fprintf(w, "  %s\n", n)
+			cmd, _ := r.formatNextCommand(n[0])
+			if cmd == "" {
+				fmt.Fprintln(w, "  # target database name contains unsupported characters; inspect raw identifiers with --json")
+			} else {
+				fmt.Fprintf(w, "  %s  # %s\n", cmd, n[1])
+			}
 		}
 	}
 	return nil

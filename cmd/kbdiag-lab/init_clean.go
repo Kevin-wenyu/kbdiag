@@ -249,6 +249,18 @@ func initCRMSchemaAndData(ctx context.Context, c *pgx.Conn, spec scaleSpec) erro
 	return nil
 }
 
+const (
+	labCleanTerminateSQL = `
+		SELECT pg_terminate_backend(pid)
+		FROM sys_stat_activity
+		WHERE pid <> sys_backend_pid()
+		  AND (datname IN ($1, $2)
+		       OR left(usename, length($3)) = $3)`
+	labPrefixCondition2PC   = `left(gid, length($1)) = $1`
+	labPrefixConditionSlots = `left(slot_name, length($1)) = $1`
+	labPrefixConditionRoles = `left(rolname, length($1)) = $1`
+)
+
 func runClean(ctx context.Context, opts *connOpts) error {
 	pass := opts.resolvePassword("")
 	adm, err := openRW(ctx, opts.Host, opts.Port, opts.User, pass, "test", "kbdiag_lab_clean")
@@ -262,64 +274,92 @@ func runClean(ctx context.Context, opts *connOpts) error {
 	}
 
 	var p2pc, pSlots, pDBs, pRoles int
-	_ = adm.QueryRow(ctx, `SELECT count(*) FROM sys_prepared_xacts WHERE gid LIKE $1`, labPrefix+"%").Scan(&p2pc)
-	_ = adm.QueryRow(ctx, `SELECT count(*) FROM sys_replication_slots WHERE slot_name LIKE $1`, labPrefix+"%").Scan(&pSlots)
-	_ = adm.QueryRow(ctx, `SELECT count(*) FROM sys_database WHERE datname IN ($1, $2)`, shopDB, crmDB).Scan(&pDBs)
-	_ = adm.QueryRow(ctx, `SELECT count(*) FROM sys_roles WHERE rolname LIKE $1`, labPrefix+"%").Scan(&pRoles)
+	if err := adm.QueryRow(ctx, `SELECT count(*) FROM sys_prepared_xacts WHERE `+labPrefixCondition2PC, labPrefix).Scan(&p2pc); err != nil {
+		return fmt.Errorf("verify cleaned 2pc: %w", err)
+	}
+	if err := adm.QueryRow(ctx, `SELECT count(*) FROM sys_replication_slots WHERE `+labPrefixConditionSlots, labPrefix).Scan(&pSlots); err != nil {
+		return fmt.Errorf("verify cleaned slots: %w", err)
+	}
+	if err := adm.QueryRow(ctx, `SELECT count(*) FROM sys_database WHERE datname IN ($1, $2)`, shopDB, crmDB).Scan(&pDBs); err != nil {
+		return fmt.Errorf("verify cleaned dbs: %w", err)
+	}
+	if err := adm.QueryRow(ctx, `SELECT count(*) FROM sys_roles WHERE `+labPrefixConditionRoles, labPrefix).Scan(&pRoles); err != nil {
+		return fmt.Errorf("verify cleaned roles: %w", err)
+	}
 	fmt.Printf("clean verified: 2pc=%d slots=%d dbs=%d roles=%d\n", p2pc, pSlots, pDBs, pRoles)
+	if p2pc+pSlots+pDBs+pRoles > 0 {
+		return fmt.Errorf("clean incomplete: 2pc=%d slots=%d dbs=%d roles=%d", p2pc, pSlots, pDBs, pRoles)
+	}
 	return nil
 }
 
 func cleanupAll(ctx context.Context, opts *connOpts, adm *pgx.Conn) error {
 	pass := opts.resolvePassword("")
 
-	// Terminate only lab-owned sessions/DB connections before rolling back 2PCs and dropping DBs.
-	_, _ = adm.Exec(ctx, `
-		SELECT pg_terminate_backend(pid)
-		FROM sys_stat_activity
-		WHERE pid <> sys_backend_pid()
-		  AND (datname IN ($1, $2)
-		       OR usename LIKE $3
-		       OR application_name IN ('order-api','pay-worker','settle-2pc','bi-export','flyway-migrate','crm-sync','kbdiag_lab_standby'))
-	`, shopDB, crmDB, labPrefix+"%")
+	// Terminate only sessions inside lab databases or owned by kbdiag_lab_* roles.
+	if _, err := adm.Exec(ctx, labCleanTerminateSQL, shopDB, crmDB, labPrefix); err != nil {
+		return fmt.Errorf("terminate lab sessions: %w", err)
+	}
 
 	type prep struct{ gid, db string }
-	rows, err := adm.Query(ctx, `SELECT gid, database::text FROM sys_prepared_xacts WHERE gid LIKE $1`, labPrefix+"%")
-	if err == nil {
-		var preps []prep
-		for rows.Next() {
-			var p prep
-			if scanErr := rows.Scan(&p.gid, &p.db); scanErr == nil {
-				preps = append(preps, p)
-			}
+	rows, err := adm.Query(ctx, `SELECT gid, database::text FROM sys_prepared_xacts WHERE `+labPrefixCondition2PC, labPrefix)
+	if err != nil {
+		return fmt.Errorf("query lab prepared xacts: %w", err)
+	}
+	var preps []prep
+	for rows.Next() {
+		var p prep
+		if scanErr := rows.Scan(&p.gid, &p.db); scanErr != nil {
+			rows.Close()
+			return fmt.Errorf("scan lab prepared xact: %w", scanErr)
 		}
+		preps = append(preps, p)
+	}
+	if err := rows.Err(); err != nil {
 		rows.Close()
-		for _, p := range preps {
-			c, cErr := openRW(ctx, opts.Host, opts.Port, opts.User, pass, p.db, "kbdiag_lab_clean")
-			if cErr == nil {
-				_, _ = c.Exec(ctx, "ROLLBACK PREPARED "+quoteConnVal(p.gid))
-				c.Close(context.Background())
-			}
+		return fmt.Errorf("iterate lab prepared xacts: %w", err)
+	}
+	rows.Close()
+	for _, p := range preps {
+		c, cErr := openRW(ctx, opts.Host, opts.Port, opts.User, pass, p.db, "kbdiag_lab_clean")
+		if cErr != nil {
+			return fmt.Errorf("connect %s for 2pc rollback: %w", p.db, cErr)
+		}
+		_, rbErr := c.Exec(ctx, "ROLLBACK PREPARED "+quoteConnVal(p.gid))
+		c.Close(context.Background())
+		if rbErr != nil {
+			return fmt.Errorf("rollback prepared %s: %w", p.gid, rbErr)
 		}
 	}
 
-	sRows, sErr := adm.Query(ctx, `SELECT slot_name::text FROM sys_replication_slots WHERE slot_name LIKE $1`, labPrefix+"%")
-	if sErr == nil {
-		var slots []string
-		for sRows.Next() {
-			var s string
-			if sRows.Scan(&s) == nil {
-				slots = append(slots, s)
-			}
+	sRows, sErr := adm.Query(ctx, `SELECT slot_name::text FROM sys_replication_slots WHERE `+labPrefixConditionSlots, labPrefix)
+	if sErr != nil {
+		return fmt.Errorf("query lab replication slots: %w", sErr)
+	}
+	var slots []string
+	for sRows.Next() {
+		var s string
+		if err := sRows.Scan(&s); err != nil {
+			sRows.Close()
+			return fmt.Errorf("scan lab replication slot: %w", err)
 		}
+		slots = append(slots, s)
+	}
+	if err := sRows.Err(); err != nil {
 		sRows.Close()
-		for _, s := range slots {
-			_, _ = adm.Exec(ctx, `SELECT sys_drop_replication_slot($1)`, s)
+		return fmt.Errorf("iterate lab replication slots: %w", err)
+	}
+	sRows.Close()
+	for _, s := range slots {
+		if _, err := adm.Exec(ctx, `SELECT sys_drop_replication_slot($1)`, s); err != nil {
+			return fmt.Errorf("drop replication slot %s: %w", s, err)
 		}
 	}
 
 	for _, db := range []string{shopDB, crmDB} {
-		_, _ = adm.Exec(ctx, `SELECT pg_terminate_backend(pid) FROM sys_stat_activity WHERE pid <> sys_backend_pid() AND datname = $1`, db)
+		if _, err := adm.Exec(ctx, `SELECT pg_terminate_backend(pid) FROM sys_stat_activity WHERE pid <> sys_backend_pid() AND datname = $1`, db); err != nil {
+			return fmt.Errorf("terminate sessions on %s: %w", db, err)
+		}
 		if _, err := adm.Exec(ctx, "DROP DATABASE IF EXISTS "+quoteIdent(db)); err != nil {
 			return fmt.Errorf("drop database %s: %w", db, err)
 		}
@@ -343,11 +383,28 @@ func runLabStatus(ctx context.Context, opts *connOpts) error {
 	}
 	defer adm.Close(context.Background())
 
+	var inRecovery bool
+	if err := adm.QueryRow(ctx, `SELECT sys_is_in_recovery()`).Scan(&inRecovery); err != nil {
+		return fmt.Errorf("check recovery status: %w", err)
+	}
+	lsnExpr := `sys_current_wal_lsn()`
+	if inRecovery {
+		lsnExpr = `sys_last_wal_replay_lsn()`
+	}
+
 	var dbInfo, sessInfo, slotInfo, twoPCInfo string
-	_ = adm.QueryRow(ctx, `SELECT coalesce(string_agg(datname || '=' || pg_size_pretty(pg_database_size(oid)), ', '), 'none') FROM sys_database WHERE datname IN ($1, $2)`, shopDB, crmDB).Scan(&dbInfo)
-	_ = adm.QueryRow(ctx, `SELECT count(*)::text || ' active/idle lab sessions' FROM sys_stat_activity WHERE pid <> sys_backend_pid() AND (datname IN ($1,$2) OR usename LIKE $3)`, shopDB, crmDB, labPrefix+"%").Scan(&sessInfo)
-	_ = adm.QueryRow(ctx, `SELECT coalesce(string_agg(slot_name || '(' || coalesce(pg_size_pretty(sys_wal_lsn_diff(sys_current_wal_lsn(), restart_lsn)), 'null_lsn') || ')', ', '), 'none') FROM sys_replication_slots WHERE slot_name LIKE $1`, labPrefix+"%").Scan(&slotInfo)
-	_ = adm.QueryRow(ctx, `SELECT coalesce(string_agg(gid || '@' || database, ', '), 'none') FROM sys_prepared_xacts WHERE gid LIKE $1`, labPrefix+"%").Scan(&twoPCInfo)
+	if err := adm.QueryRow(ctx, `SELECT coalesce(string_agg(datname || '=' || pg_size_pretty(pg_database_size(oid)), ', '), 'none') FROM sys_database WHERE datname IN ($1, $2)`, shopDB, crmDB).Scan(&dbInfo); err != nil {
+		return fmt.Errorf("query lab dbs: %w", err)
+	}
+	if err := adm.QueryRow(ctx, `SELECT count(*)::text || ' active/idle lab sessions' FROM sys_stat_activity WHERE pid <> sys_backend_pid() AND (datname IN ($1,$2) OR left(usename, length($3)) = $3)`, shopDB, crmDB, labPrefix).Scan(&sessInfo); err != nil {
+		return fmt.Errorf("query lab sessions: %w", err)
+	}
+	if err := adm.QueryRow(ctx, fmt.Sprintf(`SELECT coalesce(string_agg(slot_name || '(' || coalesce(pg_size_pretty(sys_wal_lsn_diff(%s, restart_lsn)), 'null_lsn') || ')', ', '), 'none') FROM sys_replication_slots WHERE `+labPrefixConditionSlots, lsnExpr), labPrefix).Scan(&slotInfo); err != nil {
+		return fmt.Errorf("query lab slots: %w", err)
+	}
+	if err := adm.QueryRow(ctx, `SELECT coalesce(string_agg(gid || '@' || database, ', '), 'none') FROM sys_prepared_xacts WHERE `+labPrefixCondition2PC, labPrefix).Scan(&twoPCInfo); err != nil {
+		return fmt.Errorf("query lab 2pc: %w", err)
+	}
 
 	memStr := "n/a"
 	if m, err := readMemAvailableMiB(); err == nil {

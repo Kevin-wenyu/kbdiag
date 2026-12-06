@@ -68,11 +68,18 @@ func (r *Report) WriteTextAt(w io.Writer, endpoint string) error {
 				continue
 			}
 			for _, n := range f.Next {
-				action := n.Command
-				if action == "" {
-					action = n.SQL
+				if n.Command != "" {
+					prefix := "  " + n.Kind + ": "
+					safeCmd := escapeControl(n.Command)
+					if displayWidth(prefix+safeCmd) > termWidth(w) {
+						writeRawShellNext(w, pal, prefix, safeCmd, n.Note, termWidth(w))
+						continue
+					}
+					nLine := fmt.Sprintf("%s%s  # %s", prefix, safeCmd, sanitizeDiagnostic(escapeControl(n.Note), false))
+					writeWrappedLine(w, pal, nLine, "    ", "")
+					continue
 				}
-				nLine := fmt.Sprintf("  %s: %s  # %s", n.Kind, sanitizeDiagnostic(escapeControl(action), false), sanitizeDiagnostic(escapeControl(n.Note), false))
+				nLine := fmt.Sprintf("  %s: %s  # %s", n.Kind, sanitizeDiagnostic(escapeControl(n.SQL), false), sanitizeDiagnostic(escapeControl(n.Note), false))
 				writeWrappedLine(w, pal, nLine, "    ", "")
 			}
 			continue
@@ -91,7 +98,7 @@ func (r *Report) WriteTextAt(w io.Writer, endpoint string) error {
 	}
 	switch {
 	case r.sessions != nil:
-		if err := r.sessions.write(w, r.Data[facts.SessionActivityID]); err != nil {
+		if err := r.sessions.write(r, w, r.Data[facts.SessionActivityID]); err != nil {
 			return err
 		}
 		// Redactions are shown with coverage above.
@@ -103,25 +110,25 @@ func (r *Report) WriteTextAt(w io.Writer, endpoint string) error {
 		// Redactions are shown with coverage above.
 		return nil
 	case r.waits != nil:
-		if err := r.waits.write(w); err != nil {
+		if err := r.waits.write(r, w); err != nil {
 			return err
 		}
 		// Redactions are shown with coverage above.
 		return nil
 	case r.txn != nil:
-		if err := r.txn.write(w); err != nil {
+		if err := r.txn.write(r, w); err != nil {
 			return err
 		}
 		// Redactions are shown with coverage above.
 		return nil
 	case r.session != nil:
-		if err := r.session.write(w); err != nil {
+		if err := r.session.write(r, w); err != nil {
 			return err
 		}
 		// Redactions are shown with coverage above.
 		return nil
 	case r.locks != nil:
-		if err := r.locks.write(w, r.Data[facts.LockListID]); err != nil {
+		if err := r.locks.write(r, w, r.Data[facts.LockListID]); err != nil {
 			return err
 		}
 		// Redactions are shown with coverage above.

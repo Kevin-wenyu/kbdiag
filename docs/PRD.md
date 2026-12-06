@@ -1,6 +1,6 @@
 # kbdiag 2.0 需求说明书（PRD）
 
-状态: active | 最后核对: 2026-11-29
+状态: active | 最后核对: 2026-12-06（同步 v2.1.x 契约、探针列、帮助分组与能力状态）
 
 **职责**：需求、范围、输出契约、版本目标、DS 场景表。查询条目和它们属于哪个版本以 `docs/queries.md` 为准；选型、架构、测试以 `docs/engineering.md` 为准。
 
@@ -33,35 +33,35 @@
 2. **证据链而不是结论**：每条 finding 带 `症状 → 证据（原始数值+来源）→ 根因 → 下一步（验证命令 / 处置 SQL）`。
 3. **不假装 OK**：查询失败、权限不足、超时，结果是 `UNKNOWN`/`skipped` 并写明原因，绝不输出 OK；只查到一部分（列被遮蔽）要在 `redacted` 里写明。
    - **不适用不等于没查到**：功能在当前角色或环境下没有意义（如备库上的 2PC），标 `not_applicable` 并指出该去哪查；它不参与 verdict，也不同于 `skipped`。
-4. **默认只读**：所有诊断在只读事务里执行；唯一的写操作（终止会话）是单独命令、需显式参数。
+4. **全程只读（无写修复命令）**：所有诊断在 `default_transaction_read_only = on` 只读事务与有界 `lock_timeout` 中执行；kbdiag 2.x 不执行任何写入或 `kill` 终止操作（仅给出待确认的 `verify` / `fix` 建议，由 DBA 自行执行）。
 5. **一个阈值一个来源**：同一指标在所有命令里用同一个阈值配置（修 GAP-6）。
 6. **对自身影响可控**：只占 1 个连接；每条 SQL 有语句超时；不跑全表扫描级的重查询，重查询必须显式开关。
 
 ## 4. 命令模型
 
-### 当前 2.0 CLI（Gate 2 已完成）
+### 当前 2.1.x CLI（7 个帮助分组，17 个可见规范命令）
 
-当前规范 CLI 有 17 个可见诊断顶层命令，分为六组：
+当前规范 CLI 有 17 个可见诊断顶层命令，分为七组：
 
 | 命令 | 入口与选项 | 帮助分组 |
 |---|---|---|
-| `status` | `—` | 总入口 |
-| `check` | `--html <file>; --html-raw-sql` | 总入口 |
-| `session` | `[pid]; waits; alias sessions` | 运行与并发 |
-| `lock` | `[pid]; --tree; --table; alias locks` | 运行与并发 |
-| `txn` | `--xid=<id>; --gid=<gid>` | 运行与并发 |
-| `progress` | `—` | 运行与并发 |
-| `sql` | `top; show --id=<signed-int64>; --sql-db; --sql-user` | 工作负载 |
-| `space` | `—` | 存储与对象 |
-| `object` | `summary; table [name]; index [name]; seq [name]; --schema; --all-schemas` | 存储与对象 |
-| `vacuum` | `--schema; --all-schemas` | 存储与对象 |
-| `freeze` | `--schema; --all-schemas` | 存储与对象 |
-| `wal` | `archive` | 持久化与刷盘 |
-| `checkpoint` | `—` | 持久化与刷盘 |
-| `repl` | `—` | 复制与实例 |
-| `slots` | `[name]` | 复制与实例 |
-| `cluster` | `default database: esrep` | 复制与实例 |
-| `server` | `params; license` | 复制与实例 |
+| `status` | `—` | Entry（总入口） |
+| `session` | `[pid]; waits; alias sessions` | Runtime & Concurrency（运行与并发） |
+| `lock` | `[pid]; --tree; --table; alias locks` | Runtime & Concurrency（运行与并发） |
+| `txn` | `--xid=<id>; --gid=<gid>; --limit` | Runtime & Concurrency（运行与并发） |
+| `progress` | `—` | Runtime & Concurrency（运行与并发） |
+| `sql` | `top; show --id=<signed-int64>; --by; --limit; --sql-db; --sql-user` | Workload（工作负载） |
+| `space` | `—` | Storage & Objects（存储与对象） |
+| `object` | `summary; table [name]; index [name]; seq [name]; --schema; --all-schemas; --by; --limit; --exact; --exact-budget; --partitioned; --unused; --invalid` | Storage & Objects（存储与对象） |
+| `vacuum` | `--schema; --all-schemas` | Storage & Objects（存储与对象） |
+| `freeze` | `--schema; --all-schemas` | Storage & Objects（存储与对象） |
+| `wal` | `archive` | Durability & Flush（持久化与刷盘） |
+| `checkpoint` | `—` | Durability & Flush（持久化与刷盘） |
+| `repl` | `—` | Replication & Server（复制与实例） |
+| `slots` | `[name]` | Replication & Server（复制与实例） |
+| `cluster` | `default database: esrep` | Replication & Server（复制与实例） |
+| `server` | `params; license` | Replication & Server（复制与实例） |
+| `check` | `--html <file>; --html-raw-sql` | Health Check（综合巡检） |
 
 对象、vacuum 和 freeze 支持可重复的 `--schema`；与 `--all-schemas` 互斥。带 schema 的目标必须在所选范围内。默认无锁估算；显式 `--exact` 才在预算内测量大小。
 
@@ -559,7 +559,13 @@ v0.2 的命令不再逐条写 JSON 示例（形状和 5.1 相同），这里登�
 | `license.info` | license | `valid_days`（-2 永久；其他负数已过期；否则剩余天数）、`file`、`product`、`edition`、`product_version`、`produced_on`、`validity_period`、`floating_base`、`mac`、`max_connections` |
 | `slot.detail` | slots（v2.1 定点钻取） | `slot_name`、`plugin`、`slot_type`、`database`、`temporary`、`active`、`active_pid`、`xmin`、`catalog_xmin`、`xmin_age`、`restart_lsn`、`confirmed_flush_lsn`、`retained_wal_bytes`、`wal_status`（不支持版本按能力缺失说明，不记 `redacted[]`）；未找到保留 `Status=ok`、`Rows=[]`、`Verdict=UNKNOWN` |
 | `txn.target` | txn（v2.1 定点钻取） | `target_kind`、`target_xid`（十进制字符串，保留 64 位精度）、`target_gid`（原始不裁剪）、`match_kind`（`owner`/`horizon_reference`/`none`）、`owner_pids`、`horizon_refs`、`prepared_gid`、`prepared_owner`、`prepared_database`、`prepared_age_s`、`blocking_pids`、`blocked_by_pids`（派生定位摘要探针：无论命中或未命中始终保留 1 行） |
+| `txn.long` | txn（v2.1 定点钻取筛选） | 复用 `session.activity` 列集（按 `--xid`/`--gid` 归属者过滤后的长事务行） |
+| `obj.summary` | object / object summary | `schema`、`object_type`、`partition_role`、`objects`、`estimated_bytes`、`exact_bytes`（文本模式另展示 `total:` 与 `empty schemas:`） |
+| `obj.tables` | object table | `oid`、`schema`、`name`、`relkind`、`partition_role`、`estimated_bytes`、`subtree_bytes`、`exact_bytes`、`estimated_rows`、`live_tuples`、`dead_tuples`、`seq_scan`、`idx_scan` |
+| `obj.indexes` | object index | `oid`、`schema`、`name`、`table_schema`、`table_name`、`partition_role`、`estimated_bytes`、`exact_bytes`、`idx_scan`、`is_primary`、`is_unique`、`is_valid`、`is_ready`、`is_live` |
 | `obj.index.detail` | object index（v2.1 定点钻取） | `oid`、`schema`、`index_name`、`table_schema`、`table_name`、`table_oid`、`access_method`、`tablespace`、`estimated_bytes`、`exact_bytes`、`estimated_rows`、`idx_scan`、`idx_tup_read`、`idx_tup_fetch`、`table_seq_scan`、`table_idx_scan`、`is_primary`、`is_unique`、`is_valid`、`is_ready`、`is_live`、`stats_reset`、`indexdef`（备库扫描列保留 `NULL`；未找到或同名歧义保留 `Status=ok`、`Rows=[]`、`Verdict=UNKNOWN`） |
+| `sql.show` | sql show | 在 `sql.top` 全部分列后追加 `dbid`、`userid`、`queryid_str` |
+| `sql.show.active` | sql show | `dbid`、`userid`、`queryid`、`queryid_str`、`pid`、`query_age_s`、`wait_event_type`、`wait_event` |
 
 | finding.id | 级别 | 命令 | evidence 字段 |
 |---|---|---|---|
@@ -587,41 +593,42 @@ v0.2 的命令不再逐条写 JSON 示例（形状和 5.1 相同），这里登�
 | `obj.index_invalid` | WARN | object index `<name>` | `oid`、`schema`、`name`、`is_valid`、`is_ready`、`is_live` |
 | `obj.index_not_found` / `obj.index_ambiguous` / `obj.index_exact_partial` | OK（配 UNKNOWN verdict） | object index `<name>` | `target` / `candidates` / `oid` |
 | `txn.not_found` / `txn.gid_standby_na` | OK（配 UNKNOWN verdict） | txn `--xid`/`--gid` | `target_kind`、`target_xid`、`target_gid` |
+| `txn.prepared_blocker_ambiguous` | OK（配 UNKNOWN verdict） | txn `--gid` | `pid`、`blocked_by`、`relation`、`locktype` |
 
-## 6. 功能性需求（MVP 以外的按版本排）
+## 6. 功能性需求（当前实现与演进状态）
 
-| 编号 | 需求 | 验收（对应 DS / GAP） | 状态（2026-09-29） |
+| 编号 | 需求 | 验收（对应 DS / GAP） | 当前状态（2026-12-06） |
 |---|---|---|---|
-| F-01 | 连接：本地 socket（兼容 `.s.KINGBASE.<port>` 命名）/ TCP + SCRAM | 两种方式都能在测试 VM 上连通 | 已实现 |
-| F-02 | 角色识别：primary/standby（`sys_is_in_recovery()`），外加每个下游备库（`inst.downstreams`）和备库的上游（`inst.upstream`） | 备库上不适用的 probe 标 `not_applicable` 而非报错；repmgr 状态 v0.2 起 | 已实现（repmgr 状态见 `cluster`） |
-| F-03 | 连接族 | DS-01~04；DS-04 对照组（持排他锁的 idle-in-txn）**不得**被标记为可安全终止 | 部分：`sessions`、`status`；"可安全终止"随 F-11 |
-| F-04 | 锁族：多级阻塞链、按等待时长分级、DDL 专项建议 | DS-05~09；修 GAP-1/2/3 | 部分：等锁 10 秒下限（DS-05 不升级）、挡路者一层；多级链、DDL 建议未做 |
-| F-05 | SQL 族：Top N 截断必须提示"还有 M 条未显示" | DS-10/11/15；修 GAP-4 | 部分：截断提示已做（`truncated`，文本写还剩几条）；临时文件只有 `top --by temp` 的累计值 |
-| F-06 | 等待 + 主机负载：区分"累计值"和"当前值"，读 `/proc` 给 CPU/IO 实时指标 | DS-12~14；修 GAP-5/8 | 部分：`top` 标题写明累计值；当前值（`--interval`）和 `/proc` 未做 |
-| F-07 | vacuum 族：膨胀、停滞原因（关联阻挡 xmin 的会话）、冻结余量 | DS-17~19；修 GAP-6 | 部分：冻结余量（`freeze`）、停滞原因指向 `txn`/`slots`；膨胀未做 |
-| F-08 | WAL 族 | DS-16/22 | 已实现：`wal`、`archive`、`slots`、`space` |
-| F-09 | HA 族：延迟、断连原因提示（崩溃 vs 网络）、切换就绪检查 | DS-20~24；修 GAP-7 | 部分：延迟（`repl`）；崩溃还是网络、切换就绪未做 |
-| F-10 | `diagnose` 跨族关联 | 至少 3 条关联规则：长事务→膨胀/冻结、长事务→锁链、复制槽→WAL 堆积 | 未做（之后） |
-| F-11 | `kill`：终止前复查安全条件（不持排他锁、不阻塞他人），不满足拒绝执行除非 `--force` | DS-04 对照组 | 未做（待排；v0.2 计划明确不在范围） |
-| F-12 | 采集快照导出/回放：`--dump-facts` 从真实实例录制原始采集数据，`--from-facts` 离线重跑判定 | DS-12~14 第一次需要它时再做；现有场景全部可真实注入，用不到 | 未做（待排） |
+| F-01 | 连接：本地 socket（兼容 `.s.KINGBASE.<port>` 命名）/ TCP + SCRAM | 两种方式都能在测试 VM 上连通 | 已实现（`-W` 前置校验 + `scram-sm3` 指引） |
+| F-02 | 角色识别：primary/standby（`sys_is_in_recovery()`），外加每个下游备库（`inst.downstreams`）和备库的上游（`inst.upstream`） | 备库上不适用的 probe 标 `not_applicable` 而非报错；repmgr 状态 v0.2 起 | 已实现 |
+| F-03 | 连接族 | DS-01~04；DS-04 对照组（持排他锁的 idle-in-txn）**不得**被标记为可安全终止 | 已实现（`session` / `status`，只读不终止） |
+| F-04 | 锁族：多级阻塞链、按等待时长分级、DDL 专项建议 | DS-05~09；修 GAP-1/2/3 | 已实现：`lock --tree` 多级阻塞链、DDL 队列标注与定点钻取 |
+| F-05 | SQL 族：Top N 截断必须提示"还有 M 条未显示" | DS-10/11/15；修 GAP-4 | 已实现：`sql top` 截断提示、全实例作用域说明与 `sql show` |
+| F-06 | 等待 + 主机负载：区分"累计值"和"当前值"，读 `/proc` 给 CPU/IO 实时指标 | DS-12~14；修 GAP-5/8 | 部分：`sql top` 标明累计值；瞬时采样子命令延至 `v2.2.0` |
+| F-07 | vacuum 族：膨胀、停滞原因（关联阻挡 xmin 的会话）、冻结余量 | DS-17~19；修 GAP-6 | 部分：冻结余量（`freeze`）、停滞原因指向 `txn`/`slots`；深度膨胀分析待后续 |
+| F-08 | WAL 族 | DS-16/22 | 已实现：`wal`、`wal archive`、`slots`、`space` |
+| F-09 | HA 族：延迟、断连原因提示（崩溃 vs 网络）、切换就绪检查 | DS-20~24；修 GAP-7 | 已实现：`repl`、`cluster` 覆盖复制状态与 repmgr 角色/同步核对 |
+| F-10 | 综合巡检与跨域关联 | 9 域聚合 + 因果跳转 | 已实现：`check` 9 域健康检查 + 零 JS 离线 HTML |
+| F-11 | `kill`：终止会话 | — | 已弃用（按 `docs/PLAN.md` 铁律永不执行写操作） |
+| F-12 | 采集快照导出/回放：`--dump-facts` / `--from-facts` | DS-12~14 | 未做（现有场景可直接在 V8/V9 注入） |
 
 ## 7. 非功能性需求
 
-| 编号 | 需求 | 指标 | 状态（2026-09-29） |
+| 编号 | 需求 | 指标 | 当前状态（2026-12-06） |
 |---|---|---|---|
 | N-01 | 部署 | 单文件静态二进制，linux/amd64 + linux/arm64，不依赖 glibc 版本/libpq | 已实现 |
-| N-02 | 自身开销 | 只占 1 个诊断连接（取消请求另开的短连接不算，2026-09-29 定，要在 KES 上验证它不占后端连接槽）；`lock_timeout` 500ms（VM 实测默认 `lock_timeout=0`：DS-09 有 AccessExclusive 排队时，需要表锁的 probe 会被堵死）；`--timeout` 是整条命令的总期限，默认 30 秒（用户可容忍的最长等待，2026-09-29）；每条 SQL 的上限怎么分待实测（几十万张表的库上各 probe 的耗时）；到期时已采到的照样输出，没采到的记 `skipped`（reason 写 timeout），不假装 OK | 部分：只读连接、`lock_timeout` 已实现；`--timeout` 现在是每条 SQL 的上限，总期限未实现 |
+| N-02 | 自身开销 | 只占 1 个诊断连接；`lock_timeout` 500ms；`--timeout` 默认 10s（单条 SQL 上限），`--total-timeout` 默认 30s（含 `-W` 提示在内的整条命令总预算）；超限时未采到的探针记 `skipped` 而不假装 OK | 已实现（`--timeout` 10s + `--total-timeout` 30s + `signal.NotifyContext`） |
 | N-03 | 满连接下可用 | `system` 超级用户走 `superuser_reserved_connections`（VM 实测 = 3）；连不上时退出码 69 + 明确原因 | 已实现（`e2e/inject/conn.sh`） |
-| N-04 | 只读保证 | 诊断连接 `SET default_transaction_read_only = on`；只有 `kill` 例外 | 已实现 |
+| N-04 | 只读保证 | 诊断连接固定 `default_transaction_read_only = on`，全程无写操作命令 | 已实现 |
 | N-05 | 可测试性 | 判定逻辑不接触数据库，能用纯数据跑单测（见 `docs/engineering.md` 架构） | 已实现 |
-| N-06 | 可观测 | `--debug` 在 stderr 打出每条 probe 的 SQL、耗时、行数 | 未实现 |
+| N-06 | 可观测 | `--debug` 在 stderr 打出探针元信息、SQL hash、耗时、行数与 SQLSTATE，不打参数或口令 | 已实现（`probe.WithDebug`） |
 
 ## 8. 非目标（明确不做）
 
 - 不做常驻进程/监控/历史存储（只做"此刻"的快照；趋势靠外部监控或 `watch`）
 - 不做 TUI/GUI，不开交互式 SQL 会话
-- 不做自动修复（只给处置 SQL，由人执行；`kill` 是唯一例外且需显式调用）
-- **不兼容旧命令名**：新版是新产品，旧 shell 版打 tag 冻结，不提供别名层（理由：别名层会把旧的"按模块分组"结构带进新架构）
+- 不做自动修复（包括不提供 `kill` 写操作，仅给处置 SQL 由人确认执行）
+- 保留内部兼容路由：17 个可见规范命令以外的 v2.0 旧路径（`maint`/`inst`/`obj`/`ha` 等）保留为隐藏兼容别名以维持兼容性，JSON `Report.Command` 与字段保持稳定
 - 不支持 Windows 目标机
 
 ## 9. 开放问题

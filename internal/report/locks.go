@@ -254,7 +254,7 @@ func (v *locksView) waiting() []facts.Lock {
 	})
 }
 
-func (v *locksView) write(w io.Writer, p Probe) error {
+func (v *locksView) write(r *Report, w io.Writer, p Probe) error {
 	pal := paletteFor(w)
 	diagnosticSection(w, pal, "OVERVIEW")
 	if p.Status != facts.StatusOK {
@@ -306,11 +306,11 @@ func (v *locksView) write(w io.Writer, p Probe) error {
 		v.writeBlockers(w, pal, waiting)
 	}
 	v.writeWaiting(w, pal, waiting)
-	v.writeNext(w, pal, waiting, waiters)
+	v.writeNext(r, w, pal, waiting, waiters)
 	return nil
 }
 
-func (v *locksView) writeNext(w io.Writer, pal palette, waiting []facts.Lock, waiters map[int32]bool) {
+func (v *locksView) writeNext(r *Report, w io.Writer, pal palette, waiting []facts.Lock, waiters map[int32]bool) {
 	diagnosticSection(w, pal, "NEXT")
 	victims := map[int32]map[int32]bool{}
 	prepared := false
@@ -346,34 +346,33 @@ func (v *locksView) writeNext(w io.Writer, pal palette, waiting []facts.Lock, wa
 	sortByImpact(intermediates)
 	ordered := append(roots, intermediates...)
 	shown := 0
+	width := termWidth(w)
 	for _, pid := range ordered {
 		if shown >= 3 {
 			break
 		}
-		diagnosticLine(w, pal, fmt.Sprintf("  - inspect blocker: kbdiag session %d", pid), "")
+		writeNextLine(w, pal, r, "  - inspect blocker: ", fmt.Sprintf("kbdiag session %d", pid), "", width)
 		shown++
 	}
 	if len(ordered) > 3 {
 		diagnosticLine(w, pal, fmt.Sprintf("  - ... %d more blockers; see [BLOCKERS] or run kbdiag session", len(ordered)-3), "2")
 	}
 	if prepared {
-		diagnosticLine(w, pal, "  - inspect prepared blocker: kbdiag txn", "")
+		writeNextLine(w, pal, r, "  - inspect prepared blocker: ", "kbdiag txn", "", width)
 	}
 	if !v.opts.Tree {
 		if v.opts.FilterPID != 0 && v.opts.FilterTable != "" {
-			quoted := "'" + strings.ReplaceAll(v.opts.FilterTable, "'", "'\\''") + "'"
-			diagnosticLine(w, pal, fmt.Sprintf("  - inspect full chain: kbdiag lock %d --table %s --tree", v.opts.FilterPID, quoted), "")
+			writeNextLine(w, pal, r, "  - inspect full chain: ", fmt.Sprintf("kbdiag lock %d --table %s --tree", v.opts.FilterPID, shellQuote(v.opts.FilterTable)), "", width)
 		} else if v.opts.FilterPID != 0 {
-			diagnosticLine(w, pal, fmt.Sprintf("  - inspect full chain: kbdiag lock %d --tree", v.opts.FilterPID), "")
+			writeNextLine(w, pal, r, "  - inspect full chain: ", fmt.Sprintf("kbdiag lock %d --tree", v.opts.FilterPID), "", width)
 		} else if v.opts.FilterTable != "" {
-			quoted := "'" + strings.ReplaceAll(v.opts.FilterTable, "'", "'\\''") + "'"
-			diagnosticLine(w, pal, "  - inspect full chain: kbdiag lock --tree --table "+quoted, "")
+			writeNextLine(w, pal, r, "  - inspect full chain: ", "kbdiag lock --tree --table "+shellQuote(v.opts.FilterTable), "", width)
 		} else {
-			diagnosticLine(w, pal, "  - inspect full chain: kbdiag lock --tree", "")
+			writeNextLine(w, pal, r, "  - inspect full chain: ", "kbdiag lock --tree", "", width)
 		}
 	}
 	if v.opts.FilterPID != 0 || v.opts.FilterTable != "" {
-		diagnosticLine(w, pal, "  - clear focus for global chains: kbdiag lock", "")
+		writeNextLine(w, pal, r, "  - clear focus for global chains: ", "kbdiag lock", "", width)
 	}
 }
 

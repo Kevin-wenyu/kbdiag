@@ -90,6 +90,13 @@ func TestObjScopeAllSchemasAndBudget(t *testing.T) {
 	if objBudget(0) != 20 || objBudget(-1) != 20 || objBudget(7) != 7 {
 		t.Errorf("unexpected objBudget results")
 	}
+	defPred, defArgs := objScope(nil, false)
+	if !strings.Contains(defPred, `escape '\'`) {
+		t.Fatalf("expected explicit LIKE escape in objScope predicate: %s", defPred)
+	}
+	if pats := defArgs[1].([]string); !slices.Contains(pats, `pg\_temp%`) || !slices.Contains(pats, `pg\_toast\_temp%`) {
+		t.Fatalf("expected escaped underscore patterns, got %#v", pats)
+	}
 }
 
 func TestObjIndexesFiltersTargetBeforeExactBudget(t *testing.T) {
@@ -140,12 +147,13 @@ func TestObjIndexesFiltersTargetBeforeExactBudget(t *testing.T) {
 					{Name: []byte("uq"), DataTypeOID: 16, DataTypeSize: 1},
 					{Name: []byte("valid"), DataTypeOID: 16, DataTypeSize: 1},
 					{Name: []byte("ready"), DataTypeOID: 16, DataTypeSize: 1},
+					{Name: []byte("live"), DataTypeOID: 16, DataTypeSize: 1},
 					{Name: []byte("part"), DataTypeOID: 25, DataTypeSize: -1},
 				}})
 				for _, r := range [][]string{
-					{"public", "a_idx", "public", "t", "10", "8192", "1", "f", "f", "t", "t", "none"},
-					{"public", "b_idx", "public", "t", "20", "8192", "1", "f", "f", "t", "t", "none"},
-					{"public", "z_idx", "public", "t", "30", "8192", "1", "f", "f", "t", "t", "none"},
+					{"public", "a_idx", "public", "t", "10", "8192", "1", "f", "f", "t", "t", "t", "none"},
+					{"public", "b_idx", "public", "t", "20", "8192", "1", "f", "f", "f", "f", "t", "none"},
+					{"public", "z_idx", "public", "t", "30", "8192", "1", "f", "f", "t", "t", "t", "none"},
 				} {
 					vals := make([][]byte, len(r))
 					for i, s := range r {

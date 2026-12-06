@@ -86,22 +86,27 @@ Precedence is explicit CLI flag > `KINGBASE_*` > `PG*` > default. Every connecti
 ## Output
 
 ```text
-locks  WARN  (KingbaseES V008R006C009B0014, primary, system@local, 2026-09-26T19:41:41+08:00)
+locks  WARN  (KingbaseES V008R006C009B0014, primary, system@local, endpoint=/tmp/.s.KINGBASE.54321,
+    db=test, 2026-12-06T09:08:05Z)
 
-[WARN] lock.waiting  session 803890 has waited 14s for AccessShareLock on public.kbdiag_inj_lock, blocked by 803881
-  verify: kbdiag session 803881  # what the blocking session is doing
+[OVERVIEW]
+  waiting : 1 sessions, 1 lock requests
 
-blockers: 1
-  pid     blocks  holds
-  803881  1       public.kbdiag_inj_lock AccessExclusiveLock
+[BLOCKERS]  1 rows
+  +- PID 803881 (idle in transaction)  blocking 1  APP pay-worker
+     > holds AccessExclusiveLock on public.orders
+     > sql: UPDATE public.orders SET status = 'PAID' WHERE id = 101
 
-waiting: 1
-  pid     object                  wants            waited  blocked by
-  803890  public.kbdiag_inj_lock  AccessShareLock  14s     803881
+[WAITING]  1 rows
+  +- PID 803890  waited 14s  wants AccessShareLock  on public.orders  by 803881
+
+[NEXT]
+  - inspect blocker: kbdiag -h '/tmp' -p 54321 -U 'system' -d 'test' session 803881
+  - inspect full chain: kbdiag -h '/tmp' -p 54321 -U 'system' -d 'test' lock --tree
 ```
 
-- First line: command, verdict, and context (version, role, user@location, collection time).
-- Findings: an id, a symptom, and a `verify` or `fix` next step.
+- First line: command/operation ID, verdict, and target context (`role`, `user@location`, `endpoint`, `db`, timestamp; version shown when known).
+- Findings: an id, a symptom, and a `verify` or `fix` next step (preserving `-h`/`-p`/`-U`/`-d`/`--sslmode`).
 - Data: laid out for reading, sizes and durations in readable units; `-` is null, `?` is hidden from this account. `--json` gives every probe's raw table (bytes, seconds) with stable field names.
 
 ## Exit codes
@@ -209,22 +214,27 @@ JSON 的 `Report.Command`、probe_id、finding.id 与 evidence 契约保持兼�
 ## 输出
 
 ```text
-locks  WARN  (KingbaseES V008R006C009B0014, primary, system@local, 2026-09-26T19:41:41+08:00)
+locks  WARN  (KingbaseES V008R006C009B0014, primary, system@local, endpoint=/tmp/.s.KINGBASE.54321,
+    db=test, 2026-12-06T09:08:05Z)
 
-[WARN] lock.waiting  session 803890 has waited 14s for AccessShareLock on public.kbdiag_inj_lock, blocked by 803881
-  verify: kbdiag session 803881  # what the blocking session is doing
+[OVERVIEW]
+  waiting : 1 sessions, 1 lock requests
 
-blockers: 1
-  pid     blocks  holds
-  803881  1       public.kbdiag_inj_lock AccessExclusiveLock
+[BLOCKERS]  1 rows
+  +- PID 803881 (idle in transaction)  blocking 1  APP pay-worker
+     > holds AccessExclusiveLock on public.orders
+     > sql: UPDATE public.orders SET status = 'PAID' WHERE id = 101
 
-waiting: 1
-  pid     object                  wants            waited  blocked by
-  803890  public.kbdiag_inj_lock  AccessShareLock  14s     803881
+[WAITING]  1 rows
+  +- PID 803890  waited 14s  wants AccessShareLock  on public.orders  by 803881
+
+[NEXT]
+  - inspect blocker: kbdiag -h '/tmp' -p 54321 -U 'system' -d 'test' session 803881
+  - inspect full chain: kbdiag -h '/tmp' -p 54321 -U 'system' -d 'test' lock --tree
 ```
 
-- 第一行：命令、结论和上下文（版本、角色、用户@位置、采集时间）。
-- finding：编号、症状（英文，工具输出全部是英文）、下一步（`verify` 看什么或 `fix` 怎么处理）。
+- 第一行：命令（或 operation ID）、结论和上下文（角色、用户@位置、连接端点 `endpoint`、库 `db`、采集时间；已识别版本时附带版本）。
+- finding：编号、症状（英文，工具输出全部是英文）、下一步（`verify` 或 `fix`，保留 `-h`/`-p`/`-U`/`-d`/`--sslmode`）。
 - 数据：按阅读排版，大小和时长换成易读单位；`-` 表示空值，`?` 表示当前账号看不到。`--json` 给每个探针的原始表（字节、秒），字段名稳定。
 
 ## 退出码

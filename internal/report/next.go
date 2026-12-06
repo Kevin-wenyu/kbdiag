@@ -1,9 +1,15 @@
 package report
 
-import "strings"
+import (
+	"fmt"
+	"io"
+	"strings"
+
+	"github.com/Kevin-wenyu/kbdiag/internal/facts"
+)
 
 // shellQuote preserves a collected identifier as one POSIX shell argument.
-func shellQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", "'\"'\"'") + "'" }
+func shellQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", "'\\''") + "'" }
 
 // Text escapes controls and non-ASCII identifiers in some layouts. Such escaped
 // spellings cannot be pasted back as identifiers; obtain raw values via JSON.
@@ -39,7 +45,8 @@ func isSimpleIdentifier(s string) bool {
 	return true
 }
 
-// dbScopeArg preserves non-default -d <dbname> context for executable [NEXT] commands.
+// dbScopeArg preserves non-default -d <dbname> context for executable [NEXT]
+// commands when no full connection target is attached.
 func dbScopeArg(db string) string {
 	if db == "" || db == "test" || !nextIdentifier(db) {
 		return ""
@@ -62,4 +69,209 @@ func objScopeArgs(schemas []string, all bool) (string, bool) {
 		args += " --schema " + shellQuote(schema)
 	}
 	return args, true
+}
+
+func (r *Report) targetContext() facts.Context {
+	if r == nil {
+		return facts.Context{}
+	}
+	tc := r.connTarget
+	if tc.Endpoint == "" && r.Context.Endpoint != "" {
+		tc.Endpoint = r.Context.Endpoint
+		tc.Location = r.Context.Location
+		tc.User = r.Context.User
+		tc.Database = r.Context.Database
+	}
+	if tc.Database == "" {
+		tc.Database = r.Context.Database
+	}
+	return tc
+}
+
+func (r *Report) formatNextCommand(cmd string) (string, bool) {
+	if !strings.HasPrefix(cmd, "kbdiag ") {
+		return cmd, true
+	}
+	tc := r.targetContext()
+	if tc.Database != "" && !hasDatabaseFlag(cmd) && !nextIdentifier(tc.Database) {
+		return "", false
+	}
+	if tc.Endpoint != "" {
+		return withConnectionTarget(cmd, tc), true
+	}
+	return cmd, true
+}
+
+// splitShellTokens splits cmd on unquoted ASCII spaces while preserving quotes
+// and repeated whitespace inside quoted identifiers/literals.
+func splitShellTokens(cmd string) []string {
+	var tokens []string
+	var cur strings.Builder
+	var quote byte
+	for i := 0; i < len(cmd); i++ {
+		c := cmd[i]
+		if quote != 0 {
+			cur.WriteByte(c)
+			if quote == '\'' && c == '\'' {
+				quote = 0
+			} else if quote == '"' {
+				if c == '\\' && i+1 < len(cmd) {
+					i++
+					cur.WriteByte(cmd[i])
+				} else if c == '"' {
+					quote = 0
+				}
+			}
+			continue
+		}
+		if c == '\'' || c == '"' {
+			quote = c
+			cur.WriteByte(c)
+			continue
+		}
+		if c == '\\' && i+1 < len(cmd) {
+			cur.WriteByte(c)
+			i++
+			cur.WriteByte(cmd[i])
+			continue
+		}
+		if c == ' ' || c == '\t' {
+			if cur.Len() > 0 {
+				tokens = append(tokens, cur.String())
+				cur.Reset()
+			}
+			continue
+		}
+		cur.WriteByte(c)
+	}
+	if cur.Len() > 0 {
+		tokens = append(tokens, cur.String())
+	}
+	return tokens
+}
+
+// wrapShellTokens breaks a long POSIX shell command only at unquoted spaces
+// using backslash continuations so copy-pasted commands remain valid and quotes intact.
+func wrapShellTokens(prefix, cmd, contIndent string, width int) []string {
+	safe := escapeControl(cmd)
+	if width <= 0 || displayWidth(prefix+safe) <= width {
+		return []string{prefix + safe}
+	}
+	toks := splitShellTokens(safe)
+	if len(toks) == 0 {
+		return nil
+	}
+	// If prefix is an explanatory label (e.g. "  - inspect ...: ") or "  +- ",
+	// emit the prefix label cleanly first so the executable command starts on an
+	// unbroken line when possible without injecting a backslash on the label.
+	if trimmed := strings.TrimRight(prefix, " "); strings.HasSuffix(trimmed, ":") || strings.HasSuffix(trimmed, "+-") {
+		labelLines := wrapPlainText(trimmed, strings.Repeat(" ", len(trimmed)-len(strings.TrimLeft(trimmed, " ")))+"  ", width)
+		cmdIndent := "    "
+		if strings.HasSuffix(trimmed, "+-") {
+			cmdIndent = "  "
+		}
+		if displayWidth(cmdIndent+safe) <= width {
+			return append(labelLines, cmdIndent+safe)
+		}
+		return append(labelLines, wrapCommandTokens(cmdIndent, toks, "    ", width)...)
+	}
+	return wrapCommandTokens(prefix, toks, contIndent, width)
+}
+
+func wrapPlainText(text, contIndent string, width int) []string {
+	if width <= 0 || displayWidth(text) <= width {
+		return []string{text}
+	}
+	leadLen := len(text) - len(strings.TrimLeft(text, " "))
+	lead := text[:leadLen]
+	words := strings.Fields(text)
+	if len(words) == 0 {
+		return nil
+	}
+	var lines []string
+	cur := lead + words[0]
+	for _, w := range words[1:] {
+		if displayWidth(cur+" "+w) > width {
+			lines = append(lines, cur)
+			cur = contIndent + w
+		} else {
+			cur += " " + w
+		}
+	}
+	return append(lines, cur)
+}
+
+func wrapCommandTokens(firstIndent string, toks []string, contIndent string, width int) []string {
+	if len(toks) == 0 {
+		return nil
+	}
+	var lines []string
+	cur := firstIndent + toks[0]
+	for idx, tok := range toks[1:] {
+		_ = idx
+		// Only break if adding tok (plus a trailing " \\" if more tokens remain) would exceed width.
+		needSlash := idx < len(toks)-2
+		candidate := cur + " " + tok
+		checkWidth := displayWidth(candidate)
+		if needSlash {
+			checkWidth += 2
+		}
+		if width > 0 && checkWidth > width {
+			if displayWidth(cur+" \\") <= width || cur == firstIndent+toks[0] {
+				lines = append(lines, cur+" \\")
+			} else {
+				lines = append(lines, cur)
+			}
+			cur = contIndent + tok
+		} else {
+			cur = candidate
+		}
+	}
+	return append(lines, cur)
+}
+
+func writeWrappedCommentLines(w io.Writer, comment, contPrefix string, width int) {
+	words := strings.Fields(escapeControl(comment))
+	if len(words) == 0 {
+		return
+	}
+	cur := contPrefix + words[0]
+	for _, word := range words[1:] {
+		if width > 0 && len(cur)+1+len(word) > width {
+			fmt.Fprintln(w, cur)
+			cur = contPrefix + word
+		} else {
+			cur += " " + word
+		}
+	}
+	fmt.Fprintln(w, cur)
+}
+
+func writeNextLine(w io.Writer, pal palette, r *Report, prefix, cmd, comment string, width int) {
+	fullCmd, ok := r.formatNextCommand(cmd)
+	if !ok {
+		writeWrappedCommentLines(w, "target database name contains unsupported characters; inspect raw identifiers with --json", "  # ", width)
+		return
+	}
+	writeRawShellNext(w, pal, prefix, fullCmd, comment, width)
+}
+
+func writeRawShellNext(w io.Writer, pal palette, prefix, cmd, comment string, width int) {
+	safeCmd := escapeControl(cmd)
+	cleanComment := strings.Join(strings.Fields(escapeControl(comment)), " ")
+	if cleanComment == "" {
+		for _, line := range wrapShellTokens(prefix, safeCmd, "    ", width) {
+			fmt.Fprintln(w, line)
+		}
+		return
+	}
+	single := fmt.Sprintf("%s%s  # %s", prefix, safeCmd, cleanComment)
+	if width <= 0 || displayWidth(single) <= width {
+		fmt.Fprintln(w, single)
+		return
+	}
+	for _, line := range wrapShellTokens(prefix, safeCmd, "    ", width) {
+		fmt.Fprintln(w, line)
+	}
+	writeWrappedCommentLines(w, cleanComment, "    # ", width)
 }

@@ -134,7 +134,7 @@ func (h *diagnosticWriter) section(label, detail string) {
 
 // SetTableDiagnostics preserves table's JSON contract and existing findings.
 func (r *Report) SetTableDiagnostics(i facts.TableInfos, z facts.TableSizes, s facts.TableStats, x facts.TableIndexes, l facts.FreezeLimits, found bool) {
-	r.layout = func(_ *Report, w io.Writer) error {
+	r.layout = func(r *Report, w io.Writer) error {
 		h := newDiagnosticWriter(w)
 		h.section("TABLE", "")
 		if i.Status != facts.StatusOK {
@@ -164,10 +164,13 @@ func (r *Report) SetTableDiagnostics(i facts.TableInfos, z facts.TableSizes, s f
 		} else {
 			h.line("+- ", "relation-local storage; partition leaves report their own heap/indexes/TOAST")
 		}
-		dbArg := dbScopeArg(r.Context.Database)
+		dbArg := ""
+		if r.targetContext().Endpoint == "" {
+			dbArg = dbScopeArg(r.Context.Database)
+		}
 		scope, safeScope := objScopeArgs([]string{t.Schemaname}, false)
 		if safeScope {
-			h.line("[NEXT] ", "kbdiag object table"+dbArg+scope+"; inspect partition leaves separately before summing storage")
+			writeNextLine(w, h.pal, r, "  [NEXT] ", "kbdiag object table"+dbArg+scope, "inspect partition leaves separately before summing storage", h.width)
 		} else {
 			h.line("[NEXT] ", "Inspect raw schema identifiers with --json before choosing a drilldown")
 		}
@@ -184,7 +187,11 @@ func (r *Report) SetTableDiagnostics(i facts.TableInfos, z facts.TableSizes, s f
 			if dbArg != "" && strings.Contains(next, "kbdiag freeze") {
 				next = strings.ReplaceAll(next, "kbdiag freeze", "kbdiag freeze"+dbArg)
 			}
-			h.line("[NEXT] ", next)
+			if strings.HasPrefix(next, "kbdiag ") && r.targetContext().Endpoint != "" {
+				writeNextLine(w, h.pal, r, "  [NEXT] ", next, "", h.width)
+			} else {
+				h.line("[NEXT] ", next)
+			}
 		}
 		h.section("INDEX DETAILS", "counters are cumulative, node-local; reset time is unknown")
 		if x.Status != facts.StatusOK {

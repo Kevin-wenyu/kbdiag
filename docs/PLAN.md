@@ -1,6 +1,6 @@
 # kbdiag 2.0+ 系统设计规格与执行计划
 
-状态: active | 更新日期: 2026-12-05 | 基线: `v2.0.2` (`d4fed40`, 已发布) | 规格评审: 经 Codex 20 场景对抗评审 + 用户最终拍板定稿
+状态: active | 更新日期: 2026-12-06 | 基线: `v2.1.0` (`a6f14e7`, 已发布) → `v2.1.1` 收口补丁 | 规格评审: 经 Codex 红队审计与两阶段对抗确认
 
 > **一句话定位**：面向 KingbaseES（V8R6 + V9，单二进制自适应）的**生产级只读诊断协议与命令行工具**——把数据库内核的可观测性翻译成低认知负荷、高证据密度、可组合穿透的运维语言。
 
@@ -38,28 +38,25 @@
 1. **单事实源 + 跨域复用**：每个 `probe_id` 与规则只有唯一注册归属；同一执行内复用不重采；跨域因果在 `scenario` 关联，不靠挪菜单掩盖耦合。
 2. **身份、时态、作用域、覆盖同现**：逐 probe 标明实际目标、覆盖范围（当前库正常绝不外推全实例）、证据时态（瞬时 `point` / 累计 `counter` / 增量 `delta` / 估算 `estimate`）与缺失/遮蔽；`FAIL` 不掩盖 `UNKNOWN/missing`。
 3. **Output-First 防机械开发**：任何新命令或待深化的 L2 实体钻取，**写代码前先出 1 屏 4 态输出样本（健康 / 异常 / 权限遮蔽 / 超时部分）+ 数据源可行性核对**，用户拍板后再由 Codex 实现 + 单测 + V8/V9 实测。
-4. **双仓单一 Manifest CI 护栏（Release Gate）**：从 Cobra 路由注册自动生成权威 `manifest`（可见规范树、隐藏别名、flags、operation IDs），`kbdiag` `consistency_test.go` 与 `kbdiag-docs` `scripts/check-site.py` 共同校验；**门面与双语文档站未通过护栏前，绝不打发布 Tag**。
+4. **双仓单一 Manifest CI 护栏（Release Gate）**：从 Cobra 路由注册自动生成权威 [`cmd/kbdiag/testdata/cli-manifest.json`](../cmd/kbdiag/testdata/cli-manifest.json)（可见规范树、隐藏别名、flags、operation IDs），与 `kbdiag-docs` 的 `cli-manifest.json` 共同由 `consistency_test.go`、`matrix_coverage_test.go` 和 `kbdiag-docs/scripts/check-site.py` 校验；**门面与双语文档站未通过护栏前，绝不打发布 Tag**。
 
 ---
 
-## 4. 活跃执行批次（从 `v2.0.1` `103d5b5` 向前推进）
+## 4. 活跃执行批次（从 `v2.1.0` 向前推进）
 
 | 批次 | 交付内容 | 状态 |
 |---|---|---|
-| **v2.0.0 基线** | 核心只读底座、全命令 ASCII 视觉统一、`check --html`、S1–S9 压测与 8 项对抗修复，已打 tag `v2.0.0` (`5ce499d`) | ✅ 已发布 |
-| **Batch A（代码仓规格对齐 + 门面与护栏）** | 切齐 17 顶层规范命令树（保留 `maint`/`inst`/`obj`/`ha` 等隐藏兼容别名与稳定 JSON `Report.Command`）+ 导出权威 CLI Manifest + 彻底翻新中英 `README.md` 与 `docs/PRD.md`/`docs/queries.md` + 升级 `consistency_test.go` 强制校验 17 规范命令 + 收口 L1 80 列窄屏首行 + 全量审计修复 | ✅ 已完成 |
-| **Batch B（文档仓整站中英翻新 + 清理旧页）** | `kbdiag-docs` 整站 7 组核心页（首页/入门/场景/`reference/_index`）全面对齐 17 规范命令（中英双语）+ 清理旧扁平页并用 Hugo `aliases` 零死链重定向 + 升级 `scripts/check-site.py` 校验 17 规范页与双语对等 + 全量文档审计修复与 `hugo --minify` 全绿 | ✅ 已完成 |
-| **v2.0.1 基线** | Batch A / B 规格与文档对齐已发布，tag `v2.0.1` (`103d5b5`) | ✅ 已发布 |
-| **v2.0.2（生产级纯加固 + 实测闭环）** | P0-1 凭据脱敏与防误修复；P0-2 锁行/采边预算与目标优先排序 + `slices.SortFunc`；P0-3 环境变量优先级、`-W`/`--sslmode`、`scram-sm3` 提示、HA 选项冲突、非敏感上下文与 `status` 后置库大小；P0-4 修正失真 E2E、补齐 L4 故障与 L5 三权限矩阵，已打 tag `v2.0.2` (`d4fed40`) | ✅ 已发布 |
-| **v2.1.0（Batch C 定点深钻 + 跨域排障闭环）** | 3 个 L2 深钻（`slots <name>`、`txn --xid/--gid`、`object index <name>`薄画像）+ 4 条跨域链路 L4/L5 实测回归（发布硬 Gate）+ 3 项小修（`-W` 信号取消、`lock --tree` 区分未采边与空边、`sql top` 作用域提示）；`profile`/`trace` 延至 `v2.2.0` | 🚧 待 L6 验收（全 4 节点 E2E PASS） |
-| **Batch D（2.2 预览分支对齐与 OS 级排障）** | 将 `Kevin-wenyu/v22-adversarial` (`86d65ef`) 对齐 17 规范树 + `trace <pid>`（`/proc` 只读 + 可选 `--perf`，严禁 `pstack`/`gdb`）+ 可选 `sql top --duration=10s` | ⏳ 待开始 |
+| **v2.0.0 – v2.0.2 基线** | 核心只读底座、17 规范命令切齐、双语站整站翻新、凭据脱敏、锁边与 `--total-timeout` 安全加固，分别于 `v2.0.0` / `v2.0.1` / `v2.0.2` 发布 | ✅ 已发布 |
+| **v2.1.0（Batch C 定点深钻 + 跨域排障闭环）** | 3 个 L2 深钻（`slots <name>`、`txn --xid/--gid`、`object index <name>`）+ 4 条跨域链路实测闭环 + `-W` 前置校验收口（`06b9044` / `31a06d1` / `4f8dddd`），已打 tag `v2.1.0` (`a6f14e7`) | ✅ 已发布 |
+| **v2.1.1（Batch C.1 真实场景、MECE 矩阵与红队收口）** | 新增 `cmd/kbdiag-lab`、`e2e/matrix` MECE 全量矩阵及双语 `command-matrix`、修复 `indislive`/`LIKE` 转义/`kbdiag-lab` 清理边界/`[NEXT]` 连接透传与续行/文档与 CI `-race` + Manifest 门禁对齐 | ✅ 已完成 |
+| **v2.2.0（Batch D 全局极简对齐输出与 OS 级排障）** | 用户确认的“极简对齐风”17 命令输出统一改版 + `object index <name>` 跳父表 `[NEXT]` + `EmptySchemas` JSON 契约 + `trace <pid>`（`/proc` 只读 + 可选 `--perf`，严禁 `pstack`/`gdb`）+ `profile 10s` / `bundle` | ⏳ 待开始 |
 
-### v2.1.0 阶段门禁与 4 条跨域排障链路发布硬 Gate
+### `v2.1.x` 阶段门禁与 4 条跨域排障链路发布硬 Gate
 
 1. **阶段门禁（Stage 0 → 1 → 2 → 3 → 4）**：
-   - **Stage 0 → 1**：Codex 对 `v2.1.0` 规格与本节门禁明确给出 **`AGREE`**，再提交 `docs/PLAN.md` 冻结；主控先行完成 `docs/PRD.md` 新探针登记与 3 项小修（含单测与 7 个 `sql top` golden），随后启动 W1（`codex`：`slots <name>`、`object index <name>`）与 W2（`copilot`：`txn --xid/--gid`）隔离 worktree 并行开发。
-   - **Stage 1 → 2**：W1/W2 在隔离 worktree 通过 `go vet ./internal/...`、`go test -race -count=1 ./internal/...` 与零重叠边界核验后合入 `main`；主控完成 `cmd/kbdiag` 接线与 `docs/cli-manifest.json` 导出后，全量跑通 `go vet ./...`、`go test -race -count=1 ./...`（含跨包 `cmd/kbdiag/consistency_test.go`）方可进入 Stage 2 交叉 Review。
-   - **Stage 2 → 3**：异构交叉 Review（`copilot` 审 W1，`codex` 审 W2+接线）无未闭环阻塞项后，方可启动 `barn` 4 节点真机回归。
+   - **Stage 0 → 1**：Codex 对 `v2.1.0` 规格与本节门禁明确给出 **`AGREE`**；主控完成 `docs/PRD.md` 与并行开发合入 `main`。
+   - **Stage 1 → 2**：各工位通过 `go vet ./internal/...`、`go test -race -count=1 ./internal/...`；主控导出权威 [`cmd/kbdiag/testdata/cli-manifest.json`](../cmd/kbdiag/testdata/cli-manifest.json) 并全量跑通 `go vet ./...`、`go test -race -count=1 ./...`、`TestMECECommandMatrixCoverage` 与跨仓 `export_docs.py --check`。
+   - **Stage 2 → 3**：交叉 Review（含 `v2.1.1` Codex 红队 68 项复核）无未闭环阻塞项后，在 `barn` 4 节点执行全量真机矩阵（校验远端 `linux/arm64` SHA-256）。
    - **Stage 3 → 4**：下表 4 条跨域链路 L4/L5 全绿且独立 SQL 校验无残留后，诚实更新 `docs/queries.md` 与 `kbdiag-docs`，完成独立只读终审 `PASS` 后呈交用户做 L6 验收。
 2. **全局契约约束**：
    - 保持 `FAIL > WARN > OK > UNKNOWN` 优先级与 `docs/PRD.md §5` 现有 Finding Level 枚举（`OK | WARN | FAIL`，信息性 UNKNOWN 说明使用 `LevelOK` + `verdictOf(fs, true)`）；局部缺失/部分测量（如 `--exact` 失败、V8 无 `wal_status` 列、`EdgesPartial`、`BlockedBy == nil`、备库 `txn.prepared` `not_applicable`）不得掩盖同报告已确认的 `WARN`/`FAIL`。

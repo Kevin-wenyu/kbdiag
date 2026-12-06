@@ -11,7 +11,9 @@ slots  WARN  (primary, system@local, 2026-09-26T19:40:48+08:00)
   6
   b_logical  logical  active=no  retained=3072 MB
     xmin=-  catalog_xmin=90  xmin_age=-  restart_lsn=0/9
-  \u5907\u5e93\u69fd\u5907\u5e93\u69fd\u5907\u5e93\u69fd\u5907\u5e93\u69fd\u5907...  physical  active=no  retained=20 MB
+  \u5907\u5e93\u69fd\u5907\u5e93\u69fd\u5907\u5e93\u69fd\u5907\u5e93\u69fd\u5907\u5e93\u69fd\u5907\u5e93\u69fd\u5907\u5e
+    93\u69fd\u5907\u5e93\u69fd\u5907\u5e93\u69fd\u5907\u5e93\u69fd\u5907\u5e93\u69fd\u5907\u5e93\u69fd\u5907\u5e93\u69fd
+    \u5907\u5e93\u69fd\u5907\u5e93\u69fd  physical  active=no  retained=20 MB
     xmin=-  catalog_xmin=-  xmin_age=-  restart_lsn=0/8
   d_ahead  physical  active=no  retained=0 bytes
     xmin=-  catalog_xmin=-  xmin_age=-  restart_lsn=0/7

@@ -23,13 +23,14 @@ type Report struct {
 	Redacted           []Redacted       `json:"redacted"`
 
 	// text layouts that need more than Data; not part of JSON
-	sessions *sessionsView
-	locks    *locksView
-	session  *sessionView
-	txn      *txnView
-	waits    *waitsView
-	slots    *slotsView
-	layout   func(*Report, io.Writer) error // the v0.2 commands' text layouts
+	connTarget facts.Context
+	sessions   *sessionsView
+	locks      *locksView
+	session    *sessionView
+	txn        *txnView
+	waits      *waitsView
+	slots      *slotsView
+	layout     func(*Report, io.Writer) error // the v0.2 commands' text layouts
 }
 
 type Context struct {
@@ -81,9 +82,10 @@ type Redacted struct {
 
 func New(command string, c facts.Context, r rule.Result) *Report {
 	rep := &Report{
-		xid64:   c.Caps.Is64BitXID(),
-		Command: command,
-		Verdict: r.Verdict,
+		xid64:      c.Caps.Is64BitXID(),
+		connTarget: c,
+		Command:    command,
+		Verdict:    r.Verdict,
 		Context: Context{
 			Version:      c.Version,
 			DatabaseMode: c.Caps.DatabaseMode,
@@ -128,11 +130,14 @@ func withConnectionTarget(command string, c facts.Context) string {
 	if c.Port != 0 {
 		args = append(args, "-p", fmt.Sprint(c.Port))
 	}
-	if c.User != "" {
+	if c.User != "" && !hasFlag(command, "-U", "--user") {
 		args = append(args, "-U", shellWord(c.User))
 	}
-	if c.Database != "" && !hasDatabaseFlag(command) {
+	if c.Database != "" && !hasFlag(command, "-d", "--dbname") {
 		args = append(args, "-d", shellWord(c.Database))
+	}
+	if c.SSLMode != "" && !hasFlag(command, "--sslmode") {
+		args = append(args, "--sslmode", shellWord(c.SSLMode))
 	}
 	if len(args) == 0 {
 		return command
@@ -140,15 +145,18 @@ func withConnectionTarget(command string, c facts.Context) string {
 	return "kbdiag " + strings.Join(args, " ") + strings.TrimPrefix(command, "kbdiag")
 }
 
-func hasDatabaseFlag(command string) bool {
-	fields := strings.Fields(command)
-	for _, field := range fields {
-		if field == "-d" || field == "--dbname" || strings.HasPrefix(field, "--dbname=") {
-			return true
+func hasFlag(command string, names ...string) bool {
+	for _, field := range splitShellTokens(command) {
+		for _, name := range names {
+			if field == name || strings.HasPrefix(field, name+"=") {
+				return true
+			}
 		}
 	}
 	return false
 }
+
+func hasDatabaseFlag(command string) bool { return hasFlag(command, "-d", "--dbname") }
 
 func shellWord(value string) string {
 	return "'" + strings.ReplaceAll(value, "'", "'\\''") + "'"

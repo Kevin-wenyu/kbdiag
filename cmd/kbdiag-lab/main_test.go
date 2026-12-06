@@ -1,6 +1,9 @@
 package main
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestKingbaseSocketPath(t *testing.T) {
 	got := kingbaseSocketPath("/tmp/.s.PGSQL.54321")
@@ -49,6 +52,14 @@ func TestScaleAndOwnershipGuards(t *testing.T) {
 	for _, owned := range []string{shopDB, crmDB, roleOrder, roleSettle, roleBI, roleMon, slotName, gidShop, gidCRM} {
 		if !isLabOwned(owned) {
 			t.Fatalf("%q missing %q ownership prefix", owned, labPrefix)
+		}
+	}
+	if strings.Contains(labCleanTerminateSQL, "application_name") {
+		t.Fatal("labCleanTerminateSQL must not terminate unrelated sessions by generic application_name")
+	}
+	for _, cond := range []string{labCleanTerminateSQL, labPrefixCondition2PC, labPrefixConditionSlots, labPrefixConditionRoles} {
+		if strings.Contains(strings.ToUpper(cond), " LIKE ") {
+			t.Fatalf("lab ownership predicate must use literal prefix comparison, not unescaped LIKE: %s", cond)
 		}
 	}
 }

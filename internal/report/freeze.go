@@ -108,7 +108,7 @@ func (v *freezeView) write(r *Report, w io.Writer) error {
 	for _, row := range p.rows() {
 		v, _ := number(row["heap_bytes_est"])
 		sz := size(v)
-		rows = append(rows, []string{fitWidth(cell(row["relation"]), 2*maxName), relkind(cell(row["relkind"])), cell(row["xid_age"]), cell(row["mxid_age"]), sz})
+		rows = append(rows, []string{escapeControl(fullCell(row["relation"])), relkind(cell(row["relkind"])), cell(row["xid_age"]), cell(row["mxid_age"]), sz})
 	}
 	if len(rows) > 0 {
 		headers := []string{"relation", "kind", "xid age", "mxid age", "heap (est.)"}

@@ -3,6 +3,7 @@ package report
 import (
 	"fmt"
 	"io"
+	"strings"
 	"time"
 
 	"github.com/Kevin-wenyu/kbdiag/internal/facts"
@@ -133,9 +134,19 @@ func (v *checkpointView) write(r *Report, w io.Writer) error {
 		}
 	}
 	if len(nextLines) > 0 {
-		fmt.Fprintf(w, "next: %s\n", nextLines[0])
+		emit := func(prefix, raw string) {
+			cmdPart, notePart, hasComment := strings.Cut(raw, "  # ")
+			if cmd, ok := r.formatNextCommand(cmdPart); !ok {
+				fmt.Fprintf(w, "%s# target database name contains unsupported characters; inspect raw identifiers with --json\n", prefix)
+			} else if hasComment {
+				fmt.Fprintf(w, "%s%s  # %s\n", prefix, cmd, notePart)
+			} else {
+				fmt.Fprintf(w, "%s%s\n", prefix, cmd)
+			}
+		}
+		emit("next: ", nextLines[0])
 		for _, n := range nextLines[1:] {
-			fmt.Fprintf(w, "  %s\n", n)
+			emit("  ", n)
 		}
 	}
 	return nil

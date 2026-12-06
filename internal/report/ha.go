@@ -76,11 +76,14 @@ func renderDomainBody(r *Report, w io.Writer) error {
 	if err != nil {
 		return err
 	}
+	inNext := false
 	for _, s := range strings.Split(strings.TrimSpace(body.String()), "\n") {
 		if s == "" {
+			inNext = false
 			continue
 		}
 		if strings.HasPrefix(s, "No ") {
+			inNext = false
 			if err := line("  " + s); err != nil {
 				return err
 			}
@@ -92,14 +95,23 @@ func renderDomainBody(r *Report, w io.Writer) error {
 				title = strings.TrimSuffix(s, ":")
 				found = true
 			}
+			inNext = strings.EqualFold(title, "next")
 			if err := section(strings.ToUpper(domainASCII(title))); err != nil {
 				return err
 			}
 			if found {
-				if err := line("  " + strings.TrimSpace(rest)); err != nil {
+				trimmed := strings.TrimSpace(rest)
+				if inNext {
+					cmdPart, notePart, _ := strings.Cut(trimmed, "  # ")
+					writeRawShellNext(w, p, "  ", cmdPart, notePart, width)
+				} else if err := line("  " + trimmed); err != nil {
 					return err
 				}
 			}
+		} else if inNext {
+			trimmed := strings.TrimSpace(s)
+			cmdPart, notePart, _ := strings.Cut(trimmed, "  # ")
+			writeRawShellNext(w, p, "  ", cmdPart, notePart, width)
 		} else if err := line(s); err != nil {
 			return err
 		}
@@ -122,7 +134,9 @@ func renderDomainBody(r *Report, w io.Writer) error {
 						return err
 					}
 				}
-				if err := line("  " + s); err != nil {
+				if n.Command != "" && displayWidth("  "+n.Kind+": "+escapeControl(n.Command)) > width {
+					writeRawShellNext(w, p, "  "+n.Kind+": ", n.Command, n.Note, width)
+				} else if err := line("  " + s); err != nil {
 					return err
 				}
 				seen[s] = true
@@ -148,9 +162,7 @@ func renderDomainBody(r *Report, w io.Writer) error {
 		}
 	}
 	for _, cmd := range drilldowns {
-		if err := line("  " + cmd + "  # inspect full domain evidence"); err != nil {
-			return err
-		}
+		writeNextLine(w, p, r, "  ", cmd, "inspect full domain evidence", width)
 	}
 	if len(drilldowns) > 0 {
 		return nil

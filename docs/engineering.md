@@ -1,6 +1,6 @@
 # kbdiag 2.0 工程方案
 
-状态: active | 最后核对: 2026-11-29
+状态: active | 最后核对: 2026-12-06（同步 `cmd/kbdiag-lab` 与 `e2e/matrix`）
 
 **职责**：技术选型、包架构、工程约定、测试分层与 `barn` 双版本验证方式。
 
@@ -17,7 +17,12 @@
 ## 2. 包架构与职责边界
 
 ```text
-cmd/kbdiag/           入口：cobra 命令定义、参数解析与组装，不含业务逻辑
+cmd/
+  kbdiag/             入口：cobra 命令定义、参数解析与组装，不含业务逻辑
+  kbdiag-lab/         有界 V8/V9 真实负载与故障模拟器（init / run / status / clean）
+e2e/
+  commands_test.go    L3/L4/L5 VM 集成测试（`vm` build tag）与故障注入脚本 `inject/`
+  matrix/             MECE 全量命令回归矩阵（`cases.json` + `run.py` + `export_docs.py`）
 internal/
   conn/               连接：socket/TCP、只读、lock_timeout、总超时与信号取消、能力探测
   probe/              采集：只负责采集数据并按能力选择 SQL 变体，不做业务判定
@@ -35,13 +40,13 @@ internal/
 | 层级 | 测什么 | 运行位置 |
 |---|---|---|
 | **L1 规则单测** | `rule` 纯函数表驱动测试（正常、边界、零/空、极值、采集失败必 UNKNOWN）+ 原生 fuzz | 本机 / CI（秒级） |
-| **L2 渲染与契约** | JSON 契约、退出码、stdout/stderr 分离、命令/flag/文档一致性、代表性文本 golden | 本机 / CI（秒级） |
+| **L2 渲染与契约** | JSON 契约、退出码、stdout/stderr 分离、命令/flag/MECE 矩阵覆盖（`TestMECECommandMatrixCoverage`）/文档一致性、代表性文本 golden | 本机 / CI（秒级） |
 | **L3 Probe 契约** | SQL 在真实 KES 上可运行、类型正确 Scan、在已知夹具上取值准确、能力降级正确 | `barn` (`kes8` + `kes9`) |
-| **L4 场景与故障注入** | `e2e/inject/*.sh` 注入真实故障 + 诱饵，断言 finding 与 evidence 指向注入指纹，阴性不误报 | `barn` (`kes8` + `kes9`) |
+| **L4 场景与故障注入** | `e2e/inject/*.sh` 注入真实故障 + 诱饵，以及 `cmd/kbdiag-lab` 真实负载 + `e2e/matrix/run.py`（SHA-256 校验证明远端版本） | `barn` (`kes8` + `kes9`) |
 | **L5 权限与角色矩阵** | 主库 / 备库 / 远程 TCP / 普通账号 / `sys_monitor` / 超级用户 | `barn` (`kes8` + `kes9`) |
 | **L6 用户验收** | 用户按 `kbdiag-docs` 实战卡实操抽验 | 用户 |
 
-不使用 mock 数据库驱动：判定靠 L1，SQL 与 KES 语义靠 L3/L4/L5 真实集群验证。
+不使用 mock 数据库驱动：判定靠 L1，SQL 与 KES 语义靠 L3/L4/L5 真实集群验证。`e2e/matrix/run.py` 默认假设 4 台 VM 已启动、已执行 `kbdiag-lab init`，并会自动校验/同步最新 `linux/arm64` 二进制 SHA-256 后执行全量回归。
 
 ---
 

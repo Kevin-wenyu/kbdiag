@@ -81,7 +81,7 @@ func TableClues(i facts.TableInfos, s facts.TableStats, x facts.TableIndexes, l 
 		{"3 INDEX HEALTH", "unavailable: index metadata was not collected", "Inspect validity and constraints; zero scans alone never justify removal; verify reset window and standby role"},
 		{"4 HOT UPDATES", "unavailable: no collected update counters", "Review indexed columns and page free space/fillfactor against the actual update workload"},
 		{"5 SEQUENTIAL SCANS", "unavailable: no collected scan counters", "Review kbdiag sql top and workload selectivity; sequential scans can be appropriate for bulk reads"},
-		{"6 FREEZE / XMIN HORIZON", "unavailable: no frozen XID age", "kbdiag freeze; kbdiag txn; inspect old transactions, prepared transactions and slot xmin before remediation"},
+		{"6 FREEZE / XMIN HORIZON", "unavailable: no frozen XID age", "kbdiag freeze; kbdiag txn  # inspect old transactions, prepared transactions and slot xmin before remediation"},
 	}
 	if x.Status == facts.StatusOK {
 		var details []string

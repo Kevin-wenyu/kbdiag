@@ -697,12 +697,30 @@ func TestNonMonitorUser(t *testing.T) {
 	env := []string{"PGPASSWORD=kbdiag_ro_T3st"}
 	ro := []string{"--host", "127.0.0.1", "-U", "kbdiag_ro"}
 
-	t.Run("locks: a waiter's wait is hidden", func(t *testing.T) {
+	t.Run("locks: waiter wait_s follows waitstart capability", func(t *testing.T) {
 		l := injectLock(t)
+		hasWaitStart := ksql(t, "select exists(select 1 from sys_attribute where attrelid = 'sys_locks'::regclass and attname = 'waitstart' and not attisdropped)") == "t"
 		r, code := kbdiag(t, env, append([]string{"locks", "--lock-wait-warn", "1"}, ro...)...)
 		w := okProbe(t, r, "lock.list", lockColumns).row("pid", l.waiter)
-		if w == nil || w["wait_s"] != nil || !reflect.DeepEqual(w["blocked_by"], []any{l.holder}) {
+		if w == nil || !reflect.DeepEqual(w["blocked_by"], []any{l.holder}) {
 			t.Fatalf("waiter row = %v", w)
+		}
+		if hasWaitStart {
+			if w["wait_s"] == nil {
+				t.Fatalf("expected visible wait_s on V9 waitstart-capable server: %v", w)
+			}
+			for _, d := range r.Redacted {
+				if d.Field == "wait_s" {
+					t.Fatalf("wait_s must not be redacted when sys_locks.waitstart exists: %+v", r.Redacted)
+				}
+			}
+			if r.Verdict != "WARN" || code != 1 {
+				t.Errorf("verdict=%s exit=%d, want WARN/1", r.Verdict, code)
+			}
+			return
+		}
+		if w["wait_s"] != nil {
+			t.Fatalf("expected masked wait_s without sys_locks.waitstart: %v", w)
 		}
 		if len(r.Redacted) != 1 || r.Redacted[0].Field != "wait_s" || r.Redacted[0].Reason != "insufficient_privilege" || r.Redacted[0].RowsAffected < 1 {
 			t.Errorf("redacted = %+v", r.Redacted)

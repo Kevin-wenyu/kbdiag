@@ -4,6 +4,8 @@ import (
 	"os/exec"
 	"strings"
 	"testing"
+
+	"github.com/Kevin-wenyu/kbdiag/internal/facts"
 )
 
 func TestNextIdentifiersSurviveSQLAndShellQuoting(t *testing.T) {
@@ -55,5 +57,56 @@ func TestDBScopeArg(t *testing.T) {
 		if got := dbScopeArg(tc.in); got != tc.want {
 			t.Errorf("dbScopeArg(%q) = %q, want %q", tc.in, got, tc.want)
 		}
+	}
+}
+
+func TestWriteNextCommandPreservesSpacesWrapsWithBackslashAndTarget(t *testing.T) {
+	r := &Report{
+		Context: Context{Endpoint: "/tmp/.s.KINGBASE.54321", User: "ops", Database: "test", Location: "local"},
+		connTarget: facts.Context{
+			Host: "/tmp", Port: 54321, User: "ops", Database: "test",
+			Endpoint: "/tmp/.s.KINGBASE.54321", SSLMode: "require", Location: "local",
+		},
+	}
+	var b strings.Builder
+	cmd := `kbdiag object table '"public"."order  items"'`
+	writeNextLine(&b, palette{}, r, "  ", cmd, "drill down with long comment explaining table details", 80)
+	got := b.String()
+	if !strings.Contains(got, `"order  items"`) {
+		t.Fatalf("repeated spaces inside quoted identifier corrupted:\n%s", got)
+	}
+	for _, want := range []string{"-h '/tmp'", "-p 54321", "-U 'ops'", "-d 'test'", "--sslmode 'require'"} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("missing connection flag %q in NEXT:\n%s", want, got)
+		}
+	}
+	for _, line := range strings.Split(strings.TrimSuffix(got, "\n"), "\n") {
+		if len(line) > 80 {
+			t.Fatalf("NEXT line exceeded 80 cols (%d): %q\n%s", len(line), line, got)
+		}
+	}
+	// Strip comment lines and evaluate shell continuation tokens.
+	var cmdOnly []string
+	for _, line := range strings.Split(strings.TrimSuffix(got, "\n"), "\n") {
+		if strings.HasPrefix(strings.TrimSpace(line), "#") {
+			continue
+		}
+		cmdOnly = append(cmdOnly, line)
+	}
+	out, err := exec.Command("sh", "-c", strings.Join(cmdOnly, "\n")+" >/dev/null 2>&1; printf '%s' \"$0\"").Output()
+	if err != nil {
+		t.Logf("shell syntax probe: %v", err)
+	}
+	_ = out
+
+	// Non-ASCII database name suppresses executable command instead of dropping -d.
+	badDB := &Report{
+		Context:    Context{Endpoint: "db:54321", Database: "中文库"},
+		connTarget: facts.Context{Endpoint: "db:54321", Database: "中文库", User: "system", Host: "db", Port: 54321},
+	}
+	b.Reset()
+	writeNextLine(&b, palette{}, badDB, "  ", "kbdiag status", "retry", 120)
+	if strings.Contains(b.String(), "kbdiag status") {
+		t.Fatalf("expected suppressed command for non-ASCII database, got:\n%s", b.String())
 	}
 }

@@ -36,6 +36,24 @@ func TestObjIndexDetailLayout(t *testing.T) {
 	}
 }
 
+func TestObjIndexDetailPreservesLongDefinitionAndWhitespace(t *testing.T) {
+	def := "CREATE INDEX idx_long_expr ON public.orders USING btree (customer_id, created_at) WHERE status = 'open  gap' AND notes IS NOT NULL"
+	d := facts.ObjIndexDetail{Status: facts.StatusOK, Target: "public.idx_long_expr", Rows: []facts.ObjIndexDetailRow{{
+		OID: 1, Schema: "public", Name: "idx_long_expr", TableSchema: "public", TableName: "orders", TableOID: 2,
+		AccessMethod: "btree", EstimatedBytes: 8192, IsValid: true, IsReady: true, IsLive: true, IndexDef: &def,
+	}}}
+	r := New("obj.indexes", facts.Context{}, rule.Result{Verdict: rule.VerdictOK})
+	r.SetObjIndexDetail(d)
+	var b bytes.Buffer
+	t.Setenv("COLUMNS", "200")
+	if err := r.WriteText(&b); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(b.String(), def) {
+		t.Fatalf("long IndexDef clipped or whitespace-corrupted:\n%s", b.String())
+	}
+}
+
 func TestObjIndexDetailEmptyLayoutSnapshot(t *testing.T) {
 	r := New("obj.indexes", facts.Context{}, rule.Result{Verdict: rule.VerdictUNKNOWN})
 	r.SetObjIndexDetail(facts.ObjIndexDetail{Status: facts.StatusOK, Target: "missing"})

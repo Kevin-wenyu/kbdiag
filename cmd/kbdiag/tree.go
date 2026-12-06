@@ -229,12 +229,19 @@ func allowedByValues(cmd *cobra.Command) []string {
 }
 
 // Shared validation runs before budget/debug setup and before any connection.
-func validateCommandFlags(cmd *cobra.Command, g *globalFlags) error {
+func validateCommandFlags(cmd *cobra.Command, args []string, g *globalFlags) error {
 	if cmd.Flags().Lookup("schema") != nil {
 		schemas, _ := cmd.Flags().GetStringArray("schema")
 		all, _ := cmd.Flags().GetBool("all-schemas")
 		if err := validateObjTarget(schemas, all, ""); err != nil {
 			return err
+		}
+	}
+	if cmd.Name() == "table" && cmd.Parent() != nil && (cmd.Parent().Name() == "obj" || cmd.Parent().Name() == "object") && len(args) == 1 {
+		for _, flagName := range []string{"exact", "exact-budget", "limit", "by", "partitioned"} {
+			if f := cmd.Flags().Lookup(flagName); f != nil && f.Changed {
+				return fmt.Errorf("--%s applies only to table lists, not single-table lookup", flagName)
+			}
 		}
 	}
 

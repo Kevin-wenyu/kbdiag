@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Run the MECE command matrix (e2e/matrix/cases.json) locally and across V8/V9 barn nodes."""
 
+import datetime
+import hashlib
 import json
 import os
 import shlex
@@ -20,7 +22,15 @@ CLUSTERS = [
 
 
 def sh(cmd, **kw):
-    return subprocess.run(cmd, text=True, capture_output=True, **kw)
+    return subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True, **kw)
+
+
+def sha256_file(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(65536), b""):
+            h.update(chunk)
+    return h.hexdigest()
 
 
 def barn_bash(node, script):
@@ -28,6 +38,29 @@ def barn_bash(node, script):
     if p.returncode != 0:
         raise RuntimeError(f"barn exec {node} failed ({p.returncode}): {p.stderr}\n{p.stdout}")
     return p.stdout
+
+
+def ensure_remote_binary(node, local_bin, local_sha):
+    current = barn_bash(node, "sha256sum /home/kingbase/kbdiag 2>/dev/null | awk '{print $1}' || true").strip()
+    if current == local_sha:
+        return False
+    with open(local_bin, "rb") as f:
+        p = subprocess.run(
+            ["barn", "exec", node, "--", "sh", "-c", "cat > /tmp/kbdiag-matrix-new"],
+            stdin=f,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+        )
+    if p.returncode != 0:
+        raise RuntimeError(f"upload kbdiag to {node} failed: {p.stderr.decode(errors='replace')}")
+    verified = barn_bash(
+        node,
+        "set -e; install -m 0755 /tmp/kbdiag-matrix-new /home/kingbase/kbdiag; sha256sum /home/kingbase/kbdiag | awk '{print $1}'",
+    ).strip()
+    sh(["barn", "exec", node, "--", "rm", "-f", "/tmp/kbdiag-matrix-new"])
+    if verified != local_sha:
+        raise RuntimeError(f"binary sha256 mismatch on {node}: got {verified}, want {local_sha}")
+    return True
 
 
 def ensure_lab_running(primary_node, standby_ip):
@@ -68,6 +101,9 @@ echo "TOP_QUERYID=$TOP_QUERYID"
         if "=" in line:
             k, v = line.split("=", 1)
             tokens[k.strip()] = v.strip()
+    missing = [k for k in ("WAIT_PID", "BLOCKER_PID", "SLOT_XMIN", "TOP_QUERYID") if not tokens.get(k)]
+    if missing:
+        raise RuntimeError(f"{primary_node}: missing required live lab tokens {missing} (got {tokens})")
     return tokens
 
 
@@ -76,11 +112,10 @@ def build_argv(case, tokens, is_host=False):
     raw_args = []
     for a in case["args"]:
         for k, v in tokens.items():
-            a = a.replace("{{" + k + "}}", v or "0")
+            a = a.replace("{{" + k + "}}", v)
         raw_args.append(a)
 
     if is_host:
-        # Preserve explicit connection flags if given; default non-monitor host tests if needed.
         env = {}
         if case["db_user"] not in ("system", "none", ""):
             env["PGPASSWORD"] = "KbLab_T3st9"
@@ -103,12 +138,14 @@ def build_argv(case, tokens, is_host=False):
     if case["db_name"] not in ("default", "") and not has_db:
         conn_flags.extend(["-d", case["db_name"]])
 
-    # Global flags live before subcommands or anywhere; put conn_flags right before raw_args.
     return cmd_toks + conn_flags + raw_args, env
 
 
-def check_result(case, argv, rc, stdout, stderr):
+def check_result(case, argv, rc, stdout, stderr, html_check=None, timed_out=False):
     failures = []
+    if timed_out:
+        failures.append("timeout")
+        return failures
     if rc not in case["expected_exits"]:
         failures.append(f"exit={rc}, expected {case['expected_exits']}")
     combined = stdout + "\n" + stderr
@@ -120,6 +157,8 @@ def check_result(case, argv, rc, stdout, stderr):
     for sub in case.get("assert_contains") or []:
         if sub not in combined:
             failures.append(f"missing substring {sub!r}")
+    if html_check is not None and not html_check.get("ok"):
+        failures.append(f"html check failed: {html_check.get('error', 'unknown')}")
     return failures
 
 
@@ -132,29 +171,70 @@ def run_remote_batch_clean(node, batch_cases, tokens):
         payload.append({"id": c["id"], "argv": argv, "env": env})
     b64 = base64.b64encode(json.dumps(payload).encode()).decode()
     script = f"""cat <<'PYEOF' | python3
-import base64, json, os, subprocess
+import base64, json, os, stat, subprocess
 items = json.loads(base64.b64decode("{b64}").decode())
 out = []
+html_path = "/tmp/kbdiag-matrix-check.html"
 for it in items:
+    is_html = any(a.startswith("--html=") for a in it["argv"])
+    if is_html and os.path.exists(html_path):
+        os.remove(html_path)
     env = os.environ.copy()
     env.update(it["env"])
-    p = subprocess.run(["./kbdiag"] + it["argv"], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True, env=env, timeout=35)
-    out.append({{"id": it["id"], "argv": it["argv"], "rc": p.returncode, "stdout": p.stdout, "stderr": p.stderr}})
-subprocess.run(["rm", "-f", "/tmp/kbdiag-matrix-check.html"], check=False)
+    html_check = None
+    try:
+        p = subprocess.run(["./kbdiag"] + it["argv"], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True, env=env, timeout=35)
+        rc, out_s, err_s, timed_out = p.returncode, p.stdout, p.stderr, False
+    except subprocess.TimeoutExpired as exc:
+        rc, out_s, err_s, timed_out = -1, (exc.stdout or ""), (exc.stderr or ""), True
+    if is_html:
+        if not os.path.exists(html_path):
+            html_check = {{"ok": False, "error": "html file not created"}}
+        else:
+            mode = stat.S_IMODE(os.stat(html_path).st_mode)
+            content = open(html_path, "r", encoding="utf-8", errors="replace").read()
+            os.remove(html_path)
+            if mode != 0o600:
+                html_check = {{"ok": False, "error": f"mode={{oct(mode)}}, want 0o600"}}
+            elif "<title>kbdiag check report</title>" not in content or "Content-Security-Policy" not in content:
+                html_check = {{"ok": False, "error": "missing title or CSP header"}}
+            else:
+                html_check = {{"ok": True}}
+    out.append({{"id": it["id"], "argv": it["argv"], "rc": rc, "stdout": out_s, "stderr": err_s, "timed_out": timed_out, "html_check": html_check}})
 print(json.dumps(out))
 PYEOF"""
     return json.loads(barn_bash(node, script))
+
+
+def git_provenance():
+    rev = sh(["git", "rev-parse", "--short", "HEAD"], cwd=str(ROOT)).stdout.strip() or "unknown"
+    dirty = sh(["git", "status", "--porcelain"], cwd=str(ROOT)).stdout.strip()
+    if dirty:
+        rev += " (dirty)"
+    return rev
 
 
 def main():
     cases = json.loads(CASES_PATH.read_text())
     report_path = Path(sys.argv[1]) if len(sys.argv) > 1 else DEFAULT_REPORT
 
+    git_rev = git_provenance()
+    cases_sha = sha256_file(CASES_PATH)[:12]
     host_bin = "/tmp/kbdiag-matrix-host"
+    arm64_bin = "/tmp/kbdiag-matrix-arm64"
+
     b = sh(["go", "build", "-o", host_bin, "./cmd/kbdiag"], cwd=str(ROOT))
     if b.returncode != 0:
         print("Build host binary failed:", b.stderr, file=sys.stderr)
         return 1
+
+    env_arm64 = os.environ.copy()
+    env_arm64.update({"GOOS": "linux", "GOARCH": "arm64", "CGO_ENABLED": "0"})
+    b_arm = sh(["go", "build", "-trimpath", "-ldflags", f"-s -w -X main.version={git_rev.split()[0]}", "-o", arm64_bin, "./cmd/kbdiag"], cwd=str(ROOT), env=env_arm64)
+    if b_arm.returncode != 0:
+        print("Build arm64 binary failed:", b_arm.stderr, file=sys.stderr)
+        return 1
+    arm64_sha = sha256_file(arm64_bin)
 
     results = []
     t0 = time.monotonic()
@@ -165,12 +245,20 @@ def main():
             argv, env_over = build_argv(c, {}, is_host=True)
             env = os.environ.copy()
             env.update(env_over)
-            p = sh([host_bin] + argv, stdin=subprocess.DEVNULL, env=env, timeout=15)
-            fails = check_result(c, argv, p.returncode, p.stdout, p.stderr)
-            results.append(("host", c, argv, p.returncode, fails, p.stdout, p.stderr))
+            try:
+                p = sh([host_bin] + argv, stdin=subprocess.DEVNULL, env=env, timeout=15)
+                fails = check_result(c, argv, p.returncode, p.stdout, p.stderr)
+                results.append(("host", c, argv, p.returncode, fails, p.stdout, p.stderr))
+            except subprocess.TimeoutExpired as exc:
+                fails = check_result(c, argv, -1, exc.stdout or "", exc.stderr or "", timed_out=True)
+                results.append(("host", c, argv, -1, fails, exc.stdout or "", exc.stderr or ""))
 
         for label, primary, standby, standby_ip in CLUSTERS:
-            lab_state = ensure_lab_running(primary, standby_ip)
+            for node in (primary, standby):
+                deployed = ensure_remote_binary(node, arm64_bin, arm64_sha)
+                if deployed:
+                    print(f"[{node}] deployed updated arm64 kbdiag (sha256={arm64_sha[:12]})")
+            ensure_lab_running(primary, standby_ip)
             tokens = resolve_tokens(primary)
             print(f"[{label}] lab active; tokens={tokens}")
             p_cases = [c for c in cases if c["target_role"] == "primary"]
@@ -180,19 +268,25 @@ def main():
                 by_id = {c["id"]: c for c in sub}
                 for row in run_remote_batch_clean(node, sub, tokens):
                     c = by_id[row["id"]]
-                    fails = check_result(c, row["argv"], row["rc"], row["stdout"], row["stderr"])
+                    fails = check_result(c, row["argv"], row["rc"], row["stdout"], row["stderr"], html_check=row.get("html_check"), timed_out=row.get("timed_out", False))
                     results.append((target_label, c, row["argv"], row["rc"], fails, row["stdout"], row["stderr"]))
     finally:
-        if os.path.exists(host_bin):
-            os.remove(host_bin)
+        for tmp in (host_bin, arm64_bin):
+            if os.path.exists(tmp):
+                os.remove(tmp)
 
     elapsed = time.monotonic() - t0
     passed = [r for r in results if not r[4]]
     failed = [r for r in results if r[4]]
+    ts = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
     lines = [
-        f"# kbdiag v2.1.0 MECE Full Regression Report ({elapsed:.1f}s)",
+        f"# kbdiag MECE Full Regression Report ({elapsed:.1f}s)",
         "",
+        f"- Generated at (UTC): `{ts}`",
+        f"- Git revision: `{git_rev}`",
+        f"- Remote binary (`linux/arm64` SHA-256): `{arm64_sha[:16]}`",
+        f"- Cases fingerprint (`cases.json` SHA-256): `{cases_sha}`",
         f"- Total executions: **{len(results)}** (host={len([r for r in results if r[0]=='host'])}, v8={len([r for r in results if r[0].startswith('v8')])}, v9={len([r for r in results if r[0].startswith('v9')])})",
         f"- Passed: **{len(passed)}**",
         f"- Failed: **{len(failed)}**",
@@ -224,8 +318,9 @@ def main():
     for t, (ok_n, fail_n) in summary_targets.items():
         lines.append(f"| `{t}` | {ok_n} | {fail_n} |")
 
+    report_path.parent.mkdir(parents=True, exist_ok=True)
     report_path.write_text("\n".join(lines) + "\n")
-    print(f"Executed {len(results)} cases in {elapsed:.1f}s: passed={len(passed)}, failed={len(failed)}")
+    print(f"Executed {len(results)} cases in {elapsed:.1f}s (git={git_rev}, sha256={arm64_sha[:12]}): passed={len(passed)}, failed={len(failed)}")
     for t, (ok_n, fail_n) in summary_targets.items():
         print(f"  {t:12s}: passed={ok_n} failed={fail_n}")
     return 1 if failed else 0

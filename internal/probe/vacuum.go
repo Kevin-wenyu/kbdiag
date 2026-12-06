@@ -73,7 +73,7 @@ func vacuumScopePredicate(schemas []string, allSchemas bool) (string, []any) {
 	}
 	exact := append([]string(nil), facts.DefaultVacuumExcludedSchemas...)
 	patterns := append([]string(nil), facts.DefaultObjExcludedSchemaPatterns...)
-	return "where s.schemaname::text <> all($1::text[]) and not (s.schemaname::text like any($2::text[]))", []any{exact, patterns}
+	return "where s.schemaname::text <> all($1::text[]) and not exists (select 1 from unnest($2::text[]) p where s.schemaname::text like p escape '\\')", []any{exact, patterns}
 }
 
 // VacuumTablesInSchemas applies the maintenance table scope in one catalog

@@ -61,3 +61,43 @@ func TestObjNextPreservesNonDefaultDatabase(t *testing.T) {
 		}
 	}
 }
+
+func TestObjTablesNoDoubleCountAndSummaryRetryNext(t *testing.T) {
+	// Table list header must report len(t.Rows), never len(t.Rows)+Truncated.
+	var b bytes.Buffer
+	r := &Report{
+		Context: Context{Database: "test"},
+		Data: map[string]Probe{
+			facts.ObjTablesID: {Status: facts.StatusOK, Truncated: 2},
+		},
+	}
+	rows := []facts.ObjTable{
+		{Schema: "public", Name: "t1", Relkind: "r"},
+		{Schema: "public", Name: "t2", Relkind: "r"},
+		{Schema: "public", Name: "t3", Relkind: "r"},
+	}
+	if err := writeObjTables(&b, r, facts.ObjTables{Status: facts.StatusOK, Rows: rows}, facts.ObjTablesOptions{Limit: 1}); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(b.String(), "[TABLES]  3 rows") || strings.Contains(b.String(), "5 rows") {
+		t.Fatalf("header double-counted truncated rows:\n%s", b.String())
+	}
+
+	// Non-OK obj.summary must still emit retry [NEXT].
+	b.Reset()
+	if err := writeObjSummary(&b, &Report{}, facts.ObjSummary{Status: facts.StatusError, Reason: "boom"}, facts.ObjSummaryOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(b.String(), "[NEXT]\n  kbdiag object summary  # retry after restoring coverage") {
+		t.Fatalf("missing reachable retry [NEXT] on failed obj.summary:\n%s", b.String())
+	}
+
+	// Budget exhaustion doubles budget >= 50; non-budget partial suggests lock check.
+	b.Reset()
+	if err := writeObjSummary(&b, &Report{}, facts.ObjSummary{Status: facts.StatusOK, Exact: true, Partial: true, ExactBudget: 100, ExactComputed: 100, SkippedCount: 5}, facts.ObjSummaryOptions{Exact: true, ExactBudget: 100}); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(b.String(), "--exact-budget 200") {
+		t.Fatalf("expected budget escalation >= 200 for exhausted 100-budget:\n%s", b.String())
+	}
+}

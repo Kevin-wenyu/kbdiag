@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 """Export MECE command-matrix cases (e2e/matrix/cases.json) to bilingual Hugo docs in kbdiag-docs."""
 
+import argparse
+import difflib
 import json
 import shlex
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -77,7 +80,7 @@ def render_doc(cases, zh=False):
             "---",
             'title: "命令组合测试矩阵"',
             'linkTitle: "命令矩阵"',
-            'description: "基于 MECE 原则的 kbdiag v2.1.0 全量命令与参数组合基线，同步回归验证脚本。"',
+            'description: "基于 MECE 原则的 kbdiag 全量命令与参数组合基线，同步回归验证脚本。"',
             "weight: 50",
             "---",
             "",
@@ -92,7 +95,7 @@ def render_doc(cases, zh=False):
             "---",
             'title: "Command Combination Matrix"',
             'linkTitle: "Command Matrix"',
-            'description: "MECE-enumerated CLI command and flag matrix for kbdiag v2.1.0, synced with regression tests."',
+            'description: "MECE-enumerated CLI command and flag matrix for kbdiag, synced with regression tests."',
             "weight: 50",
             "---",
             "",
@@ -130,15 +133,41 @@ def render_doc(cases, zh=False):
 
 
 def main():
+    parser = argparse.ArgumentParser(description="Export or verify bilingual command-matrix Hugo docs.")
+    parser.add_argument("--docs-dir", type=Path, default=DEFAULT_DOCS_DIR, help="Destination content/docs directory")
+    parser.add_argument("--check", action="store_true", help="Read-only drift check; exit 1 if files differ or are missing")
+    args = parser.parse_args()
+
     cases = json.loads(CASES_PATH.read_text())
-    docs_dir = DEFAULT_DOCS_DIR
-    en_path = docs_dir / "command-matrix.md"
-    zh_path = docs_dir / "command-matrix.zh.md"
-    en_path.write_text(render_doc(cases, zh=False))
-    zh_path.write_text(render_doc(cases, zh=True))
-    print(f"Wrote {en_path} ({len(cases)} cases)")
-    print(f"Wrote {zh_path} ({len(cases)} cases)")
+    outputs = [
+        (args.docs_dir / "command-matrix.md", render_doc(cases, zh=False)),
+        (args.docs_dir / "command-matrix.zh.md", render_doc(cases, zh=True)),
+    ]
+
+    if args.check:
+        drift = False
+        for path, expected in outputs:
+            if not path.is_file():
+                print(f"MISSING: {path}", file=sys.stderr)
+                drift = True
+                continue
+            actual = path.read_text()
+            if actual != expected:
+                drift = True
+                print(f"DRIFT: {path}", file=sys.stderr)
+                for line in list(difflib.unified_diff(actual.splitlines(), expected.splitlines(), fromfile=str(path), tofile="generated", lineterm=""))[:40]:
+                    print(line, file=sys.stderr)
+        if drift:
+            return 1
+        print(f"OK: {len(outputs)} matrix docs match e2e/matrix/cases.json ({len(cases)} cases)")
+        return 0
+
+    for path, content in outputs:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content)
+        print(f"Wrote {path} ({len(cases)} cases)")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

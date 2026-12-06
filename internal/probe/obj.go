@@ -40,7 +40,7 @@ const objIndexesSQL = `
 select n.nspname::text, c.relname::text, tn.nspname::text, t.relname::text,
        c.oid, coalesce(c.relpages::bigint, 0) * current_setting('block_size')::bigint,
        case when not sys_is_in_recovery() then s.idx_scan end,
-       i.indisprimary, i.indisunique, i.indisvalid, i.indisready,
+       i.indisprimary, i.indisunique, i.indisvalid, i.indisready, i.indislive,
        case when c.relkind = 'I' then 'parent'
             when exists (select 1 from sys_inherits h where h.inhrelid = c.oid) then 'leaf'
             else 'none' end
@@ -72,7 +72,7 @@ func objScope(schemas []string, all bool) (string, []any) {
 	}
 	exact := append([]string(nil), facts.DefaultObjExcludedSchemas...)
 	patterns := append([]string(nil), facts.DefaultObjExcludedSchemaPatterns...)
-	return "where n.nspname <> ALL($1::text[]) and not (n.nspname like any($2::text[]))", []any{exact, patterns}
+	return "where n.nspname <> ALL($1::text[]) and not exists (select 1 from unnest($2::text[]) p where n.nspname like p escape '\\')", []any{exact, patterns}
 }
 
 type objSummaryScan struct {
@@ -368,8 +368,7 @@ func ObjIndexes(ctx context.Context, x *pgx.Conn, o facts.ObjIndexesOptions) fac
 		func(r pgx.CollectableRow) (facts.ObjIndex, error) {
 			var v facts.ObjIndex
 			err := r.Scan(&v.Schema, &v.Name, &v.TableSchema, &v.TableName, &v.OID, &v.EstimatedBytes,
-				&v.IdxScan, &v.IsPrimary, &v.IsUnique, &v.IsValid, &v.IsReady, &v.PartitionRole)
-			v.IsLive = v.IsValid && v.IsReady
+				&v.IdxScan, &v.IsPrimary, &v.IsUnique, &v.IsValid, &v.IsReady, &v.IsLive, &v.PartitionRole)
 			return v, err
 		})
 	out := facts.ObjIndexes{Status: st, Reason: reason, Rows: rows, Standby: standby, Exact: o.Exact, ExactBudget: objBudget(o.ExactBudget)}

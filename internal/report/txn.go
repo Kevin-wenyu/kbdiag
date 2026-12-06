@@ -31,7 +31,7 @@ func olderXID(a, b uint64, xid64 bool) bool {
 	}
 	return a < b
 }
-func (v *txnView) write(w io.Writer) error {
+func (v *txnView) write(r *Report, w io.Writer) error {
 	pal := paletteFor(w)
 	diagnosticSection(w, pal, "OVERVIEW")
 	v.writeOldest(w)
@@ -41,6 +41,7 @@ func (v *txnView) write(w io.Writer) error {
 	if err := v.writePrepared(w); err != nil {
 		return err
 	}
+	width := termWidth(w)
 	nextStarted := false
 	next := func() {
 		if !nextStarted {
@@ -53,7 +54,7 @@ func (v *txnView) write(w io.Writer) error {
 	for _, s := range rows {
 		if v.activity.Status == facts.StatusOK && (s.BackendXID != nil || s.BackendXmin != nil || (!s.Masked() && !s.Untracked() && s.XactAgeS != nil)) {
 			next()
-			diagnosticLine(w, pal, fmt.Sprintf("  - inspect horizon/transaction: kbdiag session %d", s.PID), "")
+			writeNextLine(w, pal, r, "  - inspect horizon/transaction: ", fmt.Sprintf("kbdiag session %d", s.PID), "", width)
 			break
 		}
 	}
@@ -61,14 +62,14 @@ func (v *txnView) write(w io.Writer) error {
 		for _, s := range v.slots.Rows {
 			if s.Xmin != nil || s.CatalogXmin != nil {
 				next()
-				diagnosticLine(w, pal, "  - inspect slot horizon: kbdiag slots", "")
+				writeNextLine(w, pal, r, "  - inspect slot horizon: ", "kbdiag slots", "", width)
 				break
 			}
 		}
 	}
 	if len(v.prepared.Rows) > 0 && v.prepared.Status == facts.StatusOK {
 		next()
-		diagnosticLine(w, pal, "  - check 2PC coordinator before commit/rollback: kbdiag txn --json", "")
+		writeNextLine(w, pal, r, "  - check 2PC coordinator before commit/rollback: ", "kbdiag txn --json", "", width)
 	}
 
 	return nil

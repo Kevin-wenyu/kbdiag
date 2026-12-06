@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -91,7 +92,9 @@ func runWorkload(parentCtx context.Context, opts *connOpts, mode, faultsRaw stri
 	// Guarantee pre-clean of stale 2PC/slot state when entering incident faults.
 	if mode == "incident" {
 		if faults["2pc"] {
-			rollbackLab2PCs(context.Background(), opts)
+			if err := rollbackLab2PCs(runCtx, opts, adm); err != nil {
+				return fmt.Errorf("pre-clean lab 2pc: %w", err)
+			}
 		}
 		if faults["slot"] {
 			if err := ensureLabSlot(runCtx, adm); err != nil {
@@ -174,10 +177,11 @@ func runWorkload(parentCtx context.Context, opts *connOpts, mode, faultsRaw stri
 	}
 
 	// Resource & WAL watchdog (5s interval).
+	var abortReason atomic.Value
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
-		runWatchdog(runCtx, cancel, adm, dataDir, mode == "incident" && faults["slot"])
+		runWatchdog(runCtx, cancel, &abortReason, adm, dataDir, mode == "incident" && faults["slot"])
 	}()
 
 	fmt.Printf("kbdiag-lab running mode=%s duration=%s faults=%v (Ctrl-C to stop & recover)\n", mode, duration, activeFaultNames(faults))
@@ -188,10 +192,17 @@ func runWorkload(parentCtx context.Context, opts *connOpts, mode, faultsRaw stri
 	cleanCtx, cleanCancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cleanCancel()
 	if faults["2pc"] {
-		rollbackLab2PCs(cleanCtx, opts)
+		if err := rollbackLab2PCs(cleanCtx, opts, adm); err != nil {
+			return err
+		}
 	}
 	if faults["slot"] {
-		_, _ = adm.Exec(cleanCtx, `SELECT sys_drop_replication_slot($1) FROM sys_replication_slots WHERE slot_name = $1`, slotName)
+		if _, err := adm.Exec(cleanCtx, `SELECT sys_drop_replication_slot($1) FROM sys_replication_slots WHERE slot_name = $1`, slotName); err != nil {
+			return fmt.Errorf("drop lab slot %s: %w", slotName, err)
+		}
+	}
+	if reason, _ := abortReason.Load().(string); reason != "" {
+		return fmt.Errorf("aborted by watchdog: %s", reason)
 	}
 	fmt.Println("kbdiag-lab stopped cleanly (persistent kbdiag_lab_shop data preserved until clean).")
 	return nil
@@ -259,11 +270,13 @@ func runPayLoop(ctx context.Context, opts *connOpts) {
 	}
 	defer c.Close(context.Background())
 
+	_, _ = c.Exec(ctx, `SET lock_timeout = '500ms'`)
+
 	for ctx.Err() == nil {
-		// Reserve id=1 for 2PC conflict and Churn ids >= 10 for realistic bloat/dead tuples.
+		// Reserve id=1 for 2PC conflict and audit_log id=1,2 for idle holders to avoid self-deadlock.
 		targetID := 10 + rng.Intn(500)
 		_, _ = c.Exec(ctx, `UPDATE account_ledger SET balance_cents = balance_cents + 1, updated_at = now() WHERE id = $1`, targetID)
-		_, _ = c.Exec(ctx, `UPDATE audit_log SET body = 'churn-' || extract(epoch from clock_timestamp())::text WHERE id = $1`, 1+rng.Intn(200))
+		_, _ = c.Exec(ctx, `UPDATE audit_log SET body = 'churn-' || extract(epoch from clock_timestamp())::text WHERE id = $1`, 10+rng.Intn(200))
 		select {
 		case <-ctx.Done():
 			return
@@ -463,7 +476,7 @@ func runStandbyConflictHolder(ctx context.Context, opts *connOpts) {
 	_, _ = c.Exec(context.Background(), `ROLLBACK`)
 }
 
-func runWatchdog(ctx context.Context, cancel context.CancelFunc, adm *pgx.Conn, dataDir string, slotEnabled bool) {
+func runWatchdog(ctx context.Context, cancel context.CancelFunc, abortReason *atomic.Value, adm *pgx.Conn, dataDir string, slotEnabled bool) {
 	ticker := time.NewTicker(5 * time.Second)
 	defer ticker.Stop()
 	walDir := filepath.Join(dataDir, "sys_wal")
@@ -474,7 +487,9 @@ func runWatchdog(ctx context.Context, cancel context.CancelFunc, adm *pgx.Conn, 
 			return
 		case <-ticker.C:
 			if m, err := readMemAvailableMiB(); err == nil && m < minAvailMiB {
-				fmt.Printf("WATCHDOG STOP: MemAvailable=%d MiB < %d MiB\n", m, minAvailMiB)
+				msg := fmt.Sprintf("MemAvailable=%d MiB < %d MiB", m, minAvailMiB)
+				fmt.Printf("WATCHDOG STOP: %s\n", msg)
+				abortReason.Store(msg)
 				cancel()
 				return
 			}
@@ -521,14 +536,37 @@ func terminatePIDs(adm *pgx.Conn, pids ...int32) {
 	}
 }
 
-func rollbackLab2PCs(ctx context.Context, opts *connOpts) {
+func rollbackLab2PCs(ctx context.Context, opts *connOpts, adm *pgx.Conn) error {
 	pass := opts.resolvePassword("")
-	for _, target := range []struct{ db, gid string }{{shopDB, gidShop}, {crmDB, gidCRM}} {
-		c, err := openRW(ctx, opts.Host, opts.Port, opts.User, pass, target.db, "kbdiag_lab_clean")
-		if err != nil {
-			continue
-		}
-		_, _ = c.Exec(ctx, "ROLLBACK PREPARED "+quoteConnVal(target.gid))
-		c.Close(context.Background())
+	rows, err := adm.Query(ctx, `SELECT gid, database::text FROM sys_prepared_xacts WHERE `+labPrefixCondition2PC, labPrefix)
+	if err != nil {
+		return fmt.Errorf("query active lab 2pc: %w", err)
 	}
+	type prep struct{ gid, db string }
+	var preps []prep
+	for rows.Next() {
+		var p prep
+		if err := rows.Scan(&p.gid, &p.db); err != nil {
+			rows.Close()
+			return fmt.Errorf("scan active lab 2pc: %w", err)
+		}
+		preps = append(preps, p)
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return fmt.Errorf("iterate active lab 2pc: %w", err)
+	}
+	rows.Close()
+	for _, p := range preps {
+		c, err := openRW(ctx, opts.Host, opts.Port, opts.User, pass, p.db, "kbdiag_lab_clean")
+		if err != nil {
+			return fmt.Errorf("connect %s for 2pc rollback: %w", p.db, err)
+		}
+		_, rbErr := c.Exec(ctx, "ROLLBACK PREPARED "+quoteConnVal(p.gid))
+		c.Close(context.Background())
+		if rbErr != nil {
+			return fmt.Errorf("rollback prepared %s: %w", p.gid, rbErr)
+		}
+	}
+	return nil
 }

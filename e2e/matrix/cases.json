@@ -1905,12 +1905,33 @@
     "flags_covered": [
       "--exact"
     ],
+    "target_role": "host",
+    "db_user": "system",
+    "db_name": "test",
+    "args": [
+      "kbdiag_lab_s1.item_ref",
+      "--exact"
+    ],
+    "expected_exits": [
+      64
+    ],
+    "assert_contains": [
+      "--exact"
+    ],
+    "purpose": "Reject list-only flags such as --exact on single-table lookup before connecting.",
+    "purpose_zh": "单表定点查询时在连库前拒绝 --exact 等列表专用参数。",
+    "doc_ref": "reference/object.md"
+  },
+  {
+    "id": "object-table-target",
+    "domain": "B",
+    "command_path": "kbdiag object table",
+    "flags_covered": [],
     "target_role": "primary",
     "db_user": "system",
     "db_name": "kbdiag_lab_shop",
     "args": [
-      "kbdiag_lab_s1.item_ref",
-      "--exact"
+      "kbdiag_lab_s1.item_ref"
     ],
     "expected_exits": [
       0,
@@ -1920,8 +1941,8 @@
     "assert_contains": [
       "kbdiag_lab_s1.item_ref"
     ],
-    "purpose": "Drill down into a single schema-qualified table with bounded --exact size.",
-    "purpose_zh": "定点钻取单张带 schema 前缀的表并启用 --exact 精确大小。",
+    "purpose": "Drill down into a single schema-qualified table in 6 clues.",
+    "purpose_zh": "按 6 维线索定点钻取单张带 schema 前缀的表。",
     "doc_ref": "reference/object.md"
   },
   {

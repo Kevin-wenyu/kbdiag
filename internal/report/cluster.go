@@ -95,11 +95,16 @@ func (v *clusterView) writeNextHint(r *Report, w io.Writer) {
 		return
 	}
 	if strings.Contains(v.n.Reason, "no repmgr schema") && r.Context.Database != "esrep" {
-		fmt.Fprintln(w, "\nnext: kbdiag cluster -d esrep  # connect to the repmgr metadata database")
+		cmd, _ := r.formatNextCommand("kbdiag cluster -d esrep")
+		fmt.Fprintf(w, "\nnext: %s  # connect to the repmgr metadata database\n", cmd)
 		return
 	}
 	if v.n.Status == facts.StatusSkipped && strings.Contains(v.n.Reason, "insufficient_privilege") {
-		fmt.Fprintln(w, "\nnext: kbdiag cluster -U system  # or grant USAGE/SELECT on schema repmgr")
+		if cmd, ok := r.formatNextCommand("kbdiag cluster -U system"); ok {
+			fmt.Fprintf(w, "\nnext: %s  # or grant USAGE/SELECT on schema repmgr\n", cmd)
+		} else {
+			fmt.Fprintln(w, "\nnext: # target database name contains unsupported characters; inspect raw identifiers with --json")
+		}
 	}
 }
 

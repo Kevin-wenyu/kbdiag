@@ -20,7 +20,7 @@ func (r *Report) SetWaits(w facts.WaitSummary) { r.waits = &waitsView{summary: w
 // maxPIDs caps the pid list of one group; --json has them all.
 const maxPIDs = 10
 
-func (v *waitsView) write(w io.Writer) error {
+func (v *waitsView) write(r *Report, w io.Writer) error {
 	pal := paletteFor(w)
 	diagnosticSection(w, pal, "OVERVIEW")
 	if v.summary.Status != facts.StatusOK {
@@ -127,13 +127,14 @@ func (v *waitsView) write(w io.Writer) error {
 		}
 	}
 
+	width := termWidth(w)
 	for _, g := range shown {
 		if len(g.PIDs) > 0 && g.Masked == 0 {
 			diagnosticSection(w, pal, "NEXT")
-			diagnosticLine(w, pal, fmt.Sprintf("  - inspect session: kbdiag session %d", g.PIDs[0]), "")
+			writeNextLine(w, pal, r, "  - inspect session: ", fmt.Sprintf("kbdiag session %d", g.PIDs[0]), "", width)
 			for _, group := range shown {
 				if group.WaitEventType != nil && *group.WaitEventType == "Lock" {
-					diagnosticLine(w, pal, "  - inspect lock queues: kbdiag lock --tree", "")
+					writeNextLine(w, pal, r, "  - inspect lock queues: ", "kbdiag lock --tree", "", width)
 					break
 				}
 			}

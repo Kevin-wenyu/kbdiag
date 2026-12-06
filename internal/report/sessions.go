@@ -63,7 +63,7 @@ func kindOf(s facts.Session) sessionKind {
 	return kindBackground
 }
 
-func (v *sessionsView) write(w io.Writer, p Probe) error {
+func (v *sessionsView) write(r *Report, w io.Writer, p Probe) error {
 	if p.Status != "ok" {
 		writeNotOK(w, facts.SessionActivityID, p)
 		return nil
@@ -79,7 +79,7 @@ func (v *sessionsView) write(w io.Writer, p Probe) error {
 	if err := v.writeSources(w, pal); err != nil {
 		return err
 	}
-	v.writeNext(w, pal, blockingCounts, pcBlocked)
+	v.writeNext(r, w, pal, blockingCounts, pcBlocked)
 	return nil
 }
 
@@ -376,7 +376,7 @@ func (v *sessionsView) writeSources(w io.Writer, pal palette) error {
 	return nil
 }
 
-func (v *sessionsView) writeNext(w io.Writer, pal palette, blockingCounts map[int32]int, pcBlocked int) {
+func (v *sessionsView) writeNext(r *Report, w io.Writer, pal palette, blockingCounts map[int32]int, pcBlocked int) {
 	if len(blockingCounts) == 0 && pcBlocked == 0 {
 		return
 	}
@@ -389,13 +389,14 @@ func (v *sessionsView) writeNext(w io.Writer, pal palette, blockingCounts map[in
 			topCnt = cnt
 		}
 	}
+	width := termWidth(w)
 	fmt.Fprintf(w, "\n%s\n", pal.cyan("[NEXT]"))
-	fmt.Fprintln(w, "  - inspect full lock blocking tree: kbdiag lock --tree")
+	writeNextLine(w, pal, r, "  - inspect full lock blocking tree: ", "kbdiag lock --tree", "", width)
 	if topPID > 0 {
-		fmt.Fprintf(w, "  - inspect top direct blocker: kbdiag session %d\n", topPID)
+		writeNextLine(w, pal, r, "  - inspect top direct blocker: ", fmt.Sprintf("kbdiag session %d", topPID), "", width)
 	}
 	if pcBlocked > 0 {
-		fmt.Fprintln(w, "  - inspect prepared transactions (2PC): kbdiag txn")
+		writeNextLine(w, pal, r, "  - inspect prepared transactions (2PC): ", "kbdiag txn", "", width)
 	}
 }
 

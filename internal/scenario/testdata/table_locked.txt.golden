@@ -21,7 +21,7 @@ table  WARN  (primary, system@local, db=test, 2026-09-27T22:42:52+08:00)
 [1 SIZE / STORAGE]
   +- unavailable: skipped timeout 55P03: canceling statement due to lock timeout
   +- relation-local storage; partition leaves report their own heap/indexes/TOAST
-  [NEXT] kbdiag object table --schema 'app'; inspect partition leaves separately before summing storage
+  [NEXT] kbdiag object table --schema 'app'  # inspect partition leaves separately before summing storage
 
 [2 VACUUM / ANALYZE]
   +- unavailable: table statistics were not collected or have no row
@@ -43,7 +43,7 @@ table  WARN  (primary, system@local, db=test, 2026-09-27T22:42:52+08:00)
 
 [6 FREEZE / XMIN HORIZON]
   +- frozen XID age=250000000; age alone does not identify the xmin holder; autovacuum_freeze_max_age=200000000
-  [NEXT] kbdiag freeze; kbdiag txn; inspect old transactions, prepared transactions and slot xmin before remediation
+  [NEXT] kbdiag freeze; kbdiag txn  # inspect old transactions, prepared transactions and slot xmin before remediation
 
 [INDEX DETAILS]
   +- counters are cumulative, node-local; reset time is unknown

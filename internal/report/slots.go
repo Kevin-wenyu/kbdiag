@@ -68,7 +68,7 @@ func (v *slotsView) write(w io.Writer) error {
 		if s.RetainedWALBytes != nil {
 			retained = size(max(0, float64(*s.RetainedWALBytes))) // see rule.Slots
 		}
-		row := []string{fitWidth(escapeControl(s.Name), maxName), cell(s.Type), active, retained, cell(s.Xmin)}
+		row := []string{escapeControl(s.Name), cell(s.Type), active, retained, cell(s.Xmin)}
 		if catalog {
 			row = append(row, cell(s.CatalogXmin))
 		}

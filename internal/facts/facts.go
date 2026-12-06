@@ -41,6 +41,7 @@ type Context struct {
 	Endpoint    string // credential-free transport target
 	Host        string // connection host, used only to make follow-up commands reproducible
 	Port        int
+	SSLMode     string
 	CollectedAt time.Time
 	Caps        Capabilities
 }

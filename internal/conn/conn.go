@@ -185,6 +185,7 @@ select version(),
 		Endpoint:    c.Endpoint(),
 		Host:        c.Host,
 		Port:        c.Port,
+		SSLMode:     c.SSLMode,
 		CollectedAt: time.Now(),
 		Caps: facts.Capabilities{
 			FullVersion:        version,

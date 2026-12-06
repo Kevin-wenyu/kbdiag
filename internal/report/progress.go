@@ -14,10 +14,10 @@ type progressView struct{ p, cp facts.ProgressList }
 
 func (r *Report) SetProgress(p, cp facts.ProgressList) {
 	v := &progressView{p: p, cp: cp}
-	r.layout = func(r *Report, w io.Writer) error { return v.write(w) }
+	r.layout = func(r *Report, w io.Writer) error { return v.write(r, w) }
 }
 
-func (v *progressView) write(w io.Writer) error {
+func (v *progressView) write(r *Report, w io.Writer) error {
 	var ops []facts.Operation
 	for _, p := range []struct {
 		id string
@@ -84,7 +84,11 @@ func (v *progressView) write(w io.Writer) error {
 		}
 	}
 	if hasWaiting {
-		fmt.Fprintln(w, "next: kbdiag lock  # inspect transactions holding back waiting index build")
+		if cmd, ok := r.formatNextCommand("kbdiag lock"); ok {
+			fmt.Fprintf(w, "next: %s  # inspect transactions holding back waiting index build\n", cmd)
+		} else {
+			fmt.Fprintln(w, "next: # target database name contains unsupported characters; inspect raw identifiers with --json")
+		}
 	}
 	return nil
 }

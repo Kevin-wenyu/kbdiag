@@ -30,10 +30,10 @@ func (r *Report) SetSession(pid int32, a facts.SessionActivity, l facts.LockList
 	r.session = v
 }
 
-func (v *sessionView) write(w io.Writer) error {
+func (v *sessionView) write(r *Report, w io.Writer) error {
 	if !v.found {
 		fmt.Fprintf(w, "\n%s\n  not found (it may have ended)\n", paletteFor(w).bold(fmt.Sprintf("[SESSION %d]", v.pid)))
-		v.writeNext(w)
+		v.writeNext(r, w)
 		return nil
 	}
 	if v.activity.Status != facts.StatusOK {
@@ -54,7 +54,7 @@ func (v *sessionView) write(w io.Writer) error {
 			p.Reason = &v.locks.Reason
 		}
 		writeNotOK(w, facts.LockListID, p)
-		v.writeNext(w)
+		v.writeNext(r, w)
 		return nil
 	}
 	if err := v.writeWaitingFor(w); err != nil {
@@ -66,7 +66,7 @@ func (v *sessionView) write(w io.Writer) error {
 	if err := v.writeHolds(w); err != nil {
 		return err
 	}
-	v.writeNext(w)
+	v.writeNext(r, w)
 	return nil
 }
 
@@ -222,8 +222,9 @@ func (v *sessionView) writePeer(w io.Writer, pid int32, label, suffix, lockDetai
 	}
 }
 
-func (v *sessionView) writeNext(w io.Writer) {
+func (v *sessionView) writeNext(r *Report, w io.Writer) {
 	pal := paletteFor(w)
+	width := termWidth(w)
 	fmt.Fprintf(w, "\n%s\n", pal.bold("[NEXT]"))
 	seenBlocker := map[int32]bool{}
 	emittedBlockers := 0
@@ -242,16 +243,16 @@ func (v *sessionView) writeNext(w io.Writer) {
 			}
 			seenBlocker[pid] = true
 			if emittedBlockers < 2 {
-				fmt.Fprintf(w, "  %s  # inspect upstream blocker\n", pal.cyan(fmt.Sprintf("kbdiag session %d", pid)))
+				writeNextLine(w, pal, r, "  ", fmt.Sprintf("kbdiag session %d", pid), "inspect upstream blocker", width)
 				emittedBlockers++
 			}
 		}
 	}
-	fmt.Fprintf(w, "  %s  # global blocking picture\n", pal.cyan("kbdiag lock --tree"))
+	writeNextLine(w, pal, r, "  ", "kbdiag lock --tree", "global blocking picture", width)
 	if has2PC {
-		fmt.Fprintf(w, "  %s  # inspect blocking prepared transaction (2PC) and horizon\n", pal.cyan("kbdiag txn"))
+		writeNextLine(w, pal, r, "  ", "kbdiag txn", "inspect blocking prepared transaction (2PC) and horizon", width)
 	} else {
-		fmt.Fprintf(w, "  %s  # transaction horizon and prepared transactions\n", pal.cyan("kbdiag txn"))
+		writeNextLine(w, pal, r, "  ", "kbdiag txn", "transaction horizon and prepared transactions", width)
 	}
 	contested := map[string]bool{}
 	for _, l := range v.locks.Rows {
@@ -261,11 +262,10 @@ func (v *sessionView) writeNext(w io.Writer) {
 	}
 	emitTable := func(rel string) {
 		if escapeControl(rel) != rel {
-			fmt.Fprintln(w, "  kbdiag session "+fmt.Sprint(v.pid)+" --json  # retrieve the raw relation name")
+			writeNextLine(w, pal, r, "  ", "kbdiag session "+fmt.Sprint(v.pid)+" --json", "retrieve the raw relation name", width)
 			return
 		}
-		quoted := "'" + strings.ReplaceAll(rel, "'", "'\\''") + "'"
-		fmt.Fprintln(w, "  "+pal.cyan("kbdiag lock --table "+quoted)+"  # held relation locks")
+		writeNextLine(w, pal, r, "  ", "kbdiag lock --table "+shellQuote(rel), "held relation locks", width)
 	}
 	seen := map[string]bool{}
 	emittedTables := 0

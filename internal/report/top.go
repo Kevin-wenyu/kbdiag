@@ -3,7 +3,6 @@ package report
 import (
 	"fmt"
 	"io"
-	"strings"
 
 	"github.com/Kevin-wenyu/kbdiag/internal/facts"
 )
@@ -25,10 +24,10 @@ func (r *Report) SetTop(t facts.SQLTop, by string, limit int) {
 
 func (r *Report) SetTopScope(t facts.SQLTop, by string, limit int, sqlDB, sqlUser string) {
 	v := &topView{t: t, by: by, limit: limit, sqlDB: sqlDB, sqlUser: sqlUser}
-	r.layout = func(r *Report, w io.Writer) error { return v.write(w) }
+	r.layout = func(r *Report, w io.Writer) error { return v.write(r, w) }
 }
 
-func (v *topView) write(w io.Writer) error {
+func (v *topView) write(r *Report, w io.Writer) error {
 	h := newDiagnosticWriter(w)
 	h.section("STATEMENTS", fmt.Sprintf("%d profiles, by %s; cumulative since last reset (time unknown); read/temp in blocks", len(v.t.Rows), v.by))
 	if v.sqlDB != "" || v.sqlUser != "" {
@@ -77,12 +76,12 @@ func (v *topView) write(w io.Writer) error {
 			h.section("NEXT", "")
 			cmd := fmt.Sprintf("kbdiag sql show --id=%d", *statement.QueryID)
 			if v.sqlDB != "" {
-				cmd += " --sql-db='" + strings.ReplaceAll(v.sqlDB, "'", "'\\''") + "'"
+				cmd += " --sql-db=" + shellQuote(v.sqlDB)
 			}
 			if v.sqlUser != "" {
-				cmd += " --sql-user='" + strings.ReplaceAll(v.sqlUser, "'", "'\\''") + "'"
+				cmd += " --sql-user=" + shellQuote(v.sqlUser)
 			}
-			h.line("+- ", cmd)
+			writeNextLine(w, h.pal, r, "  +- ", cmd, "", h.width)
 			break
 		}
 	}

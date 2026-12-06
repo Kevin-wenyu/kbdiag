@@ -115,7 +115,7 @@ func newRoot(stdout, stderr io.Writer) (*cobra.Command, func()) {
 			if g.totalTimeout <= 0 {
 				return fmt.Errorf("--total-timeout must be positive, got %v", g.totalTimeout)
 			}
-			if err := validateCommandFlags(cmd, g); err != nil {
+			if err := validateCommandFlags(cmd, cmd.Flags().Args(), g); err != nil {
 				return err
 			}
 			ctx, cancel := context.WithTimeout(base, g.totalTimeout)

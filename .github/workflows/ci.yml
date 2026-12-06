@@ -16,11 +16,17 @@ jobs:
         with:
           go-version-file: go.mod
       - name: go vet
-        run: go vet ./...
-      - name: go test
-        run: go test ./...
-      # Doc hygiene: keep docs/ limited to the live docs table in CLAUDE.md
+        run: go vet ./... && GOOS=linux GOARCH=amd64 go vet ./...
+      - name: go test (-race)
+        run: go test -race -count=1 ./...
+      - name: compile vm e2e tests
+        run: go test -tags vm -c ./e2e -o /dev/null
+      - name: python syntax check
+        run: python3 -m py_compile e2e/matrix/run.py e2e/matrix/export_docs.py
+      # Doc hygiene: keep docs/ strictly equal to the 4 live docs in CLAUDE.md
       - name: Doc hygiene
         run: |
-          test "$(find docs -name '*.md' | wc -l)" -le 4
+          actual="$(find docs -maxdepth 2 -name '*.md' | LC_ALL=C sort | tr '\n' ' ' | sed 's/ $//')"
+          expected="docs/PLAN.md docs/PRD.md docs/engineering.md docs/queries.md"
+          test "$actual" = "$expected"
           test ! -d .omc && test ! -d .omx

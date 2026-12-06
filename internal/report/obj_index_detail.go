@@ -40,7 +40,11 @@ func (r *Report) SetObjIndexDetail(d facts.ObjIndexDetail) {
 			h.line("+- ", fmt.Sprintf("table: seq_scan=%s idx_scan=%s", scan(row.TableSeqScan), scan(row.TableIdxScan)))
 			h.line("+- ", "stats_reset="+cell(row.StatsReset))
 			h.section("INDEX DEFINITION", "")
-			h.line("+- ", cell(row.IndexDef))
+			def := "-"
+			if row.IndexDef != nil {
+				def = escapeControl(*row.IndexDef)
+			}
+			h.line("+- ", def)
 		}
 		if d.ExactPartial {
 			h.line("+- ", "exact: partial; "+d.ExactError)
