@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"io"
 	"os"
 	"strings"
 	"testing"
@@ -348,6 +349,60 @@ func TestV21DrillPreConnectExit64(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			if code := run(tc.args, &stdout, &stderr); code != report.ExitUsage {
 				t.Fatalf("run(%v) = %d, want %d (stderr=%q)", tc.args, code, report.ExitUsage, stderr.String())
+			}
+		})
+	}
+}
+
+func TestPasswordPromptBudgetAndCancellation(t *testing.T) {
+	t.Run("bad selector exits 64 before password prompt", func(t *testing.T) {
+		orig := promptPasswordFn
+		prompted := false
+		promptPasswordFn = func(context.Context, *os.File, io.Writer) (string, error) {
+			prompted = true
+			return "", errors.New("should not prompt")
+		}
+		defer func() { promptPasswordFn = orig }()
+
+		var stdout, stderr bytes.Buffer
+		code := run([]string{"txn", "--xid=0", "-W"}, &stdout, &stderr)
+		if code != report.ExitUsage || prompted {
+			t.Fatalf("code=%d prompted=%t stderr=%q", code, prompted, stderr.String())
+		}
+	})
+
+	for _, tc := range []struct {
+		name string
+		args []string
+		wait time.Duration
+	}{
+		{"deadline exceeded", []string{"status", "-W", "--total-timeout=25ms"}, 200 * time.Millisecond},
+		{"context canceled", []string{"status", "-W", "--total-timeout=5s"}, 25 * time.Millisecond},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			orig := promptPasswordFn
+			promptPasswordFn = func(ctx context.Context, _ *os.File, _ io.Writer) (string, error) {
+				if tc.name == "context canceled" {
+					timer := time.AfterFunc(tc.wait, func() {})
+					timer.Stop()
+					return "", context.Canceled
+				}
+				select {
+				case <-ctx.Done():
+					return "", ctx.Err()
+				case <-time.After(tc.wait):
+					return "", errors.New("context deadline did not fire")
+				}
+			}
+			defer func() { promptPasswordFn = orig }()
+
+			var stdout, stderr bytes.Buffer
+			code := run(tc.args, &stdout, &stderr)
+			if code != 3 {
+				t.Fatalf("code=%d, want 3 (stderr=%q)", code, stderr.String())
+			}
+			if strings.Contains(stderr.String(), "--help") {
+				t.Fatalf("unexpected usage banner on stderr: %q", stderr.String())
 			}
 		})
 	}

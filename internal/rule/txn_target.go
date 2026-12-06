@@ -268,9 +268,10 @@ func TxnTarget(in TxnTargetInput) Result {
 
 	if in.Kind == "gid" && in.Prepared.Status == facts.StatusNotApplicable {
 		fs = append(fs, Finding{
-			ID:      "txn.gid_standby_na",
-			Level:   LevelOK,
-			Symptom: "prepared 2PC transactions are only visible on the primary",
+			ID:       "txn.gid_standby_na",
+			Level:    LevelOK,
+			Symptom:  "prepared 2PC transactions are only visible on the primary",
+			Evidence: txnTargetEvidence(a.Target),
 		})
 		return Result{Verdict: verdictOf(fs, true), Findings: fs}
 	}
@@ -303,9 +304,10 @@ func TxnTarget(in TxnTargetInput) Result {
 
 	case "none":
 		fs = append(fs, Finding{
-			ID:      "txn.not_found",
-			Level:   LevelOK,
-			Symptom: fmt.Sprintf("no target %s was found", in.Kind),
+			ID:       "txn.not_found",
+			Level:    LevelOK,
+			Symptom:  fmt.Sprintf("no target %s was found", in.Kind),
+			Evidence: txnTargetEvidence(a.Target),
 		})
 		if in.Kind == "xid" && in.Prepared.Status == facts.StatusNotApplicable {
 			fs = append(fs, Finding{
@@ -389,4 +391,12 @@ func TxnTarget(in TxnTargetInput) Result {
 	}
 
 	return Result{Verdict: verdictOf(fs, unknown), Findings: fs}
+}
+
+func txnTargetEvidence(row facts.TxnTargetRow) []Evidence {
+	return []Evidence{{ProbeID: facts.TxnTargetID, Fields: map[string]any{
+		"target_kind": row.TargetKind,
+		"target_xid":  row.TargetXID,
+		"target_gid":  row.TargetGID,
+	}}}
 }

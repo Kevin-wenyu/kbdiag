@@ -62,3 +62,31 @@ func TestObjIndexDrillAmbiguous(t *testing.T) {
 		}
 	}
 }
+
+func TestObjIndexDrillEvidenceFields(t *testing.T) {
+	inv := ObjIndexDrill("public.bad_idx", facts.ObjIndexes{Status: facts.StatusOK}, facts.ObjIndexDetail{
+		Status:       facts.StatusOK,
+		ExactPartial: true,
+		ExactError:   "lock timeout",
+		Rows:         []facts.ObjIndexDetailRow{{OID: 77, Schema: "public", Name: "bad_idx", IsValid: false, IsReady: true, IsLive: true}},
+	})
+	if len(inv.Findings) != 2 {
+		t.Fatalf("unexpected findings: %+v", inv.Findings)
+	}
+	ev0 := inv.Findings[0].Evidence[0].Fields
+	if ev0["oid"] != uint32(77) || ev0["schema"] != "public" || ev0["name"] != "bad_idx" || ev0["is_valid"] != false || ev0["is_ready"] != true || ev0["is_live"] != true {
+		t.Fatalf("obj.index_invalid evidence = %#v", ev0)
+	}
+	ev1 := inv.Findings[1].Evidence[0].Fields
+	if ev1["oid"] != uint32(77) || ev1["exact_partial"] != true || ev1["reason"] != "lock timeout" {
+		t.Fatalf("obj.index_exact_partial evidence = %#v", ev1)
+	}
+
+	nf := ObjIndexDrill("public.missing_idx", facts.ObjIndexes{Status: facts.StatusOK}, facts.ObjIndexDetail{Status: facts.StatusOK})
+	if len(nf.Findings) != 1 || nf.Findings[0].ID != "obj.index_not_found" {
+		t.Fatalf("unexpected not_found findings: %+v", nf.Findings)
+	}
+	if len(nf.Findings[0].Evidence) != 1 || nf.Findings[0].Evidence[0].Fields["target"] != "public.missing_idx" {
+		t.Fatalf("obj.index_not_found evidence = %#v", nf.Findings[0].Evidence)
+	}
+}

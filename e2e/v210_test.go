@@ -319,20 +319,28 @@ func TestV210Chain3SlotsHorizon(t *testing.T) {
 	})
 
 	// Bridge cluster slot xmin strictly without silent skip into txn --xid=<xmin>.
+	// Active standby feedback can advance xmin while the probe runs, so retry only
+	// when independent SQL confirms the slot's xmin moved past the queried value.
 	slotName := ksql(t, "select slot_name from sys_replication_slots where xmin is not null order by slot_name limit 1")
 	if slotName == "" {
 		t.Fatal("expected at least one replication slot with non-null xmin for Chain 3 -> txn --xid bridge")
 	}
-	slotXmin := ksql(t, "select xmin::text from sys_replication_slots where slot_name="+sqlLiteral(slotName))
 	sd, sdCode := kbdiag(t, nil, "slots", slotName)
 	assertExit(t, sd, sdCode)
 	if sdCode != 0 || sd.Verdict != "OK" {
 		t.Fatalf("active cluster slot %s = (%s, %d), want OK/0", slotName, sd.Verdict, sdCode)
 	}
-	txRes, txCode := kbdiag(t, nil, "txn", "--xid="+slotXmin)
-	assertExit(t, txRes, txCode)
-	if txCode != 0 || txRes.Data["txn.target"].Rows[0][3] != "horizon_reference" {
-		t.Fatalf("slot xmin -> txn --xid bridge unexpected: code=%d target=%+v", txCode, txRes.Data["txn.target"].Rows[0])
+	for attempt := 0; attempt < 3; attempt++ {
+		slotXmin := ksql(t, "select xmin::text from sys_replication_slots where slot_name="+sqlLiteral(slotName))
+		txRes, txCode := kbdiag(t, nil, "txn", "--xid="+slotXmin)
+		assertExit(t, txRes, txCode)
+		if txCode == 0 && txRes.Data["txn.target"].Rows[0][3] == "horizon_reference" {
+			break
+		}
+		latestXmin := ksql(t, "select xmin::text from sys_replication_slots where slot_name="+sqlLiteral(slotName))
+		if attempt == 2 || latestXmin == slotXmin {
+			t.Fatalf("slot xmin -> txn --xid bridge unexpected (slotXmin=%s latest=%s): code=%d target=%+v", slotXmin, latestXmin, txCode, txRes.Data["txn.target"].Rows[0])
+		}
 	}
 }
 

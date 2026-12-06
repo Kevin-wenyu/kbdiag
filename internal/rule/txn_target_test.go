@@ -222,6 +222,10 @@ func TestTxnTargetNotFoundAndStandby(t *testing.T) {
 	if !foundStandbyNote {
 		t.Fatal("missing standby prepared note")
 	}
+	nfFields := r.Findings[0].Evidence[0].Fields
+	if nfFields["target_kind"] != "xid" || *(nfFields["target_xid"].(*string)) != "123" || nfFields["target_gid"].(*string) != nil {
+		t.Fatalf("txn.not_found evidence = %#v", nfFields)
+	}
 
 	r = TxnTarget(TxnTargetInput{
 		Kind:     "gid",
@@ -232,5 +236,9 @@ func TestTxnTargetNotFoundAndStandby(t *testing.T) {
 	})
 	if r.Verdict != VerdictUNKNOWN || !strings.Contains(r.Findings[0].Symptom, "primary") {
 		t.Fatalf("standby gid verdict/findings unexpected: verdict=%s findings=%+v", r.Verdict, r.Findings)
+	}
+	naFields := r.Findings[0].Evidence[0].Fields
+	if naFields["target_kind"] != "gid" || naFields["target_xid"].(*string) != nil || *(naFields["target_gid"].(*string)) != "  gid  " {
+		t.Fatalf("txn.gid_standby_na evidence = %#v", naFields)
 	}
 }

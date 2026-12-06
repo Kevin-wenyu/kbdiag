@@ -104,7 +104,8 @@ func newRoot(stdout, stderr io.Writer) (*cobra.Command, func()) {
 			if base == nil {
 				base = context.Background()
 			}
-			if err := resolveConnectionConfig(base, cmd, g, os.Stdin, stderr); err != nil {
+			flags := cmd.Root().PersistentFlags()
+			if err := applyConnectionEnvironment(&g.cfg, flags.Changed); err != nil {
 				return err
 			}
 			if g.cfg.QueryTimeout <= 0 {
@@ -122,6 +123,17 @@ func newRoot(stdout, stderr io.Writer) (*cobra.Command, func()) {
 				ctx = probe.WithDebug(ctx, stderr)
 			}
 			cmd.SetContext(ctx)
+			if g.password {
+				password, err := promptPasswordFn(ctx, os.Stdin, stderr)
+				if err != nil {
+					if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+						return &exitError{code: report.ExitCode(rule.VerdictUNKNOWN), err: err}
+					}
+					return err
+				}
+				g.cfg.Password = password
+				g.cfg.PasswordSet = true
+			}
 			return nil
 		},
 	}
@@ -367,21 +379,7 @@ func statusDatabases(ctx context.Context, x *pgx.Conn, queryTimeout time.Duratio
 	return probe.InstDatabases(ctx, x)
 }
 
-func resolveConnectionConfig(ctx context.Context, cmd *cobra.Command, g *globalFlags, stdin *os.File, stderr io.Writer) error {
-	flags := cmd.Root().PersistentFlags()
-	if err := applyConnectionEnvironment(&g.cfg, flags.Changed); err != nil {
-		return err
-	}
-	if g.password {
-		password, err := promptPassword(ctx, stdin, stderr)
-		if err != nil {
-			return err
-		}
-		g.cfg.Password = password
-		g.cfg.PasswordSet = true
-	}
-	return nil
-}
+var promptPasswordFn = promptPassword
 
 func applyConnectionEnvironment(cfg *conn.Config, changed func(string) bool) error {
 	// If both naming schemes are set, KINGBASE_* intentionally wins over PG*.
