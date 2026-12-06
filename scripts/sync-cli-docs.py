@@ -165,6 +165,72 @@ def render_readme_table(manifest: dict, zh: bool) -> str:
     return "\n".join(lines)
 
 
+GLOBAL_FLAG_ORDER = [
+    "host",
+    "port",
+    "dbname",
+    "user",
+    "password",
+    "sslmode",
+    "timeout",
+    "total-timeout",
+    "json",
+    "debug",
+]
+
+
+def render_readme_connection_table(manifest: dict, zh: bool) -> str:
+    by_name = {gf["name"]: gf for gf in manifest["global_flags"]}
+    if set(by_name) != set(GLOBAL_FLAG_ORDER):
+        raise ValueError(
+            f"global flags drift: manifest={sorted(by_name)} vs expected={sorted(GLOBAL_FLAG_ORDER)}"
+        )
+
+    notes_en = {
+        "host": "socket dir `/tmp` (local `/tmp/.s.KINGBASE.54321`) or TCP host/IP (`KINGBASE_HOST` / `PGHOST`)",
+        "port": "`{default}` (`KINGBASE_PORT` / `PGPORT`)",
+        "dbname": "`{default}` (`KINGBASE_DATABASE` / `PGDATABASE`)",
+        "user": "`{default}` (`KINGBASE_USER` / `PGUSER`)",
+        "password": "prompt without echo on TTY (`KINGBASE_PASSWORD` / `PGPASSWORD` / `~/.pgpass`)",
+        "sslmode": "`prefer` (`PGSSLMODE`, e.g. `disable`, `require`)",
+        "timeout": "`{default}` per query",
+        "total-timeout": "`{default}` overall deadline for the whole command",
+        "json": "print the report as JSON",
+        "debug": "log probe SQL templates, timings and row counts to stderr",
+    }
+    notes_zh = {
+        "host": "socket 目录 `/tmp`（本地 `/tmp/.s.KINGBASE.54321`）；写主机名或 IP 走 TCP（`KINGBASE_HOST` / `PGHOST`）",
+        "port": "`{default}`（`KINGBASE_PORT` / `PGPORT`）",
+        "dbname": "`{default}`（`KINGBASE_DATABASE` / `PGDATABASE`）",
+        "user": "`{default}`（`KINGBASE_USER` / `PGUSER`）",
+        "password": "交互式终端无回显输密（或用 `KINGBASE_PASSWORD` / `PGPASSWORD` / `~/.pgpass`）",
+        "sslmode": "`prefer`（`PGSSLMODE`，如 `disable`、`require`）",
+        "timeout": "每条查询 `{default}`",
+        "total-timeout": "整条命令总预算 `{default}`",
+        "json": "输出 JSON",
+        "debug": "向 stderr 输出探针 SQL 模板、耗时与行数（不打印密码、DSN 或结果行）",
+    }
+
+    if zh:
+        lines = ["| 参数 | 默认值 / 说明 |", "|---|---|"]
+        notes = notes_zh
+    else:
+        lines = ["| Flag | Default / behavior |", "|---|---|"]
+        notes = notes_en
+
+    for fname in GLOBAL_FLAG_ORDER:
+        gf = by_name[fname]
+        flag_col = f"`-{gf['shorthand']}, --{fname}`" if gf.get("shorthand") else f"`--{fname}`"
+        desc = notes[fname].format(default=gf.get("default", ""))
+        lines.append(f"| {flag_col} | {desc} |")
+
+    if zh:
+        lines.append("| `-v, --version` | 仅根命令可用：打印构建版本 |")
+    else:
+        lines.append("| `-v, --version` | root command only: print build version |")
+    return "\n".join(lines)
+
+
 def render_groups_overview(manifest: dict, zh: bool) -> str:
     sections: list[str] = []
     for g in manifest["groups"]:
@@ -390,6 +456,8 @@ def main() -> int:
     readme_text = args.readme.read_text(encoding="utf-8")
     readme_text = replace_marker_block(readme_text, "CLI-COMMANDS-EN", render_readme_table(manifest, zh=False), args.readme)
     readme_text = replace_marker_block(readme_text, "CLI-COMMANDS-ZH", render_readme_table(manifest, zh=True), args.readme)
+    readme_text = replace_marker_block(readme_text, "CLI-CONN-EN", render_readme_connection_table(manifest, zh=False), args.readme)
+    readme_text = replace_marker_block(readme_text, "CLI-CONN-ZH", render_readme_connection_table(manifest, zh=True), args.readme)
 
     targets: list[tuple[Path, str]] = [(args.readme, readme_text)]
 
