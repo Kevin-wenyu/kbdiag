@@ -44,3 +44,13 @@
 - 本地必跑：`go vet ./... && go test -race -count=1 ./...`；`barn` 双版本 4 节点验证环境与 `e2e/matrix` 流程见 `docs/engineering.md`；Output-First 评审与 L6 用户验收要求见 `docs/PLAN.md`。
 - 多 Agent 安全：写手须在隔离 worktree 或互不重叠的仓库工作。
 - 无损交接：压缩上下文、切换 Agent 或跨会话续做前，先把当前阶段、改动文件、实跑命令与结果、未验证项、下一步与待批门槛追加到当日 `chronicle/YYYY-MM-DD.md`；不得把摘要当作完成证据，不得越过计划中的用户审批 Gate。
+
+## 5. 项目技能路由与职责边界
+
+- 本仓库维护 4 项精简本地技能（位于 `.agents/skills/kbdiag-*`，`.claude/skills/kbdiag-*` 为其相对软链，来源与裁剪清单见 `.agents/skill-bundle/UPSTREAM.lock.md`）：
+  - 需求澄清、规格与计划：`kbdiag-spec-plan`（仅写 `docs/PRD.md`、`docs/PLAN.md`，严禁新建 `docs/adr/`、`docs/decisions/`、`docs/agents/`、`SPEC.md` 或 `tasks/`）
+  - 测试驱动开发：`kbdiag-tdd`（对齐 `docs/engineering.md` L1–L6 分层；既有 L1–L5 边界无需重复审批；真实 KES SQL 核验合法且不可用 mock 驱动替代）
+  - 只读代码审查与高风险红队：`kbdiag-review`（默认严格只读，禁止共享工作树改源码突变测试；跨模型复审仅经已授权编排通道，未执行标 `NOT RUN`）
+  - Go / KES 故障排查：`kbdiag-debugging`（只读诊断目标库，禁止共享工作树 `git bisect`）
+- **职责边界**：本地技能仅补充执行路由与检查清单，**不得覆盖 `AGENTS.md` 硬约束、用户审批 Gate、CI 门禁（`ci.yml` / `pr-gate.yml` / `release.yml`）或外部写操作授权边界**；若技能条款与仓库规则或 CI 冲突，须先向用户报告冲突，不得自行放宽。
+- 本仓不启用任何上游 hooks，不引入 `CONSTRAINTS.md` 或 `floor_guard.py`；若宿主环境同时存在全局同名/语义相近技能（如 `brainstorming`、未加前缀的上游插件），在本仓内优先使用上述 `kbdiag-*` 路由，避免重复或越界写 tracker/文档。
