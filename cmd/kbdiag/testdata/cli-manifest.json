@@ -2,6 +2,8 @@
   {
     "operations": null,
     "path": "kbdiag",
+    "use": "kbdiag",
+    "short": "Diagnose a KingbaseES instance from the command line",
     "group": "",
     "hidden": false,
     "aliases": null,
@@ -17,6 +19,91 @@
       "timeout",
       "total-timeout",
       "user"
+    ],
+    "groups": [
+      {
+        "id": "entry",
+        "title": "Entry"
+      },
+      {
+        "id": "runtime",
+        "title": "Runtime \u0026 Concurrency"
+      },
+      {
+        "id": "workload",
+        "title": "Workload"
+      },
+      {
+        "id": "storage",
+        "title": "Storage \u0026 Objects"
+      },
+      {
+        "id": "durability",
+        "title": "Durability \u0026 Flush"
+      },
+      {
+        "id": "server",
+        "title": "Replication \u0026 Server"
+      },
+      {
+        "id": "patrol",
+        "title": "Health Check"
+      }
+    ],
+    "local_flags": [
+      {
+        "name": "dbname",
+        "shorthand": "d",
+        "default": "test",
+        "usage": "database to connect to"
+      },
+      {
+        "name": "debug",
+        "default": "false",
+        "usage": "log probe SQL templates, timings and row counts to stderr"
+      },
+      {
+        "name": "host",
+        "shorthand": "h",
+        "usage": "server host, or socket directory (default /tmp)"
+      },
+      {
+        "name": "json",
+        "default": "false",
+        "usage": "print the report as JSON"
+      },
+      {
+        "name": "password",
+        "shorthand": "W",
+        "default": "false",
+        "usage": "prompt for a password without echo"
+      },
+      {
+        "name": "port",
+        "shorthand": "p",
+        "default": "54321",
+        "usage": "server port"
+      },
+      {
+        "name": "sslmode",
+        "usage": "SSL mode (PGSSLMODE environment; default prefer)"
+      },
+      {
+        "name": "timeout",
+        "default": "10s",
+        "usage": "statement timeout for each query"
+      },
+      {
+        "name": "total-timeout",
+        "default": "30s",
+        "usage": "overall deadline for the whole command"
+      },
+      {
+        "name": "user",
+        "shorthand": "U",
+        "default": "system",
+        "usage": "database user (KINGBASE_* environment overrides PG*; password from -W, KINGBASE_PASSWORD, PGPASSWORD or ~/.pgpass)"
+      }
     ]
   },
   {
@@ -24,6 +111,8 @@
       "status"
     ],
     "path": "kbdiag status",
+    "use": "status",
+    "short": "Show what this instance is and whether its basics hold: role, replication, connections, sizes, disk",
     "group": "entry",
     "hidden": false,
     "aliases": null,
@@ -47,6 +136,8 @@
       "session"
     ],
     "path": "kbdiag session",
+    "use": "session [pid]",
+    "short": "List sessions or inspect one PID; wait summary",
     "group": "runtime",
     "hidden": false,
     "aliases": [
@@ -77,6 +168,68 @@
       "user",
       "wait-type",
       "wide"
+    ],
+    "local_flags": [
+      {
+        "name": "all",
+        "default": "false",
+        "usage": "text-only: list every session, including idle ones and background processes"
+      },
+      {
+        "name": "app",
+        "usage": "text-only: filter displayed sessions by exact application_name"
+      },
+      {
+        "name": "idle-in-txn-warn",
+        "default": "300",
+        "usage": "seconds idle in transaction before WARN"
+      },
+      {
+        "name": "limit",
+        "default": "50",
+        "usage": "max rows to show, 0 for all (findings still cover every row)"
+      },
+      {
+        "name": "lock-wait-warn",
+        "default": "10",
+        "usage": "seconds waiting for a lock before WARN"
+      },
+      {
+        "name": "min-xact-age",
+        "default": "0",
+        "usage": "text-only: filter displayed sessions with transaction age \u003e= N seconds"
+      },
+      {
+        "name": "session-db",
+        "usage": "text-only: filter displayed sessions by database name (summary/findings/JSON remain unfiltered)"
+      },
+      {
+        "name": "session-user",
+        "usage": "text-only: filter displayed sessions by database user (summary/findings/JSON remain unfiltered)"
+      },
+      {
+        "name": "sort",
+        "default": "xact",
+        "usage": "text-only: sort displayed sessions by xact (transaction age) or query (current/last statement start age)"
+      },
+      {
+        "name": "sql-len",
+        "default": "-1",
+        "usage": "text-only: max SQL width (default auto-fits terminal width; 0 for unlimited, bounded by track_activity_query_size)"
+      },
+      {
+        "name": "state",
+        "usage": "text-only: filter displayed sessions: active, idle, idle-in-txn, waiting (any non-idle wait event)"
+      },
+      {
+        "name": "wait-type",
+        "usage": "text-only: filter displayed sessions by wait_event_type (e.g. Lock, IO, LWLock)"
+      },
+      {
+        "name": "wide",
+        "default": "false",
+        "usage": "text-only: show client:port, backend age, and queryid columns"
+      }
     ]
   },
   {
@@ -84,6 +237,8 @@
       "waits"
     ],
     "path": "kbdiag session waits",
+    "use": "waits",
+    "short": "Summarize what sessions are waiting on right now",
     "group": "",
     "hidden": false,
     "aliases": null,
@@ -106,6 +261,8 @@
       "progress"
     ],
     "path": "kbdiag session progress",
+    "use": "progress",
+    "short": "How far running VACUUM, CREATE INDEX, CLUSTER / VACUUM FULL and CHECKPOINT have got",
     "group": "",
     "hidden": true,
     "aliases": null,
@@ -128,6 +285,8 @@
       "locks"
     ],
     "path": "kbdiag lock",
+    "use": "lock [pid]",
+    "short": "List lock waits and their direct blockers",
     "group": "runtime",
     "hidden": false,
     "aliases": [
@@ -149,6 +308,27 @@
       "total-timeout",
       "tree",
       "user"
+    ],
+    "local_flags": [
+      {
+        "name": "limit",
+        "default": "50",
+        "usage": "max rows to show, 0 for all (findings still cover every row)"
+      },
+      {
+        "name": "lock-wait-warn",
+        "default": "10",
+        "usage": "seconds waiting for a lock before WARN"
+      },
+      {
+        "name": "table",
+        "usage": "filter locks by relation name"
+      },
+      {
+        "name": "tree",
+        "default": "false",
+        "usage": "show blocking tree and queued predecessors"
+      }
     ]
   },
   {
@@ -156,6 +336,8 @@
       "txn"
     ],
     "path": "kbdiag txn",
+    "use": "txn",
+    "short": "List open transactions and prepared (2PC) ones, or drill down by --xid/--gid",
     "group": "runtime",
     "hidden": false,
     "aliases": null,
@@ -176,6 +358,31 @@
       "user",
       "xact-warn",
       "xid"
+    ],
+    "local_flags": [
+      {
+        "name": "gid",
+        "usage": "drill down into one prepared (2PC) transaction by exact GID"
+      },
+      {
+        "name": "limit",
+        "default": "50",
+        "usage": "max rows to show, 0 for all (findings still cover every row)"
+      },
+      {
+        "name": "prepared-warn",
+        "default": "900",
+        "usage": "prepared transaction age in seconds before WARN"
+      },
+      {
+        "name": "xact-warn",
+        "default": "300",
+        "usage": "transaction age in seconds before WARN"
+      },
+      {
+        "name": "xid",
+        "usage": "drill down into a transaction or horizon reference by positive uint64 XID"
+      }
     ]
   },
   {
@@ -183,6 +390,8 @@
       "progress"
     ],
     "path": "kbdiag progress",
+    "use": "progress",
+    "short": "How far running VACUUM, CREATE INDEX, CLUSTER / VACUUM FULL and CHECKPOINT have got",
     "group": "runtime",
     "hidden": false,
     "aliases": null,
@@ -205,6 +414,8 @@
       "top"
     ],
     "path": "kbdiag sql",
+    "use": "sql",
+    "short": "Cumulative SQL statistics; defaults to top",
     "group": "workload",
     "hidden": false,
     "aliases": null,
@@ -224,6 +435,26 @@
       "timeout",
       "total-timeout",
       "user"
+    ],
+    "local_flags": [
+      {
+        "name": "by",
+        "default": "time",
+        "usage": "order: time (total), mean, calls, io (blocks read), temp (temp blocks written)"
+      },
+      {
+        "name": "limit",
+        "default": "20",
+        "usage": "max rows to show, 0 for all (findings still cover every row)"
+      },
+      {
+        "name": "sql-db",
+        "usage": "filter statement statistics by database name"
+      },
+      {
+        "name": "sql-user",
+        "usage": "filter statement statistics by user name"
+      }
     ]
   },
   {
@@ -231,6 +462,8 @@
       "top"
     ],
     "path": "kbdiag sql top",
+    "use": "top",
+    "short": "Cumulative top SQL from sys_stat_statements; says so when statements are not being collected",
     "group": "",
     "hidden": false,
     "aliases": null,
@@ -250,6 +483,26 @@
       "timeout",
       "total-timeout",
       "user"
+    ],
+    "local_flags": [
+      {
+        "name": "by",
+        "default": "time",
+        "usage": "order: time (total), mean, calls, io (blocks read), temp (temp blocks written)"
+      },
+      {
+        "name": "limit",
+        "default": "20",
+        "usage": "max rows to show, 0 for all (findings still cover every row)"
+      },
+      {
+        "name": "sql-db",
+        "usage": "filter statement statistics by database name"
+      },
+      {
+        "name": "sql-user",
+        "usage": "filter statement statistics by user name"
+      }
     ]
   },
   {
@@ -257,6 +510,8 @@
       "sql.show"
     ],
     "path": "kbdiag sql show",
+    "use": "show [signed-int64]",
+    "short": "Inspect cumulative SQL profile by signed queryid",
     "group": "",
     "hidden": false,
     "aliases": null,
@@ -275,6 +530,20 @@
       "timeout",
       "total-timeout",
       "user"
+    ],
+    "local_flags": [
+      {
+        "name": "id",
+        "usage": "signed decimal int64 query ID (including 0)"
+      },
+      {
+        "name": "sql-db",
+        "usage": "filter by statement database"
+      },
+      {
+        "name": "sql-user",
+        "usage": "filter by statement user"
+      }
     ]
   },
   {
@@ -282,6 +551,8 @@
       "profile"
     ],
     "path": "kbdiag profile",
+    "use": "profile",
+    "short": "Sample bounded 1s deltas of database counters, WAL rate, and wait events",
     "group": "workload",
     "hidden": false,
     "aliases": null,
@@ -298,6 +569,13 @@
       "timeout",
       "total-timeout",
       "user"
+    ],
+    "local_flags": [
+      {
+        "name": "duration",
+        "default": "10s",
+        "usage": "sampling window length between 1s and 60s"
+      }
     ]
   },
   {
@@ -305,6 +583,8 @@
       "space"
     ],
     "path": "kbdiag space",
+    "use": "space",
+    "short": "Show where the space goes: filesystems, WAL, databases, tablespaces",
     "group": "storage",
     "hidden": false,
     "aliases": null,
@@ -327,6 +607,8 @@
       "obj.summary"
     ],
     "path": "kbdiag object",
+    "use": "object",
+    "short": "Inventory and diagnose database objects",
     "group": "storage",
     "hidden": false,
     "aliases": [
@@ -348,6 +630,28 @@
       "timeout",
       "total-timeout",
       "user"
+    ],
+    "local_flags": [
+      {
+        "name": "all-schemas",
+        "default": "false",
+        "usage": "include all schemas"
+      },
+      {
+        "name": "exact",
+        "default": "false",
+        "usage": "compute exact bytes within bounded budget"
+      },
+      {
+        "name": "exact-budget",
+        "default": "20",
+        "usage": "maximum objects for exact sizes"
+      },
+      {
+        "name": "schema",
+        "default": "[]",
+        "usage": "include schema (repeatable)"
+      }
     ]
   },
   {
@@ -355,6 +659,8 @@
       "obj.summary"
     ],
     "path": "kbdiag object summary",
+    "use": "summary",
+    "short": "Inventory object counts and sizes by schema",
     "group": "",
     "hidden": false,
     "aliases": null,
@@ -374,6 +680,28 @@
       "timeout",
       "total-timeout",
       "user"
+    ],
+    "local_flags": [
+      {
+        "name": "all-schemas",
+        "default": "false",
+        "usage": "include all schemas"
+      },
+      {
+        "name": "exact",
+        "default": "false",
+        "usage": "compute exact sizes"
+      },
+      {
+        "name": "exact-budget",
+        "default": "20",
+        "usage": "exact-size budget"
+      },
+      {
+        "name": "schema",
+        "default": "[]",
+        "usage": "include schema (repeatable)"
+      }
     ]
   },
   {
@@ -382,6 +710,8 @@
       "table"
     ],
     "path": "kbdiag object table",
+    "use": "table [name]",
+    "short": "Rank tables or inspect a single table",
     "group": "",
     "hidden": false,
     "aliases": [
@@ -406,6 +736,43 @@
       "timeout",
       "total-timeout",
       "user"
+    ],
+    "local_flags": [
+      {
+        "name": "all-schemas",
+        "default": "false",
+        "usage": "include all schemas"
+      },
+      {
+        "name": "by",
+        "default": "size",
+        "usage": "order by size, rows, dead or seq_scan"
+      },
+      {
+        "name": "exact",
+        "default": "false",
+        "usage": "compute exact sizes"
+      },
+      {
+        "name": "exact-budget",
+        "default": "20",
+        "usage": "exact-size budget"
+      },
+      {
+        "name": "limit",
+        "default": "20",
+        "usage": "rows to display"
+      },
+      {
+        "name": "partitioned",
+        "default": "false",
+        "usage": "show partition parents and leaves"
+      },
+      {
+        "name": "schema",
+        "default": "[]",
+        "usage": "include schema (repeatable)"
+      }
     ]
   },
   {
@@ -413,6 +780,8 @@
       "obj.indexes"
     ],
     "path": "kbdiag object index",
+    "use": "index [name]",
+    "short": "Rank indexes or inspect a single index",
     "group": "",
     "hidden": false,
     "aliases": [
@@ -438,6 +807,48 @@
       "total-timeout",
       "unused",
       "user"
+    ],
+    "local_flags": [
+      {
+        "name": "all-schemas",
+        "default": "false",
+        "usage": "include all schemas"
+      },
+      {
+        "name": "by",
+        "default": "size",
+        "usage": "order by size or scans"
+      },
+      {
+        "name": "exact",
+        "default": "false",
+        "usage": "compute exact sizes"
+      },
+      {
+        "name": "exact-budget",
+        "default": "20",
+        "usage": "exact-size budget"
+      },
+      {
+        "name": "invalid",
+        "default": "false",
+        "usage": "show invalid/not-ready indexes"
+      },
+      {
+        "name": "limit",
+        "default": "20",
+        "usage": "rows to display"
+      },
+      {
+        "name": "schema",
+        "default": "[]",
+        "usage": "include schema (repeatable)"
+      },
+      {
+        "name": "unused",
+        "default": "false",
+        "usage": "show zero-scan indexes (review only)"
+      }
     ]
   },
   {
@@ -445,6 +856,8 @@
       "seq"
     ],
     "path": "kbdiag object seq",
+    "use": "seq [name]",
+    "short": "Check sequence capacity and exhaustion risk",
     "group": "",
     "hidden": false,
     "aliases": null,
@@ -463,6 +876,23 @@
       "timeout",
       "total-timeout",
       "user"
+    ],
+    "local_flags": [
+      {
+        "name": "all-schemas",
+        "default": "false",
+        "usage": "include all schemas"
+      },
+      {
+        "name": "limit",
+        "default": "20",
+        "usage": "rows to display"
+      },
+      {
+        "name": "schema",
+        "default": "[]",
+        "usage": "include schema (repeatable)"
+      }
     ]
   },
   {
@@ -470,6 +900,8 @@
       "vacuum"
     ],
     "path": "kbdiag vacuum",
+    "use": "vacuum",
+    "short": "Which tables have the most dead tuples, whether autovacuum will clean them, and what is vacuuming now",
     "group": "storage",
     "hidden": false,
     "aliases": null,
@@ -488,6 +920,23 @@
       "timeout",
       "total-timeout",
       "user"
+    ],
+    "local_flags": [
+      {
+        "name": "all-schemas",
+        "default": "false",
+        "usage": "include all schemas"
+      },
+      {
+        "name": "limit",
+        "default": "20",
+        "usage": "max rows to show, 0 for all (findings still cover every row)"
+      },
+      {
+        "name": "schema",
+        "default": "[]",
+        "usage": "filter table schemas (repeatable)"
+      }
     ]
   },
   {
@@ -495,6 +944,8 @@
       "freeze"
     ],
     "path": "kbdiag freeze",
+    "use": "freeze",
+    "short": "How far each database is from transaction ID wraparound; the oldest tables of this one",
     "group": "storage",
     "hidden": false,
     "aliases": null,
@@ -513,6 +964,23 @@
       "timeout",
       "total-timeout",
       "user"
+    ],
+    "local_flags": [
+      {
+        "name": "all-schemas",
+        "default": "false",
+        "usage": "include all schemas"
+      },
+      {
+        "name": "limit",
+        "default": "20",
+        "usage": "max rows to show, 0 for all (findings still cover every row)"
+      },
+      {
+        "name": "schema",
+        "default": "[]",
+        "usage": "filter table schemas (repeatable)"
+      }
     ]
   },
   {
@@ -520,6 +988,8 @@
       "wal"
     ],
     "path": "kbdiag wal",
+    "use": "wal",
+    "short": "Where WAL is, how much sys_wal holds, and what keeps it: settings, slots, archiving",
     "group": "durability",
     "hidden": false,
     "aliases": null,
@@ -542,6 +1012,8 @@
       "archive"
     ],
     "path": "kbdiag wal archive",
+    "use": "archive",
+    "short": "Whether WAL archiving works: settings, last success and failure, WAL waiting to be archived",
     "group": "",
     "hidden": false,
     "aliases": null,
@@ -564,6 +1036,8 @@
       "checkpoint"
     ],
     "path": "kbdiag wal checkpoint",
+    "use": "checkpoint",
+    "short": "The last checkpoint, timed vs requested checkpoints, who writes dirty buffers, and the settings",
     "group": "",
     "hidden": true,
     "aliases": null,
@@ -586,6 +1060,8 @@
       "checkpoint"
     ],
     "path": "kbdiag checkpoint",
+    "use": "checkpoint",
+    "short": "The last checkpoint, timed vs requested checkpoints, who writes dirty buffers, and the settings",
     "group": "durability",
     "hidden": false,
     "aliases": null,
@@ -608,6 +1084,8 @@
       "repl"
     ],
     "path": "kbdiag repl",
+    "use": "repl",
+    "short": "Replication from this node's side: each standby's lag and the synchronous settings on a primary; receive and replay on a standby",
     "group": "server",
     "hidden": false,
     "aliases": null,
@@ -630,6 +1108,8 @@
       "slots"
     ],
     "path": "kbdiag slots",
+    "use": "slots [name]",
+    "short": "List replication slots or inspect one slot in detail; flag inactive or WAL-lost ones",
     "group": "server",
     "hidden": false,
     "aliases": null,
@@ -652,6 +1132,8 @@
       "cluster"
     ],
     "path": "kbdiag cluster",
+    "use": "cluster",
+    "short": "repmgr's view of the cluster (nodes, roles, upstreams, latest events), checked against this node; connects to database esrep unless -d is given",
     "group": "server",
     "hidden": false,
     "aliases": null,
@@ -668,6 +1150,13 @@
       "timeout",
       "total-timeout",
       "user"
+    ],
+    "local_flags": [
+      {
+        "name": "events-limit",
+        "default": "5",
+        "usage": "maximum collected historical events to display (0 shows all collected events)"
+      }
     ]
   },
   {
@@ -675,6 +1164,8 @@
       "inst.summary"
     ],
     "path": "kbdiag server",
+    "use": "server",
+    "short": "Instance configuration and license",
     "group": "server",
     "hidden": false,
     "aliases": null,
@@ -697,6 +1188,7 @@
       "inst.summary"
     ],
     "path": "kbdiag server summary",
+    "use": "summary",
     "group": "",
     "hidden": true,
     "aliases": null,
@@ -719,6 +1211,8 @@
       "params"
     ],
     "path": "kbdiag server params",
+    "use": "params",
+    "short": "Which parameters are not at their default and where they are set; flag changes waiting for a restart",
     "group": "",
     "hidden": false,
     "aliases": null,
@@ -741,6 +1235,8 @@
       "license"
     ],
     "path": "kbdiag server license",
+    "use": "license",
+    "short": "Days the license has left and what it says; WARN within 30 days, FAIL once expired (the next start fails)",
     "group": "",
     "hidden": false,
     "aliases": null,
@@ -763,6 +1259,8 @@
       "check"
     ],
     "path": "kbdiag check",
+    "use": "check",
+    "short": "Bounded health check: fatal findings first, with explicit domain coverage",
     "group": "patrol",
     "hidden": false,
     "aliases": null,
@@ -780,6 +1278,17 @@
       "timeout",
       "total-timeout",
       "user"
+    ],
+    "local_flags": [
+      {
+        "name": "html",
+        "usage": "write an offline static HTML report"
+      },
+      {
+        "name": "html-raw-sql",
+        "default": "false",
+        "usage": "include raw SQL in HTML report"
+      }
     ]
   },
   {
@@ -787,6 +1296,8 @@
       "maint.summary"
     ],
     "path": "kbdiag maint",
+    "use": "maint",
+    "short": "Maintenance health",
     "group": "",
     "hidden": true,
     "aliases": null,
@@ -809,6 +1320,7 @@
       "maint.summary"
     ],
     "path": "kbdiag maint summary",
+    "use": "summary",
     "group": "",
     "hidden": true,
     "aliases": null,
@@ -826,6 +1338,18 @@
       "timeout",
       "total-timeout",
       "user"
+    ],
+    "local_flags": [
+      {
+        "name": "all-schemas",
+        "default": "false",
+        "usage": "include all schemas"
+      },
+      {
+        "name": "schema",
+        "default": "[]",
+        "usage": "filter table schemas (repeatable)"
+      }
     ]
   },
   {
@@ -833,6 +1357,8 @@
       "vacuum"
     ],
     "path": "kbdiag maint vacuum",
+    "use": "vacuum",
+    "short": "Which tables have the most dead tuples, whether autovacuum will clean them, and what is vacuuming now",
     "group": "",
     "hidden": true,
     "aliases": null,
@@ -851,6 +1377,23 @@
       "timeout",
       "total-timeout",
       "user"
+    ],
+    "local_flags": [
+      {
+        "name": "all-schemas",
+        "default": "false",
+        "usage": "include all schemas"
+      },
+      {
+        "name": "limit",
+        "default": "20",
+        "usage": "max rows to show, 0 for all (findings still cover every row)"
+      },
+      {
+        "name": "schema",
+        "default": "[]",
+        "usage": "filter table schemas (repeatable)"
+      }
     ]
   },
   {
@@ -858,6 +1401,8 @@
       "freeze"
     ],
     "path": "kbdiag maint freeze",
+    "use": "freeze",
+    "short": "How far each database is from transaction ID wraparound; the oldest tables of this one",
     "group": "",
     "hidden": true,
     "aliases": null,
@@ -876,6 +1421,23 @@
       "timeout",
       "total-timeout",
       "user"
+    ],
+    "local_flags": [
+      {
+        "name": "all-schemas",
+        "default": "false",
+        "usage": "include all schemas"
+      },
+      {
+        "name": "limit",
+        "default": "20",
+        "usage": "max rows to show, 0 for all (findings still cover every row)"
+      },
+      {
+        "name": "schema",
+        "default": "[]",
+        "usage": "filter table schemas (repeatable)"
+      }
     ]
   },
   {
@@ -883,6 +1445,8 @@
       "ha.summary"
     ],
     "path": "kbdiag ha",
+    "use": "ha",
+    "short": "Replication and repmgr cluster",
     "group": "",
     "hidden": true,
     "aliases": null,
@@ -905,6 +1469,7 @@
       "ha.summary"
     ],
     "path": "kbdiag ha summary",
+    "use": "summary",
     "group": "",
     "hidden": true,
     "aliases": null,
@@ -927,6 +1492,8 @@
       "repl"
     ],
     "path": "kbdiag ha repl",
+    "use": "repl",
+    "short": "Replication from this node's side: each standby's lag and the synchronous settings on a primary; receive and replay on a standby",
     "group": "",
     "hidden": true,
     "aliases": null,
@@ -949,6 +1516,8 @@
       "slots"
     ],
     "path": "kbdiag ha slots",
+    "use": "slots [name]",
+    "short": "List replication slots or inspect one slot in detail; flag inactive or WAL-lost ones",
     "group": "",
     "hidden": true,
     "aliases": null,
@@ -971,6 +1540,8 @@
       "cluster"
     ],
     "path": "kbdiag ha cluster",
+    "use": "cluster",
+    "short": "repmgr's view of the cluster (nodes, roles, upstreams, latest events), checked against this node; connects to database esrep unless -d is given",
     "group": "",
     "hidden": true,
     "aliases": null,
@@ -987,6 +1558,13 @@
       "timeout",
       "total-timeout",
       "user"
+    ],
+    "local_flags": [
+      {
+        "name": "events-limit",
+        "default": "5",
+        "usage": "maximum collected historical events to display (0 shows all collected events)"
+      }
     ]
   },
   {
@@ -994,6 +1572,8 @@
       "inst.summary"
     ],
     "path": "kbdiag inst",
+    "use": "inst",
+    "short": "Instance configuration and license",
     "group": "",
     "hidden": true,
     "aliases": null,
@@ -1016,6 +1596,7 @@
       "inst.summary"
     ],
     "path": "kbdiag inst summary",
+    "use": "summary",
     "group": "",
     "hidden": true,
     "aliases": null,
@@ -1038,6 +1619,8 @@
       "params"
     ],
     "path": "kbdiag inst params",
+    "use": "params",
+    "short": "Which parameters are not at their default and where they are set; flag changes waiting for a restart",
     "group": "",
     "hidden": true,
     "aliases": null,
@@ -1060,6 +1643,8 @@
       "license"
     ],
     "path": "kbdiag inst license",
+    "use": "license",
+    "short": "Days the license has left and what it says; WARN within 30 days, FAIL once expired (the next start fails)",
     "group": "",
     "hidden": true,
     "aliases": null,
@@ -1082,6 +1667,8 @@
       "params"
     ],
     "path": "kbdiag params",
+    "use": "params",
+    "short": "Which parameters are not at their default and where they are set; flag changes waiting for a restart",
     "group": "",
     "hidden": true,
     "aliases": null,
@@ -1104,6 +1691,8 @@
       "license"
     ],
     "path": "kbdiag license",
+    "use": "license",
+    "short": "Days the license has left and what it says; WARN within 30 days, FAIL once expired (the next start fails)",
     "group": "",
     "hidden": true,
     "aliases": null,
@@ -1126,6 +1715,8 @@
       "top"
     ],
     "path": "kbdiag top",
+    "use": "top",
+    "short": "Cumulative top SQL from sys_stat_statements; says so when statements are not being collected",
     "group": "",
     "hidden": true,
     "aliases": null,
@@ -1145,6 +1736,26 @@
       "timeout",
       "total-timeout",
       "user"
+    ],
+    "local_flags": [
+      {
+        "name": "by",
+        "default": "time",
+        "usage": "order: time (total), mean, calls, io (blocks read), temp (temp blocks written)"
+      },
+      {
+        "name": "limit",
+        "default": "20",
+        "usage": "max rows to show, 0 for all (findings still cover every row)"
+      },
+      {
+        "name": "sql-db",
+        "usage": "filter statement statistics by database name"
+      },
+      {
+        "name": "sql-user",
+        "usage": "filter statement statistics by user name"
+      }
     ]
   },
   {
@@ -1152,6 +1763,8 @@
       "top-objects"
     ],
     "path": "kbdiag top-objects",
+    "use": "top-objects",
+    "short": "The largest tables (heap, indexes, TOAST) and indexes of this database (lock-free estimate by default; --exact sizes at most 50 estimated candidates per list)",
     "group": "",
     "hidden": true,
     "aliases": null,
@@ -1169,6 +1782,18 @@
       "timeout",
       "total-timeout",
       "user"
+    ],
+    "local_flags": [
+      {
+        "name": "exact",
+        "default": "false",
+        "usage": "size up to 50 estimated candidates per list (takes AccessShareLock)"
+      },
+      {
+        "name": "limit",
+        "default": "20",
+        "usage": "max rows to show, 0 for all (findings still cover every row)"
+      }
     ]
   },
   {
@@ -1176,6 +1801,8 @@
       "seq"
     ],
     "path": "kbdiag seq",
+    "use": "seq",
+    "short": "Sequences of this database by how much of their range is used; FAIL when one is exhausted",
     "group": "",
     "hidden": true,
     "aliases": null,
@@ -1192,6 +1819,13 @@
       "timeout",
       "total-timeout",
       "user"
+    ],
+    "local_flags": [
+      {
+        "name": "limit",
+        "default": "20",
+        "usage": "max rows to show, 0 for all (findings still cover every row)"
+      }
     ]
   },
   {
@@ -1199,6 +1833,8 @@
       "archive"
     ],
     "path": "kbdiag archive",
+    "use": "archive",
+    "short": "Whether WAL archiving works: settings, last success and failure, WAL waiting to be archived",
     "group": "",
     "hidden": true,
     "aliases": null,
@@ -1221,6 +1857,8 @@
       "waits"
     ],
     "path": "kbdiag waits",
+    "use": "waits",
+    "short": "Summarize what sessions are waiting on right now",
     "group": "",
     "hidden": true,
     "aliases": null,
@@ -1243,6 +1881,8 @@
       "table"
     ],
     "path": "kbdiag table",
+    "use": "table \u003cname\u003e",
+    "short": "One table: size, rows, vacuum and analyze, freeze age, access, indexes (the name follows SQL rules: unquoted folds to lower case)",
     "group": "",
     "hidden": true,
     "aliases": null,

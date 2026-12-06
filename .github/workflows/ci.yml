@@ -22,8 +22,10 @@ jobs:
       - name: compile vm e2e tests
         run: go test -tags vm -c ./e2e -o /dev/null
       - name: python syntax check
-        run: python3 -m py_compile e2e/matrix/run.py e2e/matrix/export_docs.py
-      # Doc hygiene: keep docs/ strictly equal to the 4 live docs in CLAUDE.md
+        run: python3 -m py_compile e2e/matrix/run.py e2e/matrix/export_docs.py scripts/sync-cli-docs.py
+      - name: CLI docs parity check
+        run: python3 scripts/sync-cli-docs.py --check-main
+      # Doc hygiene: keep docs/ strictly equal to the 4 live docs in AGENTS.md
       - name: Doc hygiene
         run: |
           actual="$(find docs -maxdepth 2 -name '*.md' | LC_ALL=C sort | tr '\n' ' ' | sed 's/ $//')"

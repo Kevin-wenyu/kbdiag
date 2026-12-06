@@ -37,28 +37,30 @@ echo $?                  # 0 OK, 1 WARN, 2 FAIL, 3 UNKNOWN
 
 ## Commands
 
-The canonical CLI has 18 visible diagnostic top-level commands in seven help sections:
+<!-- GENERATED:CLI-COMMANDS-EN:START -->
+The canonical CLI has 18 visible diagnostic top-level commands in 7 help sections:
 
-| Command | Routes and options | Help section |
+| Command | Subcommands, aliases, and local flags | Help section |
 |---|---|---|
-| `status` | `—` | Entry |
-| `session` | `[pid]; waits; alias sessions` | Runtime & Concurrency |
-| `lock` | `[pid]; --tree; --table; alias locks` | Runtime & Concurrency |
-| `txn` | `--xid; --gid; --limit` | Runtime & Concurrency |
-| `progress` | `—` | Runtime & Concurrency |
-| `sql` | `top; show --id=<signed-int64>; --by; --limit; --sql-db; --sql-user` | Workload |
-| `profile` | `--duration` | Workload |
-| `space` | `—` | Storage & Objects |
-| `object` | `summary; table [name]; index [name]; seq [name]; --schema; --all-schemas; --by; --limit; --exact; --exact-budget; --partitioned; --unused; --invalid` | Storage & Objects |
-| `vacuum` | `--schema; --all-schemas` | Storage & Objects |
-| `freeze` | `--schema; --all-schemas` | Storage & Objects |
-| `wal` | `archive` | Durability & Flush |
-| `checkpoint` | `—` | Durability & Flush |
-| `repl` | `—` | Replication & Server |
-| `slots` | `[name]` | Replication & Server |
-| `cluster` | `default database: esrep` | Replication & Server |
-| `server` | `params; license` | Replication & Server |
-| `check` | `--html <file>; --html-raw-sql` | Health Check |
+| `status` | — | Entry |
+| `session` | [pid]; waits; alias sessions; --all; --app; --idle-in-txn-warn; --limit; --lock-wait-warn; --min-xact-age; --session-db; --session-user; --sort; --sql-len; --state; --wait-type; --wide | Runtime & Concurrency |
+| `lock` | [pid]; alias locks; --limit; --lock-wait-warn; --table; --tree | Runtime & Concurrency |
+| `txn` | --gid; --limit; --prepared-warn; --xact-warn; --xid | Runtime & Concurrency |
+| `progress` | — | Runtime & Concurrency |
+| `sql` | top; show [signed-int64]; --by; --id; --limit; --sql-db; --sql-user | Workload |
+| `profile` | --duration | Workload |
+| `space` | — | Storage & Objects |
+| `object` | summary; table [name] (alias tables); index [name] (alias indexes); seq [name]; alias obj; --all-schemas; --by; --exact; --exact-budget; --invalid; --limit; --partitioned; --schema; --unused | Storage & Objects |
+| `vacuum` | --all-schemas; --limit; --schema | Storage & Objects |
+| `freeze` | --all-schemas; --limit; --schema | Storage & Objects |
+| `wal` | archive | Durability & Flush |
+| `checkpoint` | — | Durability & Flush |
+| `repl` | — | Replication & Server |
+| `slots` | [name] | Replication & Server |
+| `cluster` | --events-limit | Replication & Server |
+| `server` | params; license | Replication & Server |
+| `check` | --html; --html-raw-sql | Health Check |
+<!-- GENERATED:CLI-COMMANDS-EN:END -->
 
 Object, vacuum and freeze scopes accept repeatable `--schema`, mutually exclusive with `--all-schemas`. Qualified targets must match the selected schemas. Sizes use lock-free estimates by default; explicit `--exact` measures within a bounded budget.
 
@@ -176,28 +178,30 @@ echo $?                  # 0 OK，1 WARN，2 FAIL，3 UNKNOWN
 
 ## 命令
 
-当前规范 CLI 有 18 个可见诊断顶层命令，分为七组：
+<!-- GENERATED:CLI-COMMANDS-ZH:START -->
+当前规范 CLI 有 18 个可见诊断顶层命令，分为 7 组：
 
-| 命令 | 入口与选项 | 帮助分组 |
+| 命令 | 子命令、别名与本地参数 | 帮助分组 |
 |---|---|---|
-| `status` | `—` | 总入口 |
-| `session` | `[pid]; waits; alias sessions` | 运行与并发 |
-| `lock` | `[pid]; --tree; --table; alias locks` | 运行与并发 |
-| `txn` | `--xid; --gid; --limit` | 运行与并发 |
-| `progress` | `—` | 运行与并发 |
-| `sql` | `top; show --id=<signed-int64>; --by; --limit; --sql-db; --sql-user` | 工作负载 |
-| `profile` | `--duration` | 工作负载 |
-| `space` | `—` | 存储与对象 |
-| `object` | `summary; table [name]; index [name]; seq [name]; --schema; --all-schemas; --by; --limit; --exact; --exact-budget; --partitioned; --unused; --invalid` | 存储与对象 |
-| `vacuum` | `--schema; --all-schemas` | 存储与对象 |
-| `freeze` | `--schema; --all-schemas` | 存储与对象 |
-| `wal` | `archive` | 持久化与刷盘 |
-| `checkpoint` | `—` | 持久化与刷盘 |
-| `repl` | `—` | 复制与实例 |
-| `slots` | `[name]` | 复制与实例 |
-| `cluster` | `default database: esrep` | 复制与实例 |
-| `server` | `params; license` | 复制与实例 |
-| `check` | `--html <file>; --html-raw-sql` | 综合巡检 |
+| `status` | — | 总入口 |
+| `session` | [pid]; waits; alias sessions; --all; --app; --idle-in-txn-warn; --limit; --lock-wait-warn; --min-xact-age; --session-db; --session-user; --sort; --sql-len; --state; --wait-type; --wide | 运行与并发 |
+| `lock` | [pid]; alias locks; --limit; --lock-wait-warn; --table; --tree | 运行与并发 |
+| `txn` | --gid; --limit; --prepared-warn; --xact-warn; --xid | 运行与并发 |
+| `progress` | — | 运行与并发 |
+| `sql` | top; show [signed-int64]; --by; --id; --limit; --sql-db; --sql-user | 工作负载 |
+| `profile` | --duration | 工作负载 |
+| `space` | — | 存储与对象 |
+| `object` | summary; table [name] (alias tables); index [name] (alias indexes); seq [name]; alias obj; --all-schemas; --by; --exact; --exact-budget; --invalid; --limit; --partitioned; --schema; --unused | 存储与对象 |
+| `vacuum` | --all-schemas; --limit; --schema | 存储与对象 |
+| `freeze` | --all-schemas; --limit; --schema | 存储与对象 |
+| `wal` | archive | 持久化与刷盘 |
+| `checkpoint` | — | 持久化与刷盘 |
+| `repl` | — | 复制与实例 |
+| `slots` | [name] | 复制与实例 |
+| `cluster` | --events-limit | 复制与实例 |
+| `server` | params; license | 复制与实例 |
+| `check` | --html; --html-raw-sql | 综合巡检 |
+<!-- GENERATED:CLI-COMMANDS-ZH:END -->
 
 对象、vacuum 和 freeze 支持可重复的 `--schema`；与 `--all-schemas` 互斥。带 schema 的目标必须在所选范围内。默认无锁估算；显式 `--exact` 才在预算内测量大小。
 

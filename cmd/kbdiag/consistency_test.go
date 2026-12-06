@@ -165,7 +165,49 @@ func CLIManifest(root *cobra.Command) []ManifestCommand {
 			names = append(names, name)
 		}
 		sort.Strings(names)
-		entries = append(entries, ManifestCommand{Path: c.CommandPath(), Group: c.GroupID, Hidden: hidden, Aliases: c.Aliases, Flags: names, Operations: manifestOperations(c)})
+
+		localMap := map[string]ManifestFlag{}
+		for _, fs := range []*pflag.FlagSet{c.LocalNonPersistentFlags(), c.PersistentFlags()} {
+			fs.VisitAll(func(f *pflag.Flag) {
+				if f.Name == "help" {
+					return
+				}
+				localMap[f.Name] = ManifestFlag{
+					Name:      f.Name,
+					Shorthand: f.Shorthand,
+					Default:   f.DefValue,
+					Usage:     f.Usage,
+				}
+			})
+		}
+		var localFlags []ManifestFlag
+		for _, mf := range localMap {
+			localFlags = append(localFlags, mf)
+		}
+		sort.Slice(localFlags, func(i, j int) bool { return localFlags[i].Name < localFlags[j].Name })
+
+		var groups []ManifestGroup
+		if c == root {
+			for _, g := range root.Groups() {
+				groups = append(groups, ManifestGroup{
+					ID:    g.ID,
+					Title: strings.TrimSuffix(g.Title, ":"),
+				})
+			}
+		}
+
+		entries = append(entries, ManifestCommand{
+			Operations: manifestOperations(c),
+			Path:       c.CommandPath(),
+			Use:        c.Use,
+			Short:      c.Short,
+			Group:      c.GroupID,
+			Hidden:     hidden,
+			Aliases:    c.Aliases,
+			Flags:      names,
+			Groups:     groups,
+			LocalFlags: localFlags,
+		})
 		for _, child := range c.Commands() {
 			walk(child, hidden)
 		}
@@ -174,14 +216,30 @@ func CLIManifest(root *cobra.Command) []ManifestCommand {
 	return entries
 }
 
+type ManifestGroup struct {
+	ID    string `json:"id"`
+	Title string `json:"title"`
+}
+
+type ManifestFlag struct {
+	Name      string `json:"name"`
+	Shorthand string `json:"shorthand,omitempty"`
+	Default   string `json:"default,omitempty"`
+	Usage     string `json:"usage,omitempty"`
+}
+
 type ManifestCommand struct {
 	Operations []string `json:"operations"`
 
-	Path    string   `json:"path"`
-	Group   string   `json:"group"`
-	Hidden  bool     `json:"hidden"`
-	Aliases []string `json:"aliases"`
-	Flags   []string `json:"flags"`
+	Path       string          `json:"path"`
+	Use        string          `json:"use,omitempty"`
+	Short      string          `json:"short,omitempty"`
+	Group      string          `json:"group"`
+	Hidden     bool            `json:"hidden"`
+	Aliases    []string        `json:"aliases"`
+	Flags      []string        `json:"flags"`
+	Groups     []ManifestGroup `json:"groups,omitempty"`
+	LocalFlags []ManifestFlag  `json:"local_flags,omitempty"`
 }
 
 func TestCLIManifest(t *testing.T) {
