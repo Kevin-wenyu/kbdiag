@@ -139,6 +139,7 @@ func newRoot(stdout, stderr io.Writer) (*cobra.Command, func()) {
 	pf.DurationVar(&g.totalTimeout, "total-timeout", 30*time.Second, "overall deadline for the whole command")
 	pf.BoolVar(&g.json, "json", false, "print the report as JSON")
 	pf.BoolVar(&g.debug, "debug", false, "log probe SQL templates, timings and row counts to stderr")
+	root.SetVersionTemplate("{{with .Name}}{{printf \"%s \" .}}{{end}}{{printf \"version %s\" .Version}}\nAuthor: Kevin (https://github.com/Kevin-wenyu/kbdiag)\n")
 	addCommandTree(root, g, stdout, stderr)
 	return root, func() {
 		if g.cancel != nil {

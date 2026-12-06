@@ -117,6 +117,18 @@ func TestConnectErrorNamesKingbaseSocket(t *testing.T) {
 	}
 }
 
+func TestVersionIncludesAuthor(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	code := run([]string{"--version"}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("exit = %d, want 0 (stderr: %s)", code, stderr.String())
+	}
+	got := stdout.String()
+	if !strings.Contains(got, "kbdiag version ") || !strings.Contains(got, "Author: Kevin (https://github.com/Kevin-wenyu/kbdiag)") {
+		t.Errorf("--version output = %q", got)
+	}
+}
+
 func TestConnectionEnvironmentPriority(t *testing.T) {
 	for _, key := range []string{
 		"KINGBASE_HOST", "PGHOST", "KINGBASE_PORT", "PGPORT", "KINGBASE_USER", "PGUSER",
