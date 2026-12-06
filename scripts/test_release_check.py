@@ -1,3 +1,4 @@
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -24,11 +25,35 @@ class ReleaseCheckTests(unittest.TestCase):
             self.assertIn("v2.2.1", errs[0])
 
     def test_release_notes_highlight_security_and_sensitive_fixes(self):
-        repo_root = Path(__file__).resolve().parents[1]
-        head_sha = release_check.sh(["git", "rev-parse", "HEAD"], cwd=repo_root)
-        notes = release_check.build_release_notes(repo_root, "v2.2.0", head_sha, "docs1234567890", prev_tag="v2.1.1")
-        self.assertIn("## Security & Read-Only Fixes", notes)
-        self.assertIn("PGOPTIONS", notes)
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td)
+            def git(*args):
+                subprocess.run(["git", *args], cwd=repo, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+
+            git("init")
+            git("config", "user.name", "Test")
+            git("config", "user.email", "test@example.com")
+            (repo / "README.md").write_text("init\n")
+            git("add", "README.md")
+            git("commit", "-m", "chore: initial commit")
+            git("tag", "v2.1.1")
+
+            (repo / "internal/conn").mkdir(parents=True, exist_ok=True)
+            (repo / "internal/conn/conn.go").write_text("package conn\n// strip PGOPTIONS\n")
+            git("add", "internal/conn/conn.go")
+            git("commit", "-m", "fix(conn): strip PGOPTIONS at startup")
+
+            (repo / "cmd.go").write_text("package main\n")
+            git("add", "cmd.go")
+            git("commit", "-m", "feat(cli): add profile command")
+            head_sha = release_check.sh(["git", "rev-parse", "HEAD"], cwd=repo)
+            git("tag", "v2.2.0")
+
+            notes = release_check.build_release_notes(repo, "v2.2.0", head_sha, "docs1234567890")
+            self.assertIn("## Security & Read-Only Fixes", notes)
+            self.assertIn("fix(conn): strip PGOPTIONS at startup", notes)
+            self.assertIn("## Features", notes)
+            self.assertIn("feat(cli): add profile command", notes)
 
 
 if __name__ == "__main__":
