@@ -211,3 +211,15 @@ func TestObjIndexDetailEmptyJSONSnapshot(t *testing.T) {
 		t.Fatalf("JSON snapshot:\n%s\nwant:\n%s", raw, want)
 	}
 }
+
+func TestObjIndexDetailGolden(t *testing.T) {
+	t.Setenv("COLUMNS", "120")
+	c := objContext()
+	list := facts.ObjIndexes{Status: facts.StatusOK, Rows: []facts.ObjIndex{
+		{OID: 201, Schema: "public", Name: "orders_created_idx", TableSchema: "public", TableName: "orders", EstimatedBytes: 2 << 20, IdxScan: i64(1200), IsValid: true, IsReady: true, IsLive: true},
+	}}
+	detail := facts.ObjIndexDetail{Status: facts.StatusOK, Rows: []facts.ObjIndexDetailRow{
+		{OID: 201, Schema: "public", Name: "orders_created_idx", TableSchema: "public", TableName: "orders", TableOID: 101, AccessMethod: "btree", EstimatedBytes: 2 << 20, EstimatedRows: 50000, IdxScan: i64(1200), IdxTupRead: i64(4500), IdxTupFetch: i64(4000), TableSeqScan: i64(10), TableIdxScan: i64(1200), IsValid: true, IsReady: true, IsLive: true, IndexDef: str("CREATE INDEX orders_created_idx ON public.orders USING btree (created_at)")},
+	}}
+	assertGolden(t, "obj_index_detail", ObjIndexDetail(c, "public.orders_created_idx", list, detail))
+}

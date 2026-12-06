@@ -133,6 +133,9 @@ func connConfig(c Config) (*pgx.ConnConfig, error) {
 	// target_session_attrs=read-write checks SHOW transaction_read_only, which
 	// conflicts with the read-only startup setting this diagnostic requires.
 	cc.ValidateConnect = nil
+	// Drop any PGOPTIONS inherited from the environment so a hostile caller
+	// cannot override default_transaction_read_only or timeouts at startup.
+	delete(cc.RuntimeParams, "options")
 	cc.RuntimeParams["application_name"] = "kbdiag"
 	cc.RuntimeParams["default_transaction_read_only"] = "on"
 	cc.RuntimeParams["lock_timeout"] = "500ms"

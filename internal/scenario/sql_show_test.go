@@ -175,3 +175,22 @@ func TestSQLDiagnosticWidthAndASCII(t *testing.T) {
 		t.Fatal("JSON text was changed")
 	}
 }
+
+func TestSQLShowGoldens(t *testing.T) {
+	t.Setenv("COLUMNS", "120")
+	c := v02Context("primary", "system", "local")
+	c.Caps.HasActivityQueryID = true
+	t.Run("found", func(t *testing.T) {
+		s := facts.SQLShow{
+			Status:       facts.StatusOK,
+			ActiveStatus: facts.StatusOK,
+			Rows:         []facts.SQLProfile{sqlProfile(-42, 1, 8, "app", "system")},
+			Active:       []facts.SQLActive{{DBID: 1, UserID: 8, QueryID: -42, PID: 101, QueryAgeS: f64(2.5)}},
+		}
+		assertGolden(t, "sql_show", SQLShow(c, s, SQLShowOptions{QueryID: -42}))
+	})
+	t.Run("missing", func(t *testing.T) {
+		s := facts.SQLShow{Status: facts.StatusOK, ActiveStatus: facts.StatusOK}
+		assertGolden(t, "sql_show_missing", SQLShow(c, s, SQLShowOptions{QueryID: -999}))
+	})
+}

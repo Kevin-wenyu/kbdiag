@@ -1,0 +1,22 @@
+object index  WARN  (primary, system@local, db=test, 1970-01-01T00:00:00Z)
+
+SCOPE
+-----
+  db=test, default system schemas excluded
+
+INDEXES
+-------
+  rows : 2  (by=size)
+  index                  table          estimated  exact  scans  identity     status
+  ---------------------  -------------  ---------  -----  -----  -----------  -------
+  public.orders_pkey     public.orders    2048 kB      -    420  primary key  valid
+  public.orders_bad_idx  public.orders     512 kB      -      0  -            invalid
+
+FINDINGS
+--------
+  [WARN] obj.index_invalid  index public.orders_bad_idx is invalid or not ready (valid=false, ready=true)
+
+NEXT
+----
+  kbdiag object table '"public"."orders"'  # inspect the owning table
+  kbdiag object summary  # review the database object scope

@@ -1,0 +1,21 @@
+check  OK  (KingbaseES V008R006C009B0014, primary, system@local,
+    2026-09-27T21:20:09+08:00)
+
+SUMMARY
+-------
+  findings : 0 FAIL, 0 WARN
+  coverage : 9/9 covered, 0 missing
+
+DOMAIN MATRIX
+-------------
+  DOMAIN       STATUS  VERDICT  SUMMARY                      DRILLDOWN
+  -----------  ------  -------  ---------------------------  ---------------------
+  connections  ok      OK       within collected thresholds  kbdiag session
+  license      ok      OK       within collected thresholds  kbdiag server license
+  disk         ok      OK       within collected thresholds  kbdiag space
+  replication  ok      OK       within collected thresholds  kbdiag repl
+  slots        ok      OK       within collected thresholds  kbdiag slots
+  archive      ok      OK       within collected thresholds  kbdiag wal archive
+  freeze       ok      OK       within collected thresholds  kbdiag freeze
+  locks        ok      OK       within collected thresholds  kbdiag lock
+  txn          ok      OK       within collected thresholds  kbdiag txn

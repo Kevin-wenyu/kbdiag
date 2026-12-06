@@ -1,0 +1,18 @@
+object table  OK  (primary, system@local, db=test, 1970-01-01T00:00:00Z)
+
+SCOPE
+-----
+  db=test, default system schemas excluded
+
+TABLES
+------
+  rows : 2  (by=size)
+  table          partition  self est.  subtree est.  exact   rows  live  dead  seq scans
+  -------------  ---------  ---------  ------------  -----  -----  ----  ----  ---------
+  public.orders  none           12 MB         12 MB      -  50000     -  1200          -
+  public.events  parent       0 bytes       8192 kB      -  30000     -     -          -
+
+NEXT
+----
+  kbdiag object table '"public"."orders"'  # drill one table
+  kbdiag object index  # inspect indexes

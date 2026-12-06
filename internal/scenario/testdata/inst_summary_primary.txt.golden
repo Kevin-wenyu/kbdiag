@@ -1,0 +1,34 @@
+server  UNKNOWN  (KingbaseES V008R006C009B0014, primary, system@local,
+    2026-09-27T21:20:09+08:00)
+
+REDACTED
+--------
+  params.changed: 1 rows, 2 fields masked (insufficient_privilege: sourcefile, sourceline)
+
+INST.IDENTITY
+-------------
+  ok, 1 rows
+  full_version=KingbaseES V009R002C016 | server_version_num=120001 | database_mode=pg | role=primary
+
+INST.INFO
+---------
+  ok, 1 rows
+  version=V009R002C016 | start_time=0001-01-01T00:00:00Z | uptime_s=0 | connections=8 | max_connections=100 |
+    superuser_reserved_connections=0 | data_directory=- | port=0 | usable_connections=100
+
+LICENSE.INFO
+------------
+  ok, 1 rows
+  valid_days=-2 | file=- | product=- | edition=Enterprise | product_version=- | produced_on=- | validity_period=- |
+    floating_base=- | mac=- | max_connections=-
+
+PARAMS.CHANGED
+--------------
+  ok, 1 rows
+  name=work_mem | setting=64MB | unit=- | source=configuration file | sourcefile=- | sourceline=- | boot_val=- |
+    reset_val=- | context= | pending_restart=false
+
+NEXT
+----
+  kbdiag server params  # inspect full domain evidence
+  kbdiag server license  # inspect full domain evidence

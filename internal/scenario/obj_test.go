@@ -217,3 +217,33 @@ func TestObjSummaryTotalsEmptySchemasAndLongIndexNoTruncate(t *testing.T) {
 		t.Fatalf("non-OK obj.summary should omit meta, got %#v", errSum.Data[facts.ObjSummaryID].Meta)
 	}
 }
+
+func TestObjSummaryTablesIndexesGoldens(t *testing.T) {
+	t.Setenv("COLUMNS", "120")
+	c := objContext()
+	t.Run("summary", func(t *testing.T) {
+		s := facts.ObjSummary{
+			Status:       facts.StatusOK,
+			EmptySchemas: []string{"audit_empty"},
+			Rows: []facts.ObjSummaryRow{
+				{Schema: "public", ObjectType: "table", PartitionRole: "none", Objects: 4, EstimatedBytes: 16 << 20},
+				{Schema: "public", ObjectType: "index", PartitionRole: "none", Objects: 6, EstimatedBytes: 4 << 20},
+			},
+		}
+		assertGolden(t, "obj_summary", ObjSummary(c, s, ObjSummaryOptions{}))
+	})
+	t.Run("tables", func(t *testing.T) {
+		tbls := facts.ObjTables{Status: facts.StatusOK, Rows: []facts.ObjTable{
+			{OID: 101, Schema: "public", Name: "orders", Relkind: "r", PartitionRole: "none", EstimatedBytes: 12 << 20, SubtreeBytes: 12 << 20, EstimatedRows: 50000, DeadTuples: i64Obj(1200)},
+			{OID: 102, Schema: "public", Name: "events", Relkind: "p", PartitionRole: "parent", EstimatedBytes: 0, SubtreeBytes: 8 << 20, EstimatedRows: 30000},
+		}}
+		assertGolden(t, "obj_tables", ObjTables(c, tbls, ObjTablesOptions{Limit: 20, By: "size"}))
+	})
+	t.Run("indexes", func(t *testing.T) {
+		idxs := facts.ObjIndexes{Status: facts.StatusOK, Rows: []facts.ObjIndex{
+			{OID: 201, Schema: "public", Name: "orders_pkey", TableSchema: "public", TableName: "orders", EstimatedBytes: 2 << 20, IdxScan: i64Obj(420), IsPrimary: true, IsValid: true, IsReady: true},
+			{OID: 202, Schema: "public", Name: "orders_bad_idx", TableSchema: "public", TableName: "orders", EstimatedBytes: 512 << 10, IdxScan: i64Obj(0), IsValid: false, IsReady: true},
+		}}
+		assertGolden(t, "obj_indexes", ObjIndexes(c, idxs, ObjIndexesOptions{Limit: 20, By: "size"}))
+	})
+}

@@ -100,3 +100,15 @@ func TestInstSummary80ColsLicenseAndParams(t *testing.T) {
 		}
 	}
 }
+
+func TestInstSummaryPrimaryGolden(t *testing.T) {
+	t.Setenv("COLUMNS", "120")
+	c := v02Context("primary", "system", "local")
+	c.Caps = facts.Capabilities{FullVersion: "KingbaseES V009R002C016", DatabaseMode: "pg", ServerVersionNum: 120001, XIDBytes: 8}
+	d := InstSummaryData{
+		Info:    facts.InstInfo{Status: facts.StatusOK, Rows: []facts.Info{{Version: "V009R002C016", MaxConnections: 100, Connections: 8}}},
+		Params:  facts.ParamsChanged{Status: facts.StatusOK, Rows: []facts.Param{{Name: "work_mem", Setting: str("64MB"), Source: "configuration file"}}},
+		License: facts.LicenseInfo{Status: facts.StatusOK, Rows: []facts.License{{ValidDays: i64(-2), Edition: str("Enterprise")}}},
+	}
+	assertGolden(t, "inst_summary_primary", InstSummary(c, d))
+}

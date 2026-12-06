@@ -1,0 +1,75 @@
+check  FAIL  (KingbaseES V008R006C009B0014, primary, system@local,
+    2026-09-27T21:20:09+08:00)
+
+SUMMARY
+-------
+  findings : 1 FAIL, 1 WARN
+  coverage : 9/9 covered, 0 missing
+
+DOMAIN MATRIX
+-------------
+  row 1
+    DOMAIN    : connections
+    STATUS    : ok
+    VERDICT   : OK
+    SUMMARY   : within collected thresholds
+    DRILLDOWN : kbdiag session
+  row 2
+    DOMAIN    : license
+    STATUS    : ok
+    VERDICT   : FAIL
+    SUMMARY   : the license has expired: the instance keeps running, but it will not start again after a restart
+    DRILLDOWN : kbdiag server license
+  row 3
+    DOMAIN    : disk
+    STATUS    : ok
+    VERDICT   : OK
+    SUMMARY   : within collected thresholds
+    DRILLDOWN : kbdiag space
+  row 4
+    DOMAIN    : replication
+    STATUS    : ok
+    VERDICT   : OK
+    SUMMARY   : within collected thresholds
+    DRILLDOWN : kbdiag repl
+  row 5
+    DOMAIN    : slots
+    STATUS    : ok
+    VERDICT   : OK
+    SUMMARY   : within collected thresholds
+    DRILLDOWN : kbdiag slots
+  row 6
+    DOMAIN    : archive
+    STATUS    : ok
+    VERDICT   : OK
+    SUMMARY   : within collected thresholds
+    DRILLDOWN : kbdiag wal archive
+  row 7
+    DOMAIN    : freeze
+    STATUS    : ok
+    VERDICT   : OK
+    SUMMARY   : within collected thresholds
+    DRILLDOWN : kbdiag freeze
+  row 8
+    DOMAIN    : locks
+    STATUS    : ok
+    VERDICT   : WARN
+    SUMMARY   : session 7 has waited 25s for AccessExclusiveLock on public.orders, blocked by 8
+    DRILLDOWN : kbdiag lock
+  row 9
+    DOMAIN    : txn
+    STATUS    : ok
+    VERDICT   : OK
+    SUMMARY   : within collected thresholds
+    DRILLDOWN : kbdiag txn
+
+FINDINGS
+--------
+  [FAIL] license.expired the license has expired: the instance keeps running, but it will not start again after a
+    restart
+  [WARN] lock.waiting  session 7 has waited 25s for AccessExclusiveLock on public.orders, blocked by 8
+
+NEXT
+----
+  kbdiag server license  # license: investigate FAIL finding
+  kbdiag lock  # locks: investigate WARN finding

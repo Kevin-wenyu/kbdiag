@@ -1,0 +1,21 @@
+sql show  OK  (primary, system@local, db=, 2026-09-27T21:20:09+08:00)
+
+PROFILE
+-------
+  queryid=-42; cumulative since statistics reset (reset time unknown)
+  identity  : dbid=1 userid=8 queryid=-42
+  scope     : database=app user=system
+  execution : calls=9 total=3.00 s mean=0.00 ms max=0.00 ms rows=0
+  blocks    : shared hit=0 read=0 temp written=0
+  sql       : select * from orders where id = $1
+
+ACTIVE
+------
+  current active sessions; separate from cumulative counters
+  pid  dbid  userid  queryid  age  wait
+  ---  ----  ------  -------  ---  ----
+  101  1     8       -42       3s  -/-
+
+NEXT
+----
+  kbdiag session 101  # inspect active session

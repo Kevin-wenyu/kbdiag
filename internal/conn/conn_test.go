@@ -2,9 +2,14 @@ package conn
 
 import (
 	"context"
+	"fmt"
+	"net"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/jackc/pgx/v5/pgproto3"
 )
 
 func TestShortVersion(t *testing.T) {
@@ -127,5 +132,98 @@ func TestOpenMissingSocket(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), ".s.KINGBASE.54321") || strings.Contains(err.Error(), ".s.PGSQL.") {
 		t.Errorf("error = %v", err)
+	}
+}
+
+func TestOpenSendsReadOnlyStartupParams(t *testing.T) {
+	t.Setenv("PGOPTIONS", "-c default_transaction_read_only=off")
+	t.Setenv("PGTARGETSESSIONATTRS", "read-write")
+
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+
+	paramsCh := make(chan map[string]string, 1)
+	errCh := make(chan error, 1)
+	go func() {
+		c, err := ln.Accept()
+		if err != nil {
+			errCh <- err
+			return
+		}
+		defer c.Close()
+		b := pgproto3.NewBackend(c, c)
+		startup, err := b.ReceiveStartupMessage()
+		if err != nil {
+			errCh <- err
+			return
+		}
+		sm, ok := startup.(*pgproto3.StartupMessage)
+		if !ok {
+			errCh <- fmt.Errorf("expected StartupMessage, got %T", startup)
+			return
+		}
+		paramsCh <- sm.Parameters
+		b.Send(&pgproto3.AuthenticationOk{})
+		b.Send(&pgproto3.ReadyForQuery{TxStatus: 'I'})
+		if err := b.Flush(); err != nil {
+			errCh <- err
+			return
+		}
+		for {
+			msg, err := b.Receive()
+			if err != nil {
+				errCh <- nil
+				return
+			}
+			if _, ok := msg.(*pgproto3.Terminate); ok {
+				errCh <- nil
+				return
+			}
+		}
+	}()
+
+	_, portStr, err := net.SplitHostPort(ln.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	port, err := strconv.Atoi(portStr)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	x, err := Open(ctx, Config{
+		Host:         "127.0.0.1",
+		Port:         port,
+		User:         "system",
+		DBName:       "test",
+		SSLMode:      "disable",
+		QueryTimeout: 7 * time.Second,
+	})
+	if err != nil {
+		t.Fatalf("Open() error = %v", err)
+	}
+	_ = x.Close(ctx)
+
+	if srvErr := <-errCh; srvErr != nil {
+		t.Fatalf("fake server error: %v", srvErr)
+	}
+	params := <-paramsCh
+	for k, want := range map[string]string{
+		"default_transaction_read_only": "on",
+		"lock_timeout":                  "500ms",
+		"statement_timeout":             "7000",
+		"application_name":              "kbdiag",
+	} {
+		if params[k] != want {
+			t.Errorf("startup param %s = %q, want %q", k, params[k], want)
+		}
+	}
+	if opt, exists := params["options"]; exists {
+		t.Errorf("startup param options leaked PGOPTIONS: %q", opt)
 	}
 }

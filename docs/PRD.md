@@ -564,11 +564,12 @@ v0.2 的命令不再逐条写 JSON 示例（形状和 5.1 相同），这里登�
 | `obj.tables` | object table | `oid`、`schema`、`name`、`relkind`、`partition_role`、`estimated_bytes`、`subtree_bytes`、`exact_bytes`、`estimated_rows`、`live_tuples`、`dead_tuples`、`seq_scan`、`idx_scan` |
 | `obj.indexes` | object index | `oid`、`schema`、`name`、`table_schema`、`table_name`、`partition_role`、`estimated_bytes`、`exact_bytes`、`idx_scan`、`is_primary`、`is_unique`、`is_valid`、`is_ready`、`is_live` |
 | `obj.index.detail` | object index（v2.1 定点钻取） | `oid`、`schema`、`index_name`、`table_schema`、`table_name`、`table_oid`、`access_method`、`tablespace`、`estimated_bytes`、`exact_bytes`、`estimated_rows`、`idx_scan`、`idx_tup_read`、`idx_tup_fetch`、`table_seq_scan`、`table_idx_scan`、`is_primary`、`is_unique`、`is_valid`、`is_ready`、`is_live`、`stats_reset`、`indexdef`（备库扫描列保留 `NULL`；未找到或同名歧义保留 `Status=ok`、`Rows=[]`、`Verdict=UNKNOWN`） |
-| `sql.show` | sql show | 在 `sql.top` 全部分列后追加 `dbid`、`userid`、`queryid_str` |
+| `sql.show` | sql show | `queryid`、`username`、`datname`、`calls`、`total_exec_s`、`mean_exec_s`、`max_exec_s`、`rows`、`shared_blks_hit`、`shared_blks_read`、`temp_blks_written`、`query`、`dbid`、`userid`、`queryid_str` |
 | `sql.show.active` | sql show | `dbid`、`userid`、`queryid`、`queryid_str`、`pid`、`query_age_s`、`wait_event_type`、`wait_event` |
 | `profile.window` | profile（v2.2 有界增量窗口，派生窗口元数据，无单条汇总 SQL） | `requested_duration_s`、`elapsed_s`、`completion`、`samples_requested`、`samples_completed`、`samples_missed`、`wal_role`、`wal_bytes`、`wal_bytes_per_s`、`track_activities`、`track_io_timing`、`track_counts` |
 | `profile.db_delta` | profile（v2.2 数据库计数器增量，按 `datid` 配对并核验 `stats_reset`） | `datid`、`datname`、`valid`、`invalid_reason`、`numbackends`、`peak_backends`、`xact_commit`、`xact_rollback`、`blks_hit`、`blks_read`、`hit_ratio`、`tup_returned`、`tup_fetched`、`tup_inserted`、`tup_updated`、`tup_deleted`、`conflicts`、`temp_files`、`temp_bytes`、`deadlocks`、`blk_read_s`、`blk_write_s`（毫秒换算为秒；`track_io_timing=off` 或无效窗口时为 NULL） |
 | `profile.waits` | profile（v2.2 实例级等待采样观测，排除诊断连接自身） | `wait_event_type`、`wait_event`、`state`、`sample_observations`、`peak_sessions`、`max_wait_age_s` |
+| `inst.identity` | server（派生自 Identify） | `full_version`、`server_version_num`、`database_mode`、`role` |
 
 | finding.id | 级别 | 命令 | evidence 字段 |
 |---|---|---|---|

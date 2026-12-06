@@ -1,0 +1,25 @@
+object index  OK  (primary, system@local, db=test, 1970-01-01T00:00:00Z)
+
+INDEX DETAIL
+------------
+  target=public.orders_created_idx
+  index    : public.orders_created_idx oid=201
+  table    : public.orders oid=101
+  method   : btree  tablespace=-
+  size     : estimated=2048 kB exact=- estimated_rows=50000
+  identity : primary=false unique=false valid=true ready=true live=true
+
+SCANS
+-----
+  cumulative, node-local counters; statistics may have reset
+  index       : idx_scan=1200 idx_tup_read=4500 idx_tup_fetch=4000
+  table       : seq_scan=10 idx_scan=1200
+  stats_reset : -
+
+INDEX DEFINITION
+----------------
+  CREATE INDEX orders_created_idx ON public.orders USING btree (created_at)
+
+NEXT
+----
+  kbdiag object table '"public"."orders"'  # inspect owning table

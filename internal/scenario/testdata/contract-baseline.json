@@ -1,0 +1,872 @@
+{
+  "commands": [
+    "archive",
+    "check",
+    "checkpoint",
+    "cluster",
+    "freeze",
+    "ha.summary",
+    "inst.summary",
+    "license",
+    "locks",
+    "maint.summary",
+    "obj.indexes",
+    "obj.summary",
+    "obj.tables",
+    "object / object summary",
+    "object index",
+    "object index（v2.1 定点钻取）",
+    "object table",
+    "params",
+    "profile",
+    "profile（v2.2 实例级等待采样观测，排除诊断连接自身）",
+    "profile（v2.2 数据库计数器增量，按 `datid` 配对并核验 `stats_reset`）",
+    "profile（v2.2 有界增量窗口，派生窗口元数据，无单条汇总 SQL）",
+    "progress",
+    "repl",
+    "seq",
+    "server（派生自 Identify）",
+    "session",
+    "sessions",
+    "slots",
+    "slots（v2.1 定点钻取）",
+    "space",
+    "sql show",
+    "sql.show",
+    "status",
+    "table",
+    "top",
+    "top-objects",
+    "txn",
+    "txn（v2.1 定点钻取筛选）",
+    "txn（v2.1 定点钻取）",
+    "vacuum",
+    "waits",
+    "wal"
+  ],
+  "probes": {
+    "archive.ready": [
+      "ready",
+      "done",
+      "oldest_ready_age_s"
+    ],
+    "archive.status": [
+      "archive_mode",
+      "archive_command",
+      "archive_timeout_s",
+      "archived_count",
+      "last_archived_wal",
+      "last_archived_time",
+      "last_archived_age_s",
+      "failed_count",
+      "last_failed_wal",
+      "last_failed_time",
+      "last_failed_age_s",
+      "stats_reset"
+    ],
+    "check.domains": [
+      "domain",
+      "status",
+      "verdict",
+      "summary",
+      "drilldown"
+    ],
+    "checkpoint.last": [
+      "checkpoint_time",
+      "checkpoint_age_s",
+      "checkpoint_lsn",
+      "redo_lsn",
+      "redo_wal_file"
+    ],
+    "checkpoint.settings": [
+      "checkpoint_timeout_s",
+      "max_wal_size_bytes",
+      "checkpoint_completion_target",
+      "checkpoint_warning_s",
+      "log_checkpoints"
+    ],
+    "checkpoint.stats": [
+      "checkpoints_timed",
+      "checkpoints_req",
+      "checkpoint_write_s",
+      "checkpoint_sync_s",
+      "buffers_checkpoint",
+      "buffers_clean",
+      "maxwritten_clean",
+      "buffers_backend",
+      "buffers_backend_fsync",
+      "buffers_alloc",
+      "stats_reset",
+      "stats_reset_age_s"
+    ],
+    "cluster.events": [
+      "node_id",
+      "event",
+      "successful",
+      "event_time",
+      "event_age_s",
+      "details"
+    ],
+    "cluster.nodes": [
+      "node_id",
+      "node_name",
+      "type",
+      "upstream_node_id",
+      "active",
+      "priority",
+      "location",
+      "slot_name",
+      "is_local"
+    ],
+    "cluster.sync": [
+      "conf_path",
+      "synchronous",
+      "synchronous_standby_names"
+    ],
+    "freeze.databases": [
+      "datname",
+      "datfrozenxid",
+      "xid_age",
+      "datminmxid",
+      "mxid_age",
+      "datallowconn"
+    ],
+    "freeze.limits": [
+      "autovacuum_freeze_max_age",
+      "autovacuum_multixact_freeze_max_age",
+      "vacuum_freeze_table_age"
+    ],
+    "freeze.tables": [
+      "relation",
+      "relkind",
+      "relfrozenxid",
+      "xid_age",
+      "relminmxid",
+      "mxid_age",
+      "heap_bytes_est"
+    ],
+    "inst.databases": [
+      "datname",
+      "size_bytes"
+    ],
+    "inst.disk": [
+      "total_bytes",
+      "used_bytes",
+      "avail_bytes"
+    ],
+    "inst.downstreams": [
+      "application_name",
+      "client_addr",
+      "state",
+      "sync_state"
+    ],
+    "inst.identity": [
+      "full_version",
+      "server_version_num",
+      "database_mode",
+      "role"
+    ],
+    "inst.info": [
+      "version",
+      "start_time",
+      "uptime_s",
+      "connections",
+      "max_connections",
+      "superuser_reserved_connections",
+      "data_directory",
+      "port",
+      "usable_connections"
+    ],
+    "inst.upstream": [
+      "status",
+      "sender_host",
+      "sender_port",
+      "slot_name",
+      "last_msg_age_s",
+      "wal_receiver_timeout_s"
+    ],
+    "license.info": [
+      "valid_days",
+      "file",
+      "product",
+      "edition",
+      "product_version",
+      "produced_on",
+      "validity_period",
+      "floating_base",
+      "mac",
+      "max_connections"
+    ],
+    "lock.list": [
+      "pid",
+      "locktype",
+      "relation",
+      "mode",
+      "granted",
+      "wait_s",
+      "blocked_by"
+    ],
+    "maint.scope": [
+      "table_database",
+      "table_schemas",
+      "database_freeze_scope"
+    ],
+    "obj.index.detail": [
+      "oid",
+      "schema",
+      "index_name",
+      "table_schema",
+      "table_name",
+      "table_oid",
+      "access_method",
+      "tablespace",
+      "estimated_bytes",
+      "exact_bytes",
+      "estimated_rows",
+      "idx_scan",
+      "idx_tup_read",
+      "idx_tup_fetch",
+      "table_seq_scan",
+      "table_idx_scan",
+      "is_primary",
+      "is_unique",
+      "is_valid",
+      "is_ready",
+      "is_live",
+      "stats_reset",
+      "indexdef"
+    ],
+    "obj.indexes": [
+      "oid",
+      "schema",
+      "name",
+      "table_schema",
+      "table_name",
+      "partition_role",
+      "estimated_bytes",
+      "exact_bytes",
+      "idx_scan",
+      "is_primary",
+      "is_unique",
+      "is_valid",
+      "is_ready",
+      "is_live"
+    ],
+    "obj.summary": [
+      "schema",
+      "object_type",
+      "partition_role",
+      "objects",
+      "estimated_bytes",
+      "exact_bytes"
+    ],
+    "obj.tables": [
+      "oid",
+      "schema",
+      "name",
+      "relkind",
+      "partition_role",
+      "estimated_bytes",
+      "subtree_bytes",
+      "exact_bytes",
+      "estimated_rows",
+      "live_tuples",
+      "dead_tuples",
+      "seq_scan",
+      "idx_scan"
+    ],
+    "object.indexes": [
+      "schemaname",
+      "relname",
+      "table_name",
+      "bytes"
+    ],
+    "object.tables": [
+      "schemaname",
+      "relname",
+      "relkind",
+      "total_bytes",
+      "table_bytes",
+      "index_bytes",
+      "toast_bytes",
+      "reltuples"
+    ],
+    "params.changed": [
+      "name",
+      "setting",
+      "unit",
+      "source",
+      "sourcefile",
+      "sourceline",
+      "boot_val",
+      "reset_val",
+      "context",
+      "pending_restart"
+    ],
+    "profile.db_delta": [
+      "datid",
+      "datname",
+      "valid",
+      "invalid_reason",
+      "numbackends",
+      "peak_backends",
+      "xact_commit",
+      "xact_rollback",
+      "blks_hit",
+      "blks_read",
+      "hit_ratio",
+      "tup_returned",
+      "tup_fetched",
+      "tup_inserted",
+      "tup_updated",
+      "tup_deleted",
+      "conflicts",
+      "temp_files",
+      "temp_bytes",
+      "deadlocks",
+      "blk_read_s",
+      "blk_write_s"
+    ],
+    "profile.waits": [
+      "wait_event_type",
+      "wait_event",
+      "state",
+      "sample_observations",
+      "peak_sessions",
+      "max_wait_age_s"
+    ],
+    "profile.window": [
+      "requested_duration_s",
+      "elapsed_s",
+      "completion",
+      "samples_requested",
+      "samples_completed",
+      "samples_missed",
+      "wal_role",
+      "wal_bytes",
+      "wal_bytes_per_s",
+      "track_activities",
+      "track_io_timing",
+      "track_counts"
+    ],
+    "progress.checkpoint": [
+      "pid",
+      "command",
+      "datname",
+      "relation",
+      "phase",
+      "done",
+      "total",
+      "unit",
+      "running_s",
+      "waiting_lockers"
+    ],
+    "progress.list": [
+      "pid",
+      "command",
+      "datname",
+      "relation",
+      "phase",
+      "done",
+      "total",
+      "unit",
+      "running_s",
+      "waiting_lockers"
+    ],
+    "repl.downstreams": [
+      "pid",
+      "application_name",
+      "client_addr",
+      "state",
+      "sync_state",
+      "sync_priority",
+      "sent_lsn",
+      "write_lsn",
+      "flush_lsn",
+      "replay_lsn",
+      "sent_lag_bytes",
+      "flush_lag_bytes",
+      "replay_lag_bytes",
+      "write_lag_s",
+      "flush_lag_s",
+      "replay_lag_s",
+      "reply_age_s"
+    ],
+    "repl.replay": [
+      "receive_lsn",
+      "replay_lsn",
+      "replay_gap_bytes",
+      "last_replay_age_s",
+      "replay_paused"
+    ],
+    "repl.sync": [
+      "synchronous_standby_names",
+      "synchronous_commit"
+    ],
+    "seq.list": [
+      "schemaname",
+      "sequencename",
+      "data_type",
+      "start_value",
+      "min_value",
+      "max_value",
+      "increment_by",
+      "cycle",
+      "cache_size",
+      "last_value",
+      "readable"
+    ],
+    "session.activity": [
+      "pid",
+      "usename",
+      "datname",
+      "application_name",
+      "client_addr",
+      "backend_type",
+      "state",
+      "backend_xid",
+      "backend_xmin",
+      "xact_age_s",
+      "query_age_s",
+      "state_age_s",
+      "wait_event_type",
+      "wait_event",
+      "query",
+      "client_port",
+      "backend_age_s",
+      "blocking_pids",
+      "queryid"
+    ],
+    "slot.detail": [
+      "slot_name",
+      "plugin",
+      "slot_type",
+      "database",
+      "temporary",
+      "active",
+      "active_pid",
+      "xmin",
+      "catalog_xmin",
+      "xmin_age",
+      "restart_lsn",
+      "confirmed_flush_lsn",
+      "retained_wal_bytes",
+      "wal_status"
+    ],
+    "slot.list": [
+      "slot_name",
+      "slot_type",
+      "active",
+      "active_pid",
+      "xmin",
+      "catalog_xmin",
+      "xmin_age",
+      "restart_lsn",
+      "retained_wal_bytes"
+    ],
+    "space.disk": [
+      "path_kind",
+      "path",
+      "total_bytes",
+      "used_bytes",
+      "avail_bytes"
+    ],
+    "space.tablespaces": [
+      "spcname",
+      "location",
+      "size_bytes"
+    ],
+    "space.wal": [
+      "files",
+      "bytes",
+      "max_wal_size_bytes",
+      "wal_keep_bytes",
+      "wal_segment_bytes"
+    ],
+    "sql.show": [
+      "queryid",
+      "username",
+      "datname",
+      "calls",
+      "total_exec_s",
+      "mean_exec_s",
+      "max_exec_s",
+      "rows",
+      "shared_blks_hit",
+      "shared_blks_read",
+      "temp_blks_written",
+      "query",
+      "dbid",
+      "userid",
+      "queryid_str"
+    ],
+    "sql.show.active": [
+      "dbid",
+      "userid",
+      "queryid",
+      "queryid_str",
+      "pid",
+      "query_age_s",
+      "wait_event_type",
+      "wait_event"
+    ],
+    "sql.top": [
+      "queryid",
+      "username",
+      "datname",
+      "calls",
+      "total_exec_s",
+      "mean_exec_s",
+      "max_exec_s",
+      "rows",
+      "shared_blks_hit",
+      "shared_blks_read",
+      "temp_blks_written",
+      "query"
+    ],
+    "table.indexes": [
+      "indexrelname",
+      "definition",
+      "bytes",
+      "is_unique",
+      "is_primary",
+      "is_valid",
+      "idx_scan"
+    ],
+    "table.info": [
+      "oid",
+      "schemaname",
+      "relname",
+      "relkind",
+      "relpersistence",
+      "reltuples",
+      "relpages",
+      "reloptions",
+      "xid_age",
+      "mxid_age"
+    ],
+    "table.size": [
+      "total_bytes",
+      "table_bytes",
+      "index_bytes",
+      "toast_bytes"
+    ],
+    "table.stats": [
+      "n_live_tup",
+      "n_dead_tup",
+      "n_mod_since_analyze",
+      "last_vacuum_age_s",
+      "last_autovacuum_age_s",
+      "last_analyze_age_s",
+      "last_autoanalyze_age_s",
+      "vacuum_count",
+      "autovacuum_count",
+      "analyze_count",
+      "autoanalyze_count",
+      "seq_scan",
+      "seq_tup_read",
+      "idx_scan",
+      "idx_tup_fetch",
+      "n_tup_ins",
+      "n_tup_upd",
+      "n_tup_del",
+      "n_tup_hot_upd",
+      "heap_blks_read",
+      "heap_blks_hit",
+      "idx_blks_read",
+      "idx_blks_hit"
+    ],
+    "txn.long": [
+      "pid",
+      "usename",
+      "datname",
+      "application_name",
+      "client_addr",
+      "backend_type",
+      "state",
+      "backend_xid",
+      "backend_xmin",
+      "xact_age_s",
+      "query_age_s",
+      "state_age_s",
+      "wait_event_type",
+      "wait_event",
+      "query",
+      "client_port",
+      "backend_age_s",
+      "blocking_pids",
+      "queryid"
+    ],
+    "txn.prepared": [
+      "gid",
+      "owner",
+      "database",
+      "prepared_at",
+      "age_s",
+      "transaction"
+    ],
+    "txn.target": [
+      "target_kind",
+      "target_xid",
+      "target_gid",
+      "match_kind",
+      "owner_pids",
+      "horizon_refs",
+      "prepared_gid",
+      "prepared_owner",
+      "prepared_database",
+      "prepared_age_s",
+      "blocking_pids",
+      "blocked_by_pids"
+    ],
+    "vacuum.progress": [
+      "pid",
+      "datname",
+      "relation",
+      "phase",
+      "heap_blks_total",
+      "heap_blks_scanned",
+      "is_autovacuum",
+      "xact_age_s"
+    ],
+    "vacuum.settings": [
+      "autovacuum",
+      "track_counts",
+      "autovacuum_vacuum_threshold",
+      "autovacuum_vacuum_scale_factor",
+      "autovacuum_naptime_s",
+      "autovacuum_max_workers"
+    ],
+    "vacuum.tables": [
+      "schemaname",
+      "relname",
+      "n_live_tup",
+      "n_dead_tup",
+      "reltuples",
+      "reloptions",
+      "last_vacuum_age_s",
+      "last_autovacuum_age_s",
+      "vacuum_count",
+      "autovacuum_count"
+    ],
+    "wait.summary": [
+      "wait_event_type",
+      "wait_event",
+      "state",
+      "sessions",
+      "pids"
+    ],
+    "wal.position": [
+      "in_recovery",
+      "lsn",
+      "wal_file"
+    ]
+  },
+  "findings": {
+    "archive.failing": [
+      "archive_mode",
+      "archived_count",
+      "failed_count",
+      "last_archived_time",
+      "last_archived_wal",
+      "last_failed_time",
+      "last_failed_wal"
+    ],
+    "cluster.detached": [
+      "node_id",
+      "node_name",
+      "upstream_node_id"
+    ],
+    "cluster.inactive": [
+      "active",
+      "node_id",
+      "node_name",
+      "type"
+    ],
+    "cluster.primaries": [
+      "primaries"
+    ],
+    "cluster.role_mismatch": [
+      "node_id",
+      "node_name",
+      "role",
+      "type"
+    ],
+    "cluster.sync_degraded": [
+      "conf_path",
+      "synchronous",
+      "synchronous_standby_names"
+    ],
+    "freeze.database_age": [
+      "autovacuum_freeze_max_age",
+      "autovacuum_multixact_freeze_max_age",
+      "datname",
+      "mxid_age",
+      "xid_age"
+    ],
+    "freeze.table_age": [
+      "mxid_age",
+      "relname",
+      "schemaname",
+      "xid_age"
+    ],
+    "inst.connections": [
+      "connections",
+      "max_connections",
+      "superuser_reserved_connections"
+    ],
+    "license.expired": [
+      "edition",
+      "file",
+      "valid_days"
+    ],
+    "license.expiring": [
+      "edition",
+      "file",
+      "valid_days"
+    ],
+    "lock.waiting": [
+      "blocker_pids",
+      "lock_mode",
+      "relation",
+      "wait_s",
+      "waiter_pid"
+    ],
+    "obj.index_ambiguous": [
+      "candidates",
+      "oid",
+      "target"
+    ],
+    "obj.index_exact_partial": [
+      "candidates",
+      "oid",
+      "target"
+    ],
+    "obj.index_invalid": [
+      "is_live",
+      "is_ready",
+      "is_valid",
+      "name",
+      "oid",
+      "schema"
+    ],
+    "obj.index_not_found": [
+      "candidates",
+      "oid",
+      "target"
+    ],
+    "params.pending_restart": [
+      "context",
+      "name",
+      "setting",
+      "sourcefile",
+      "sourceline"
+    ],
+    "profile.deadlocks": [
+      "datname",
+      "deadlocks",
+      "elapsed_s"
+    ],
+    "profile.lock_waits": [
+      "elapsed_s",
+      "max_wait_age_s",
+      "peak_waiters",
+      "wait_samples"
+    ],
+    "profile.temp_spill": [
+      "elapsed_s",
+      "temp_bytes",
+      "temp_bytes_per_s",
+      "temp_files"
+    ],
+    "repl.replay_paused": [
+      "receive_lsn",
+      "replay_gap_bytes",
+      "replay_lsn",
+      "replay_paused"
+    ],
+    "repl.sync_short": [
+      "candidates",
+      "required",
+      "synchronous_commit",
+      "synchronous_standby_names"
+    ],
+    "seq.exhausted": [
+      "data_type",
+      "increment_by",
+      "last_value",
+      "max_value",
+      "min_value",
+      "schemaname",
+      "sequencename"
+    ],
+    "session.idle_in_txn": [
+      "backend_xid",
+      "pid",
+      "state",
+      "state_age_s"
+    ],
+    "slot.inactive": [
+      "active",
+      "catalog_xmin",
+      "retained_wal_bytes",
+      "slot_name",
+      "xmin"
+    ],
+    "slot.not_found": [
+      "slot_name"
+    ],
+    "slot.wal_lost": [
+      "retained_wal_bytes",
+      "slot_name",
+      "wal_status"
+    ],
+    "space.disk_full": [
+      "avail_bytes",
+      "paths",
+      "total_bytes",
+      "wal_segment_bytes"
+    ],
+    "txn.gid_standby_na": [
+      "target_gid",
+      "target_kind",
+      "target_xid"
+    ],
+    "txn.long": [
+      "backend_xid",
+      "backend_xmin",
+      "pid",
+      "state",
+      "xact_age_s"
+    ],
+    "txn.not_found": [
+      "target_gid",
+      "target_kind",
+      "target_xid"
+    ],
+    "txn.prepared": [
+      "age_s",
+      "database",
+      "gid",
+      "owner",
+      "transaction"
+    ],
+    "txn.prepared_blocker_ambiguous": [
+      "blocked_by",
+      "locktype",
+      "pid",
+      "relation"
+    ],
+    "vacuum.disabled": [
+      "autovacuum",
+      "track_counts"
+    ],
+    "vacuum.table_disabled": [
+      "n_dead_tup",
+      "relname",
+      "reltuples",
+      "schemaname",
+      "threshold"
+    ]
+  }
+}

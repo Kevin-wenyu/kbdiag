@@ -1,0 +1,32 @@
+check  UNKNOWN  (KingbaseES V008R006C009B0014, primary, system@local,
+    2026-09-27T21:20:09+08:00)
+
+COVERAGE
+--------
+  lock.list: error (57014: statement timeout)
+  space.disk: skipped (insufficient_privilege)
+
+SUMMARY
+-------
+  findings : 0 FAIL, 0 WARN
+  coverage : 7/9 covered, 2 missing
+  missing  : disk, locks
+
+DOMAIN MATRIX
+-------------
+  DOMAIN       STATUS   VERDICT  SUMMARY                                           DRILLDOWN
+  -----------  -------  -------  ------------------------------------------------  ---------------------
+  connections  ok       OK       within collected thresholds                       kbdiag session
+  license      ok       OK       within collected thresholds                       kbdiag server license
+  disk         skipped  UNKNOWN  incomplete evidence; missing: space.disk=skipped  kbdiag space
+  replication  ok       OK       within collected thresholds                       kbdiag repl
+  slots        ok       OK       within collected thresholds                       kbdiag slots
+  archive      ok       OK       within collected thresholds                       kbdiag wal archive
+  freeze       ok       OK       within collected thresholds                       kbdiag freeze
+  locks        error    UNKNOWN  incomplete evidence; missing: lock.list=error     kbdiag lock
+  txn          ok       OK       within collected thresholds                       kbdiag txn
+
+NEXT
+----
+  kbdiag space  # disk: inspect findings or restore coverage
+  kbdiag lock  # locks: inspect findings or restore coverage

@@ -278,3 +278,50 @@ func TestProfileEdgeCasesAndContract(t *testing.T) {
 		}
 	})
 }
+
+func TestProfileGoldens(t *testing.T) {
+	t.Setenv("COLUMNS", "120")
+	t0 := time.Date(2026, 12, 6, 12, 0, 0, 0, time.UTC)
+	t1 := t0.Add(10 * time.Second)
+	r0 := t0.Add(-24 * time.Hour)
+	lsn0, lsn1 := "0/1000000", "0/2000000"
+
+	makeCap := func(inRecovery bool, deadlocks int64, tempBytes int64) facts.ProfileCapture {
+		return facts.ProfileCapture{
+			RequestedDurationS: 10,
+			Completion:         "complete",
+			Settings:           facts.ProfileSettings{Status: facts.StatusOK, TrackActivities: "on", TrackIOTiming: "on", TrackCounts: "on"},
+			PeakBackends:       map[int64]int64{1: 6},
+			SamplesRequested:   11,
+			SamplesCompleted:   11,
+			Baseline: &facts.ProfileDBSample{
+				TakenAt: t0,
+				WAL:     facts.ProfileLSNPoint{Status: facts.StatusOK, InRecovery: inRecovery, LSN: &lsn0},
+				DBs:     []facts.ProfileDBRow{{DatID: 1, Datname: "shop", NumBackends: 3, XactCommit: 100, BlksHit: 900, BlksRead: 100, BlkReadTimeMS: 50, StatsReset: &r0}},
+			},
+			Latest: &facts.ProfileDBSample{
+				TakenAt: t1,
+				WAL:     facts.ProfileLSNPoint{Status: facts.StatusOK, InRecovery: inRecovery, LSN: &lsn1},
+				DBs:     []facts.ProfileDBRow{{DatID: 1, Datname: "shop", NumBackends: 5, XactCommit: 350, Deadlocks: deadlocks, TempBytes: tempBytes, BlksHit: 1900, BlksRead: 150, BlkReadTimeMS: 120, StatsReset: &r0}},
+			},
+			ActivitySamples: []facts.ProfileActivitySample{
+				{TakenAt: t0, Status: facts.StatusOK, Groups: []facts.ProfileWaitGroup{
+					{WaitEventType: strPtr("IO"), WaitEvent: strPtr("DataFileRead"), State: strPtr("active"), Sessions: 2, MaxWaitAgeS: f64Ptr(0.2)},
+					{State: strPtr("idle"), Sessions: 4},
+				}},
+			},
+		}
+	}
+
+	cPrimary := v02Context("primary", "system", "local")
+	t.Run("primary", func(t *testing.T) {
+		assertGolden(t, "profile_primary", Profile(cPrimary, makeCap(false, 0, 0)))
+	})
+	t.Run("warn", func(t *testing.T) {
+		assertGolden(t, "profile_warn", Profile(cPrimary, makeCap(false, 2, 128<<20)))
+	})
+	t.Run("standby", func(t *testing.T) {
+		cStandby := v02Context("standby", "system", "local")
+		assertGolden(t, "profile_standby", Profile(cStandby, makeCap(true, 0, 0)))
+	})
+}

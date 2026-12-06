@@ -449,3 +449,23 @@ func TestCheckPrioritizesFailNextNoTruncatedSummaryAndPartialDisk(t *testing.T) 
 		t.Errorf("missing space.disk=skipped in wrapped matrix:\n%s", out.String())
 	}
 }
+
+func TestCheckGoldens(t *testing.T) {
+	t.Setenv("COLUMNS", "120")
+	c := v02Context("primary", "system", "local")
+	t.Run("ok", func(t *testing.T) {
+		assertGolden(t, "check_ok", Check(c, healthyCheck(), rule.Defaults))
+	})
+	t.Run("warn_fail", func(t *testing.T) {
+		d := healthyCheck()
+		d.License.Rows[0].ValidDays = i64(-1)
+		d.Locks.Rows = []facts.Lock{{PID: i32(7), Locktype: "relation", Relation: str("public.orders"), Mode: "AccessExclusiveLock", WaitS: f64(25), BlockedBy: []int32{8}}}
+		assertGolden(t, "check_warn_fail", Check(c, d, rule.Defaults))
+	})
+	t.Run("partial_unknown", func(t *testing.T) {
+		d := healthyCheck()
+		d.Disk = facts.SpaceDisk{Status: facts.StatusSkipped, Reason: "insufficient_privilege"}
+		d.Locks = facts.LockList{Status: facts.StatusError, Reason: "57014: statement timeout"}
+		assertGolden(t, "check_partial_unknown", Check(c, d, rule.Defaults))
+	})
+}

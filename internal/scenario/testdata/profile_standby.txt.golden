@@ -1,0 +1,25 @@
+profile  OK  (standby, system@local, 2026-09-27T21:20:09+08:00)
+
+WINDOW
+------
+  window   : 10.0s / 10.0s  (11/11 samples, complete)
+  wal      : 16 MB replayed (1638 kB/s, standby, instance-wide)
+  settings : track_activities=on, track_counts=on, track_io_timing=on
+
+DATABASE DELTA (ALL DATABASES, INCLUDES DIAGNOSTIC QUERIES)
+-----------------------------------------------------------
+  database  valid  conn/pk  commit/s  rollbk   hit%  temp  deadlk  io_time
+  --------  -----  -------  --------  ------  -----  ----  ------  -------
+  shop      yes        5/6      25.0       0  95.2%     0       0    0.07s
+
+WAIT SAMPLES (INSTANCE-WIDE, EXCL. SELF)
+----------------------------------------
+  wait_event       state   observations  peak  max_age
+  ---------------  ------  ------------  ----  -------
+  IO:DataFileRead  active             2     2       0s
+  counted_only : 4 idle
+
+NEXT
+----
+  kbdiag session  # inspect live sessions
+  kbdiag sql top  # inspect cumulative SQL workload
