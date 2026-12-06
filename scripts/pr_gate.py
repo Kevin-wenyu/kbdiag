@@ -103,7 +103,7 @@ def evaluate_pr(
 
     if re.search(r"(?im)^-\s*\[[xX]\]\s*双仓", impact):
         if "kbdiag-docs" not in (body or "") or not re.search(
-            r"(?:kbdiag-docs(?:/pull/|/commit/|#|\s+v\d|\s+[0-9a-f]{7,40})|https://github\.com/[^/\s]+/kbdiag-docs/)",
+            r"(?:kbdiag-docs[`']?(?:/pull/|/commit/|#|\s+[`']?v\d|\s+[0-9a-f]{7,40})|https://github\.com/[^/\s]+/kbdiag-docs/)",
             body or "",
         ):
             errors.append(
@@ -213,6 +213,21 @@ def main() -> int:
     files: list[dict] = []
     commits: list[str] = []
     if repo and pr_num and token:
+        # Fetch live PR metadata so workflow reruns after PR body/title edits
+        # evaluate the current PR text instead of the stale event snapshot.
+        req = urllib.request.Request(
+            f"https://api.github.com/repos/{repo}/pulls/{pr_num}",
+            headers={
+                "Accept": "application/vnd.github+json",
+                "Authorization": f"Bearer {token}",
+                "X-GitHub-Api-Version": "2022-11-28",
+                "User-Agent": "kbdiag-pr-gate",
+            },
+        )
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            live_pr = json.loads(resp.read().decode("utf-8"))
+            title = live_pr.get("title") or title
+            body = live_pr.get("body") or body
         files = github_get_paginated(
             f"https://api.github.com/repos/{repo}/pulls/{pr_num}/files?per_page=100",
             token,
