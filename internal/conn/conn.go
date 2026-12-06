@@ -115,6 +115,12 @@ func ServerError(err error) bool {
 	return errors.As(err, &pe)
 }
 
+// ValidateConfig parses the connection DSN and PG*/TLS environment without connecting.
+func ValidateConfig(c Config) error {
+	_, err := connConfig(c)
+	return err
+}
+
 func connConfig(c Config) (*pgx.ConnConfig, error) {
 	cc, err := pgx.ParseConfig(c.dsn())
 	if err != nil {

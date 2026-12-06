@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/Kevin-wenyu/kbdiag/internal/conn"
 	"github.com/Kevin-wenyu/kbdiag/internal/facts"
 	"github.com/Kevin-wenyu/kbdiag/internal/probe"
 	"github.com/Kevin-wenyu/kbdiag/internal/report"
@@ -244,6 +245,9 @@ func validateCommandFlags(cmd *cobra.Command, g *globalFlags) error {
 	case "", "disable", "allow", "prefer", "require", "verify-ca", "verify-full":
 	default:
 		return fmt.Errorf("--sslmode must be one of disable, allow, prefer, require, verify-ca, verify-full; got %q", g.cfg.SSLMode)
+	}
+	if err := conn.ValidateConfig(g.cfg); err != nil {
+		return err
 	}
 	validations := map[string][]string{
 		"sort":  {"", "xact", "query"},

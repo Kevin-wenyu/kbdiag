@@ -685,15 +685,19 @@ func newCluster(g *globalFlags, stdout io.Writer) *cobra.Command {
 			if f := cmd.Flag("dbname"); f != nil && f.Changed {
 				return diagnose(ctx, g, stdout, build("", true))
 			}
-			if err := ensurePassword(ctx, g); err != nil {
-				return err
-			}
 			// no esrep database: not a KES repmgr cluster; the default
 			// database then says so (no repmgr schema: not_applicable).
 			// esrep refusing this user (pg_hba, CONNECT) is not exit 69:
 			// the instance answered, so report from the default database.
 			cg := *g
 			cg.cfg.DBName = repmgrDB
+			if err := conn.ValidateConfig(cg.cfg); err != nil {
+				return err
+			}
+			if err := ensurePassword(ctx, g); err != nil {
+				return err
+			}
+			cg.cfg.Password, cg.cfg.PasswordSet, cg.passwordPrompted = g.cfg.Password, g.cfg.PasswordSet, g.passwordPrompted
 			x, err := conn.Open(ctx, cg.cfg)
 			switch {
 			case err == nil:

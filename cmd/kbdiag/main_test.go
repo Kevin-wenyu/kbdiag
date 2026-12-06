@@ -401,6 +401,36 @@ func TestPasswordPromptBudgetAndCancellation(t *testing.T) {
 		}
 	})
 
+	for _, envCase := range []struct {
+		key string
+		val string
+	}{
+		{"PGCONNECT_TIMEOUT", "bogus"},
+		{"PGTARGETSESSIONATTRS", "bogus"},
+	} {
+		for _, sub := range [][]string{
+			{"status", "-h", "127.0.0.1", "-W"},
+			{"cluster", "-h", "127.0.0.1", "-W"},
+		} {
+			t.Run("reject before prompt "+envCase.key+" "+sub[0], func(t *testing.T) {
+				t.Setenv(envCase.key, envCase.val)
+				orig := promptPasswordFn
+				prompted := false
+				promptPasswordFn = func(context.Context, *os.File, io.Writer) (string, error) {
+					prompted = true
+					return "", errors.New("should not prompt")
+				}
+				defer func() { promptPasswordFn = orig }()
+
+				var stdout, stderr bytes.Buffer
+				code := run(sub, &stdout, &stderr)
+				if code != report.ExitUsage || prompted {
+					t.Fatalf("env=%s cmd=%v code=%d prompted=%t stderr=%q", envCase.key, sub, code, prompted, stderr.String())
+				}
+			})
+		}
+	}
+
 	for _, tc := range []struct {
 		name string
 		args []string
