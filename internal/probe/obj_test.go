@@ -78,7 +78,7 @@ func TestObjScopeAllSchemasAndBudget(t *testing.T) {
 	for _, sqlTmpl := range []struct {
 		name, tmpl, want string
 	}{
-		{"summary", objSummarySQL, "where true\nand c.relkind in"},
+		{"summary", objSummarySQL, "left join sys_class c"},
 		{"tables", objTablesSQL, "where true\nand c.relkind in"},
 		{"indexes", objIndexesSQL, "where true\nand t.relkind <> 't'"},
 	} {

@@ -40,3 +40,24 @@ func TestObjNextCommandsIncludeExecutable(t *testing.T) {
 		})
 	}
 }
+
+func TestObjNextPreservesNonDefaultDatabase(t *testing.T) {
+	for _, db := range []string{"", "test", "kbdiag_lab_shop"} {
+		var b bytes.Buffer
+		r := &Report{Context: Context{Database: db}}
+		if err := writeObjSummary(&b, r, facts.ObjSummary{Status: facts.StatusOK}, facts.ObjSummaryOptions{Schemas: []string{"public"}}); err != nil {
+			t.Fatal(err)
+		}
+		_, next, ok := strings.Cut(b.String(), "[NEXT]\n")
+		if !ok {
+			t.Fatalf("db=%q: missing NEXT section", db)
+		}
+		wantFlag := db == "kbdiag_lab_shop"
+		if strings.Contains(next, "-d kbdiag_lab_shop") != wantFlag {
+			t.Fatalf("db=%q: unexpected NEXT:\n%s", db, next)
+		}
+		if (db == "" || db == "test") && strings.Contains(next, " -d ") {
+			t.Fatalf("db=%q: unexpected -d flag in NEXT:\n%s", db, next)
+		}
+	}
+}

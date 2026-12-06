@@ -44,17 +44,17 @@ The canonical CLI has 17 visible diagnostic top-level commands in seven help sec
 | `status` | `—` | Entry |
 | `session` | `[pid]; waits; alias sessions` | Runtime & Concurrency |
 | `lock` | `[pid]; --tree; --table; alias locks` | Runtime & Concurrency |
-| `txn` | `—` | Runtime & Concurrency |
+| `txn` | `--xid; --gid; --limit` | Runtime & Concurrency |
 | `progress` | `—` | Runtime & Concurrency |
-| `sql` | `top; show --id=<signed-int64>; --sql-db; --sql-user` | Workload |
+| `sql` | `top; show --id=<signed-int64>; --by; --limit; --sql-db; --sql-user` | Workload |
 | `space` | `—` | Storage & Objects |
-| `object` | `summary; table [name]; index [name]; seq [name]; --schema; --all-schemas` | Storage & Objects |
+| `object` | `summary; table [name]; index [name]; seq [name]; --schema; --all-schemas; --by; --limit; --exact; --exact-budget; --partitioned; --unused; --invalid` | Storage & Objects |
 | `vacuum` | `--schema; --all-schemas` | Storage & Objects |
 | `freeze` | `--schema; --all-schemas` | Storage & Objects |
 | `wal` | `archive` | Durability & Flush |
 | `checkpoint` | `—` | Durability & Flush |
 | `repl` | `—` | Replication & Server |
-| `slots` | `—` | Replication & Server |
+| `slots` | `[name]` | Replication & Server |
 | `cluster` | `default database: esrep` | Replication & Server |
 | `server` | `params; license` | Replication & Server |
 | `check` | `--html <file>; --html-raw-sql` | Health Check |
@@ -167,17 +167,17 @@ echo $?                  # 0 OK，1 WARN，2 FAIL，3 UNKNOWN
 | `status` | `—` | 总入口 |
 | `session` | `[pid]; waits; alias sessions` | 运行与并发 |
 | `lock` | `[pid]; --tree; --table; alias locks` | 运行与并发 |
-| `txn` | `—` | 运行与并发 |
+| `txn` | `--xid; --gid; --limit` | 运行与并发 |
 | `progress` | `—` | 运行与并发 |
-| `sql` | `top; show --id=<signed-int64>; --sql-db; --sql-user` | 工作负载 |
+| `sql` | `top; show --id=<signed-int64>; --by; --limit; --sql-db; --sql-user` | 工作负载 |
 | `space` | `—` | 存储与对象 |
-| `object` | `summary; table [name]; index [name]; seq [name]; --schema; --all-schemas` | 存储与对象 |
+| `object` | `summary; table [name]; index [name]; seq [name]; --schema; --all-schemas; --by; --limit; --exact; --exact-budget; --partitioned; --unused; --invalid` | 存储与对象 |
 | `vacuum` | `--schema; --all-schemas` | 存储与对象 |
 | `freeze` | `--schema; --all-schemas` | 存储与对象 |
 | `wal` | `archive` | 持久化与刷盘 |
 | `checkpoint` | `—` | 持久化与刷盘 |
 | `repl` | `—` | 复制与实例 |
-| `slots` | `—` | 复制与实例 |
+| `slots` | `[name]` | 复制与实例 |
 | `cluster` | `default database: esrep` | 复制与实例 |
 | `server` | `params; license` | 复制与实例 |
 | `check` | `--html <file>; --html-raw-sql` | 综合巡检 |

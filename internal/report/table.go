@@ -164,9 +164,10 @@ func (r *Report) SetTableDiagnostics(i facts.TableInfos, z facts.TableSizes, s f
 		} else {
 			h.line("+- ", "relation-local storage; partition leaves report their own heap/indexes/TOAST")
 		}
+		dbArg := dbScopeArg(r.Context.Database)
 		scope, safeScope := objScopeArgs([]string{t.Schemaname}, false)
 		if safeScope {
-			h.line("[NEXT] ", "kbdiag object table"+scope+"; inspect partition leaves separately before summing storage")
+			h.line("[NEXT] ", "kbdiag object table"+dbArg+scope+"; inspect partition leaves separately before summing storage")
 		} else {
 			h.line("[NEXT] ", "Inspect raw schema identifiers with --json before choosing a drilldown")
 		}
@@ -175,10 +176,13 @@ func (r *Report) SetTableDiagnostics(i facts.TableInfos, z facts.TableSizes, s f
 			next := clue.Next
 			if strings.Contains(next, "kbdiag vacuum") {
 				if safeScope {
-					next = strings.ReplaceAll(next, "kbdiag vacuum", "kbdiag vacuum"+scope)
+					next = strings.ReplaceAll(next, "kbdiag vacuum", "kbdiag vacuum"+dbArg+scope)
 				} else {
 					next = "Inspect raw schema identifiers with --json before reviewing vacuum coverage"
 				}
+			}
+			if dbArg != "" && strings.Contains(next, "kbdiag freeze") {
+				next = strings.ReplaceAll(next, "kbdiag freeze", "kbdiag freeze"+dbArg)
 			}
 			h.line("[NEXT] ", next)
 		}

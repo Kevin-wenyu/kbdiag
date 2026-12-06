@@ -31,7 +31,7 @@ func TestValidateObjScope(t *testing.T) {
 	if err := ValidateObjOptions([]string{"public"}, true); err == nil {
 		t.Fatal("--schema and --all-schemas accepted together")
 	}
-	for _, s := range []string{"pg_catalog", "sys_catalog", "information_schema", "pg_toast", "sys", "sysmac", "sysaudit", "dbms_sql", "utl_file"} {
+	for _, s := range []string{"pg_catalog", "sys_catalog", "information_schema", "pg_toast", "sys", "sysmac", "sysaudit", "dbms_sql", "utl_file", "sys_hm", "kdb_schedule"} {
 		found := false
 		for _, d := range facts.DefaultObjExcludedSchemas {
 			if d == s {
@@ -152,5 +152,46 @@ func TestObjNarrowWidthAndNotFound(t *testing.T) {
 	_ = tblRep.WriteText(&tb)
 	if !strings.Contains(strings.Join(strings.Fields(tb.String()), " "), "do not reflect primary workload") {
 		t.Fatalf("standby table note missing:\n%s", tb.String())
+	}
+}
+
+func TestObjSummaryTotalsEmptySchemasAndLongIndexNoTruncate(t *testing.T) {
+	sumRep := ObjSummary(objContext(), facts.ObjSummary{
+		Status:       facts.StatusOK,
+		EmptySchemas: []string{"billing", "audit_empty"},
+		Rows: []facts.ObjSummaryRow{
+			{Schema: "public", ObjectType: "table", PartitionRole: "none", Objects: 3, EstimatedBytes: 8192},
+			{Schema: "public", ObjectType: "index", PartitionRole: "none", Objects: 2, EstimatedBytes: 4096},
+		},
+	}, ObjSummaryOptions{})
+	var sumBuf bytes.Buffer
+	if err := sumRep.WriteText(&sumBuf); err != nil {
+		t.Fatal(err)
+	}
+	sumText := sumBuf.String()
+	for _, want := range []string{"total: 3 schemas (2 empty), 5 objects, est=12 kB", "empty schemas: billing, audit_empty"} {
+		if !strings.Contains(sumText, want) {
+			t.Fatalf("missing %q in summary output:\n%s", want, sumText)
+		}
+	}
+
+	t.Setenv("COLUMNS", "120")
+	longIdx := "idx_orders_very_long_composite_customer_created_status"
+	idxRep := ObjIndexes(facts.Context{Role: "primary", Database: "kbdiag_lab_shop"}, facts.ObjIndexes{
+		Status: facts.StatusOK,
+		Rows: []facts.ObjIndex{
+			{OID: 1, Schema: "sales", Name: longIdx, TableSchema: "sales", TableName: "orders", EstimatedBytes: 65536, IdxScan: i64Obj(12), IsValid: true, IsReady: true},
+		},
+	}, ObjIndexesOptions{})
+	var idxBuf bytes.Buffer
+	if err := idxRep.WriteText(&idxBuf); err != nil {
+		t.Fatal(err)
+	}
+	idxText := idxBuf.String()
+	if !strings.Contains(idxText, "sales."+longIdx) || strings.Contains(idxText, "...") {
+		t.Fatalf("long index name should not be truncated on 120-col terminal:\n%s", idxText)
+	}
+	if !strings.Contains(idxText, "kbdiag object table -d kbdiag_lab_shop ") {
+		t.Fatalf("expected -d kbdiag_lab_shop in [NEXT]:\n%s", idxText)
 	}
 }

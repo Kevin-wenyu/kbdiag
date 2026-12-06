@@ -27,6 +27,29 @@ func tableTarget(schema, name string) string {
 	return shellQuote(quote(schema) + "." + quote(name))
 }
 
+func isSimpleIdentifier(s string) bool {
+	if s == "" {
+		return false
+	}
+	for _, r := range s {
+		if !((r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '_' || r == '.' || r == '-') {
+			return false
+		}
+	}
+	return true
+}
+
+// dbScopeArg preserves non-default -d <dbname> context for executable [NEXT] commands.
+func dbScopeArg(db string) string {
+	if db == "" || db == "test" || !nextIdentifier(db) {
+		return ""
+	}
+	if isSimpleIdentifier(db) {
+		return " -d " + db
+	}
+	return " -d " + shellQuote(db)
+}
+
 func objScopeArgs(schemas []string, all bool) (string, bool) {
 	if all {
 		return " --all-schemas", true

@@ -89,7 +89,7 @@ func writeObjSummary(w io.Writer, r *Report, s facts.ObjSummary, o facts.ObjSumm
 		if role == "" {
 			role = "none"
 		}
-		rows = append(rows, []string{fitWidth(escapeControl(v.Schema), 30), v.ObjectType, role, fmt.Sprint(v.Objects), size(float64(v.EstimatedBytes)), exact})
+		rows = append(rows, []string{escapeControl(v.Schema), v.ObjectType, role, fmt.Sprint(v.Objects), size(float64(v.EstimatedBytes)), exact})
 	}
 	if len(rows) == 0 {
 		diagnosticLine(w, pal, "  no matching objects", "")
@@ -111,25 +111,68 @@ func writeObjSummary(w io.Writer, r *Report, s facts.ObjSummary, o facts.ObjSumm
 				v.Schema, v.ObjectType, role, v.Objects, size(float64(v.EstimatedBytes)), exact), "")
 		}
 	}
+	writeObjSummaryTotals(w, pal, s)
 	if s.Exact && s.Partial {
 		diagnosticLine(w, pal, fmt.Sprintf("  exact: partial, budget %d, skipped %d", s.ExactBudget, s.SkippedCount), "")
 	}
 	diagnosticSection(w, pal, "NEXT")
+	dbArg := dbScopeArg(r.Context.Database)
 	scope, safe := objScopeArgs(o.Schemas, o.AllSchemas)
 	if !safe {
 		diagnosticLine(w, pal, "  Inspect raw schema identifiers with --json before choosing a drilldown.", "")
 		return nil
 	}
 	if s.Status != facts.StatusOK {
-		diagnosticLine(w, pal, "  kbdiag object summary"+scope+"  # retry after restoring coverage", "")
+		diagnosticLine(w, pal, "  kbdiag object summary"+dbArg+scope+"  # retry after restoring coverage", "")
 	} else if s.Partial {
-		diagnosticLine(w, pal, "  kbdiag object summary"+scope+" --exact --exact-budget 50  # raise budget only if the database can accept the bounded locks", "")
+		diagnosticLine(w, pal, "  kbdiag object summary"+dbArg+scope+" --exact --exact-budget 50  # raise budget only if the database can accept the bounded locks", "")
 	} else {
-		diagnosticLine(w, pal, "  kbdiag object table"+scope+"  # drill tables and partition leaves", "")
-		diagnosticLine(w, pal, "  kbdiag object index"+scope+"  # drill indexes", "")
+		diagnosticLine(w, pal, "  kbdiag object table"+dbArg+scope+"  # drill tables and partition leaves", "")
+		diagnosticLine(w, pal, "  kbdiag object index"+dbArg+scope+"  # drill indexes", "")
 	}
 	writeRedacted(w, r.Redacted)
 	return nil
+}
+
+func writeObjSummaryTotals(w io.Writer, pal palette, s facts.ObjSummary) {
+	if len(s.Rows) == 0 && len(s.EmptySchemas) == 0 {
+		return
+	}
+	schemas := make(map[string]struct{}, len(s.Rows)+len(s.EmptySchemas))
+	var totalObjects, totalEst, totalExact int64
+	hasExact := false
+	for _, v := range s.Rows {
+		schemas[v.Schema] = struct{}{}
+		totalObjects += v.Objects
+		totalEst += v.EstimatedBytes
+		if v.ExactBytes != nil {
+			hasExact = true
+			totalExact += *v.ExactBytes
+		}
+	}
+	for _, schema := range s.EmptySchemas {
+		schemas[schema] = struct{}{}
+	}
+	schemaText := fmt.Sprintf("%d schemas", len(schemas))
+	if len(s.EmptySchemas) > 0 {
+		schemaText += fmt.Sprintf(" (%d empty)", len(s.EmptySchemas))
+	}
+	line := fmt.Sprintf("  total: %s, %d objects, est=%s", schemaText, totalObjects, size(float64(totalEst)))
+	if s.Exact && hasExact {
+		exactText := size(float64(totalExact))
+		if s.Partial {
+			exactText += " (partial)"
+		}
+		line += ", exact=" + exactText
+	}
+	diagnosticLine(w, pal, line, "")
+	if len(s.EmptySchemas) > 0 {
+		escaped := make([]string, len(s.EmptySchemas))
+		for i, name := range s.EmptySchemas {
+			escaped[i] = escapeControl(name)
+		}
+		diagnosticLine(w, pal, "  empty schemas: "+strings.Join(escaped, ", "), "")
+	}
 }
 
 func writeObjTables(w io.Writer, r *Report, t facts.ObjTables, o facts.ObjTablesOptions) error {
@@ -137,11 +180,12 @@ func writeObjTables(w io.Writer, r *Report, t facts.ObjTables, o facts.ObjTables
 	writeObjOverview(w, pal, objScopeText(r.Context.Database, o.Schemas, o.AllSchemas))
 	fmt.Fprintln(w)
 	writeWrappedLine(w, pal, fmt.Sprintf("[TABLES]  %d rows  by=%s", len(t.Rows)+objTruncated(r, facts.ObjTablesID), objBy(o.By, "size")), "  ", "1;36")
+	dbArg := dbScopeArg(r.Context.Database)
 	if t.Status != facts.StatusOK {
 		writeNotOKAs(w, "obj.tables", t.Status, t.Reason)
 		diagnosticSection(w, pal, "NEXT")
 		if scope, safe := objScopeArgs(o.Schemas, o.AllSchemas); safe {
-			diagnosticLine(w, pal, "  kbdiag object summary"+scope+"  # verify catalog coverage", "")
+			diagnosticLine(w, pal, "  kbdiag object summary"+dbArg+scope+"  # verify catalog coverage", "")
 		}
 		return nil
 	}
@@ -161,7 +205,7 @@ func writeObjTables(w io.Writer, r *Report, t facts.ObjTables, o facts.ObjTables
 		if label == "" {
 			label = "self"
 		}
-		name := fitWidth(escapeControl(v.Schema+"."+v.Name), 30)
+		name := escapeControl(v.Schema + "." + v.Name)
 		rows = append(rows, []string{name, label, size(float64(v.EstimatedBytes)), size(float64(v.SubtreeBytes)), exact, fmt.Sprint(v.EstimatedRows),
 			fmt.Sprint(int64Ptr(v.LiveTuples)), fmt.Sprint(int64Ptr(v.DeadTuples)), fmt.Sprint(int64Ptr(v.SeqScan))})
 	}
@@ -201,12 +245,12 @@ func writeObjTables(w io.Writer, r *Report, t facts.ObjTables, o facts.ObjTables
 	diagnosticSection(w, pal, "NEXT")
 	for _, table := range shown {
 		if target := tableTarget(table.Schema, table.Name); target != "" {
-			diagnosticLine(w, pal, "  kbdiag object table "+target+"  # drill one table", "")
+			diagnosticLine(w, pal, "  kbdiag object table"+dbArg+" "+target+"  # drill one table", "")
 			break
 		}
 	}
 	if scope, safe := objScopeArgs(o.Schemas, o.AllSchemas); safe {
-		diagnosticLine(w, pal, "  kbdiag object index"+scope+"  # inspect indexes", "")
+		diagnosticLine(w, pal, "  kbdiag object index"+dbArg+scope+"  # inspect indexes", "")
 	}
 	writeRedacted(w, r.Redacted)
 	return nil
@@ -217,11 +261,12 @@ func writeObjIndexes(w io.Writer, r *Report, i facts.ObjIndexes, o facts.ObjInde
 	writeObjOverview(w, pal, objScopeText(r.Context.Database, o.Schemas, o.AllSchemas))
 	fmt.Fprintln(w)
 	writeWrappedLine(w, pal, fmt.Sprintf("[INDEXES]  %d rows  by=%s", len(i.Rows)+objTruncated(r, facts.ObjIndexesID), objBy(o.By, "size")), "  ", "1;36")
+	dbArg := dbScopeArg(r.Context.Database)
 	if i.Status != facts.StatusOK {
 		writeNotOKAs(w, "obj.indexes", i.Status, i.Reason)
 		diagnosticSection(w, pal, "NEXT")
 		if scope, safe := objScopeArgs(o.Schemas, o.AllSchemas); safe {
-			diagnosticLine(w, pal, "  kbdiag object summary"+scope+"  # verify catalog coverage", "")
+			diagnosticLine(w, pal, "  kbdiag object summary"+dbArg+scope+"  # verify catalog coverage", "")
 		}
 		return nil
 	}
@@ -259,8 +304,8 @@ func writeObjIndexes(w io.Writer, r *Report, i facts.ObjIndexes, o facts.ObjInde
 				valid = "not ready"
 			}
 		}
-		name := fitWidth(escapeControl(v.Schema+"."+v.Name), 30)
-		table := fitWidth(escapeControl(v.TableSchema+"."+v.TableName), 30)
+		name := escapeControl(v.Schema + "." + v.Name)
+		table := escapeControl(v.TableSchema + "." + v.TableName)
 		rows = append(rows, []string{name, table, size(float64(v.EstimatedBytes)), exact, scans, kind, valid})
 	}
 	if len(rows) == 0 {
@@ -298,12 +343,12 @@ func writeObjIndexes(w io.Writer, r *Report, i facts.ObjIndexes, o facts.ObjInde
 	diagnosticSection(w, pal, "NEXT")
 	for _, index := range shown {
 		if target := tableTarget(index.TableSchema, index.TableName); target != "" {
-			diagnosticLine(w, pal, "  kbdiag object table "+target+"  # inspect the owning table", "")
+			diagnosticLine(w, pal, "  kbdiag object table"+dbArg+" "+target+"  # inspect the owning table", "")
 			break
 		}
 	}
 	if scope, safe := objScopeArgs(o.Schemas, o.AllSchemas); safe {
-		diagnosticLine(w, pal, "  kbdiag object summary"+scope+"  # review the database object scope", "")
+		diagnosticLine(w, pal, "  kbdiag object summary"+dbArg+scope+"  # review the database object scope", "")
 	}
 	writeRedacted(w, r.Redacted)
 	return nil

@@ -14,14 +14,13 @@ import (
 const objSummarySQL = `
 select n.nspname::text, c.relname::text, c.relkind::text, c.oid,
        coalesce(c.relpages::bigint, 0) * current_setting('block_size')::bigint,
-       case when exists (select 1 from sys_inherits h where h.inhrelid = c.oid)
+       case when c.oid is not null and exists (select 1 from sys_inherits h where h.inhrelid = c.oid)
             then (select h.inhparent from sys_inherits h where h.inhrelid = c.oid limit 1)
             end
-from sys_class c
-join pg_catalog.pg_namespace n on n.oid = c.relnamespace
+from pg_catalog.pg_namespace n
+left join sys_class c on c.relnamespace = n.oid and c.relkind in ('r','p','i','I','S')
 %s
-and c.relkind in ('r','p','i','I','S')
-order by n.nspname, c.relkind, c.relname`
+order by n.nspname, c.relkind nulls first, c.relname nulls first`
 
 const objTablesSQL = `
 select n.nspname::text, c.relname::text, c.relkind::text, c.oid,
@@ -76,14 +75,30 @@ func objScope(schemas []string, all bool) (string, []any) {
 	return "where n.nspname <> ALL($1::text[]) and not (n.nspname like any($2::text[]))", []any{exact, patterns}
 }
 
+type objSummaryScan struct {
+	table  facts.ObjTable
+	hasObj bool
+}
+
 func ObjSummary(ctx context.Context, x *pgx.Conn, o facts.ObjSummaryOptions) facts.ObjSummary {
 	predicate, args := objScope(o.Schemas, o.AllSchemas)
 	sql := fmt.Sprintf(objSummarySQL, predicate)
-	st, reason, objects := collectArgsMeta(ctx, x, facts.ObjSummaryID, "catalog-estimate", sql, args,
-		func(r pgx.CollectableRow) (facts.ObjTable, error) {
-			var o facts.ObjTable
-			var parent *uint32
-			err := r.Scan(&o.Schema, &o.Name, &o.Relkind, &o.OID, &o.EstimatedBytes, &parent)
+	st, reason, scanned := collectArgsMeta(ctx, x, facts.ObjSummaryID, "catalog-estimate", sql, args,
+		func(r pgx.CollectableRow) (objSummaryScan, error) {
+			var s objSummaryScan
+			var relname, relkind *string
+			var oid, parent *uint32
+			if err := r.Scan(&s.table.Schema, &relname, &relkind, &oid, &s.table.EstimatedBytes, &parent); err != nil {
+				return s, err
+			}
+			if oid == nil || relname == nil || relkind == nil {
+				return s, nil
+			}
+			s.hasObj = true
+			o := &s.table
+			o.Name = *relname
+			o.Relkind = *relkind
+			o.OID = *oid
 			o.ParentOID = parent
 			switch o.Relkind {
 			case "p":
@@ -105,15 +120,32 @@ func ObjSummary(ctx context.Context, x *pgx.Conn, o facts.ObjSummaryOptions) fac
 			default:
 				o.PartitionRole = "none"
 			}
-			o.EstimatedBytes *= 1
 			o.SubtreeBytes = o.EstimatedBytes
-			return o, err
+			return s, nil
 		})
 	out := facts.ObjSummary{Status: st, Reason: reason, Exact: o.Exact, ExactBudget: objBudget(o.ExactBudget)}
 
 	if st != facts.StatusOK {
 		return out
 	}
+
+	objects := make([]facts.ObjTable, 0, len(scanned))
+	emptySeen := map[string]bool{}
+	nonEmpty := map[string]bool{}
+	for _, it := range scanned {
+		if !it.hasObj {
+			emptySeen[it.table.Schema] = true
+			continue
+		}
+		nonEmpty[it.table.Schema] = true
+		objects = append(objects, it.table)
+	}
+	for schema := range emptySeen {
+		if !nonEmpty[schema] {
+			out.EmptySchemas = append(out.EmptySchemas, schema)
+		}
+	}
+	slices.Sort(out.EmptySchemas)
 
 	group := map[string]*facts.ObjSummaryRow{}
 	for _, v := range objects {

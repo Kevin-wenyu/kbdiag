@@ -37,7 +37,7 @@ func newObjectCommands(g *globalFlags, out, stderr io.Writer) *cobra.Command {
 	objScopeFlags(c, &schemas, &all)
 	c.Flags().BoolVar(&exact, "exact", false, "compute exact bytes within bounded budget")
 	c.Flags().IntVar(&budget, "exact-budget", 20, "maximum objects for exact sizes")
-	summary := &cobra.Command{Use: "summary", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
+	summary := &cobra.Command{Use: "summary", Short: "Inventory object counts and sizes by schema", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
 		if err := validateObjTarget(schemas, all, ""); err != nil {
 			return err
 		}
@@ -46,7 +46,7 @@ func newObjectCommands(g *globalFlags, out, stderr io.Writer) *cobra.Command {
 	objScopeFlags(summary, &schemas, &all)
 	summary.Flags().BoolVar(&exact, "exact", false, "compute exact sizes")
 	summary.Flags().IntVar(&budget, "exact-budget", 20, "exact-size budget")
-	tables := &cobra.Command{Use: "table [name]", Aliases: []string{"tables"}, Args: cobra.MaximumNArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
+	tables := &cobra.Command{Use: "table [name]", Aliases: []string{"tables"}, Short: "Rank tables or inspect a single table", Args: cobra.MaximumNArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
 		target := ""
 		if len(args) == 1 {
 			target = args[0]
@@ -68,7 +68,7 @@ func newObjectCommands(g *globalFlags, out, stderr io.Writer) *cobra.Command {
 	tables.Flags().IntVar(&limit, "limit", 20, "rows to display")
 	tables.Flags().StringVar(&by, "by", "size", "order by size, rows, dead or seq_scan")
 	tables.Flags().BoolVar(&partitioned, "partitioned", false, "show partition parents and leaves")
-	indexes := &cobra.Command{Use: "index [name]", Aliases: []string{"indexes"}, Args: cobra.MaximumNArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
+	indexes := &cobra.Command{Use: "index [name]", Aliases: []string{"indexes"}, Short: "Rank indexes or inspect a single index", Args: cobra.MaximumNArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
 		if by != "" && by != "size" && by != "scans" {
 			return fmt.Errorf("--by must be size or scans")
 		}
@@ -105,7 +105,7 @@ func newObjectCommands(g *globalFlags, out, stderr io.Writer) *cobra.Command {
 	indexes.Flags().BoolVar(&unused, "unused", false, "show zero-scan indexes (review only)")
 	indexes.Flags().BoolVar(&invalid, "invalid", false, "show invalid/not-ready indexes")
 	var seqLimit int
-	seq := &cobra.Command{Use: "seq [name]", Args: cobra.MaximumNArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
+	seq := &cobra.Command{Use: "seq [name]", Short: "Check sequence capacity and exhaustion risk", Args: cobra.MaximumNArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
 		target := ""
 		if len(args) == 1 {
 			target = args[0]

@@ -15,7 +15,7 @@ var (
 
 	// Explicit default exclusions. These are exact names or LIKE patterns;
 	// they do not broadly exclude every sys* or pg* name.
-	DefaultObjExcludedSchemas        = []string{"pg_catalog", "sys_catalog", "information_schema", "pg_toast", "sys", "sysmac", "sysaudit", "dbms_sql", "utl_file"}
+	DefaultObjExcludedSchemas        = []string{"pg_catalog", "sys_catalog", "information_schema", "pg_toast", "sys", "sysmac", "sysaudit", "dbms_sql", "utl_file", "sys_hm", "kdb_schedule"}
 	DefaultObjExcludedSchemaPatterns = []string{"pg_temp%", "pg_toast_temp%"}
 )
 
@@ -65,6 +65,7 @@ type ObjSummary struct {
 	Status        Status
 	Reason        string
 	Rows          []ObjSummaryRow
+	EmptySchemas  []string
 	Exact         bool
 	ExactBudget   int
 	ExactComputed int

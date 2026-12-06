@@ -37,3 +37,23 @@ func TestNextIdentifiersSurviveSQLAndShellQuoting(t *testing.T) {
 		}
 	}
 }
+
+func TestDBScopeArg(t *testing.T) {
+	cases := []struct {
+		in   string
+		want string
+	}{
+		{"", ""},
+		{"test", ""},
+		{"kbdiag_lab_shop", " -d kbdiag_lab_shop"},
+		{"app-db.1", " -d app-db.1"},
+		{"my db", " -d 'my db'"},
+		{"bad\ndb", ""},
+		{"中文库", ""},
+	}
+	for _, tc := range cases {
+		if got := dbScopeArg(tc.in); got != tc.want {
+			t.Errorf("dbScopeArg(%q) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+}

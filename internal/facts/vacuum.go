@@ -14,7 +14,7 @@ var (
 
 	// Explicit built-in schemas excluded by default when neither --schema nor
 	// --all-schemas is given; keeps user schemas like sys_app included.
-	DefaultVacuumExcludedSchemas = append(append([]string(nil), DefaultObjExcludedSchemas...), "sys_hm", "kdb_schedule")
+	DefaultVacuumExcludedSchemas = append([]string(nil), DefaultObjExcludedSchemas...)
 )
 
 // VacuumTable is one row of sys_stat_user_tables in the current database,
