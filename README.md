@@ -1,10 +1,10 @@
 # kbdiag
 
-[English](#english) | [中文](#中文)
+[English](#english) | [中文](#zh)
 
 ---
 
-<a name="english"></a>
+<a id="english"></a>
 
 KingbaseES command-line diagnostics. One static binary that talks the wire protocol directly: no `ksql`, no interactive screens. Each command runs a single read-only look at a live instance and prints a verdict, the evidence, and the next command to run. Works on single nodes and on repmgr primary/standby clusters.
 
@@ -37,29 +37,35 @@ echo $?                  # 0 OK, 1 WARN, 2 FAIL, 3 UNKNOWN
 
 ## Commands
 
+**Troubleshooting**: `status` → `session` / `lock --tree` / `txn` / `sql top` / `sql show` / `profile` / `vacuum` → `wal` / `wal archive` / `checkpoint` / `repl` / `slots` / `cluster` → `check --html health.html`.
+
+**Inventory**: `status` → `server params` / `server license` → `space` → `object summary` / `object table` / `object index` / `object seq` → `freeze`.
+
+Choose the relevant commands at each step; `/` separates alternatives. Modes describe intended use: `triage`, `inventory`, or `both`.
+
 <!-- GENERATED:CLI-COMMANDS-EN:START -->
 The canonical CLI has 18 visible diagnostic top-level commands in 7 help sections:
 
-| Command | Subcommands, aliases, and local flags | Help section |
-|---|---|---|
-| `status` | — | Entry |
-| `session` | [pid]; waits; alias sessions; --all; --app; --idle-in-txn-warn; --limit; --lock-wait-warn; --min-xact-age; --session-db; --session-user; --sort; --sql-len; --state; --wait-type; --wide | Runtime & Concurrency |
-| `lock` | [pid]; alias locks; --limit; --lock-wait-warn; --table; --tree | Runtime & Concurrency |
-| `txn` | --gid; --limit; --prepared-warn; --xact-warn; --xid | Runtime & Concurrency |
-| `progress` | — | Runtime & Concurrency |
-| `sql` | top; show [signed-int64]; --by; --id; --limit; --sql-db; --sql-user | Workload |
-| `profile` | --duration | Workload |
-| `space` | — | Storage & Objects |
-| `object` | summary; table [name] (alias tables); index [name] (alias indexes); seq [name]; alias obj; --all-schemas; --by; --exact; --exact-budget; --invalid; --limit; --partitioned; --schema; --unused | Storage & Objects |
-| `vacuum` | --all-schemas; --limit; --schema | Storage & Objects |
-| `freeze` | --all-schemas; --limit; --schema | Storage & Objects |
-| `wal` | archive | Durability & Flush |
-| `checkpoint` | — | Durability & Flush |
-| `repl` | — | Replication & Server |
-| `slots` | [name] | Replication & Server |
-| `cluster` | --events-limit | Replication & Server |
-| `server` | params; license | Replication & Server |
-| `check` | --html; --html-raw-sql | Health Check |
+| Command | Subcommands, aliases, and local flags | Help section | Mode |
+|---|---|---|---|
+| `status` | — | Entry | Both |
+| `session` | [pid]; waits; alias sessions; --all; --app; --idle-in-txn-warn; --limit; --lock-wait-warn; --min-xact-age; --session-db; --session-user; --sort; --sql-len; --state; --wait-type; --wide | Runtime & Concurrency | Triage |
+| `lock` | [pid]; alias locks; --limit; --lock-wait-warn; --table; --tree | Runtime & Concurrency | Triage |
+| `txn` | --gid; --limit; --prepared-warn; --xact-warn; --xid | Runtime & Concurrency | Triage |
+| `progress` | — | Runtime & Concurrency | Triage |
+| `sql` | top; show [signed-int64]; --by; --id; --limit; --sql-db; --sql-user | Workload | Both |
+| `profile` | --duration | Workload | Triage |
+| `space` | — | Storage & Objects | Both |
+| `object` | summary; table [name] (alias tables); index [name] (alias indexes); seq [name]; alias obj; --all-schemas; --by; --exact; --exact-budget; --invalid; --limit; --partitioned; --schema; --unused | Storage & Objects | Both |
+| `vacuum` | --all-schemas; --limit; --schema | Storage & Objects | Triage |
+| `freeze` | --all-schemas; --limit; --schema | Storage & Objects | Both |
+| `wal` | archive | Durability & Flush | Triage |
+| `checkpoint` | — | Durability & Flush | Both |
+| `repl` | — | Replication & Server | Triage |
+| `slots` | [name] | Replication & Server | Triage |
+| `cluster` | --events-limit | Replication & Server | Triage |
+| `server` | params; license | Replication & Server | Inventory |
+| `check` | --html; --html-raw-sql | Health Check | Both |
 <!-- GENERATED:CLI-COMMANDS-EN:END -->
 
 Object, vacuum and freeze scopes accept repeatable `--schema`, mutually exclusive with `--all-schemas`. Qualified targets must match the selected schemas. Sizes use low-lock estimates by default; explicit `--exact` measures within a bounded budget.
@@ -89,6 +95,10 @@ Defaults: idle in transaction 300 s, lock wait 10 s, transaction 300 s, prepared
 <!-- GENERATED:CLI-CONN-EN:END -->
 
 Precedence is explicit CLI flag > `KINGBASE_*` > `PG*` > default. Every connection is a read-only transaction (`default_transaction_read_only=on`, ignoring conflicting `PGTARGETSESSIONATTRS=read-write`) with a `lock_timeout`; kbdiag never changes anything. Suggested fixes (such as `ROLLBACK PREPARED`) are printed, never run. If the server requires `scram-sm3` authentication, kbdiag reports guidance to use a local Unix socket or a compatible authentication channel.
+
+## Security & Privacy
+
+Connections enforce read-only mode (`default_transaction_read_only=on`) and `lock_timeout=500ms`. kbdiag performs zero repairs: suggested actions are printed, never executed. Offline HTML redacts SQL by default and uses `0600` file permissions, a restrictive CSP, and zero JavaScript. `--html-raw-sql` explicitly includes raw SQL in HTML; text and JSON output can contain SQL, so review reports before sharing. See the [query inventory and risk levels](docs/queries.md).
 
 ## Output
 
@@ -149,7 +159,7 @@ Run as `system` over the local socket for the full picture. An account without a
 
 ---
 
-<a name="中文"></a>
+<a id="zh"></a>
 
 KingbaseES 命令行诊断工具。单个静态二进制，直连线协议：不调 `ksql`，不进交互界面。每条命令对运行中的实例做一次只读查询，输出结论、证据和下一步该跑的命令。支持单机和 repmgr 主备集群。
 
@@ -182,29 +192,35 @@ echo $?                  # 0 OK，1 WARN，2 FAIL，3 UNKNOWN
 
 ## 命令
 
+**出问题了（排障）**：`status` → `session` / `lock --tree` / `txn` / `sql top` / `sql show` / `profile` / `vacuum` → `wal` / `wal archive` / `checkpoint` / `repl` / `slots` / `cluster` → `check --html health.html`。
+
+**想摸底（盘点）**：`status` → `server params` / `server license` → `space` → `object summary` / `object table` / `object index` / `object seq` → `freeze`。
+
+每一步按问题选择相关命令，`/` 表示备选入口。模式表示用途：`triage`（排障）、`inventory`（盘点）或 `both`（两者兼有）。
+
 <!-- GENERATED:CLI-COMMANDS-ZH:START -->
 当前规范 CLI 有 18 个可见诊断顶层命令，分为 7 组：
 
-| 命令 | 子命令、别名与本地参数 | 帮助分组 |
-|---|---|---|
-| `status` | — | 总入口 |
-| `session` | [pid]; waits; alias sessions; --all; --app; --idle-in-txn-warn; --limit; --lock-wait-warn; --min-xact-age; --session-db; --session-user; --sort; --sql-len; --state; --wait-type; --wide | 运行与并发 |
-| `lock` | [pid]; alias locks; --limit; --lock-wait-warn; --table; --tree | 运行与并发 |
-| `txn` | --gid; --limit; --prepared-warn; --xact-warn; --xid | 运行与并发 |
-| `progress` | — | 运行与并发 |
-| `sql` | top; show [signed-int64]; --by; --id; --limit; --sql-db; --sql-user | 工作负载 |
-| `profile` | --duration | 工作负载 |
-| `space` | — | 存储与对象 |
-| `object` | summary; table [name] (alias tables); index [name] (alias indexes); seq [name]; alias obj; --all-schemas; --by; --exact; --exact-budget; --invalid; --limit; --partitioned; --schema; --unused | 存储与对象 |
-| `vacuum` | --all-schemas; --limit; --schema | 存储与对象 |
-| `freeze` | --all-schemas; --limit; --schema | 存储与对象 |
-| `wal` | archive | 持久化与刷盘 |
-| `checkpoint` | — | 持久化与刷盘 |
-| `repl` | — | 复制与实例 |
-| `slots` | [name] | 复制与实例 |
-| `cluster` | --events-limit | 复制与实例 |
-| `server` | params; license | 复制与实例 |
-| `check` | --html; --html-raw-sql | 综合巡检 |
+| 命令 | 子命令、别名与本地参数 | 帮助分组 | 模式 |
+|---|---|---|---|
+| `status` | — | 总入口 | 两者兼有 |
+| `session` | [pid]; waits; alias sessions; --all; --app; --idle-in-txn-warn; --limit; --lock-wait-warn; --min-xact-age; --session-db; --session-user; --sort; --sql-len; --state; --wait-type; --wide | 运行与并发 | 排障 |
+| `lock` | [pid]; alias locks; --limit; --lock-wait-warn; --table; --tree | 运行与并发 | 排障 |
+| `txn` | --gid; --limit; --prepared-warn; --xact-warn; --xid | 运行与并发 | 排障 |
+| `progress` | — | 运行与并发 | 排障 |
+| `sql` | top; show [signed-int64]; --by; --id; --limit; --sql-db; --sql-user | 工作负载 | 两者兼有 |
+| `profile` | --duration | 工作负载 | 排障 |
+| `space` | — | 存储与对象 | 两者兼有 |
+| `object` | summary; table [name] (alias tables); index [name] (alias indexes); seq [name]; alias obj; --all-schemas; --by; --exact; --exact-budget; --invalid; --limit; --partitioned; --schema; --unused | 存储与对象 | 两者兼有 |
+| `vacuum` | --all-schemas; --limit; --schema | 存储与对象 | 排障 |
+| `freeze` | --all-schemas; --limit; --schema | 存储与对象 | 两者兼有 |
+| `wal` | archive | 持久化与刷盘 | 排障 |
+| `checkpoint` | — | 持久化与刷盘 | 两者兼有 |
+| `repl` | — | 复制与实例 | 排障 |
+| `slots` | [name] | 复制与实例 | 排障 |
+| `cluster` | --events-limit | 复制与实例 | 排障 |
+| `server` | params; license | 复制与实例 | 盘点 |
+| `check` | --html; --html-raw-sql | 综合巡检 | 两者兼有 |
 <!-- GENERATED:CLI-COMMANDS-ZH:END -->
 
 对象、vacuum 和 freeze 支持可重复的 `--schema`；与 `--all-schemas` 互斥。带 schema 的目标必须在所选范围内。默认低锁估算；显式 `--exact` 才在预算内测量大小。
@@ -234,6 +250,10 @@ JSON 的 `Report.Command`、probe_id、finding.id 与 evidence 契约保持兼�
 <!-- GENERATED:CLI-CONN-ZH:END -->
 
 连接优先级为：显式命令行参数 > `KINGBASE_*` > `PG*` > 默认值。连接强制使用只读事务（`default_transaction_read_only=on`，自动忽略冲突的 `PGTARGETSESSIONATTRS=read-write`）并设了 `lock_timeout`，kbdiag 不改任何东西；建议的处理语句（如 `ROLLBACK PREPARED`）只打印，不执行。若服务端要求 `scram-sm3` 国密认证，kbdiag 会明确报错并引导改走本地 Unix socket 或兼容认证通道。
+
+## 安全与隐私
+
+连接强制只读（`default_transaction_read_only=on`），并设置 `lock_timeout=500ms`。工具零修复：处理建议只打印，不执行。离线 HTML 默认脱敏 SQL，以 `0600` 权限保存，采用严格 CSP，零 JavaScript；显式使用 `--html-raw-sql` 才在 HTML 中包含原始 SQL。文本和 JSON 输出可能含 SQL，分享前请检查报告内容。参见[查询清单与风险级别](docs/queries.md)。
 
 ## 输出
 

@@ -149,6 +149,49 @@ func TestDocsListTheRealCommands(t *testing.T) {
 	}
 }
 
+func TestCommandModes(t *testing.T) {
+	root, cleanup := newRoot(&bytes.Buffer{}, &bytes.Buffer{})
+	defer cleanup()
+	want := map[string][]string{
+		"triage":    {"session", "lock", "txn", "progress", "profile", "vacuum", "wal", "repl", "slots", "cluster"},
+		"inventory": {"server"},
+		"both":      {"status", "sql", "space", "object", "freeze", "checkpoint", "check"},
+	}
+	seen := map[string]bool{}
+	counts := map[string]int{}
+	for _, entry := range CLIManifest(root) {
+		if entry.Hidden || len(strings.Fields(entry.Path)) != 2 {
+			continue
+		}
+		name := strings.Fields(entry.Path)[1]
+		if seen[name] {
+			t.Errorf("duplicate command %s", name)
+		}
+		seen[name] = true
+		cmd, _, err := root.Find([]string{name})
+		if err != nil {
+			t.Fatal(err)
+		}
+		mode := cmd.Annotations["mode"]
+		if entry.Mode != mode {
+			t.Errorf("%s manifest mode = %q, want %q", name, entry.Mode, mode)
+		}
+		if !slices.Contains(want[mode], name) {
+			t.Errorf("%s mode = %q, unexpected classification", name, mode)
+		}
+		counts[mode]++
+		if !strings.HasSuffix(entry.Short, " ["+mode+"]") || mode == "" {
+			t.Errorf("%s help lacks mode: %q", name, entry.Short)
+		}
+	}
+	if len(commandModes) != 18 || len(seen) != 18 || counts["triage"] != 10 || counts["inventory"] != 1 || counts["both"] != 7 {
+		t.Fatalf("mode coverage = %d, counts = %v; want 18, triage=10 inventory=1 both=7", len(seen), counts)
+	}
+	if len(root.Groups()) != 7 {
+		t.Fatalf("help groups = %d, want 7", len(root.Groups()))
+	}
+}
+
 // CLIManifest is generated from Cobra, including hidden compatibility paths,
 // aliases, local/persistent/inherited flags, and workflow help groups.
 func CLIManifest(root *cobra.Command) []ManifestCommand {
@@ -201,6 +244,7 @@ func CLIManifest(root *cobra.Command) []ManifestCommand {
 			Path:       c.CommandPath(),
 			Use:        c.Use,
 			Short:      c.Short,
+			Mode:       c.Annotations["mode"],
 			Group:      c.GroupID,
 			Hidden:     hidden,
 			Aliases:    c.Aliases,
@@ -234,6 +278,7 @@ type ManifestCommand struct {
 	Path       string          `json:"path"`
 	Use        string          `json:"use,omitempty"`
 	Short      string          `json:"short,omitempty"`
+	Mode       string          `json:"mode,omitempty"`
 	Group      string          `json:"group"`
 	Hidden     bool            `json:"hidden"`
 	Aliases    []string        `json:"aliases"`
