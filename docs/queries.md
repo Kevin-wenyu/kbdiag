@@ -43,7 +43,7 @@ JSON 的 `Report.Command`、probe_id、finding.id 与 evidence 契约保持兼�
 
 | 命令 | probe_id | 依赖开关 / 权限 | 备库行为 | 采集风险与预算 | KES V8 (`kes8`) | KES V9 (`kes9`) |
 |---|---|---|---|---|---|---|
-| `status` | `inst.info`、`inst.downstreams`、`inst.upstream`、`inst.databases`、`inst.disk` | 本机磁盘仅 Unix socket（已修 loopback 误判） | `inst.upstream` 仅备库有效 | 低（轻量视图 + 本地 statfs；库大小后置且受预算约束） | `passed`（四节点含普通账号 TCP `status` 实跑通过） | `passed`（四节点含普通账号 TCP `status` 实跑通过） |
+| `status` | `inst.info`、`inst.downstreams`、`inst.upstream`、`inst.databases`、`inst.disk` | 本机磁盘仅 Unix socket（已修 loopback 误判） | `inst.upstream` 仅备库有效 | 低（仅系统目录 `AccessShareLock` + 本地 statfs；`pg_database_size` 扫描库目录，不逐表加锁；库大小后置且受预算约束） | `passed`（四节点含普通账号 TCP `status` 实跑通过） | `passed`（四节点含普通账号 TCP `status` 实跑通过） |
 | `check` | `inst.info`、`license.info`、`space.disk`、`space.wal`、`inst.downstreams`、`inst.upstream`、`repl.sync`、`repl.replay`、`slot.list`、`archive.status`、`archive.ready`、`freeze.databases`、`freeze.limits`、`lock.list`、`session.activity`、`txn.prepared`；`check.domains` 为派生矩阵 | 复用各域权限；disk 域仅 Unix socket，远程两个输入均 not_applicable / 域 UNKNOWN | sync / 2PC 不适用不算缺失 | 固定白名单，按致命优先顺序串行单次采集；复用 inst.info 与 downstreams；总预算耗尽后不启动后续 probe；无整套长事务 | `passed`（连接耗尽 FAIL+缺失域、预算/取消零残留、三权限矩阵） | `passed`（连接耗尽 FAIL+缺失域、预算/取消零残留、三权限矩阵） |
 | `session`（兼容 `sessions`） | `session.activity` (+ 按需有界采边) | `track_activities`；别人 SQL 需 `sys_monitor` | 正常 | 低（采边上限 50 PID） | `passed`（主库并发筛选 + `kbdiag-lab` 全量矩阵通过） | `passed`（主备实跑与 MECE 矩阵通过） |
 | `session <pid>` | `session.activity`、`lock.list` | 同 `session` | 正常 | 低（跨库锁 OID 已修；优先采目标 PID 阻塞边） | `passed`（四节点超 50 等待 PID 定点钻取实跑通过） | `passed`（四节点超 50 等待 PID 定点钻取实跑通过） |
@@ -53,14 +53,16 @@ JSON 的 `Report.Command`、probe_id、finding.id 与 evidence 契约保持兼�
 | `slots` | `slot.list`、`slot.detail` | 非监控只读可查元数据 | 按 `sys_last_wal_replay_lsn()` 算 | 低（64位 xid 已兼容；`sys_attribute` 探测 `wal_status`） | `passed`（V8 主备 + Chain 3 实测通过） | `passed`（V9 主备 + Chain 3 实测通过） |
 | `repl` | `repl.downstreams`、`repl.sync`、`repl.replay`、`inst.upstream` | — | 自动切换备库视角 | 低 | `passed`（主备矩阵通过） | `passed`（主备矩阵通过） |
 | `cluster` | `cluster.nodes`、`cluster.events`、`inst.downstreams`、`cluster.sync` | `esrep` 权限 + 主库本机 `repmgr.conf`（仅 Unix socket） | `detached`/`sync` 仅主库判 | 低（已支持无 repmgrd 主库识别及 TCP 回路隔离） | `smoke_ok`（主备实跑通过） | `smoke_ok`（主备实跑通过） |
-| `space` | `space.disk`、`space.wal`、`inst.databases`、`space.tablespaces` | `sys_ls_waldir` 需高权限；盘仅 Unix socket | 正常 | 低（`disk_full` 仅 `L1/L2_only`） | `passed`（主机与临时空间实跑通过） | `passed`（主机与临时空间实跑通过） |
+| `space` | `space.disk`、`space.wal`、`inst.databases`、`space.tablespaces` | `sys_ls_waldir` 需高权限；盘仅 Unix socket | 正常 | 低（仅系统目录 `AccessShareLock`；`pg_database_size` / `pg_tablespace_size` 扫描目录，不逐表加锁；目录扫描仍有 I/O 成本，受采集预算约束；`disk_full` 仅 `L1/L2_only`） | `passed`（主机与临时空间实跑通过） | `passed`（主机与临时空间实跑通过） |
 | `freeze` | `freeze.databases`、`freeze.tables`、`freeze.limits` | — | 正常（VACUUM 在主库跑） | 低（V9 64位已降级跳过 PG12 停止线；缺表探测并入 Verdict） | `smoke_ok`（主备；停止线 `L1/L2_only`） | `smoke_ok`（主备；64位停止线 `L1/L2_only`） |
 | `vacuum` | `vacuum.tables`、`vacuum.progress`、`vacuum.settings` | `track_counts`、`autovacuum` | 表与进度 `not_applicable` | 中（随表数线性；默认排除内置 `sys_hm`/`kdb_schedule`） | `passed`（`kbdiag-lab` 死元组注入实测通过） | `passed`（`kbdiag-lab` 死元组注入实测通过） |
 | `wal archive`（兼容 `archive`） | `archive.status`、`archive.ready` | `archive_mode`；`ready` 需目录权限 | `archive_mode=on` 不判 | 低（`ready` 权限缺失并入 Verdict） | `smoke_ok`（主备） | `smoke_ok`（主备） |
 | `server params`（兼容 `params`） | `params.changed` | 超级用户参数与来源文件需高权限 | 正常 | 低 | `smoke_ok`（主备） | `smoke_ok`（主备） |
-| `object`（兼容 `obj` / `top-objects`） | `obj.summary`、`obj.tables`、`obj.indexes`（`object` 本身仅采 `obj.summary`） | — | 正常 | 低（默认无表锁估算，排除 `sys_hm`/`kdb_schedule`；`--exact-budget=20`） | `passed`（四节点估算/`--exact`/三权限/Chain 4 实测通过） | `passed`（四节点估算/`--exact`/三权限/Chain 4 实测通过） |
-| `object table <t>`（兼容 `table <t>`） | `table.info`、`table.size`、`table.stats`、`table.indexes`、`freeze.limits`、`vacuum.settings` | `track_counts` | `table.stats` `not_applicable` | 低（传目标名时拒收列表参数，退出码 `64`） | `passed`（主库实测通过） | `passed`（主库实测通过） |
+| `object`（兼容 `obj`） | `obj.summary`、`obj.tables`、`obj.indexes`（`object` 本身仅采 `obj.summary`） | — | 正常 | 低（默认目录估算，仅系统目录 `AccessShareLock`，排除 `sys_hm`/`kdb_schedule`；显式 `--exact` 的 `pg_table_size` / `pg_relation_size` 触碰用户对象 `AccessShareLock`，受 `lock_timeout=500ms` 与 `--exact-budget=20` 默认预算约束） | `passed`（四节点估算/`--exact`/三权限/Chain 4 实测通过） | `passed`（四节点估算/`--exact`/三权限/Chain 4 实测通过） |
+| `top-objects`（兼容入口） | `object.tables`、`object.indexes` | — | 正常 | 默认目录估算，仅系统目录 `AccessShareLock`；显式 `--exact` 用 `pg_*_size` 触碰用户对象 `AccessShareLock`，受 `lock_timeout=500ms` 约束；每类最多测量估算最大的 50 个候选，与显示 `--limit` 分离 | `not_run`（本次仅核对代码；不沿用 `object` 验证结论） | `not_run`（本次仅核对代码；不沿用 `object` 验证结论） |
+| `object table <t>`（兼容 `table <t>`） | `table.info`、`table.size`、`table.stats`、`table.indexes`、`freeze.limits`、`vacuum.settings` | `track_counts` | `table.stats` `not_applicable` | 单对象查询：元数据仅系统目录 `AccessShareLock`；`table.size` 的 `pg_*_size` 与 `table.indexes` 的 `pg_get_indexdef` / 按需 `pg_relation_size` 触碰用户对象 `AccessShareLock`，受 `lock_timeout=500ms` 约束；传目标名时拒收列表参数，退出码 `64` | `passed`（主库实测通过） | `passed`（主库实测通过） |
 | `sql`（兼容 `top`） | `sql.top`、`sql.show`、`sql.show.active` | `sys_stat_statements` 扩展与 `track` | 正常 | 低（含 `sql show`、`sql top -> show -> PID` 及三权限矩阵） | `passed`（主库统计链路、`track=none`、三权限矩阵） | `passed`（主库统计链路、`track=none`、三权限矩阵） |
+| `profile` | `profile.window`、`profile.db_delta`、`profile.waits` | `track_counts`、`track_activities`；`track_io_timing` 影响 I/O 计时；别人会话受监控权限遮蔽 | WAL 改用回放 LSN；计数与等待样本为节点本地视角 | 低（统计视图与系统目录 `AccessShareLock`，不逐表加锁；默认 10s、范围 1s..60s，每 1s 串行采样；受总超时与取消约束，缺采样保留部分事实并降级） | `passed`（2026-12-06 四节点 226/226 矩阵，见当日 chronicle） | `passed`（2026-12-06 四节点 226/226 矩阵，见当日 chronicle） |
 | `progress` | `progress.list`、`progress.checkpoint` | 别人进度需 `sys_monitor` | 正常 | 低 | `smoke_ok`（主备） | `smoke_ok`（主备） |
 | `checkpoint` | `checkpoint.last`、`checkpoint.stats`、`checkpoint.settings` | — | restartpoint 视角 | 低 | `smoke_ok`（主备） | `smoke_ok`（主备） |
 | `wal` | `wal.position`、`space.wal`、`slot.list`、`archive.ready` | 同 `space`/`wal archive` | 回放位置 | 低（64位 xid 已兼容） | `smoke_ok`（主备） | `smoke_ok`（主备） |
@@ -88,13 +90,13 @@ JSON 的 `Report.Command`、probe_id、finding.id 与 evidence 契约保持兼�
 
 | 规范入口 | probe_id | 策略与证据状态 |
 |---|---|---|
-| object summary | obj.summary | 目录汇总；默认估算，显式 `--exact` 有预算；主备冒烟通过 |
-| object table | obj.tables；table.info；table.size；table.stats；table.indexes | 列表估算（支持 `--by`/`--exact`）/ 单表定点；V8+V9 四节点通过（Chain 4） |
-| object index | obj.indexes；obj.index.detail | 默认估算，单索引精确解析（无 SQL `to_regclass`，单次 `pg_relation_size`）；备库扫描为 NULL；同名歧义/未找到 UNKNOWN(3)；`--unused`/`--invalid` 互斥(64)；V8+V9 四节点通过（Chain 4） |
+| object summary | obj.summary | 默认目录估算，仅系统目录 `AccessShareLock`；显式 `--exact` 的大小函数触碰用户对象 `AccessShareLock`，受 `lock_timeout=500ms` 与精确预算约束；主备冒烟通过 |
+| object table | obj.tables；table.info；table.size；table.stats；table.indexes | 列表默认目录估算，仅系统目录 `AccessShareLock`；显式 `--exact` / 单表定点的 `pg_*_size` 与 `pg_get_indexdef` 触碰用户对象 `AccessShareLock`，受 `lock_timeout=500ms` 约束；V8+V9 四节点通过（Chain 4） |
+| object index | obj.indexes；obj.index.detail | 列表默认目录估算，仅系统目录 `AccessShareLock`；显式 `--exact` 才调用 `pg_relation_size`；单索引详情始终查询 `pg_get_indexdef`，触碰用户对象 `AccessShareLock`（受 `lock_timeout=500ms` 约束），不等同列表低锁估算；无 SQL `to_regclass`；备库扫描为 NULL；同名歧义/未找到 UNKNOWN(3)；`--unused`/`--invalid` 互斥(64)；V8+V9 四节点通过（Chain 4） |
 | object seq | seq.list | 按 `--schema`/`--all-schemas`/目标过滤；权限缺失明确报告；主备冒烟通过 |
 | sql show / top | sql.top；sql.show；sql.show.active | `sql top` 默认加全实例作用域提示（保留 `track=none`）；累计画像与活跃关联，不自动 EXPLAIN；V8+V9 四节点通过（Chain 1/4） |
 | slots | slot.list；slot.detail | 列出全量或钻取单槽明细（`sys_attribute` 探测 `wal_status`，V8 按版本能力缺失而非 `redacted`）；未找到 `Status=ok, Rows=[], UNKNOWN(3)`；V8+V9 四节点通过（Chain 3） |
 | txn | txn.long；txn.prepared；txn.target | 支持 `--xid`/`--gid` 定点钻取与 `owner` vs `horizon_reference` 分离；单/多并发 2PC 诚实归因；64-bit XID 字符串高精度与原始 GID；V8+V9 四节点通过（Chain 2/3） |
 | lock | lock.list | `lock --tree` 区分未采边（`[blocker unprobed]`）与快照空边（`[no visible blocker at snapshot]`）及未采上游中间持锁者；V8+V9 四节点通过（Chain 1） |
-| server（兼容 inst） | inst.info；params.changed；license.info | 复用既有 probe，operation ID `inst.summary` 稳定；主备冒烟通过；license 到期等危险分支保持 `L1/L2_only` |
+| server（兼容 inst） | inst.info；params.changed；license.info | 复用既有 probe，operation ID `inst.summary` 稳定；仅系统目录 `AccessShareLock`，不调用用户对象大小函数（库大小采集属于 `status` / `space`）；主备冒烟通过；license 到期等危险分支保持 `L1/L2_only` |
 | check | check.domains（派生） | 复用 §1 白名单 probe，零重复注册；主备冒烟 + 离线 HTML 通过；磁盘满等危险分支保持 `L1/L2_only` |
