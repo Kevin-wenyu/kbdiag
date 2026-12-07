@@ -220,17 +220,99 @@ func TestObjTargetPredicate(t *testing.T) {
 	if pred != "" || args != nil {
 		t.Fatalf("empty target = (%q, %#v)", pred, args)
 	}
-	pred, args = objTargetPredicate("IDX_One", "n.nspname::text", "c.relname::text", 3)
-	if pred != " and c.relname::text = $3" || !slices.Equal(argsAsStrings(args), []string{"idx_one"}) {
-		t.Fatalf("unqualified = (%q, %#v)", pred, args)
-	}
-	pred, args = objTargetPredicate(`"Sales.Q1"."MixCase"`, "n.nspname::text", "c.relname::text", 2)
-	if pred != " and n.nspname::text = $2 and c.relname::text = $3" || !slices.Equal(argsAsStrings(args), []string{"Sales.Q1", "MixCase"}) {
-		t.Fatalf("quoted qualified = (%q, %#v)", pred, args)
-	}
-	pred, args = objTargetPredicate("bad target", "n.nspname::text", "c.relname::text", 1)
-	if !strings.Contains(pred, "|| '.' ||") || !slices.Equal(argsAsStrings(args), []string{"bad target"}) {
-		t.Fatalf("fallback = (%q, %#v)", pred, args)
+	for _, tc := range []struct {
+		name       string
+		target     string
+		wantPred   string
+		wantArgs   []string
+		rowSchema  string
+		rowName    string
+		wantMatch  bool
+		otherSchema string
+		otherName   string
+	}{
+		{
+			name:        "unqualified case-folded",
+			target:      "IDX_One",
+			wantPred:    " and c.relname::text = $3",
+			wantArgs:    []string{"idx_one"},
+			rowSchema:   "public",
+			rowName:     "idx_one",
+			wantMatch:   true,
+			otherSchema: "public",
+			otherName:   "idx_two",
+		},
+		{
+			name:        "quoted mixed-case qualified",
+			target:      `"MixedSchema"."Mixed_Idx"`,
+			wantPred:    " and n.nspname::text = $3 and c.relname::text = $4",
+			wantArgs:    []string{"MixedSchema", "Mixed_Idx"},
+			rowSchema:   "MixedSchema",
+			rowName:     "Mixed_Idx",
+			wantMatch:   true,
+			otherSchema: "mixedschema",
+			otherName:   "mixed_idx",
+		},
+		{
+			name:        "quoted identifier with dot",
+			target:      `"a.b"."c.d"`,
+			wantPred:    " and n.nspname::text = $3 and c.relname::text = $4",
+			wantArgs:    []string{"a.b", "c.d"},
+			rowSchema:   "a.b",
+			rowName:     "c.d",
+			wantMatch:   true,
+			otherSchema: "a",
+			otherName:   "b.c.d",
+		},
+		{
+			name:        "percent and underscore use exact equality not LIKE",
+			target:      `"pct%schema"."under_score%idx"`,
+			wantPred:    " and n.nspname::text = $3 and c.relname::text = $4",
+			wantArgs:    []string{"pct%schema", "under_score%idx"},
+			rowSchema:   "pct%schema",
+			rowName:     "under_score%idx",
+			wantMatch:   true,
+			otherSchema: "pctXschema",
+			otherName:   "underXscoreYidx",
+		},
+		{
+			name:        "chinese identifier",
+			target:      `"中文模式"."中文_索引"`,
+			wantPred:    " and n.nspname::text = $3 and c.relname::text = $4",
+			wantArgs:    []string{"中文模式", "中文_索引"},
+			rowSchema:   "中文模式",
+			rowName:     "中文_索引",
+			wantMatch:   true,
+			otherSchema: "中文模式",
+			otherName:   "中文A索引",
+		},
+		{
+			name:        "fallback literal",
+			target:      "bad target",
+			wantPred:    " and (c.relname::text = $3 or (n.nspname::text || '.' || c.relname::text) = $3)",
+			wantArgs:    []string{"bad target"},
+			rowSchema:   "public",
+			rowName:     "bad target",
+			wantMatch:   true,
+			otherSchema: "public",
+			otherName:   "bad_target",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			pred, args := objTargetPredicate(tc.target, "n.nspname::text", "c.relname::text", 3)
+			if pred != tc.wantPred || !slices.Equal(argsAsStrings(args), tc.wantArgs) {
+				t.Fatalf("got (%q, %#v), want (%q, %#v)", pred, args, tc.wantPred, tc.wantArgs)
+			}
+			if strings.Contains(strings.ToLower(pred), "like") {
+				t.Fatalf("target predicate must use =, not LIKE: %s", pred)
+			}
+			if facts.MatchSQLTarget(tc.rowSchema, tc.rowName, tc.target) != tc.wantMatch {
+				t.Fatalf("MatchSQLTarget(%q, %q, %q) != %v", tc.rowSchema, tc.rowName, tc.target, tc.wantMatch)
+			}
+			if facts.MatchSQLTarget(tc.otherSchema, tc.otherName, tc.target) {
+				t.Fatalf("MatchSQLTarget(%q, %q, %q) unexpectedly matched", tc.otherSchema, tc.otherName, tc.target)
+			}
+		})
 	}
 }
 

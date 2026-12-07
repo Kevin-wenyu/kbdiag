@@ -1,0 +1,132 @@
+git_sha: 9f06fa3444124a5ab422a48f7985e65ec73cef03
+before_sha256: 408cd2769f737f0525e5f4e71591469bd5956b6b013cab110328056f9d818170
+after_sha256: 907cb18d36bc7d0a56f00a7b74def08ada010482774543702cea9b56c6a4e47d
+captured_at: 2026-12-07T16:39:51+08:00 (UTC 2026-12-07T08:39:51+00:00)
+
+================ NODE: kes8-node1 (rc=0) ================
+[KES dot-in-identifier DDL check]
+CREATE SCHEMA "a.b": rc=0 out=CREATE SCHEMA err=
+CREATE TABLE public."c.d": rc=1 out= err=ERROR:  object name can not include '.'
+
+=== P0 #3 UNAUTHORIZED (kbdiag_ro, NO sequence privileges): BEFORE vs AFTER ===
+### [BEFORE] -U kbdiag_ro object seq scale_s01.seq_0001 --json
+exit_code: 3
+json_summary: {"verdict": "UNKNOWN", "findings": [], "redacted": [{"probe_id": "seq.list", "field": "last_value", "reason": "insufficient_privilege", "rows_affected": 1}], "probes": {"seq.list": {"status": "ok", "reason": null, "rows_len": 1, "truncated": 0, "rows_preview": [["scale_s01", "seq_0001", "bigint", 1, 1, 9223372036854775807, 1, false, 1, null, false]]}}}
+
+### [AFTER] -U kbdiag_ro object seq scale_s01.seq_0001 --json
+exit_code: 3
+json_summary: {"verdict": "UNKNOWN", "findings": [], "redacted": [{"probe_id": "seq.list", "field": "last_value", "reason": "insufficient_privilege", "rows_affected": 1}], "probes": {"seq.list": {"status": "ok", "reason": null, "rows_len": 1, "truncated": 0, "rows_preview": [["scale_s01", "seq_0001", "bigint", 1, 1, 9223372036854775807, 1, false, 1, null, false]]}}}
+
+### [BEFORE] -U kbdiag_ro object seq --schema scale_s01 --json
+exit_code: 3
+json_summary: {"verdict": "UNKNOWN", "findings": [], "redacted": [{"probe_id": "seq.list", "field": "last_value", "reason": "insufficient_privilege", "rows_affected": 300}], "probes": {"seq.list": {"status": "ok", "reason": null, "rows_len": 20, "truncated": 280, "rows_preview": [["scale_s01", "seq_0001", "bigint", 1, 1, 9223372036854775807, 1, false, 1, null, false], ["scale_s01", "seq_0002", "bigint", 1, 1, 9223372036854775807, 1, false, 1, null, false]]}}}
+
+### [AFTER] -U kbdiag_ro object seq --schema scale_s01 --json
+exit_code: 3
+json_summary: {"verdict": "UNKNOWN", "findings": [], "redacted": [{"probe_id": "seq.list", "field": "last_value", "reason": "insufficient_privilege", "rows_affected": 300}], "probes": {"seq.list": {"status": "ok", "reason": null, "rows_len": 20, "truncated": 280, "rows_preview": [["scale_s01", "seq_0001", "bigint", 1, 1, 9223372036854775807, 1, false, 1, null, false], ["scale_s01", "seq_0002", "bigint", 1, 1, 9223372036854775807, 1, false, 1, null, false]]}}}
+
+### [BEFORE] -U kbdiag_ro object index scale_s01.t_0001_pkey --json
+exit_code: 0
+json_summary: {"verdict": "OK", "findings": [], "redacted": [], "probes": {"obj.index.detail": {"status": "ok", "reason": null, "rows_len": 1, "truncated": 0, "rows_preview": [[598863, "scale_s01", "t_0001_pkey", "scale_s01", "t_0001", 598860, "btree", "sys_default", 8192, null, 0, 0, 0, 0, 1, 0, true, true, true, true, true, "2026-12-07 08:39:57.145061+00", "CREATE UNIQUE INDEX t_0001_pkey ON scale_s01.t_0001 USING btree (id)"]]}, "obj.indexes": {"status": "ok", "reason": null, "rows_len": 1, "truncated": 0, "rows_preview": [[598863, "scale_s01", "t_0001_pkey", "scale_s01", "t_0001", "none", 8192, null, 0, true, true, true, true, true]]}}}
+
+### [AFTER] -U kbdiag_ro object index scale_s01.t_0001_pkey --json
+exit_code: 0
+json_summary: {"verdict": "OK", "findings": [], "redacted": [], "probes": {"obj.index.detail": {"status": "ok", "reason": null, "rows_len": 1, "truncated": 0, "rows_preview": [[598863, "scale_s01", "t_0001_pkey", "scale_s01", "t_0001", 598860, "btree", "sys_default", 8192, null, 0, 0, 0, 0, 1, 0, true, true, true, true, true, "2026-12-07 08:39:57.145061+00", "CREATE UNIQUE INDEX t_0001_pkey ON scale_s01.t_0001 USING btree (id)"]]}, "obj.indexes": {"status": "ok", "reason": null, "rows_len": 1, "truncated": 0, "rows_preview": [[598863, "scale_s01", "t_0001_pkey", "scale_s01", "t_0001", "none", 8192, null, 0, true, true, true, true, true]]}}}
+
+=== P0 #4 LIVE EDGE-CASE IDENTIFIER POINT LOOKUPS (system, AFTER) ===
+### [AFTER-EDGE] -U system object index "MixedSchema"."Mixed_Idx" --json
+exit_code: 0
+json_summary: {"verdict": "OK", "findings": [], "redacted": [], "probes": {"obj.index.detail": {"status": "ok", "reason": null, "rows_len": 1, "truncated": 0, "rows_preview": [[598914, "MixedSchema", "Mixed_Idx", "MixedSchema", "Mixed_Tab", 598911, "btree", "sys_default", 8192, null, 0, 0, 0, 0, 1, 0, false, false, true, true, true, "2026-12-07 08:39:57.145061+00", "CREATE INDEX \"Mixed_Idx\" ON \"MixedSchema\".\"Mixed_Tab\" USING btree (id)"]]}, "obj.indexes": {"status": "ok", "reason": null, "rows_len": 1, "truncated": 0, "rows_preview": [[598914, "MixedSchema", "Mixed_Idx", "MixedSchema", "Mixed_Tab", "none", 8192, null, 0, false, false, true, true, true]]}}}
+
+### [AFTER-EDGE] -U system object seq "MixedSchema"."Mixed_Seq" --json
+exit_code: 0
+json_summary: {"verdict": "OK", "findings": [], "redacted": [], "probes": {"seq.list": {"status": "ok", "reason": null, "rows_len": 1, "truncated": 0, "rows_preview": [["MixedSchema", "Mixed_Seq", "bigint", 1, 1, 9223372036854775807, 1, false, 1, null, true]]}}}
+
+### [AFTER-EDGE] -U system object index "a.b".idx_dot --json
+exit_code: 0
+json_summary: {"verdict": "OK", "findings": [], "redacted": [], "probes": {"obj.index.detail": {"status": "ok", "reason": null, "rows_len": 1, "truncated": 0, "rows_preview": [[598941, "a.b", "idx_dot", "a.b", "t_dot", 598938, "btree", "sys_default", 8192, null, 0, 0, 0, 0, 1, 0, false, false, true, true, true, "2026-12-07 08:39:57.145061+00", "CREATE INDEX idx_dot ON \"a.b\".t_dot USING btree (id)"]]}, "obj.indexes": {"status": "ok", "reason": null, "rows_len": 1, "truncated": 0, "rows_preview": [[598941, "a.b", "idx_dot", "a.b", "t_dot", "none", 8192, null, 0, false, false, true, true, true]]}}}
+
+### [AFTER-EDGE] -U system object seq "a.b".seq_dot --json
+exit_code: 0
+json_summary: {"verdict": "OK", "findings": [], "redacted": [], "probes": {"seq.list": {"status": "ok", "reason": null, "rows_len": 1, "truncated": 0, "rows_preview": [["a.b", "seq_dot", "bigint", 1, 1, 9223372036854775807, 1, false, 1, null, true]]}}}
+
+### [AFTER-EDGE] -U system object index "pct%schema"."under_score%idx" --json
+exit_code: 0
+json_summary: {"verdict": "OK", "findings": [], "redacted": [], "probes": {"obj.index.detail": {"status": "ok", "reason": null, "rows_len": 1, "truncated": 0, "rows_preview": [[598921, "pct%schema", "under_score%idx", "pct%schema", "under_score%tab", 598918, "btree", "sys_default", 8192, null, 0, 0, 0, 0, 1, 0, false, false, true, true, true, "2026-12-07 08:39:57.145061+00", "CREATE INDEX \"under_score%idx\" ON \"pct%schema\".\"under_score%tab\" USING btree (id)"]]}, "obj.indexes": {"status": "ok", "reason": null, "rows_len": 1, "truncated": 0, "rows_preview": [[598921, "pct%schema", "under_score%idx", "pct%schema", "under_score%tab", "none", 8192, null, 0, false, false, true, true, true]]}}}
+
+### [AFTER-EDGE] -U system object seq "pct%schema"."under_score%seq" --json
+exit_code: 0
+json_summary: {"verdict": "OK", "findings": [], "redacted": [], "probes": {"seq.list": {"status": "ok", "reason": null, "rows_len": 1, "truncated": 0, "rows_preview": [["pct%schema", "under_score%seq", "bigint", 1, 1, 9223372036854775807, 1, false, 1, null, true]]}}}
+
+### [AFTER-EDGE] -U system object index "中文模式"."中文_索引" --json
+exit_code: 0
+json_summary: {"verdict": "OK", "findings": [], "redacted": [], "probes": {"obj.index.detail": {"status": "ok", "reason": null, "rows_len": 1, "truncated": 0, "rows_preview": [[598934, "中文模式", "中文_索引", "中文模式", "中文_表", 598931, "btree", "sys_default", 8192, null, 0, 0, 0, 0, 1, 0, false, false, true, true, true, "2026-12-07 08:39:57.145061+00", "CREATE INDEX \"中文_索引\" ON \"中文模式\".\"中文_表\" USING btree (id)"]]}, "obj.indexes": {"status": "ok", "reason": null, "rows_len": 1, "truncated": 0, "rows_preview": [[598934, "中文模式", "中文_索引", "中文模式", "中文_表", "none", 8192, null, 0, false, false, true, true, true]]}}}
+
+### [AFTER-EDGE] -U system object seq "中文模式"."中文_序列" --json
+exit_code: 0
+json_summary: {"verdict": "OK", "findings": [], "redacted": [], "probes": {"seq.list": {"status": "ok", "reason": null, "rows_len": 1, "truncated": 0, "rows_preview": [["中文模式", "中文_序列", "bigint", 1, 1, 9223372036854775807, 1, false, 1, null, true]]}}}
+
+
+
+================ NODE: kes9-node1 (rc=0) ================
+[KES dot-in-identifier DDL check]
+CREATE SCHEMA "a.b": rc=0 out=CREATE SCHEMA err=
+CREATE TABLE public."c.d": rc=1 out= err=ERROR:  object name can not include '.'
+
+=== P0 #3 UNAUTHORIZED (kbdiag_ro, NO sequence privileges): BEFORE vs AFTER ===
+### [BEFORE] -U kbdiag_ro object seq scale_s01.seq_0001 --json
+exit_code: 3
+json_summary: {"verdict": "UNKNOWN", "findings": [], "redacted": [{"probe_id": "seq.list", "field": "last_value", "reason": "insufficient_privilege", "rows_affected": 1}], "probes": {"seq.list": {"status": "ok", "reason": null, "rows_len": 1, "truncated": 0, "rows_preview": [["scale_s01", "seq_0001", "bigint", 1, 1, 9223372036854775807, 1, false, 1, null, false]]}}}
+
+### [AFTER] -U kbdiag_ro object seq scale_s01.seq_0001 --json
+exit_code: 3
+json_summary: {"verdict": "UNKNOWN", "findings": [], "redacted": [{"probe_id": "seq.list", "field": "last_value", "reason": "insufficient_privilege", "rows_affected": 1}], "probes": {"seq.list": {"status": "ok", "reason": null, "rows_len": 1, "truncated": 0, "rows_preview": [["scale_s01", "seq_0001", "bigint", 1, 1, 9223372036854775807, 1, false, 1, null, false]]}}}
+
+### [BEFORE] -U kbdiag_ro object seq --schema scale_s01 --json
+exit_code: 3
+json_summary: {"verdict": "UNKNOWN", "findings": [], "redacted": [{"probe_id": "seq.list", "field": "last_value", "reason": "insufficient_privilege", "rows_affected": 300}], "probes": {"seq.list": {"status": "ok", "reason": null, "rows_len": 20, "truncated": 280, "rows_preview": [["scale_s01", "seq_0001", "bigint", 1, 1, 9223372036854775807, 1, false, 1, null, false], ["scale_s01", "seq_0002", "bigint", 1, 1, 9223372036854775807, 1, false, 1, null, false]]}}}
+
+### [AFTER] -U kbdiag_ro object seq --schema scale_s01 --json
+exit_code: 3
+json_summary: {"verdict": "UNKNOWN", "findings": [], "redacted": [{"probe_id": "seq.list", "field": "last_value", "reason": "insufficient_privilege", "rows_affected": 300}], "probes": {"seq.list": {"status": "ok", "reason": null, "rows_len": 20, "truncated": 280, "rows_preview": [["scale_s01", "seq_0001", "bigint", 1, 1, 9223372036854775807, 1, false, 1, null, false], ["scale_s01", "seq_0002", "bigint", 1, 1, 9223372036854775807, 1, false, 1, null, false]]}}}
+
+### [BEFORE] -U kbdiag_ro object index scale_s01.t_0001_pkey --json
+exit_code: 0
+json_summary: {"verdict": "OK", "findings": [], "redacted": [], "probes": {"obj.index.detail": {"status": "ok", "reason": null, "rows_len": 1, "truncated": 0, "rows_preview": [[583786, "scale_s01", "t_0001_pkey", "scale_s01", "t_0001", 583783, "btree", "sys_default", 8192, null, 0, 0, 0, 0, 1, 0, true, true, true, true, true, "2026-12-07 08:40:13.714460+00", "CREATE UNIQUE INDEX t_0001_pkey ON scale_s01.t_0001 USING btree (id) NULLS DISTINCT"]]}, "obj.indexes": {"status": "ok", "reason": null, "rows_len": 1, "truncated": 0, "rows_preview": [[583786, "scale_s01", "t_0001_pkey", "scale_s01", "t_0001", "none", 8192, null, 0, true, true, true, true, true]]}}}
+
+### [AFTER] -U kbdiag_ro object index scale_s01.t_0001_pkey --json
+exit_code: 0
+json_summary: {"verdict": "OK", "findings": [], "redacted": [], "probes": {"obj.index.detail": {"status": "ok", "reason": null, "rows_len": 1, "truncated": 0, "rows_preview": [[583786, "scale_s01", "t_0001_pkey", "scale_s01", "t_0001", 583783, "btree", "sys_default", 8192, null, 0, 0, 0, 0, 1, 0, true, true, true, true, true, "2026-12-07 08:40:13.714460+00", "CREATE UNIQUE INDEX t_0001_pkey ON scale_s01.t_0001 USING btree (id) NULLS DISTINCT"]]}, "obj.indexes": {"status": "ok", "reason": null, "rows_len": 1, "truncated": 0, "rows_preview": [[583786, "scale_s01", "t_0001_pkey", "scale_s01", "t_0001", "none", 8192, null, 0, true, true, true, true, true]]}}}
+
+=== P0 #4 LIVE EDGE-CASE IDENTIFIER POINT LOOKUPS (system, AFTER) ===
+### [AFTER-EDGE] -U system object index "MixedSchema"."Mixed_Idx" --json
+exit_code: 0
+json_summary: {"verdict": "OK", "findings": [], "redacted": [], "probes": {"obj.index.detail": {"status": "ok", "reason": null, "rows_len": 1, "truncated": 0, "rows_preview": [[583837, "MixedSchema", "Mixed_Idx", "MixedSchema", "Mixed_Tab", 583834, "btree", "sys_default", 8192, null, 0, 0, 0, 0, 1, 0, false, false, true, true, true, "2026-12-07 08:40:13.714460+00", "CREATE INDEX \"Mixed_Idx\" ON \"MixedSchema\".\"Mixed_Tab\" USING btree (id)"]]}, "obj.indexes": {"status": "ok", "reason": null, "rows_len": 1, "truncated": 0, "rows_preview": [[583837, "MixedSchema", "Mixed_Idx", "MixedSchema", "Mixed_Tab", "none", 8192, null, 0, false, false, true, true, true]]}}}
+
+### [AFTER-EDGE] -U system object seq "MixedSchema"."Mixed_Seq" --json
+exit_code: 0
+json_summary: {"verdict": "OK", "findings": [], "redacted": [], "probes": {"seq.list": {"status": "ok", "reason": null, "rows_len": 1, "truncated": 0, "rows_preview": [["MixedSchema", "Mixed_Seq", "bigint", 1, 1, 9223372036854775807, 1, false, 1, null, true]]}}}
+
+### [AFTER-EDGE] -U system object index "a.b".idx_dot --json
+exit_code: 0
+json_summary: {"verdict": "OK", "findings": [], "redacted": [], "probes": {"obj.index.detail": {"status": "ok", "reason": null, "rows_len": 1, "truncated": 0, "rows_preview": [[583861, "a.b", "idx_dot", "a.b", "t_dot", 583858, "btree", "sys_default", 8192, null, 0, 0, 0, 0, 1, 0, false, false, true, true, true, "2026-12-07 08:40:13.714460+00", "CREATE INDEX idx_dot ON \"a.b\".t_dot USING btree (id)"]]}, "obj.indexes": {"status": "ok", "reason": null, "rows_len": 1, "truncated": 0, "rows_preview": [[583861, "a.b", "idx_dot", "a.b", "t_dot", "none", 8192, null, 0, false, false, true, true, true]]}}}
+
+### [AFTER-EDGE] -U system object seq "a.b".seq_dot --json
+exit_code: 0
+json_summary: {"verdict": "OK", "findings": [], "redacted": [], "probes": {"seq.list": {"status": "ok", "reason": null, "rows_len": 1, "truncated": 0, "rows_preview": [["a.b", "seq_dot", "bigint", 1, 1, 9223372036854775807, 1, false, 1, null, true]]}}}
+
+### [AFTER-EDGE] -U system object index "pct%schema"."under_score%idx" --json
+exit_code: 0
+json_summary: {"verdict": "OK", "findings": [], "redacted": [], "probes": {"obj.index.detail": {"status": "ok", "reason": null, "rows_len": 1, "truncated": 0, "rows_preview": [[583843, "pct%schema", "under_score%idx", "pct%schema", "under_score%tab", 583840, "btree", "sys_default", 8192, null, 0, 0, 0, 0, 1, 0, false, false, true, true, true, "2026-12-07 08:40:13.714460+00", "CREATE INDEX \"under_score%idx\" ON \"pct%schema\".\"under_score%tab\" USING btree (id)"]]}, "obj.indexes": {"status": "ok", "reason": null, "rows_len": 1, "truncated": 0, "rows_preview": [[583843, "pct%schema", "under_score%idx", "pct%schema", "under_score%tab", "none", 8192, null, 0, false, false, true, true, true]]}}}
+
+### [AFTER-EDGE] -U system object seq "pct%schema"."under_score%seq" --json
+exit_code: 0
+json_summary: {"verdict": "OK", "findings": [], "redacted": [], "probes": {"seq.list": {"status": "ok", "reason": null, "rows_len": 1, "truncated": 0, "rows_preview": [["pct%schema", "under_score%seq", "bigint", 1, 1, 9223372036854775807, 1, false, 1, null, true]]}}}
+
+### [AFTER-EDGE] -U system object index "中文模式"."中文_索引" --json
+exit_code: 0
+json_summary: {"verdict": "OK", "findings": [], "redacted": [], "probes": {"obj.index.detail": {"status": "ok", "reason": null, "rows_len": 1, "truncated": 0, "rows_preview": [[583854, "中文模式", "中文_索引", "中文模式", "中文_表", 583851, "btree", "sys_default", 8192, null, 0, 0, 0, 0, 1, 0, false, false, true, true, true, "2026-12-07 08:40:13.714460+00", "CREATE INDEX \"中文_索引\" ON \"中文模式\".\"中文_表\" USING btree (id)"]]}, "obj.indexes": {"status": "ok", "reason": null, "rows_len": 1, "truncated": 0, "rows_preview": [[583854, "中文模式", "中文_索引", "中文模式", "中文_表", "none", 8192, null, 0, false, false, true, true, true]]}}}
+
+### [AFTER-EDGE] -U system object seq "中文模式"."中文_序列" --json
+exit_code: 0
+json_summary: {"verdict": "OK", "findings": [], "redacted": [], "probes": {"seq.list": {"status": "ok", "reason": null, "rows_len": 1, "truncated": 0, "rows_preview": [["中文模式", "中文_序列", "bigint", 1, 1, 9223372036854775807, 1, false, 1, null, true]]}}}
