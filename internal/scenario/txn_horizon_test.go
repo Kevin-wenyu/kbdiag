@@ -6,6 +6,7 @@ import (
 	"github.com/Kevin-wenyu/kbdiag/internal/facts"
 	"github.com/Kevin-wenyu/kbdiag/internal/rule"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -45,6 +46,17 @@ func TestTxnHorizonLimitAndPartialEvidence(t *testing.T) {
 	}
 	if limited.Data[facts.TxnFeedbackID].Reason == nil || *limited.Data[facts.TxnFeedbackID].Reason != "timeout 57014" {
 		t.Fatal("lost timeout reason")
+	}
+	var txt bytes.Buffer
+	if err := limited.WriteText(&txt); err != nil {
+		t.Fatal(err)
+	}
+	rendered := txt.String()
+	if strings.Count("\n"+rendered, "\nCOVERAGE\n") > 1 {
+		t.Fatalf("duplicate COVERAGE heading:\n%s", rendered)
+	}
+	if !strings.Contains(rendered, "HORIZON COVERAGE\n----------------") {
+		t.Fatalf("missing HORIZON COVERAGE section:\n%s", rendered)
 	}
 }
 

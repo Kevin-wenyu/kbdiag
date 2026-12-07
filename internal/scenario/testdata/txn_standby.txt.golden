@@ -16,8 +16,8 @@ HOLDERS
 -------
   xid=6174 snapshot_reference scope=user_table backend PID 420307 xmin (snapshot horizon)
 
-COVERAGE
---------
+HORIZON COVERAGE
+----------------
   coverage=partial; candidates do not prove tuple retention
   txn.prepared not collected/fully visible; an older horizon holder may exist
   slot.list not collected/fully visible; an older horizon holder may exist

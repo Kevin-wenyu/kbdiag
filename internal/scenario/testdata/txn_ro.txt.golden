@@ -22,8 +22,8 @@ HOLDERS
   xid=6170 owner scope=user_table backend PID 801150 xid (transaction owner)
   xid=6170 snapshot_reference scope=user_table backend PID 801314 xmin (snapshot horizon)
 
-COVERAGE
---------
+HORIZON COVERAGE
+----------------
   coverage=partial; candidates do not prove tuple retention
   session.activity.details not collected/fully visible; an older horizon holder may exist
   slot.list not collected/fully visible; an older horizon holder may exist

@@ -43,7 +43,7 @@ func writeTxnHorizon(r *Report, w io.Writer) {
 		}
 		line(fmt.Sprintf("xid=%s %s scope=%s %s", cell(v[0]), v[1], v[4], label))
 	}
-	diagnosticSection(w, pal, "COVERAGE")
+	diagnosticSection(w, pal, "HORIZON COVERAGE")
 	line("coverage=" + h[5].(string) + "; candidates do not prove tuple retention")
 	for _, source := range h[6].([]string) {
 		line(source + " not collected/fully visible; an older horizon holder may exist")

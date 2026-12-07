@@ -16,8 +16,8 @@ HOLDERS
 -------
   none observed
 
-COVERAGE
---------
+HORIZON COVERAGE
+----------------
   coverage=partial; candidates do not prove tuple retention
   slot.list not collected/fully visible; an older horizon holder may exist
   txn.feedback not collected/fully visible; an older horizon holder may exist

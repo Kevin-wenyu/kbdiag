@@ -521,7 +521,7 @@ node2（备库），同一次采集。`inst.upstream` 没有 repmgr 节点名，
 
 ### 5.2 v0.2 各命令的列契约
 
-xmin 归因（Kevin 批准 1A + 2A + 3A）：只在普通 `txn` 顶部显示 HORIZON / HOLDERS / COVERAGE。`txn.feedback` 串行采集全量 `sys_stat_replication.backend_xmin::text`，不受显示上限影响，不调用 snapshot 函数。会话排除诊断连接；XID 按 Identify 的 4/8 字节能力比较（V8 回绕、V9 数值），新增 XID 字段均为十进制字符串，未知 null，集合为空时 []。
+xmin 归因（Kevin 批准 1A + 2A + 3A）：只在普通 `txn` 顶部显示 HORIZON / HOLDERS / HORIZON COVERAGE。`txn.feedback` 串行采集全量 `sys_stat_replication.backend_xmin::text`，不受显示上限影响，不调用 snapshot 函数。会话排除诊断连接；XID 按 Identify 的 4/8 字节能力比较（V8 回绕、V9 数值），新增 XID 字段均为十进制字符串，未知 null，集合为空时 []。
 
 `oldest_observed_xid` 包括全部来源；`user_table_candidate_xid` 排除 catalog_xmin；`catalog_candidate_xid` 仅来自 catalog_xmin。HOLDERS 分别记录 backend_xid/2PC 的 owner、backend_xmin 的 snapshot_reference、slot_retainer、feedback_retainer，包含同值的所有候选；候选不证明死元组滞留，也不宣称唯一根因。`scope=primary_cleanup`；`coverage=complete/partial`，`missing_sources` 列出未采来源或实际遮蔽字段。反馈的 NULL state 记列遮蔽，单独 NULL xmin 表示无反馈值而非遮蔽。
 

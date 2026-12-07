@@ -17,8 +17,8 @@ HOLDERS
   xid=100 owner scope=user_table 2PC g (prepared xid owner)
   xid=100 snapshot_reference scope=user_table backend PID 4 xmin (snapshot horizon)
 
-COVERAGE
---------
+HORIZON COVERAGE
+----------------
   coverage=partial; candidates do not prove tuple retention
   slot.list not collected/fully visible; an older horizon holder may exist
   txn.feedback not collected/fully visible; an older horizon holder may exist

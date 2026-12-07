@@ -21,8 +21,8 @@ HOLDERS
 -------
   none observed
 
-COVERAGE
---------
+HORIZON COVERAGE
+----------------
   coverage=partial; candidates do not prove tuple retention
   session.activity.details not collected/fully visible; an older horizon holder may exist
   slot.list not collected/fully visible; an older horizon holder may exist

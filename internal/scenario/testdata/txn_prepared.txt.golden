@@ -16,8 +16,8 @@ HOLDERS
 -------
   xid=6175 owner scope=user_table 2PC kbdiag_inj_2pc (prepared xid owner)
 
-COVERAGE
---------
+HORIZON COVERAGE
+----------------
   coverage=partial; candidates do not prove tuple retention
   slot.list not collected/fully visible; an older horizon holder may exist
   txn.feedback not collected/fully visible; an older horizon holder may exist
