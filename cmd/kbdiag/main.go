@@ -720,7 +720,7 @@ func newTopObjects(g *globalFlags, stdout io.Writer) *cobra.Command {
 	var exact bool
 	c := &cobra.Command{
 		Use:   "top-objects",
-		Short: "The largest tables (heap, indexes, TOAST) and indexes of this database (lock-free estimate by default; --exact sizes at most 50 estimated candidates per list)",
+		Short: "The largest tables (heap, indexes, TOAST) and indexes of this database (low-lock estimate by default; --exact sizes at most 50 estimated candidates per list)",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			ctx := cmd.Context()
