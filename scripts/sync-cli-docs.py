@@ -24,6 +24,12 @@ GROUP_ZH = {
     "patrol": "综合巡检",
 }
 
+MODE_LABELS = {
+    "triage": ("Triage", "排障"),
+    "inventory": ("Inventory", "盘点"),
+    "both": ("Both", "两者兼有"),
+}
+
 PLACEHOLDER_RE = re.compile(r"<([a-zA-Z][a-zA-Z0-9_-]*)>")
 
 
@@ -62,6 +68,10 @@ def load_manifest(path: Path) -> dict:
         parts = e["path"].split()
         if len(parts) == 2:
             name = parts[1]
+            if e.get("mode") not in MODE_LABELS:
+                raise ValueError(f"visible top-level command missing valid mode: {e['path']}")
+            if name in top_cmds:
+                raise ValueError(f"duplicate visible top-level command: {e['path']}")
             top_cmds[name] = e
             top_order.append(name)
             sub_cmds.setdefault(name, [])
@@ -143,15 +153,15 @@ def render_readme_table(manifest: dict, zh: bool) -> str:
         lines = [
             f"当前规范 CLI 有 {total} 个可见诊断顶层命令，分为 {group_count} 组：",
             "",
-            "| 命令 | 子命令、别名与本地参数 | 帮助分组 |",
-            "|---|---|---|",
+            "| 命令 | 子命令、别名与本地参数 | 帮助分组 | 模式 |",
+            "|---|---|---|---|",
         ]
     else:
         lines = [
             f"The canonical CLI has {total} visible diagnostic top-level commands in {group_count} help sections:",
             "",
-            "| Command | Subcommands, aliases, and local flags | Help section |",
-            "|---|---|---|",
+            "| Command | Subcommands, aliases, and local flags | Help section | Mode |",
+            "|---|---|---|---|",
         ]
 
     for g in manifest["groups"]:
@@ -160,7 +170,8 @@ def render_readme_table(manifest: dict, zh: bool) -> str:
             name = command_name(cmd)
             subs = manifest["sub_cmds"].get(name, [])
             routes = command_routes_and_flags(cmd, subs)
-            lines.append(f"| `{name}` | {routes} | {gtitle} |")
+            mode = MODE_LABELS[cmd["mode"]][int(zh)]
+            lines.append(f"| `{name}` | {routes} | {gtitle} | {mode} |")
 
     return "\n".join(lines)
 

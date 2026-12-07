@@ -17,6 +17,14 @@ import (
 	"github.com/spf13/cobra"
 )
 
+// commandModes is the source for top-level help and generated CLI documentation.
+var commandModes = map[string]string{
+	"session": "triage", "lock": "triage", "txn": "triage", "progress": "triage", "profile": "triage",
+	"vacuum": "triage", "wal": "triage", "repl": "triage", "slots": "triage", "cluster": "triage",
+	"server": "inventory",
+	"status": "both", "sql": "both", "space": "both", "object": "both", "freeze": "both", "checkpoint": "both", "check": "both",
+}
+
 func addCommandTree(root *cobra.Command, g *globalFlags, stdout, stderr io.Writer) {
 	root.AddGroup(&cobra.Group{ID: "entry", Title: "Entry:"}, &cobra.Group{ID: "runtime", Title: "Runtime & Concurrency:"}, &cobra.Group{ID: "workload", Title: "Workload:"}, &cobra.Group{ID: "storage", Title: "Storage & Objects:"}, &cobra.Group{ID: "durability", Title: "Durability & Flush:"}, &cobra.Group{ID: "server", Title: "Replication & Server:"}, &cobra.Group{ID: "patrol", Title: "Health Check:"})
 	root.SetHelpCommandGroupID("entry")
@@ -58,6 +66,9 @@ func addCommandTree(root *cobra.Command, g *globalFlags, stdout, stderr io.Write
 	for _, group := range groups {
 		for _, cmd := range group.commands {
 			cmd.GroupID = group.id
+			mode := commandModes[cmd.Name()]
+			cmd.Annotations = map[string]string{"mode": mode}
+			cmd.Short += " [" + mode + "]"
 			root.AddCommand(cmd)
 		}
 	}
