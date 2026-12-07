@@ -1,0 +1,123 @@
+git_sha: fcb06c6be801e844c71e4b5cd8c78aba083b0d1a
+before_binary_sha256: 408cd2769f737f0525e5f4e71591469bd5956b6b013cab110328056f9d818170
+after_binary_sha256: 41cc97c3712f92dc1ff965fdace12e4df45391375f7c999c0df6f897c2780bf5
+captured_at: 2026-12-07T16:23:13+08:00 (UTC 2026-12-07T08:23:13+00:00)
+node: kes8-node1
+runner_exit_code: 0
+=== 1. BEFORE vs AFTER BENCHMARK (system) ===
+### [BEFORE] -U system object index scale_s01.t_0001_pkey --json
+$ /home/kingbase/kbdiag-before-bin -h /tmp -p 54321 -d kbdiag_scale_bench -U system object index scale_s01.t_0001_pkey --json
+exit_code: 0 | wall_s: 5.459 | peak_rss_kb: 51712 | stdout_bytes: 2268
+json_summary: {"verdict": "OK", "user": "system", "probes": {"obj.index.detail": {"status": "ok", "reason": null, "rows_len": 1, "truncated": 0}, "obj.indexes": {"status": "ok", "reason": null, "rows_len": 1, "truncated": 0}}, "findings": [], "redacted": []}
+
+### [AFTER] -U system object index scale_s01.t_0001_pkey --json
+$ /home/kingbase/kbdiag-after-bin -h /tmp -p 54321 -d kbdiag_scale_bench -U system object index scale_s01.t_0001_pkey --json
+exit_code: 0 | wall_s: 0.992 | peak_rss_kb: 13952 | stdout_bytes: 2268
+json_summary: {"verdict": "OK", "user": "system", "probes": {"obj.index.detail": {"status": "ok", "reason": null, "rows_len": 1, "truncated": 0}, "obj.indexes": {"status": "ok", "reason": null, "rows_len": 1, "truncated": 0}}, "findings": [], "redacted": []}
+
+### [BEFORE] -U system object index scale_s01.t_0001_pkey --exact --json
+$ /home/kingbase/kbdiag-before-bin -h /tmp -p 54321 -d kbdiag_scale_bench -U system object index scale_s01.t_0001_pkey --exact --json
+exit_code: 0 | wall_s: 5.265 | peak_rss_kb: 65344 | stdout_bytes: 2268
+json_summary: {"verdict": "OK", "user": "system", "probes": {"obj.index.detail": {"status": "ok", "reason": null, "rows_len": 1, "truncated": 0}, "obj.indexes": {"status": "ok", "reason": null, "rows_len": 1, "truncated": 0}}, "findings": [], "redacted": []}
+
+### [AFTER] -U system object index scale_s01.t_0001_pkey --exact --json
+$ /home/kingbase/kbdiag-after-bin -h /tmp -p 54321 -d kbdiag_scale_bench -U system object index scale_s01.t_0001_pkey --exact --json
+exit_code: 0 | wall_s: 0.886 | peak_rss_kb: 13760 | stdout_bytes: 2268
+json_summary: {"verdict": "OK", "user": "system", "probes": {"obj.index.detail": {"status": "ok", "reason": null, "rows_len": 1, "truncated": 0}, "obj.indexes": {"status": "ok", "reason": null, "rows_len": 1, "truncated": 0}}, "findings": [], "redacted": []}
+
+### [BEFORE] -U system object index t_0001_pkey --json
+$ /home/kingbase/kbdiag-before-bin -h /tmp -p 54321 -d kbdiag_scale_bench -U system object index t_0001_pkey --json
+exit_code: 3 | wall_s: 4.599 | peak_rss_kb: 58048 | stdout_bytes: 5799
+json_summary: {"verdict": "UNKNOWN", "user": "system", "probes": {"obj.index.detail": {"status": "ok", "reason": null, "rows_len": 0, "truncated": 0}, "obj.indexes": {"status": "ok", "reason": null, "rows_len": 10, "truncated": 0}}, "findings": ["obj.index_ambiguous"], "redacted": []}
+
+### [AFTER] -U system object index t_0001_pkey --json
+$ /home/kingbase/kbdiag-after-bin -h /tmp -p 54321 -d kbdiag_scale_bench -U system object index t_0001_pkey --json
+exit_code: 3 | wall_s: 0.235 | peak_rss_kb: 13888 | stdout_bytes: 5799
+json_summary: {"verdict": "UNKNOWN", "user": "system", "probes": {"obj.index.detail": {"status": "ok", "reason": null, "rows_len": 0, "truncated": 0}, "obj.indexes": {"status": "ok", "reason": null, "rows_len": 10, "truncated": 0}}, "findings": ["obj.index_ambiguous"], "redacted": []}
+
+### [BEFORE] -U system object seq scale_s01.seq_0001 --json
+$ /home/kingbase/kbdiag-before-bin -h /tmp -p 54321 -d kbdiag_scale_bench -U system object seq scale_s01.seq_0001 --json
+exit_code: 0 | wall_s: 0.708 | peak_rss_kb: 17728 | stdout_bytes: 980
+json_summary: {"verdict": "OK", "user": "system", "probes": {"seq.list": {"status": "ok", "reason": null, "rows_len": 1, "truncated": 0}}, "findings": [], "redacted": []}
+
+### [AFTER] -U system object seq scale_s01.seq_0001 --json
+$ /home/kingbase/kbdiag-after-bin -h /tmp -p 54321 -d kbdiag_scale_bench -U system object seq scale_s01.seq_0001 --json
+exit_code: 0 | wall_s: 0.211 | peak_rss_kb: 13952 | stdout_bytes: 980
+json_summary: {"verdict": "OK", "user": "system", "probes": {"seq.list": {"status": "ok", "reason": null, "rows_len": 1, "truncated": 0}}, "findings": [], "redacted": []}
+
+### [BEFORE] -U system object seq --schema scale_s01 --json
+$ /home/kingbase/kbdiag-before-bin -h /tmp -p 54321 -d kbdiag_scale_bench -U system object seq --schema scale_s01 --json
+exit_code: 0 | wall_s: 0.546 | peak_rss_kb: 18048 | stdout_bytes: 5105
+json_summary: {"verdict": "OK", "user": "system", "probes": {"seq.list": {"status": "ok", "reason": null, "rows_len": 20, "truncated": 280}}, "findings": [], "redacted": []}
+
+### [AFTER] -U system object seq --schema scale_s01 --json
+$ /home/kingbase/kbdiag-after-bin -h /tmp -p 54321 -d kbdiag_scale_bench -U system object seq --schema scale_s01 --json
+exit_code: 0 | wall_s: 0.236 | peak_rss_kb: 14464 | stdout_bytes: 5105
+json_summary: {"verdict": "OK", "user": "system", "probes": {"seq.list": {"status": "ok", "reason": null, "rows_len": 20, "truncated": 280}}, "findings": [], "redacted": []}
+
+### [BEFORE] -U system object seq --json
+$ /home/kingbase/kbdiag-before-bin -h /tmp -p 54321 -d kbdiag_scale_bench -U system object seq --json
+exit_code: 0 | wall_s: 0.546 | peak_rss_kb: 17984 | stdout_bytes: 5106
+json_summary: {"verdict": "OK", "user": "system", "probes": {"seq.list": {"status": "ok", "reason": null, "rows_len": 20, "truncated": 2980}}, "findings": [], "redacted": []}
+
+### [AFTER] -U system object seq --json
+$ /home/kingbase/kbdiag-after-bin -h /tmp -p 54321 -d kbdiag_scale_bench -U system object seq --json
+exit_code: 0 | wall_s: 0.701 | peak_rss_kb: 17984 | stdout_bytes: 5106
+json_summary: {"verdict": "OK", "user": "system", "probes": {"seq.list": {"status": "ok", "reason": null, "rows_len": 20, "truncated": 2980}}, "findings": [], "redacted": []}
+
+=== 2. GRANT SELECT, USAGE ON ALL 3,000 SEQUENCES & TEST NORMAL PATH ===
+grant_exit: 0 GRANT
+GRANT
+GRANT
+GRANT
+GRANT
+GRANT
+GRANT
+GRANT
+GRANT
+GRANT
+
+### [AFTER-AUTH] -U system object seq --json
+$ /home/kingbase/kbdiag-after-bin -h /tmp -p 54321 -d kbdiag_scale_bench -U system object seq --json
+exit_code: 0 | wall_s: 0.726 | peak_rss_kb: 17408 | stdout_bytes: 5106
+json_summary: {"verdict": "OK", "user": "system", "probes": {"seq.list": {"status": "ok", "reason": null, "rows_len": 20, "truncated": 2980}}, "findings": [], "redacted": []}
+
+### [AFTER-AUTH] -U system object seq --schema scale_s01 --json
+$ /home/kingbase/kbdiag-after-bin -h /tmp -p 54321 -d kbdiag_scale_bench -U system object seq --schema scale_s01 --json
+exit_code: 0 | wall_s: 0.229 | peak_rss_kb: 14528 | stdout_bytes: 5105
+json_summary: {"verdict": "OK", "user": "system", "probes": {"seq.list": {"status": "ok", "reason": null, "rows_len": 20, "truncated": 280}}, "findings": [], "redacted": []}
+
+### [AFTER-AUTH] -U system object seq scale_s01.seq_0001 --json
+$ /home/kingbase/kbdiag-after-bin -h /tmp -p 54321 -d kbdiag_scale_bench -U system object seq scale_s01.seq_0001 --json
+exit_code: 0 | wall_s: 0.187 | peak_rss_kb: 14016 | stdout_bytes: 980
+json_summary: {"verdict": "OK", "user": "system", "probes": {"seq.list": {"status": "ok", "reason": null, "rows_len": 1, "truncated": 0}}, "findings": [], "redacted": []}
+
+### [AFTER-AUTH] -U kbdiag_scale_mon object seq --json
+$ /home/kingbase/kbdiag-after-bin -h /tmp -p 54321 -d kbdiag_scale_bench -U kbdiag_scale_mon object seq --json
+exit_code: 0 | wall_s: 0.708 | peak_rss_kb: 17152 | stdout_bytes: 5116
+json_summary: {"verdict": "OK", "user": "kbdiag_scale_mon", "probes": {"seq.list": {"status": "ok", "reason": null, "rows_len": 20, "truncated": 2980}}, "findings": [], "redacted": []}
+
+### [AFTER-AUTH] -U kbdiag_scale_mon object seq --schema scale_s01 --json
+$ /home/kingbase/kbdiag-after-bin -h /tmp -p 54321 -d kbdiag_scale_bench -U kbdiag_scale_mon object seq --schema scale_s01 --json
+exit_code: 0 | wall_s: 0.239 | peak_rss_kb: 14080 | stdout_bytes: 5115
+json_summary: {"verdict": "OK", "user": "kbdiag_scale_mon", "probes": {"seq.list": {"status": "ok", "reason": null, "rows_len": 20, "truncated": 280}}, "findings": [], "redacted": []}
+
+### [AFTER-AUTH] -U kbdiag_scale_mon object seq scale_s01.seq_0001 --json
+$ /home/kingbase/kbdiag-after-bin -h /tmp -p 54321 -d kbdiag_scale_bench -U kbdiag_scale_mon object seq scale_s01.seq_0001 --json
+exit_code: 0 | wall_s: 0.197 | peak_rss_kb: 13824 | stdout_bytes: 990
+json_summary: {"verdict": "OK", "user": "kbdiag_scale_mon", "probes": {"seq.list": {"status": "ok", "reason": null, "rows_len": 1, "truncated": 0}}, "findings": [], "redacted": []}
+
+### [AFTER-AUTH] -U kbdiag_ro object seq --json
+$ /home/kingbase/kbdiag-after-bin -h /tmp -p 54321 -d kbdiag_scale_bench -U kbdiag_ro object seq --json
+exit_code: 0 | wall_s: 0.709 | peak_rss_kb: 17408 | stdout_bytes: 5109
+json_summary: {"verdict": "OK", "user": "kbdiag_ro", "probes": {"seq.list": {"status": "ok", "reason": null, "rows_len": 20, "truncated": 2980}}, "findings": [], "redacted": []}
+
+### [AFTER-AUTH] -U kbdiag_ro object seq --schema scale_s01 --json
+$ /home/kingbase/kbdiag-after-bin -h /tmp -p 54321 -d kbdiag_scale_bench -U kbdiag_ro object seq --schema scale_s01 --json
+exit_code: 0 | wall_s: 0.230 | peak_rss_kb: 14272 | stdout_bytes: 5108
+json_summary: {"verdict": "OK", "user": "kbdiag_ro", "probes": {"seq.list": {"status": "ok", "reason": null, "rows_len": 20, "truncated": 280}}, "findings": [], "redacted": []}
+
+### [AFTER-AUTH] -U kbdiag_ro object seq scale_s01.seq_0001 --json
+$ /home/kingbase/kbdiag-after-bin -h /tmp -p 54321 -d kbdiag_scale_bench -U kbdiag_ro object seq scale_s01.seq_0001 --json
+exit_code: 0 | wall_s: 0.198 | peak_rss_kb: 13952 | stdout_bytes: 983
+json_summary: {"verdict": "OK", "user": "kbdiag_ro", "probes": {"seq.list": {"status": "ok", "reason": null, "rows_len": 1, "truncated": 0}}, "findings": [], "redacted": []}

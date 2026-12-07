@@ -1,0 +1,76 @@
+git_sha: 9f06fa3444124a5ab422a48f7985e65ec73cef03
+before_sha256: 408cd2769f737f0525e5f4e71591469bd5956b6b013cab110328056f9d818170 (built from main @ fcb06c6)
+after_sha256: 907cb18d36bc7d0a56f00a7b74def08ada010482774543702cea9b56c6a4e47d
+captured_at: 2026-12-07T16:39:51+08:00 (UTC 2026-12-07T08:39:51+00:00)
+node: kes8-node1
+
+=== 1. INTERLEAVED 7x RUNS ON kes8-node1 (object seq --json, 3,000+ sequences) ===
+round 1: BEFORE=0.816s (18048 KB, trunc=2985) | AFTER=0.758s (18112 KB, trunc=2985)
+round 2: BEFORE=0.585s (17792 KB, trunc=2985) | AFTER=0.564s (18624 KB, trunc=2985)
+round 3: BEFORE=0.579s (18496 KB, trunc=2985) | AFTER=0.583s (17408 KB, trunc=2985)
+round 4: BEFORE=0.607s (17344 KB, trunc=2985) | AFTER=0.591s (17152 KB, trunc=2985)
+round 5: BEFORE=0.611s (17536 KB, trunc=2985) | AFTER=0.614s (17984 KB, trunc=2985)
+round 6: BEFORE=0.636s (17152 KB, trunc=2985) | AFTER=0.652s (17792 KB, trunc=2985)
+round 7: BEFORE=0.629s (17216 KB, trunc=2985) | AFTER=0.599s (18112 KB, trunc=2985)
+
+BEFORE summary: median=0.611s min=0.579s max=0.816s rss_median=17536 KB | values=[0.816, 0.585, 0.579, 0.607, 0.611, 0.636, 0.629]
+AFTER  summary: median=0.599s min=0.564s max=0.758s rss_median=17984 KB | values=[0.758, 0.564, 0.583, 0.591, 0.614, 0.652, 0.599]
+
+=== 2. EXPLAIN (READ-ONLY) COMPARISON ON kes8-node1 ===
+--- BEFORE EXPLAIN ---
+QUERY PLAN
+-------------------------------------------------------------------------------------------------------------------------
+ Sort  (cost=179.73..179.74 rows=1 width=202)
+   Sort Key: ((n.nspname)::text) COLLATE c, ((c.relname)::text) COLLATE c
+   ->  Nested Loop Left Join  (cost=0.70..179.72 rows=1 width=202)
+         Join Filter: (_nsp.oid = _rel.relnamespace)
+         ->  Nested Loop Left Join  (cost=0.42..171.40 rows=1 width=241)
+               Join Filter: (n.nspname = _nsp.nspname)
+               ->  Nested Loop Anti Join  (cost=0.42..169.91 rows=1 width=301)
+                     ->  Nested Loop  (cost=0.27..161.72 rows=1 width=209)
+                           ->  Nested Loop  (cost=0.00..123.03 rows=5 width=132)
+                                 Join Filter: (c.relnamespace = n.oid)
+                                 ->  Seq Scan on _nsp n  (cost=0.00..1.23 rows=12 width=68)
+                                       Filter: (NOT pg_is_other_temp_schema(oid))
+                                 ->  Materialize  (cost=0.00..120.56 rows=7 width=72)
+                                       ->  Seq Scan on _rel c  (cost=0.00..120.53 rows=7 width=72)
+                                             Filter: (relkind = 'S'::"char")
+                           ->  Index Scan using _seq_seqrelid_index on _seq s  (cost=0.27..7.72 rows=1 width=81)
+                                 Index Cond: (seqrelid = c.oid)
+                     ->  Index Only Scan using _recyclebin_reloid_index on _recyclebin  (cost=0.15..4.16 rows=1 width=4)
+                           Index Cond: (reloid = c.oid)
+               ->  Seq Scan on _nsp  (cost=0.00..1.27 rows=17 width=68)
+                     Filter: ((nspname !~~ 'pg_toast%'::text) AND (nspname !~~ 'pg_temp%'::text))
+         ->  Index Scan using _rel_relname_nsp_index on _rel  (cost=0.28..8.30 rows=1 width=72)
+               Index Cond: (relname = c.relname)
+(23 rows)
+--- AFTER EXPLAIN (SeqListInScope default) ---
+QUERY PLAN
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Sort  (cost=171.92..171.92 rows=1 width=202)
+   Sort Key: ((n.nspname)::text) COLLATE c, ((c.relname)::text) COLLATE c
+   ->  Nested Loop Anti Join  (cost=0.70..171.91 rows=1 width=202)
+         Join Filter: ((n.nspname)::text ~~ like_escape(p.p, '\'::text))
+         ->  Nested Loop Left Join  (cost=0.70..171.84 rows=1 width=241)
+               Join Filter: (_nsp.oid = _rel.relnamespace)
+               ->  Nested Loop Left Join  (cost=0.42..163.53 rows=1 width=241)
+                     Join Filter: (n.nspname = _nsp.nspname)
+                     ->  Nested Loop Anti Join  (cost=0.42..162.04 rows=1 width=301)
+                           ->  Nested Loop  (cost=0.27..153.85 rows=1 width=209)
+                                 ->  Nested Loop  (cost=0.00..122.87 rows=4 width=132)
+                                       Join Filter: (c.relnamespace = n.oid)
+                                       ->  Seq Scan on _nsp n  (cost=0.00..1.38 rows=9 width=68)
+                                             Filter: ((NOT pg_is_other_temp_schema(oid)) AND ((nspname)::text <> ALL ('{pg_catalog,information_schema,sys_catalog,sysmac,pg_toast}'::text[])))
+                                       ->  Materialize  (cost=0.00..120.56 rows=7 width=72)
+                                             ->  Seq Scan on _rel c  (cost=0.00..120.53 rows=7 width=72)
+                                                   Filter: (relkind = 'S'::"char")
+                                 ->  Index Scan using _seq_seqrelid_index on _seq s  (cost=0.27..7.72 rows=1 width=81)
+                                       Index Cond: (seqrelid = c.oid)
+                           ->  Index Only Scan using _recyclebin_reloid_index on _recyclebin  (cost=0.15..4.16 rows=1 width=4)
+                                 Index Cond: (reloid = c.oid)
+                     ->  Seq Scan on _nsp  (cost=0.00..1.27 rows=17 width=68)
+                           Filter: ((nspname !~~ 'pg_toast%'::text) AND (nspname !~~ 'pg_temp%'::text))
+               ->  Index Scan using _rel_relname_nsp_index on _rel  (cost=0.28..8.30 rows=1 width=72)
+                     Index Cond: (relname = c.relname)
+         ->  Function Scan on unnest p  (cost=0.00..0.02 rows=2 width=32)
+(26 rows)

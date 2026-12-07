@@ -214,3 +214,226 @@ func TestSortObjSummaryLexicographic(t *testing.T) {
 	}
 	sortObjSummary(nil)
 }
+
+func TestObjTargetPredicate(t *testing.T) {
+	pred, args := objTargetPredicate("", "n.nspname::text", "c.relname::text", 1)
+	if pred != "" || args != nil {
+		t.Fatalf("empty target = (%q, %#v)", pred, args)
+	}
+	for _, tc := range []struct {
+		name       string
+		target     string
+		wantPred   string
+		wantArgs   []string
+		rowSchema  string
+		rowName    string
+		wantMatch  bool
+		otherSchema string
+		otherName   string
+	}{
+		{
+			name:        "unqualified case-folded",
+			target:      "IDX_One",
+			wantPred:    " and c.relname::text = $3",
+			wantArgs:    []string{"idx_one"},
+			rowSchema:   "public",
+			rowName:     "idx_one",
+			wantMatch:   true,
+			otherSchema: "public",
+			otherName:   "idx_two",
+		},
+		{
+			name:        "quoted mixed-case qualified",
+			target:      `"MixedSchema"."Mixed_Idx"`,
+			wantPred:    " and n.nspname::text = $3 and c.relname::text = $4",
+			wantArgs:    []string{"MixedSchema", "Mixed_Idx"},
+			rowSchema:   "MixedSchema",
+			rowName:     "Mixed_Idx",
+			wantMatch:   true,
+			otherSchema: "mixedschema",
+			otherName:   "mixed_idx",
+		},
+		{
+			name:        "quoted identifier with dot",
+			target:      `"a.b"."c.d"`,
+			wantPred:    " and n.nspname::text = $3 and c.relname::text = $4",
+			wantArgs:    []string{"a.b", "c.d"},
+			rowSchema:   "a.b",
+			rowName:     "c.d",
+			wantMatch:   true,
+			otherSchema: "a",
+			otherName:   "b.c.d",
+		},
+		{
+			name:        "percent and underscore use exact equality not LIKE",
+			target:      `"pct%schema"."under_score%idx"`,
+			wantPred:    " and n.nspname::text = $3 and c.relname::text = $4",
+			wantArgs:    []string{"pct%schema", "under_score%idx"},
+			rowSchema:   "pct%schema",
+			rowName:     "under_score%idx",
+			wantMatch:   true,
+			otherSchema: "pctXschema",
+			otherName:   "underXscoreYidx",
+		},
+		{
+			name:        "chinese identifier",
+			target:      `"中文模式"."中文_索引"`,
+			wantPred:    " and n.nspname::text = $3 and c.relname::text = $4",
+			wantArgs:    []string{"中文模式", "中文_索引"},
+			rowSchema:   "中文模式",
+			rowName:     "中文_索引",
+			wantMatch:   true,
+			otherSchema: "中文模式",
+			otherName:   "中文A索引",
+		},
+		{
+			name:        "fallback literal",
+			target:      "bad target",
+			wantPred:    " and (c.relname::text = $3 or (n.nspname::text || '.' || c.relname::text) = $3)",
+			wantArgs:    []string{"bad target"},
+			rowSchema:   "public",
+			rowName:     "bad target",
+			wantMatch:   true,
+			otherSchema: "public",
+			otherName:   "bad_target",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			pred, args := objTargetPredicate(tc.target, "n.nspname::text", "c.relname::text", 3)
+			if pred != tc.wantPred || !slices.Equal(argsAsStrings(args), tc.wantArgs) {
+				t.Fatalf("got (%q, %#v), want (%q, %#v)", pred, args, tc.wantPred, tc.wantArgs)
+			}
+			if strings.Contains(strings.ToLower(pred), "like") {
+				t.Fatalf("target predicate must use =, not LIKE: %s", pred)
+			}
+			if facts.MatchSQLTarget(tc.rowSchema, tc.rowName, tc.target) != tc.wantMatch {
+				t.Fatalf("MatchSQLTarget(%q, %q, %q) != %v", tc.rowSchema, tc.rowName, tc.target, tc.wantMatch)
+			}
+			if facts.MatchSQLTarget(tc.otherSchema, tc.otherName, tc.target) {
+				t.Fatalf("MatchSQLTarget(%q, %q, %q) unexpectedly matched", tc.otherSchema, tc.otherName, tc.target)
+			}
+		})
+	}
+}
+
+func argsAsStrings(args []any) []string {
+	out := make([]string, len(args))
+	for i, a := range args {
+		out[i], _ = a.(string)
+	}
+	return out
+}
+
+func TestObjIndexesPushesTargetPredicateToSQL(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		opts     facts.ObjIndexesOptions
+		wantSQL  []string
+		avoidSQL []string
+	}{
+		{
+			name:    "qualified target",
+			opts:    facts.ObjIndexesOptions{Target: "sales.a_idx"},
+			wantSQL: []string{"n.nspname::text = 'sales'", "c.relname::text = 'a_idx'"},
+		},
+		{
+			name:    "unqualified target with all schemas",
+			opts:    facts.ObjIndexesOptions{AllSchemas: true, Target: "A_Idx"},
+			wantSQL: []string{"where true", "c.relname::text = 'a_idx'"},
+		},
+		{
+			name:     "list mode leaves target predicate absent",
+			opts:     facts.ObjIndexesOptions{Schemas: []string{"sales"}},
+			wantSQL:  []string{"n.nspname = ANY("},
+			avoidSQL: []string{"c.relname::text ="},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ln, err := net.Listen("tcp", "127.0.0.1:0")
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer ln.Close()
+			var seenSQL string
+			done := make(chan struct{})
+			go func() {
+				defer close(done)
+				c, err := ln.Accept()
+				if err != nil {
+					return
+				}
+				defer c.Close()
+				b := pgproto3.NewBackend(c, c)
+				if _, err := b.ReceiveStartupMessage(); err != nil {
+					return
+				}
+				b.Send(&pgproto3.AuthenticationOk{})
+				b.Send(&pgproto3.ParameterStatus{Name: "server_version", Value: "12.1"})
+				b.Send(&pgproto3.ParameterStatus{Name: "client_encoding", Value: "UTF8"})
+				b.Send(&pgproto3.ParameterStatus{Name: "standard_conforming_strings", Value: "on"})
+				b.Send(&pgproto3.ReadyForQuery{TxStatus: 'I'})
+				_ = b.Flush()
+				for {
+					m, err := b.Receive()
+					if err != nil {
+						return
+					}
+					q, ok := m.(*pgproto3.Query)
+					if !ok {
+						return
+					}
+					switch {
+					case strings.Contains(q.String, "from sys_index"):
+						seenSQL = strings.Join(strings.Fields(q.String), " ")
+						b.Send(&pgproto3.RowDescription{Fields: []pgproto3.FieldDescription{
+							{Name: []byte("nspname"), DataTypeOID: 25, DataTypeSize: -1},
+							{Name: []byte("relname"), DataTypeOID: 25, DataTypeSize: -1},
+							{Name: []byte("tnsp"), DataTypeOID: 25, DataTypeSize: -1},
+							{Name: []byte("trel"), DataTypeOID: 25, DataTypeSize: -1},
+							{Name: []byte("oid"), DataTypeOID: 26, DataTypeSize: 4},
+							{Name: []byte("est"), DataTypeOID: 20, DataTypeSize: 8},
+							{Name: []byte("scans"), DataTypeOID: 20, DataTypeSize: 8},
+							{Name: []byte("pk"), DataTypeOID: 16, DataTypeSize: 1},
+							{Name: []byte("uq"), DataTypeOID: 16, DataTypeSize: 1},
+							{Name: []byte("valid"), DataTypeOID: 16, DataTypeSize: 1},
+							{Name: []byte("ready"), DataTypeOID: 16, DataTypeSize: 1},
+							{Name: []byte("live"), DataTypeOID: 16, DataTypeSize: 1},
+							{Name: []byte("part"), DataTypeOID: 25, DataTypeSize: -1},
+						}})
+						b.Send(&pgproto3.CommandComplete{CommandTag: []byte("SELECT 0")})
+					case strings.Contains(q.String, "sys_is_in_recovery"):
+						b.Send(&pgproto3.RowDescription{Fields: []pgproto3.FieldDescription{{Name: []byte("r"), DataTypeOID: 16, DataTypeSize: 1}}})
+						b.Send(&pgproto3.DataRow{Values: [][]byte{[]byte("f")}})
+						b.Send(&pgproto3.CommandComplete{CommandTag: []byte("SELECT 1")})
+					}
+					b.Send(&pgproto3.ReadyForQuery{TxStatus: 'I'})
+					_ = b.Flush()
+				}
+			}()
+			ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+			defer cancel()
+			cfg, _ := pgx.ParseConfig("postgres://user@" + ln.Addr().String() + "/test?sslmode=disable")
+			cfg.DefaultQueryExecMode = pgx.QueryExecModeSimpleProtocol
+			x, err := pgx.ConnectConfig(ctx, cfg)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := ObjIndexes(ctx, x, tc.opts)
+			_ = x.Close(ctx)
+			<-done
+			if got.Status != facts.StatusOK {
+				t.Fatalf("status=%s reason=%s", got.Status, got.Reason)
+			}
+			for _, w := range tc.wantSQL {
+				if !strings.Contains(seenSQL, w) {
+					t.Errorf("SQL missing %q:\n%s", w, seenSQL)
+				}
+			}
+			for _, a := range tc.avoidSQL {
+				if strings.Contains(seenSQL, a) {
+					t.Errorf("SQL unexpectedly contained %q:\n%s", a, seenSQL)
+				}
+			}
+		})
+	}
+}

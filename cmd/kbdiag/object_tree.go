@@ -114,7 +114,7 @@ func newObjectCommands(g *globalFlags, out, stderr io.Writer) *cobra.Command {
 			return err
 		}
 		return diagnose(cmd.Context(), g, out, func(x *pgx.Conn, i facts.Context) *report.Report {
-			v := probe.SeqList(cmd.Context(), x)
+			v := probe.SeqListInScope(cmd.Context(), x, schemas, all, target)
 			filtered := v.Rows[:0]
 			for _, row := range v.Rows {
 				if len(args) > 0 && !matchSQLTarget(row.Schemaname, row.Sequencename, args[0]) {
