@@ -26,6 +26,53 @@ barn 4 节点真机 VM 未重跑
 
 
 class PRGateTests(unittest.TestCase):
+    def test_draft_approval_sha_mismatch_does_not_warn(self):
+        errs, warns, _ = pr_gate.evaluate_pr(
+            "ci(pr-gate): warn on approval SHA mismatch", VALID_BODY, [],
+            is_draft=True, head_sha="1234567890abcdef1234567890abcdef12345678",
+        )
+        self.assertEqual(errs, [])
+        self.assertEqual(warns, [])
+
+    def test_current_approval_sha_prefix_or_full_does_not_warn(self):
+        head_sha = "1234567890abcdef1234567890abcdef12345678"
+        for approved_sha in (head_sha[:7], head_sha.upper()):
+            with self.subTest(approved_sha=approved_sha):
+                body = VALID_BODY.replace('"确认" (2026-12-06 22:19)', f"Approved `{approved_sha}`")
+                errs, warns, _ = pr_gate.evaluate_pr(
+                    "ci(pr-gate): warn on approval SHA mismatch", body, [],
+                    is_draft=False, head_sha=head_sha,
+                )
+                self.assertEqual(errs, [])
+                self.assertEqual(warns, [])
+
+    def test_missing_or_old_approval_sha_warns_without_errors(self):
+        for approval in ("Approved without SHA", "Approved `abcdef0123456789abcdef0123456789abcdef01`"):
+            with self.subTest(approval=approval):
+                body = VALID_BODY.replace('"确认" (2026-12-06 22:19)', approval)
+                errs, warns, _ = pr_gate.evaluate_pr(
+                    "ci(pr-gate): warn on approval SHA mismatch", body, [],
+                    is_draft=False, head_sha="1234567890abcdef1234567890abcdef12345678",
+                )
+                self.assertEqual(errs, [])
+                self.assertEqual(warns, [
+                    "Approval SHA mismatch warning (non-blocking): '## 用户批准' does not reference current HEAD 1234567."
+                ])
+
+    def test_different_full_approval_sha_with_same_prefix_warns(self):
+        body = VALID_BODY.replace(
+            '"确认" (2026-12-06 22:19)',
+            "Approved `1234567a90abcdef1234567890abcdef12345678`",
+        )
+        errs, warns, _ = pr_gate.evaluate_pr(
+            "ci(pr-gate): warn on approval SHA mismatch", body, [],
+            is_draft=False, head_sha="1234567890abcdef1234567890abcdef12345678",
+        )
+        self.assertEqual(errs, [])
+        self.assertEqual(warns, [
+            "Approval SHA mismatch warning (non-blocking): '## 用户批准' does not reference current HEAD 1234567."
+        ])
+
     def test_valid_pr_passes(self):
         errs, warns, _ = pr_gate.evaluate_pr(
             "feat(ci): add pr task card gate",

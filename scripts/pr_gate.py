@@ -82,6 +82,9 @@ def evaluate_pr(
     body: str,
     files: list[dict],
     commit_messages: list[str] | None = None,
+    *,
+    is_draft: bool = False,
+    head_sha: str = "",
 ) -> tuple[list[str], list[str], list[str]]:
     errors: list[str] = []
     warnings: list[str] = []
@@ -96,6 +99,14 @@ def evaluate_pr(
             errors.append(f"PR body missing mandatory section '## {req}'")
         elif not is_meaningful_content(val):
             errors.append(f"PR body section '## {req}' is empty or placeholder-only")
+
+    approval_section = sections.get("用户批准", "")
+    if not is_draft and len(head_sha.strip()) >= 7 and is_meaningful_content(approval_section):
+        approval_shas = re.findall(r"\b[0-9a-f]{7,40}\b", approval_section.lower())
+        if not any(head_sha.strip().lower().startswith(tok) for tok in approval_shas):
+            warnings.append(
+                f"Approval SHA mismatch warning (non-blocking): '## 用户批准' does not reference current HEAD {head_sha[:7]}."
+            )
 
     impact = sections.get("影响清单", "")
     if impact and not re.search(r"\[[xX]\]", impact):
@@ -206,6 +217,8 @@ def main() -> int:
 
     title = pr.get("title") or ""
     body = pr.get("body") or ""
+    is_draft = bool(pr.get("draft", False))
+    head_sha = (pr.get("head") or {}).get("sha") or ""
     pr_num = pr.get("number")
     repo = os.environ.get("GITHUB_REPOSITORY")
     token = os.environ.get("GITHUB_TOKEN", "")
@@ -228,6 +241,8 @@ def main() -> int:
             live_pr = json.loads(resp.read().decode("utf-8"))
             title = live_pr.get("title") or title
             body = live_pr.get("body") or body
+            is_draft = bool(live_pr.get("draft", is_draft))
+            head_sha = (live_pr.get("head") or {}).get("sha") or head_sha
         files = github_get_paginated(
             f"https://api.github.com/repos/{repo}/pulls/{pr_num}/files?per_page=100",
             token,
@@ -238,7 +253,9 @@ def main() -> int:
         )
         commits = [c.get("commit", {}).get("message", "") for c in raw_commits]
 
-    errors, warnings, notes = evaluate_pr(title, body, files, commits)
+    errors, warnings, notes = evaluate_pr(
+        title, body, files, commits, is_draft=is_draft, head_sha=head_sha
+    )
 
     summary_lines = ["### PR Task Card & Hygiene Report", ""]
     for n in notes:
