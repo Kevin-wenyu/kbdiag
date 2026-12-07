@@ -4,12 +4,25 @@ COVERAGE
 --------
   session.activity: skipped (track_activities=off)
   slot.list: skipped (slot horizon not collected)
+  txn.feedback: skipped (replication feedback not collected)
 
-OVERVIEW
+HORIZON
+-------
+  UNKNOWN scope=primary_cleanup (observed candidates)
+  oldest_observed_xid : 100
+  user_table_candidate_xid : 100
+  catalog_candidate_xid : -
+
+HOLDERS
+-------
+  xid=100 owner scope=user_table 2PC g (prepared xid owner)
+
+COVERAGE
 --------
-  oldest observed xid/xmin : 100
-  horizon holder : 2PC g (prepared xid owner)
-  incomplete : session.activity, slot.list not collected (an older horizon holder may exist)
+  coverage=partial; candidates do not prove tuple retention
+  session.activity not collected/fully visible; an older horizon holder may exist
+  slot.list not collected/fully visible; an older horizon holder may exist
+  txn.feedback not collected/fully visible; an older horizon holder may exist
   session.activity: skipped
   > track_activities=off
 
