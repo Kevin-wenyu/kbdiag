@@ -33,8 +33,12 @@ func olderXID(a, b uint64, xid64 bool) bool {
 }
 func (v *txnView) write(r *Report, w io.Writer) error {
 	pal := paletteFor(w)
-	diagnosticSection(w, pal, "OVERVIEW")
-	v.writeOldest(w)
+	if _, ok := r.Data[facts.TxnHorizonID]; ok {
+		writeTxnHorizon(r, w)
+	} else {
+		diagnosticSection(w, pal, "OVERVIEW")
+		v.writeOldest(w)
+	}
 	if err := v.writeOpen(w); err != nil {
 		return err
 	}

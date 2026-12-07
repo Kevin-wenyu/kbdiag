@@ -48,7 +48,7 @@ JSON 的 `Report.Command`、probe_id、finding.id 与 evidence 契约保持兼�
 | `session`（兼容 `sessions`） | `session.activity` (+ 按需有界采边) | `track_activities`；别人 SQL 需 `sys_monitor` | 正常 | 低（采边上限 50 PID） | `passed`（主库并发筛选 + `kbdiag-lab` 全量矩阵通过） | `passed`（主备实跑与 MECE 矩阵通过） |
 | `session <pid>` | `session.activity`、`lock.list` | 同 `session` | 正常 | 低（跨库锁 OID 已修；优先采目标 PID 阻塞边） | `passed`（四节点超 50 等待 PID 定点钻取实跑通过） | `passed`（四节点超 50 等待 PID 定点钻取实跑通过） |
 | `lock`（兼容 `locks`） | `lock.list` | V8 `wait_s` 需 `sys_monitor`；V9 可读 `waitstart` | 正常 | 低（跨库 OID 已修；V9 用 `waitstart`；5000 行 / 50 等待 PID 预算，超限标 `blocked_by` redacted/UNKNOWN） | `passed`（主库多库 OID 诱饵 + 四节点 55 等待者/定点钻取） | `passed`（主库多库 OID 诱饵 + 四节点 55 等待者/`waitstart`） |
-| `txn` | `txn.long`、`txn.prepared`、`txn.target`、`session.activity`、`lock.list` | `--xid`/`--gid` 参数前置校验 | `txn.prepared` `not_applicable` | 低（64位 xid 已兼容） | `passed`（V8 主备 + Chain 2/3 实测通过） | `passed`（V9 主备 + Chain 2/3 实测通过） |
+| `txn` | `txn.feedback`、`txn.horizon`、`txn.horizon_holders`、`slot.list`、`txn.long`、`txn.prepared`、`txn.target`、`session.activity`、`lock.list` | `--xid`/`--gid` 参数前置校验 | `txn.prepared` `not_applicable` | 低（64位 xid 已兼容） | `passed`（V8 主备 + Chain 2/3 实测通过） | `passed`（V9 主备 + Chain 2/3 实测通过） |
 | `session waits`（兼容 `waits`） | `wait.summary` | `track_activities`；需 `sys_monitor` | 正常 | 低 | `passed`（MECE 矩阵主备通过） | `passed`（MECE 矩阵主备通过） |
 | `slots` | `slot.list`、`slot.detail` | 非监控只读可查元数据 | 按 `sys_last_wal_replay_lsn()` 算 | 低（64位 xid 已兼容；`sys_attribute` 探测 `wal_status`） | `passed`（V8 主备 + Chain 3 实测通过） | `passed`（V9 主备 + Chain 3 实测通过） |
 | `repl` | `repl.downstreams`、`repl.sync`、`repl.replay`、`inst.upstream` | — | 自动切换备库视角 | 低 | `passed`（主备矩阵通过） | `passed`（主备矩阵通过） |
@@ -100,3 +100,10 @@ JSON 的 `Report.Command`、probe_id、finding.id 与 evidence 契约保持兼�
 | lock | lock.list | `lock --tree` 区分未采边（`[blocker unprobed]`）与快照空边（`[no visible blocker at snapshot]`）及未采上游中间持锁者；V8+V9 四节点通过（Chain 1） |
 | server（兼容 inst） | inst.info；params.changed；license.info | 复用既有 probe，operation ID `inst.summary` 稳定；仅系统目录 `AccessShareLock`，不调用用户对象大小函数（库大小采集属于 `status` / `space`）；主备冒烟通过；license 到期等危险分支保持 `L1/L2_only` |
 | check | check.domains（派生） | 复用 §1 白名单 probe，零重复注册；主备冒烟 + 离线 HTML 通过；磁盘满等危险分支保持 `L1/L2_only` |
+
+### xmin 归因新增查询（2026-12-07）
+
+| 命令 | probe_id | 数据源 / 风险 / 覆盖 | V8 | V9 |
+|---|---|---|---|---|
+| txn | `txn.feedback` | sys_stat_replication：pid、backend_xmin::text、state::text；排除 sys_backend_pid；全活跃复制连接，无 LIMIT / snapshot 函数；低风险目录只读、单连接串行、受既有 timeout / total-timeout 约束；NULL state 或查询错误诚实降级，不按账号名猜权限。**拓扑限制**：`repmgr` 带槽拓扑下备库反馈记录在物理槽 `xmin`（`slot.list`），`sys_stat_replication.backend_xmin` 为 `NULL`；仅无槽物理备库产生非空 `backend_xmin` | `passed`（带槽 NULL+streaming 三权限实测；临时无槽备库实测非空 `backend_xmin`=`"372628"` 与 `feedback_retainer`） | `partial`（带槽 `repmgr_slot_2` 下 `NULL` + `streaming` 三权限实测；V9 无槽非空 `backend_xmin` 分支**仅单元测试验证**） |
+| txn | `txn.horizon`、`txn.horizon_holders` | 纯函数派生，无 SQL；区分用户表 / catalog 候选及 owner / snapshot_reference / slot_retainer / feedback_retainer（`feedback_retainer` 仅无槽物理备库可触发）；备库子 verdict UNKNOWN、不覆盖普通 txn 顶层 | `passed`（V8 干净/多源/三权限/备库/无槽反馈 + 226 矩阵通过） | `passed`（V9 干净/多源/三权限/备库 + 226 矩阵通过；无槽非空 `backend_xmin` 仅单元测试验证） |

@@ -1,0 +1,190 @@
+=== KES8 STANDBY FEEDBACK (hot_standby_feedback=on, slotted repmgr_slot_2) ===
+--- Primary (kes8-node1) independent SQL check ---
+ pid  | application_name |   state   | backend_xmin
+------+------------------+-----------+--------------
+ 1776 | node2            | streaming |
+(1 row)
+
+   slot_name   | active |  xmin
+---------------+--------+--------
+ repmgr_slot_2 | t      | 377384
+(1 row)
+
+--- Primary (kes8-node1) kbdiag txn (text) ---
+txn  OK  (primary, system@local, endpoint=/tmp/.s.KINGBASE.54321,
+    2026-12-07T13:50:26Z)
+
+HORIZON
+-------
+  OK scope=primary_cleanup (observed candidates)
+  oldest_observed_xid : 377384
+  user_table_candidate_xid : 377384
+  catalog_candidate_xid : -
+
+HOLDERS
+-------
+  xid=377384 slot_retainer scope=user_table slot repmgr_slot_2 xmin
+
+HORIZON COVERAGE
+----------------
+  coverage=complete; candidates do not prove tuple retention
+  No open transactions observed
+  No prepared transactions observed
+
+NEXT
+----
+  kbdiag -h '/tmp' -p 54321 -U 'system' -d 'test' slots  # inspect slot horizon
+EXIT=0
+--- Primary (kes8-node1) kbdiag txn --json ---
+{
+  "command": "txn",
+  "verdict": "OK",
+  "context": {
+    "version": "KingbaseES V008R006C009B0014",
+    "database_mode": "oracle",
+    "role": "primary",
+    "location": "local",
+    "user": "system",
+    "database": "test",
+    "endpoint": "/tmp/.s.KINGBASE.54321",
+    "collected_at": "2026-12-07T13:50:27Z"
+  },
+  "data": {
+    "session.activity": {
+      "status": "ok",
+      "reason": null,
+      "columns": [
+        "pid",
+        "usename",
+        "datname",
+        "application_name",
+        "client_addr",
+        "backend_type",
+        "state",
+        "backend_xid",
+        "backend_xmin",
+        "xact_age_s",
+        "query_age_s",
+        "state_age_s",
+        "wait_event_type",
+        "wait_event",
+        "query",
+        "client_port",
+        "backend_age_s",
+        "blocking_pids",
+        "queryid"
+      ],
+      "rows": [],
+      "truncated": 0
+    },
+    "slot.list": {
+      "status": "ok",
+      "reason": null,
+      "columns": [
+        "slot_name",
+        "slot_type",
+        "active",
+        "active_pid",
+        "xmin",
+        "catalog_xmin",
+        "xmin_age",
+        "restart_lsn",
+        "retained_wal_bytes"
+      ],
+      "rows": [
+        [
+          "repmgr_slot_2",
+          "physical",
+          true,
+          1776,
+          377384,
+          null,
+          0,
+          "0/A1217040",
+          0
+        ]
+      ],
+      "truncated": 0
+    },
+    "txn.feedback": {
+      "status": "ok",
+      "reason": null,
+      "columns": [
+        "pid",
+        "backend_xmin",
+        "state"
+      ],
+      "rows": [
+        [
+          1776,
+          null,
+          "streaming"
+        ]
+      ],
+      "truncated": 0
+    },
+    "txn.horizon": {
+      "status": "ok",
+      "reason": null,
+      "columns": [
+        "verdict",
+        "scope",
+        "oldest_observed_xid",
+        "user_table_candidate_xid",
+        "catalog_candidate_xid",
+        "coverage",
+        "missing_sources"
+      ],
+      "rows": [
+        [
+          "OK",
+          "primary_cleanup",
+          "377384",
+          "377384",
+          null,
+          "complete",
+          []
+        ]
+      ],
+      "truncated": 0
+    },
+    "txn.horizon_holders": {
+      "status": "ok",
+      "reason": null,
+      "columns": [
+        "xid",
+        "kind",
+        "source",
+        "identity",
+        "scope"
+      ],
+      "rows": [
+        [
+          "377384",
+          "slot_retainer",
+          "slot.list.xmin",
+          "repmgr_slot_2",
+          "user_table"
+        ]
+      ],
+      "truncated": 0
+    },
+    "txn.prepared": {
+      "status": "ok",
+      "reason": null,
+      "columns": [
+        "gid",
+        "owner",
+        "database",
+        "prepared_at",
+        "age_s",
+        "transaction"
+      ],
+      "rows": [],
+      "truncated": 0
+    }
+  },
+  "findings": [],
+  "redacted": []
+}
+EXIT=0

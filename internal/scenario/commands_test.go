@@ -45,6 +45,12 @@ func assertPRD(t *testing.T, name string, rep *report.Report) {
 			delete(data, id)
 		}
 	}
+	if name == "txn" {
+		data := got.(map[string]any)["data"].(map[string]any)
+		for _, id := range []string{facts.TxnFeedbackID, facts.TxnHorizonID, facts.TxnHorizonHoldersID} {
+			delete(data, id)
+		}
+	}
 	if want := prdExample(t, name); !reflect.DeepEqual(got, want) {
 		w, _ := json.MarshalIndent(want, "", "  ")
 		t.Errorf("JSON differs from PRD §5.1 %s example\n got: %s\nwant: %s", name, buf.String(), w)

@@ -521,6 +521,12 @@ node2（备库），同一次采集。`inst.upstream` 没有 repmgr 节点名，
 
 ### 5.2 v0.2 各命令的列契约
 
+xmin 归因（Kevin 批准 1A + 2A + 3A）：只在普通 `txn` 顶部显示 HORIZON / HOLDERS / HORIZON COVERAGE。`txn.feedback` 串行采集全量 `sys_stat_replication.backend_xmin::text`，不受显示上限影响，不调用 snapshot 函数。会话排除诊断连接；XID 按 Identify 的 4/8 字节能力比较（V8 回绕、V9 数值），新增 XID 字段均为十进制字符串，未知 null，集合为空时 []。
+
+`oldest_observed_xid` 包括全部来源；`user_table_candidate_xid` 排除 catalog_xmin；`catalog_candidate_xid` 仅来自 catalog_xmin。HOLDERS 分别记录 backend_xid/2PC 的 owner、backend_xmin 的 snapshot_reference、slot_retainer、feedback_retainer，包含同值的所有候选；候选不证明死元组滞留，也不宣称唯一根因。`scope=primary_cleanup`；`coverage=complete/partial`，`missing_sources` 列出未采来源或实际遮蔽字段。反馈的 NULL state 记列遮蔽，单独 NULL xmin 表示无反馈值而非遮蔽。
+
+摘要只沿用事务、2PC、槽位既有阈值，无独立 horizon FAIL 门限；主库缺失使 OK 降 UNKNOWN，已确认 WARN/FAIL 优先。备库摘要恒 UNKNOWN，显式列出主库槽位/反馈与不可见 2PC；普通 txn 顶层沿用本地既有判定，txn --gid 仍 UNKNOWN/3。vacuum/freeze 仅条件性 NEXT 跳转，无新增采集。串行跨来源采样非原子，结果仅代表观测候选。
+
 v0.2 的命令不再逐条写 JSON 示例（形状和 5.1 相同），这里登记 probe 的列和 finding 的 evidence 字段，是契约；golden 和 e2e 只能依赖这里登记过的字段。
 
 | probe_id | 命令 | columns |
@@ -559,6 +565,9 @@ v0.2 的命令不再逐条写 JSON 示例（形状和 5.1 相同），这里登�
 | `check.domains` | check | `domain`、`status`、`verdict`、`summary`、`drilldown`（派生覆盖矩阵，无 SQL） |
 | `license.info` | license | `valid_days`（-2 永久；其他负数已过期；否则剩余天数）、`file`、`product`、`edition`、`product_version`、`produced_on`、`validity_period`、`floating_base`、`mac`、`max_connections` |
 | `slot.detail` | slots（v2.1 定点钻取） | `slot_name`、`plugin`、`slot_type`、`database`、`temporary`、`active`、`active_pid`、`xmin`、`catalog_xmin`、`xmin_age`、`restart_lsn`、`confirmed_flush_lsn`、`retained_wal_bytes`、`wal_status`（不支持版本按能力缺失说明，不记 `redacted[]`）；未找到保留 `Status=ok`、`Rows=[]`、`Verdict=UNKNOWN` |
+| `txn.feedback` | txn | `pid`、`backend_xmin`（十进制字符串或 null）、`state` |
+| `txn.horizon` | txn | `verdict`、`scope`、`oldest_observed_xid`、`user_table_candidate_xid`、`catalog_candidate_xid`、`coverage`、`missing_sources` |
+| `txn.horizon_holders` | txn | `xid`、`kind`、`source`、`identity`、`scope` |
 | `txn.target` | txn（v2.1 定点钻取） | `target_kind`、`target_xid`（十进制字符串，保留 64 位精度）、`target_gid`（原始不裁剪）、`match_kind`（`owner`/`horizon_reference`/`none`）、`owner_pids`、`horizon_refs`、`prepared_gid`、`prepared_owner`、`prepared_database`、`prepared_age_s`、`blocking_pids`、`blocked_by_pids`（派生定位摘要探针：无论命中或未命中始终保留 1 行） |
 | `txn.long` | txn（v2.1 定点钻取筛选） | 复用 `session.activity` 列集（按 `--xid`/`--gid` 归属者过滤后的长事务行） |
 | `obj.summary` | object / object summary | `schema`、`object_type`、`partition_role`、`objects`、`estimated_bytes`、`exact_bytes`（文本模式另展示 `total` 与 `empty schemas`；`status="ok"` 时在可选 `meta.empty_schemas` 暴露按字典序排列的零统计关系对象 schema 列表，无则为 `[]`，非 `ok` 省略；该列表仍可能含视图/函数/类型，不代表可安全删除） |

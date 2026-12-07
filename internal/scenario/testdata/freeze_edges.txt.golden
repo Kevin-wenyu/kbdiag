@@ -37,7 +37,7 @@ FINDINGS
 
 NEXT
 ----
-  kbdiag txn  # the oldest transaction or 2PC holding back freezing
+  kbdiag txn  # if freezing cannot advance: inspect observed horizon candidates on the primary
   kbdiag slots  # a replication slot's xmin holds it back too
   kbdiag freeze --json
     # the database name has control characters and the text shows it escaped: take the raw name from the JSON, then run

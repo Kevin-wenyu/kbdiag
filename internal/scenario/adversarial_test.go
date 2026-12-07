@@ -71,13 +71,13 @@ func TestAdversarialTxnSlotCoverage(t *testing.T) {
 				if long {
 					a.Rows = []facts.Session{{PID: 7, State: str("active"), XactAgeS: f64(600)}}
 				}
-				o := TxnOptions{Thresholds: rule.Defaults}
+				o := TxnOptions{Thresholds: rule.Defaults, Feedback: &facts.TxnFeedback{Status: facts.StatusOK}}
 				if st != "" {
 					o.Slots = &facts.SlotList{Status: st, Reason: "test coverage"}
 				}
 				r := Txn(objContext(), a, facts.TxnPrepared{Status: facts.StatusOK}, o)
 				want := rule.VerdictUNKNOWN
-				if st == facts.StatusOK || st == facts.StatusNotApplicable {
+				if st == facts.StatusOK {
 					want = rule.VerdictOK
 				}
 				if long {
