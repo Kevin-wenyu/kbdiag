@@ -1,0 +1,368 @@
+=== KES9 CLEAN BASELINE ===
+--- Primary (kes9-node1) SQL check ---
+   slot_name   | slot_type | active |  xmin  | catalog_xmin
+---------------+-----------+--------+--------+--------------
+ repmgr_slot_2 | physical  | t      | 153022 |
+(1 row)
+
+  pid  | usename | state  | backend_xid | backend_xmin
+-------+---------+--------+-------------+--------------
+ 14466 | system  | active |             | 153022
+(1 row)
+
+ pid  |   state   | backend_xmin
+------+-----------+--------------
+ 2152 | streaming |
+(1 row)
+
+--- Primary (kes9-node1) kbdiag txn (text) ---
+txn  OK  (primary, system@local, endpoint=/tmp/.s.KINGBASE.54321,
+    2026-12-07T13:44:56Z)
+
+HORIZON
+-------
+  OK scope=primary_cleanup (observed candidates)
+  oldest_observed_xid : 153022
+  user_table_candidate_xid : 153022
+  catalog_candidate_xid : -
+
+HOLDERS
+-------
+  xid=153022 slot_retainer scope=user_table slot repmgr_slot_2 xmin
+
+HORIZON COVERAGE
+----------------
+  coverage=complete; candidates do not prove tuple retention
+  No open transactions observed
+  No prepared transactions observed
+
+NEXT
+----
+  kbdiag -h '/tmp' -p 54321 -U 'system' -d 'test' slots  # inspect slot horizon
+EXIT=0
+--- Primary (kes9-node1) kbdiag txn --json ---
+{
+  "command": "txn",
+  "verdict": "OK",
+  "context": {
+    "version": "KingbaseES V009R002C016",
+    "database_mode": "oracle",
+    "role": "primary",
+    "location": "local",
+    "user": "system",
+    "database": "test",
+    "endpoint": "/tmp/.s.KINGBASE.54321",
+    "collected_at": "2026-12-07T13:44:57Z"
+  },
+  "data": {
+    "session.activity": {
+      "status": "ok",
+      "reason": null,
+      "columns": [
+        "pid",
+        "usename",
+        "datname",
+        "application_name",
+        "client_addr",
+        "backend_type",
+        "state",
+        "backend_xid",
+        "backend_xmin",
+        "xact_age_s",
+        "query_age_s",
+        "state_age_s",
+        "wait_event_type",
+        "wait_event",
+        "query",
+        "client_port",
+        "backend_age_s",
+        "blocking_pids",
+        "queryid"
+      ],
+      "rows": [],
+      "truncated": 0
+    },
+    "slot.list": {
+      "status": "ok",
+      "reason": null,
+      "columns": [
+        "slot_name",
+        "slot_type",
+        "active",
+        "active_pid",
+        "xmin",
+        "catalog_xmin",
+        "xmin_age",
+        "restart_lsn",
+        "retained_wal_bytes"
+      ],
+      "rows": [
+        [
+          "repmgr_slot_2",
+          "physical",
+          true,
+          2152,
+          153022,
+          null,
+          0,
+          "10/ADD30B80",
+          0
+        ]
+      ],
+      "truncated": 0
+    },
+    "txn.feedback": {
+      "status": "ok",
+      "reason": null,
+      "columns": [
+        "pid",
+        "backend_xmin",
+        "state"
+      ],
+      "rows": [
+        [
+          2152,
+          null,
+          "streaming"
+        ]
+      ],
+      "truncated": 0
+    },
+    "txn.horizon": {
+      "status": "ok",
+      "reason": null,
+      "columns": [
+        "verdict",
+        "scope",
+        "oldest_observed_xid",
+        "user_table_candidate_xid",
+        "catalog_candidate_xid",
+        "coverage",
+        "missing_sources"
+      ],
+      "rows": [
+        [
+          "OK",
+          "primary_cleanup",
+          "153022",
+          "153022",
+          null,
+          "complete",
+          []
+        ]
+      ],
+      "truncated": 0
+    },
+    "txn.horizon_holders": {
+      "status": "ok",
+      "reason": null,
+      "columns": [
+        "xid",
+        "kind",
+        "source",
+        "identity",
+        "scope"
+      ],
+      "rows": [
+        [
+          "153022",
+          "slot_retainer",
+          "slot.list.xmin",
+          "repmgr_slot_2",
+          "user_table"
+        ]
+      ],
+      "truncated": 0
+    },
+    "txn.prepared": {
+      "status": "ok",
+      "reason": null,
+      "columns": [
+        "gid",
+        "owner",
+        "database",
+        "prepared_at",
+        "age_s",
+        "transaction"
+      ],
+      "rows": [],
+      "truncated": 0
+    }
+  },
+  "findings": [],
+  "redacted": []
+}
+EXIT=0
+--- Standby (kes9-node2) kbdiag txn (text) ---
+txn  OK  (standby, system@local, endpoint=/tmp/.s.KINGBASE.54321,
+    2026-12-07T13:44:58Z)
+
+HORIZON
+-------
+  UNKNOWN scope=primary_cleanup (observed candidates)
+  oldest_observed_xid : -
+  user_table_candidate_xid : -
+  catalog_candidate_xid : -
+
+HOLDERS
+-------
+  none observed
+
+HORIZON COVERAGE
+----------------
+  coverage=partial; candidates do not prove tuple retention
+  txn.prepared not collected/fully visible; an older horizon holder may exist
+  primary.replication_slots not collected/fully visible; an older horizon holder may exist
+  primary.replication_feedback not collected/fully visible; an older horizon holder may exist
+  No open transactions observed
+  txn.prepared: not_applicable
+  > a standby cannot see the primary's two-phase transactions: run kbdiag txn on the primary
+EXIT=0
+--- Standby (kes9-node2) kbdiag txn --json ---
+{
+  "command": "txn",
+  "verdict": "OK",
+  "context": {
+    "version": "KingbaseES V009R002C016",
+    "database_mode": "oracle",
+    "role": "standby",
+    "location": "local",
+    "user": "system",
+    "database": "test",
+    "endpoint": "/tmp/.s.KINGBASE.54321",
+    "collected_at": "2026-12-07T13:44:59Z"
+  },
+  "data": {
+    "session.activity": {
+      "status": "ok",
+      "reason": null,
+      "columns": [
+        "pid",
+        "usename",
+        "datname",
+        "application_name",
+        "client_addr",
+        "backend_type",
+        "state",
+        "backend_xid",
+        "backend_xmin",
+        "xact_age_s",
+        "query_age_s",
+        "state_age_s",
+        "wait_event_type",
+        "wait_event",
+        "query",
+        "client_port",
+        "backend_age_s",
+        "blocking_pids",
+        "queryid"
+      ],
+      "rows": [],
+      "truncated": 0
+    },
+    "slot.list": {
+      "status": "ok",
+      "reason": null,
+      "columns": [
+        "slot_name",
+        "slot_type",
+        "active",
+        "active_pid",
+        "xmin",
+        "catalog_xmin",
+        "xmin_age",
+        "restart_lsn",
+        "retained_wal_bytes"
+      ],
+      "rows": [],
+      "truncated": 0
+    },
+    "txn.feedback": {
+      "status": "ok",
+      "reason": null,
+      "columns": [
+        "pid",
+        "backend_xmin",
+        "state"
+      ],
+      "rows": [],
+      "truncated": 0
+    },
+    "txn.horizon": {
+      "status": "ok",
+      "reason": null,
+      "columns": [
+        "verdict",
+        "scope",
+        "oldest_observed_xid",
+        "user_table_candidate_xid",
+        "catalog_candidate_xid",
+        "coverage",
+        "missing_sources"
+      ],
+      "rows": [
+        [
+          "UNKNOWN",
+          "primary_cleanup",
+          null,
+          null,
+          null,
+          "partial",
+          [
+            "txn.prepared",
+            "primary.replication_slots",
+            "primary.replication_feedback"
+          ]
+        ]
+      ],
+      "truncated": 0
+    },
+    "txn.horizon_holders": {
+      "status": "ok",
+      "reason": null,
+      "columns": [
+        "xid",
+        "kind",
+        "source",
+        "identity",
+        "scope"
+      ],
+      "rows": [],
+      "truncated": 0
+    },
+    "txn.prepared": {
+      "status": "not_applicable",
+      "reason": "a standby cannot see the primary's two-phase transactions: run kbdiag txn on the primary",
+      "columns": [
+        "gid",
+        "owner",
+        "database",
+        "prepared_at",
+        "age_s",
+        "transaction"
+      ],
+      "rows": [],
+      "truncated": 0
+    }
+  },
+  "findings": [],
+  "redacted": []
+}
+EXIT=0
+--- Standby (kes9-node2) kbdiag txn --gid=nonexistent (text) ---
+txn  UNKNOWN  (standby, system@local, endpoint=/tmp/.s.KINGBASE.54321,
+    2026-12-07T13:45:00Z)
+
+COVERAGE
+--------
+  Incomplete evidence: some fields cannot be judged; inspect probe details below.
+
+TARGET
+------
+  target : gid nonexistent
+  match  : none
+
+FINDINGS
+--------
+  [OK] txn.gid_standby_na  prepared 2PC transactions are only visible on the primary
+EXIT=3

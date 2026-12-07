@@ -1,0 +1,501 @@
+=== kes9 SCENARIO 3: MULTI-CULPRIT & --limit=1 ===
+--- Independent SQL (kes9-node1) ---
+  pid  | usename |        state        | backend_xid | backend_xmin |                   left
+-------+---------+---------------------+-------------+--------------+------------------------------------------
+ 14755 | system  | idle in transaction | 153025      |              | INSERT INTO kbdiag_inj_tbl VALUES (2);
+ 14820 | system  | active              |             | 153024       | SELECT pid, usename, state, backend_xid:
+(2 rows)
+
+          gid           | owner  | database | transaction
+------------------------+--------+----------+-------------
+ kbdiag_inj_2pc_horizon | system | test     | 153024
+(1 row)
+
+   slot_name   | slot_type | active |  xmin  | catalog_xmin
+---------------+-----------+--------+--------+--------------
+ repmgr_slot_2 | physical  | t      | 153024 |
+(1 row)
+
+ pid  | application_name |   state   | backend_xmin
+------+------------------+-----------+--------------
+ 2152 | node2            | streaming |
+(1 row)
+
+--- kbdiag txn (text) ---
+txn  OK  (primary, system@local, endpoint=/tmp/.s.KINGBASE.54321,
+    2026-12-07T13:45:19Z)
+
+HORIZON
+-------
+  OK scope=primary_cleanup (observed candidates)
+  oldest_observed_xid : 153024
+  user_table_candidate_xid : 153024
+  catalog_candidate_xid : -
+
+HOLDERS
+-------
+  xid=153024 owner scope=user_table 2PC kbdiag_inj_2pc_horizon (prepared xid owner)
+  xid=153024 slot_retainer scope=user_table slot repmgr_slot_2 xmin
+  xid=153025 owner scope=user_table backend PID 14755 xid (transaction owner)
+
+HORIZON COVERAGE
+----------------
+  coverage=complete; candidates do not prove tuple retention
+
+OPEN TRANSACTIONS
+-----------------
+  open : 1 | hidden/untracked without visible xid : 0
+  PID 14755 idle in transaction xact=6s
+    xid=153025 xmin=- system/test
+    sql : INSERT INTO kbdiag_inj_tbl VALUES (2);
+
+PREPARED TRANSACTIONS
+---------------------
+  prepared : 1 (check 2PC coordinator before commit/rollback)
+  xid     age  gid                     owner/db
+  ------  ---  ----------------------  -----------
+  153024   6s  kbdiag_inj_2pc_horizon  system/test
+
+NEXT
+----
+  kbdiag -h '/tmp' -p 54321 -U 'system' -d 'test' session 14755  # inspect horizon/transaction
+  kbdiag -h '/tmp' -p 54321 -U 'system' -d 'test' slots  # inspect slot horizon
+  kbdiag -h '/tmp' -p 54321 -U 'system' -d 'test' txn --json  # check 2PC coordinator before commit/rollback
+EXIT=0
+--- kbdiag txn --json ---
+{
+  "command": "txn",
+  "verdict": "OK",
+  "context": {
+    "version": "KingbaseES V009R002C016",
+    "database_mode": "oracle",
+    "role": "primary",
+    "location": "local",
+    "user": "system",
+    "database": "test",
+    "endpoint": "/tmp/.s.KINGBASE.54321",
+    "collected_at": "2026-12-07T13:45:20Z"
+  },
+  "data": {
+    "session.activity": {
+      "status": "ok",
+      "reason": null,
+      "columns": [
+        "pid",
+        "usename",
+        "datname",
+        "application_name",
+        "client_addr",
+        "backend_type",
+        "state",
+        "backend_xid",
+        "backend_xmin",
+        "xact_age_s",
+        "query_age_s",
+        "state_age_s",
+        "wait_event_type",
+        "wait_event",
+        "query",
+        "client_port",
+        "backend_age_s",
+        "blocking_pids",
+        "queryid"
+      ],
+      "rows": [
+        [
+          14755,
+          "system",
+          "test",
+          "ksql",
+          null,
+          "client backend",
+          "idle in transaction",
+          153025,
+          null,
+          6.4,
+          6.4,
+          6.4,
+          "Client",
+          "ClientRead",
+          "INSERT INTO kbdiag_inj_tbl VALUES (2);",
+          -1,
+          6.5,
+          null,
+          null
+        ]
+      ],
+      "truncated": 0
+    },
+    "slot.list": {
+      "status": "ok",
+      "reason": null,
+      "columns": [
+        "slot_name",
+        "slot_type",
+        "active",
+        "active_pid",
+        "xmin",
+        "catalog_xmin",
+        "xmin_age",
+        "restart_lsn",
+        "retained_wal_bytes"
+      ],
+      "rows": [
+        [
+          "repmgr_slot_2",
+          "physical",
+          true,
+          2152,
+          153024,
+          null,
+          2,
+          "10/ADD48DE8",
+          0
+        ]
+      ],
+      "truncated": 0
+    },
+    "txn.feedback": {
+      "status": "ok",
+      "reason": null,
+      "columns": [
+        "pid",
+        "backend_xmin",
+        "state"
+      ],
+      "rows": [
+        [
+          2152,
+          null,
+          "streaming"
+        ]
+      ],
+      "truncated": 0
+    },
+    "txn.horizon": {
+      "status": "ok",
+      "reason": null,
+      "columns": [
+        "verdict",
+        "scope",
+        "oldest_observed_xid",
+        "user_table_candidate_xid",
+        "catalog_candidate_xid",
+        "coverage",
+        "missing_sources"
+      ],
+      "rows": [
+        [
+          "OK",
+          "primary_cleanup",
+          "153024",
+          "153024",
+          null,
+          "complete",
+          []
+        ]
+      ],
+      "truncated": 0
+    },
+    "txn.horizon_holders": {
+      "status": "ok",
+      "reason": null,
+      "columns": [
+        "xid",
+        "kind",
+        "source",
+        "identity",
+        "scope"
+      ],
+      "rows": [
+        [
+          "153024",
+          "owner",
+          "txn.prepared.transaction",
+          "kbdiag_inj_2pc_horizon",
+          "user_table"
+        ],
+        [
+          "153024",
+          "slot_retainer",
+          "slot.list.xmin",
+          "repmgr_slot_2",
+          "user_table"
+        ],
+        [
+          "153025",
+          "owner",
+          "session.activity.backend_xid",
+          "pid:14755",
+          "user_table"
+        ]
+      ],
+      "truncated": 0
+    },
+    "txn.prepared": {
+      "status": "ok",
+      "reason": null,
+      "columns": [
+        "gid",
+        "owner",
+        "database",
+        "prepared_at",
+        "age_s",
+        "transaction"
+      ],
+      "rows": [
+        [
+          "kbdiag_inj_2pc_horizon",
+          "system",
+          "test",
+          "2026-12-07T13:45:13Z",
+          6.6,
+          153024
+        ]
+      ],
+      "truncated": 0
+    }
+  },
+  "findings": [],
+  "redacted": []
+}
+EXIT=0
+--- kbdiag txn --limit=1 (text) ---
+txn  OK  (primary, system@local, endpoint=/tmp/.s.KINGBASE.54321,
+    2026-12-07T13:45:21Z)
+
+HORIZON
+-------
+  OK scope=primary_cleanup (observed candidates)
+  oldest_observed_xid : 153024
+  user_table_candidate_xid : 153024
+  catalog_candidate_xid : -
+
+HOLDERS
+-------
+  xid=153024 owner scope=user_table 2PC kbdiag_inj_2pc_horizon (prepared xid owner)
+  xid=153024 slot_retainer scope=user_table slot repmgr_slot_2 xmin
+  xid=153025 owner scope=user_table backend PID 14755 xid (transaction owner)
+
+HORIZON COVERAGE
+----------------
+  coverage=complete; candidates do not prove tuple retention
+
+OPEN TRANSACTIONS
+-----------------
+  open : 1 | hidden/untracked without visible xid : 0
+  PID 14755 idle in transaction xact=7s
+    xid=153025 xmin=- system/test
+    sql : INSERT INTO kbdiag_inj_tbl VALUES (2);
+
+PREPARED TRANSACTIONS
+---------------------
+  prepared : 1 (check 2PC coordinator before commit/rollback)
+  xid     age  gid                     owner/db
+  ------  ---  ----------------------  -----------
+  153024   7s  kbdiag_inj_2pc_horizon  system/test
+
+NEXT
+----
+  kbdiag -h '/tmp' -p 54321 -U 'system' -d 'test' session 14755  # inspect horizon/transaction
+  kbdiag -h '/tmp' -p 54321 -U 'system' -d 'test' slots  # inspect slot horizon
+  kbdiag -h '/tmp' -p 54321 -U 'system' -d 'test' txn --json  # check 2PC coordinator before commit/rollback
+EXIT=0
+--- kbdiag txn --limit=1 --json ---
+{
+  "command": "txn",
+  "verdict": "OK",
+  "context": {
+    "version": "KingbaseES V009R002C016",
+    "database_mode": "oracle",
+    "role": "primary",
+    "location": "local",
+    "user": "system",
+    "database": "test",
+    "endpoint": "/tmp/.s.KINGBASE.54321",
+    "collected_at": "2026-12-07T13:45:21Z"
+  },
+  "data": {
+    "session.activity": {
+      "status": "ok",
+      "reason": null,
+      "columns": [
+        "pid",
+        "usename",
+        "datname",
+        "application_name",
+        "client_addr",
+        "backend_type",
+        "state",
+        "backend_xid",
+        "backend_xmin",
+        "xact_age_s",
+        "query_age_s",
+        "state_age_s",
+        "wait_event_type",
+        "wait_event",
+        "query",
+        "client_port",
+        "backend_age_s",
+        "blocking_pids",
+        "queryid"
+      ],
+      "rows": [
+        [
+          14755,
+          "system",
+          "test",
+          "ksql",
+          null,
+          "client backend",
+          "idle in transaction",
+          153025,
+          null,
+          8.1,
+          8.1,
+          8.1,
+          "Client",
+          "ClientRead",
+          "INSERT INTO kbdiag_inj_tbl VALUES (2);",
+          -1,
+          8.2,
+          null,
+          null
+        ]
+      ],
+      "truncated": 0
+    },
+    "slot.list": {
+      "status": "ok",
+      "reason": null,
+      "columns": [
+        "slot_name",
+        "slot_type",
+        "active",
+        "active_pid",
+        "xmin",
+        "catalog_xmin",
+        "xmin_age",
+        "restart_lsn",
+        "retained_wal_bytes"
+      ],
+      "rows": [
+        [
+          "repmgr_slot_2",
+          "physical",
+          true,
+          2152,
+          153024,
+          null,
+          2,
+          "10/ADD48DE8",
+          0
+        ]
+      ],
+      "truncated": 0
+    },
+    "txn.feedback": {
+      "status": "ok",
+      "reason": null,
+      "columns": [
+        "pid",
+        "backend_xmin",
+        "state"
+      ],
+      "rows": [
+        [
+          2152,
+          null,
+          "streaming"
+        ]
+      ],
+      "truncated": 0
+    },
+    "txn.horizon": {
+      "status": "ok",
+      "reason": null,
+      "columns": [
+        "verdict",
+        "scope",
+        "oldest_observed_xid",
+        "user_table_candidate_xid",
+        "catalog_candidate_xid",
+        "coverage",
+        "missing_sources"
+      ],
+      "rows": [
+        [
+          "OK",
+          "primary_cleanup",
+          "153024",
+          "153024",
+          null,
+          "complete",
+          []
+        ]
+      ],
+      "truncated": 0
+    },
+    "txn.horizon_holders": {
+      "status": "ok",
+      "reason": null,
+      "columns": [
+        "xid",
+        "kind",
+        "source",
+        "identity",
+        "scope"
+      ],
+      "rows": [
+        [
+          "153024",
+          "owner",
+          "txn.prepared.transaction",
+          "kbdiag_inj_2pc_horizon",
+          "user_table"
+        ],
+        [
+          "153024",
+          "slot_retainer",
+          "slot.list.xmin",
+          "repmgr_slot_2",
+          "user_table"
+        ],
+        [
+          "153025",
+          "owner",
+          "session.activity.backend_xid",
+          "pid:14755",
+          "user_table"
+        ]
+      ],
+      "truncated": 0
+    },
+    "txn.prepared": {
+      "status": "ok",
+      "reason": null,
+      "columns": [
+        "gid",
+        "owner",
+        "database",
+        "prepared_at",
+        "age_s",
+        "transaction"
+      ],
+      "rows": [
+        [
+          "kbdiag_inj_2pc_horizon",
+          "system",
+          "test",
+          "2026-12-07T13:45:13Z",
+          8.3,
+          153024
+        ]
+      ],
+      "truncated": 0
+    }
+  },
+  "findings": [],
+  "redacted": []
+}
+EXIT=0

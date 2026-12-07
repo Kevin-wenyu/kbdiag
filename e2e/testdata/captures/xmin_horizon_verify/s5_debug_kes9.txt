@@ -1,0 +1,86 @@
+=== kes9 SCENARIO 5: VACUUM & FREEZE --debug ZERO EXTRA QUERIES ===
+--- kbdiag vacuum --debug ---
+debug: probe=identify version="KingbaseES V009R002C016" full_version="KingbaseES V009R002C016" server_version_num=120001 database_mode="oracle" xid_bytes=8 role="primary" endpoint="/tmp/.s.KINGBASE.54321"
+debug: probe=query variant=default hash=beaba6639c1c status=ok rows=2 elapsed=71ms rem=29875ms sql=select s.schemaname::text, s.relname::text, s.n_live_tup, s.n_dead_tup, c.reltuples, c.reloptions::text[], round(extract(epoch from now() - s.last_vacuum)::numeric, 1)::float8, round(extract(epoch from now() - s.last_autovacuum)::numeric, 1)::float8, s.vacuum_count, s.autovacuum_count from sys_stat_user_tables s join sys_class c on c.oid = s.relid where s.schemaname::text <> all($1::text[]) and not exists (select 1 from unnest($2::text[]) p where s.schemaname::text like p escape '\') order by s.n_dead_tup desc, s.relid
+debug: probe=query variant=default hash=5c39eeaa7e75 status=ok rows=0 elapsed=17ms rem=29857ms sql=select p.pid, p.datname::text, case when p.datname = current_database() then p.relid::regclass::text else p.relid::text end, p.phase, p.heap_blks_total, p.heap_blks_scanned, case when a.backend_type is not null then a.backend_type = 'autovacuum worker' end, round(extract(epoch from now() - a.xact_start)::numeric, 1)::float8 from sys_stat_progress_vacuum p left join sys_stat_activity a on a.pid = p.pid order by p.pid
+debug: probe=query variant=default hash=dc0ec353c92c status=ok rows=1 elapsed=14ms rem=29841ms sql=select current_setting('autovacuum'), current_setting('track_counts'), current_setting('autovacuum_vacuum_threshold')::bigint, current_setting('autovacuum_vacuum_scale_factor')::float8, (select setting::bigint from sys_settings where name = 'autovacuum_naptime'), current_setting('autovacuum_max_workers')::int
+vacuum  OK  (primary, system@local, endpoint=/tmp/.s.KINGBASE.54321, db=test,
+    2026-12-07T13:12:07Z)
+
+SCOPE
+-----
+  schemas=non-system (current database; pass --schema or --all-schemas)
+
+SETTINGS
+--------
+  autovacuum   : on  (3 workers, naptime 1m 0s)
+  track_counts : on
+  threshold    : 50 + 0.2 x reltuples
+  No running vacuum operations observed
+
+TABLES IN TEST
+--------------
+  2, most dead tuples first
+  table                         dead  live  threshold  due  autovacuum  last autovacuum  last vacuum
+  ----------------------------  ----  ----  ---------  ---  ----------  ---------------  -----------
+  public.kbdiag_s1_lock_target     0     0         50  -    on                    never        never
+  public.kbdiag_inj_tbl            0     0         50  -    on                    never        never
+EXIT=0
+--- kbdiag freeze --debug ---
+debug: probe=identify version="KingbaseES V009R002C016" full_version="KingbaseES V009R002C016" server_version_num=120001 database_mode="oracle" xid_bytes=8 role="primary" endpoint="/tmp/.s.KINGBASE.54321"
+debug: probe=freeze.databases variant=default hash=c445c50a1cfe status=ok rows=7 elapsed=14ms rem=29929ms sql=select datname::text, datfrozenxid::text, age(datfrozenxid)::bigint, datminmxid::text, mxid_age(datminmxid)::bigint, datallowconn from sys_database order by greatest(age(datfrozenxid)::bigint, mxid_age(datminmxid)::bigint) desc, age(datfrozenxid) desc, datname
+debug: probe=query variant=default hash=6933de26737d status=ok rows=175 elapsed=25ms rem=29903ms sql=select n.nspname::text || '.' || c.relname::text, c.relkind::text, c.relfrozenxid::text, age(c.relfrozenxid)::bigint, c.relminmxid::text, mxid_age(c.relminmxid)::bigint, c.relpages::bigint * current_setting('block_size')::bigint from sys_class c join pg_catalog.pg_namespace n on n.oid = c.relnamespace where c.relkind in ('r', 'm', 't') and c.relfrozenxid::text <> '0' order by greatest(age(c.relfrozenxid)::bigint, mxid_age(c.relminmxid)::bigint) desc, age(c.relfrozenxid) desc, 1
+debug: probe=freeze.limits variant=default hash=647b6e53d500 status=ok rows=1 elapsed=3ms rem=29899ms sql=select current_setting('autovacuum_freeze_max_age')::bigint, current_setting('autovacuum_multixact_freeze_max_age')::bigint, current_setting('vacuum_freeze_table_age')::bigint
+freeze  OK  (KingbaseES V009R002C016, primary, system@local,
+    endpoint=/tmp/.s.KINGBASE.54321, db=test, 2026-12-07T13:12:08Z)
+
+SCOPE
+-----
+  schemas=all (current database; pass --schema to narrow tables)
+
+LIMITS
+------
+  autovacuum_freeze_max_age           : 10000000000
+  autovacuum_multixact_freeze_max_age : 20000000000
+  xid stop limit                      : 64-bit xid (32-bit PG12 stop limit not applicable)
+
+DATABASES
+---------
+  count : 7
+  name        xid age  of freeze max  mxid age  xids left
+  ----------  -------  -------------  --------  ---------
+  esrep        149033             0%         0          -
+  kingbase     149033             0%         0          -
+  oneta_demo   149033             0%         0          -
+  security     149033             0%         0          -
+  template0    149033             0%         0          -
+  template1    149033             0%         0          -
+  test         149033             0%         0          -
+
+TABLES IN TEST
+--------------
+  count : 175 (oldest first)
+  relation                                    kind   xid age  mxid age  heap (est.)
+  ------------------------------------------  -----  -------  --------  -----------
+  information_schema.sql_features             table   149033         0        56 kB
+  information_schema.sql_implementation_info  table   149033         0   8192 bytes
+  information_schema.sql_languages            table   149033         0   8192 bytes
+  information_schema.sql_packages             table   149033         0   8192 bytes
+  information_schema.sql_parts                table   149033         0   8192 bytes
+  information_schema.sql_sizing               table   149033         0   8192 bytes
+  information_schema.sql_sizing_profiles      table   149033         0      0 bytes
+  pg_catalog._agg                             table   149033         0        24 kB
+  pg_catalog._am                              table   149033         0   8192 bytes
+  pg_catalog._amop                            table   149033         0       104 kB
+  pg_catalog._amproc                          table   149033         0        48 kB
+  pg_catalog._anonpolicy                      table   149033         0      0 bytes
+  pg_catalog._att                             table   149033         0      1504 kB
+  pg_catalog._attdef                          table   149033         0   8192 bytes
+  pg_catalog._audit_blocklog                  table   149033         0      0 bytes
+  pg_catalog._audit_userlog                   table   149033         0      0 bytes
+  pg_catalog._authid                          table   149033         0   8192 bytes
+  pg_catalog._authmem                         table   149033         0   8192 bytes
+  pg_catalog._cast                            table   149033         0        24 kB
+  pg_catalog._ce_col                          table   149033         0      0 bytes
+  ... 155 more not shown (--limit 0 shows all)
+EXIT=0

@@ -1,0 +1,25 @@
+=== SCENARIO 6: 4-NODE ZERO RESIDUE VERIFICATION ===
+--- kes8-node1 ---
+sessions=0
+2pc=0
+slots=0
+tables=0
+roles=0
+--- kes8-node2 ---
+sessions=0
+2pc=0
+slots=0
+tables=0
+roles=0
+--- kes9-node1 ---
+sessions=0
+2pc=0
+slots=0
+tables=0
+roles=0
+--- kes9-node2 ---
+sessions=0
+2pc=0
+slots=0
+tables=0
+roles=0
