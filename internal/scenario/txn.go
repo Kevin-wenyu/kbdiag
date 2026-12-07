@@ -11,7 +11,8 @@ type TxnOptions struct {
 	Thresholds rule.Thresholds
 	// Slots includes slot xmin/catalog_xmin in the observed vacuum horizon.
 	// nil is incomplete coverage and cannot establish an OK verdict.
-	Slots *facts.SlotList
+	Slots    *facts.SlotList
+	Feedback *facts.TxnFeedback
 }
 
 // Txn builds the txn report: sessions inside a transaction (an xid, an xmin
@@ -20,6 +21,13 @@ type TxnOptions struct {
 // narrows the sessions shown.
 func Txn(c facts.Context, a facts.SessionActivity, p facts.TxnPrepared, o TxnOptions) *report.Report {
 	r := rule.Txn(a, p, o.Thresholds)
+	h := rule.TxnHorizon(c, a, p, o.Slots, o.Feedback, o.Thresholds)
+	if c.Role != "standby" && o.Slots != nil {
+		r = rule.Merge(r, rule.Slots(*o.Slots))
+	}
+	if c.Role != "standby" && h.Coverage != "complete" {
+		r = rule.Merge(r, rule.Result{Verdict: rule.VerdictUNKNOWN})
+	}
 	if o.Slots == nil || (o.Slots.Status != facts.StatusOK && o.Slots.Status != facts.StatusNotApplicable) {
 		r = rule.Merge(r, rule.Result{Verdict: rule.VerdictUNKNOWN})
 	}
@@ -33,6 +41,14 @@ func Txn(c facts.Context, a facts.SessionActivity, p facts.TxnPrepared, o TxnOpt
 	rep.AddProbe(facts.SessionActivityID, a.Status, a.Reason, facts.SessionColumns, rows(shown), o.Limit)
 	rep.AddProbe(facts.TxnPreparedID, p.Status, p.Reason, facts.PreparedColumns, rows(p.Rows), 0)
 	rep.AddRedacted(a.Redacted())
+	rep.AddProbe(facts.TxnHorizonID, facts.StatusOK, "", facts.HorizonColumns, [][]any{h.Row()}, 0)
+	rep.AddProbe(facts.TxnHorizonHoldersID, facts.StatusOK, "", facts.HorizonHolderColumns, rows(h.Holders), 0)
+	if o.Feedback != nil {
+		rep.AddProbe(facts.TxnFeedbackID, o.Feedback.Status, o.Feedback.Reason, facts.FeedbackColumns, rows(o.Feedback.Rows), 0)
+		rep.AddRedacted(o.Feedback.Redacted())
+	} else {
+		rep.AddProbe(facts.TxnFeedbackID, facts.StatusSkipped, "replication feedback not collected", facts.FeedbackColumns, nil, 0)
+	}
 	if o.Slots != nil {
 		rep.AddProbe(facts.SlotListID, o.Slots.Status, o.Slots.Reason, facts.SlotColumns, rows(o.Slots.Rows), 0)
 	} else {

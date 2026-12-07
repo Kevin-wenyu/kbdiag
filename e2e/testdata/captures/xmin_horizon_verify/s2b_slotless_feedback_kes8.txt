@@ -1,0 +1,246 @@
+=== STEP 1: sys_basebackup (slotless) ===
+=== STEP 2: Start temp standby on port 54329 ===
+waiting for server to start.... done
+server started
+=== STEP 3: Open REPEATABLE READ txn on temp standby + advance primary XID ===
+primary_txid=372628
+=== STEP 4: Independent SQL on primary (54321) ===
+  pid  |  application_name  |   state   | backend_xmin
+-------+--------------------+-----------+--------------
+  1776 | node2              | streaming |
+ 19551 | kbdiag_slotless_sb | streaming | 372628
+(2 rows)
+
+   slot_name   | active |  xmin
+---------------+--------+--------
+ repmgr_slot_2 | t      | 372629
+(1 row)
+
+=== STEP 5: kbdiag txn (text) ===
+txn  OK  (primary, system@local, endpoint=/tmp/.s.KINGBASE.54321,
+    2026-12-07T13:44:24Z)
+
+HORIZON
+-------
+  OK scope=primary_cleanup (observed candidates)
+  oldest_observed_xid : 372628
+  user_table_candidate_xid : 372628
+  catalog_candidate_xid : -
+
+HOLDERS
+-------
+  xid=372628 feedback_retainer scope=user_table pid:19551
+  xid=372628 snapshot_reference scope=user_table backend PID 19551 xmin (snapshot horizon)
+  xid=372629 slot_retainer scope=user_table slot repmgr_slot_2 xmin
+
+HORIZON COVERAGE
+----------------
+  coverage=complete; candidates do not prove tuple retention
+
+OPEN TRANSACTIONS
+-----------------
+  open : 1 | hidden/untracked without visible xid : 0
+  PID 19551 active xact=-
+    xid=- xmin=372628 esrep/-
+    sql : -
+  No prepared transactions observed
+
+NEXT
+----
+  kbdiag -h '/tmp' -p 54321 -U 'system' -d 'test' session 19551  # inspect horizon/transaction
+  kbdiag -h '/tmp' -p 54321 -U 'system' -d 'test' slots  # inspect slot horizon
+EXIT=0
+=== STEP 6: kbdiag txn --json ===
+{
+  "command": "txn",
+  "verdict": "OK",
+  "context": {
+    "version": "KingbaseES V008R006C009B0014",
+    "database_mode": "oracle",
+    "role": "primary",
+    "location": "local",
+    "user": "system",
+    "database": "test",
+    "endpoint": "/tmp/.s.KINGBASE.54321",
+    "collected_at": "2026-12-07T13:44:24Z"
+  },
+  "data": {
+    "session.activity": {
+      "status": "ok",
+      "reason": null,
+      "columns": [
+        "pid",
+        "usename",
+        "datname",
+        "application_name",
+        "client_addr",
+        "backend_type",
+        "state",
+        "backend_xid",
+        "backend_xmin",
+        "xact_age_s",
+        "query_age_s",
+        "state_age_s",
+        "wait_event_type",
+        "wait_event",
+        "query",
+        "client_port",
+        "backend_age_s",
+        "blocking_pids",
+        "queryid"
+      ],
+      "rows": [
+        [
+          19551,
+          "esrep",
+          null,
+          "kbdiag_slotless_sb",
+          null,
+          "walsender",
+          "active",
+          null,
+          372628,
+          null,
+          null,
+          6.5,
+          "Activity",
+          "WalSenderMain",
+          "",
+          -1,
+          6.5,
+          null,
+          null
+        ]
+      ],
+      "truncated": 0
+    },
+    "slot.list": {
+      "status": "ok",
+      "reason": null,
+      "columns": [
+        "slot_name",
+        "slot_type",
+        "active",
+        "active_pid",
+        "xmin",
+        "catalog_xmin",
+        "xmin_age",
+        "restart_lsn",
+        "retained_wal_bytes"
+      ],
+      "rows": [
+        [
+          "repmgr_slot_2",
+          "physical",
+          true,
+          1776,
+          372629,
+          null,
+          0,
+          "0/98000080",
+          0
+        ]
+      ],
+      "truncated": 0
+    },
+    "txn.feedback": {
+      "status": "ok",
+      "reason": null,
+      "columns": [
+        "pid",
+        "backend_xmin",
+        "state"
+      ],
+      "rows": [
+        [
+          1776,
+          null,
+          "streaming"
+        ],
+        [
+          19551,
+          "372628",
+          "streaming"
+        ]
+      ],
+      "truncated": 0
+    },
+    "txn.horizon": {
+      "status": "ok",
+      "reason": null,
+      "columns": [
+        "verdict",
+        "scope",
+        "oldest_observed_xid",
+        "user_table_candidate_xid",
+        "catalog_candidate_xid",
+        "coverage",
+        "missing_sources"
+      ],
+      "rows": [
+        [
+          "OK",
+          "primary_cleanup",
+          "372628",
+          "372628",
+          null,
+          "complete",
+          []
+        ]
+      ],
+      "truncated": 0
+    },
+    "txn.horizon_holders": {
+      "status": "ok",
+      "reason": null,
+      "columns": [
+        "xid",
+        "kind",
+        "source",
+        "identity",
+        "scope"
+      ],
+      "rows": [
+        [
+          "372628",
+          "feedback_retainer",
+          "txn.feedback.backend_xmin",
+          "pid:19551",
+          "user_table"
+        ],
+        [
+          "372628",
+          "snapshot_reference",
+          "session.activity.backend_xmin",
+          "pid:19551",
+          "user_table"
+        ],
+        [
+          "372629",
+          "slot_retainer",
+          "slot.list.xmin",
+          "repmgr_slot_2",
+          "user_table"
+        ]
+      ],
+      "truncated": 0
+    },
+    "txn.prepared": {
+      "status": "ok",
+      "reason": null,
+      "columns": [
+        "gid",
+        "owner",
+        "database",
+        "prepared_at",
+        "age_s",
+        "transaction"
+      ],
+      "rows": [],
+      "truncated": 0
+    }
+  },
+  "findings": [],
+  "redacted": []
+}
+EXIT=0

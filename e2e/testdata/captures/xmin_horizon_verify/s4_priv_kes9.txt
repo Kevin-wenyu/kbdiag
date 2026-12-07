@@ -1,0 +1,832 @@
+=== kes9 SCENARIO 4: 3-TIER PRIVILEGE MATRIX ===
+--- Tier 1: system (text) ---
+txn  OK  (primary, system@local, endpoint=/tmp/.s.KINGBASE.54321,
+    2026-12-07T13:45:22Z)
+
+HORIZON
+-------
+  OK scope=primary_cleanup (observed candidates)
+  oldest_observed_xid : 153024
+  user_table_candidate_xid : 153024
+  catalog_candidate_xid : -
+
+HOLDERS
+-------
+  xid=153024 owner scope=user_table 2PC kbdiag_inj_2pc_horizon (prepared xid owner)
+  xid=153024 slot_retainer scope=user_table slot repmgr_slot_2 xmin
+  xid=153025 owner scope=user_table backend PID 14755 xid (transaction owner)
+
+HORIZON COVERAGE
+----------------
+  coverage=complete; candidates do not prove tuple retention
+
+OPEN TRANSACTIONS
+-----------------
+  open : 1 | hidden/untracked without visible xid : 0
+  PID 14755 idle in transaction xact=9s
+    xid=153025 xmin=- system/test
+    sql : INSERT INTO kbdiag_inj_tbl VALUES (2);
+
+PREPARED TRANSACTIONS
+---------------------
+  prepared : 1 (check 2PC coordinator before commit/rollback)
+  xid     age  gid                     owner/db
+  ------  ---  ----------------------  -----------
+  153024   9s  kbdiag_inj_2pc_horizon  system/test
+
+NEXT
+----
+  kbdiag -h '/tmp' -p 54321 -U 'system' -d 'test' session 14755  # inspect horizon/transaction
+  kbdiag -h '/tmp' -p 54321 -U 'system' -d 'test' slots  # inspect slot horizon
+  kbdiag -h '/tmp' -p 54321 -U 'system' -d 'test' txn --json  # check 2PC coordinator before commit/rollback
+EXIT=0
+--- Tier 2: kbdiag_inj_monitor (sys_monitor) (text) ---
+txn  OK  (primary, kbdiag_inj_monitor@local, endpoint=/tmp/.s.KINGBASE.54321,
+    2026-12-07T13:45:23Z)
+
+HORIZON
+-------
+  OK scope=primary_cleanup (observed candidates)
+  oldest_observed_xid : 153024
+  user_table_candidate_xid : 153024
+  catalog_candidate_xid : -
+
+HOLDERS
+-------
+  xid=153024 owner scope=user_table 2PC kbdiag_inj_2pc_horizon (prepared xid owner)
+  xid=153024 slot_retainer scope=user_table slot repmgr_slot_2 xmin
+  xid=153025 owner scope=user_table backend PID 14755 xid (transaction owner)
+
+HORIZON COVERAGE
+----------------
+  coverage=complete; candidates do not prove tuple retention
+
+OPEN TRANSACTIONS
+-----------------
+  open : 1 | hidden/untracked without visible xid : 0
+  PID 14755 idle in transaction xact=10s
+    xid=153025 xmin=- system/test
+    sql : INSERT INTO kbdiag_inj_tbl VALUES (2);
+
+PREPARED TRANSACTIONS
+---------------------
+  prepared : 1 (check 2PC coordinator before commit/rollback)
+  xid     age  gid                     owner/db
+  ------  ---  ----------------------  -----------
+  153024  10s  kbdiag_inj_2pc_horizon  system/test
+
+NEXT
+----
+  kbdiag -h '/tmp' -p 54321 -U 'kbdiag_inj_monitor' -d 'test' session 14755  # inspect horizon/transaction
+  kbdiag -h '/tmp' -p 54321 -U 'kbdiag_inj_monitor' -d 'test' slots  # inspect slot horizon
+  kbdiag -h '/tmp' -p 54321 -U 'kbdiag_inj_monitor' -d 'test' txn --json  # check 2PC coordinator before commit/rollback
+EXIT=0
+--- Tier 2: kbdiag_inj_monitor (sys_monitor) --json ---
+{
+  "command": "txn",
+  "verdict": "OK",
+  "context": {
+    "version": "KingbaseES V009R002C016",
+    "database_mode": "oracle",
+    "role": "primary",
+    "location": "local",
+    "user": "kbdiag_inj_monitor",
+    "database": "test",
+    "endpoint": "/tmp/.s.KINGBASE.54321",
+    "collected_at": "2026-12-07T13:45:24Z"
+  },
+  "data": {
+    "session.activity": {
+      "status": "ok",
+      "reason": null,
+      "columns": [
+        "pid",
+        "usename",
+        "datname",
+        "application_name",
+        "client_addr",
+        "backend_type",
+        "state",
+        "backend_xid",
+        "backend_xmin",
+        "xact_age_s",
+        "query_age_s",
+        "state_age_s",
+        "wait_event_type",
+        "wait_event",
+        "query",
+        "client_port",
+        "backend_age_s",
+        "blocking_pids",
+        "queryid"
+      ],
+      "rows": [
+        [
+          14755,
+          "system",
+          "test",
+          "ksql",
+          null,
+          "client backend",
+          "idle in transaction",
+          153025,
+          null,
+          10.8,
+          10.8,
+          10.8,
+          "Client",
+          "ClientRead",
+          "INSERT INTO kbdiag_inj_tbl VALUES (2);",
+          -1,
+          10.9,
+          null,
+          null
+        ]
+      ],
+      "truncated": 0
+    },
+    "slot.list": {
+      "status": "ok",
+      "reason": null,
+      "columns": [
+        "slot_name",
+        "slot_type",
+        "active",
+        "active_pid",
+        "xmin",
+        "catalog_xmin",
+        "xmin_age",
+        "restart_lsn",
+        "retained_wal_bytes"
+      ],
+      "rows": [
+        [
+          "repmgr_slot_2",
+          "physical",
+          true,
+          2152,
+          153024,
+          null,
+          2,
+          "10/ADD48DE8",
+          0
+        ]
+      ],
+      "truncated": 0
+    },
+    "txn.feedback": {
+      "status": "ok",
+      "reason": null,
+      "columns": [
+        "pid",
+        "backend_xmin",
+        "state"
+      ],
+      "rows": [
+        [
+          2152,
+          null,
+          "streaming"
+        ]
+      ],
+      "truncated": 0
+    },
+    "txn.horizon": {
+      "status": "ok",
+      "reason": null,
+      "columns": [
+        "verdict",
+        "scope",
+        "oldest_observed_xid",
+        "user_table_candidate_xid",
+        "catalog_candidate_xid",
+        "coverage",
+        "missing_sources"
+      ],
+      "rows": [
+        [
+          "OK",
+          "primary_cleanup",
+          "153024",
+          "153024",
+          null,
+          "complete",
+          []
+        ]
+      ],
+      "truncated": 0
+    },
+    "txn.horizon_holders": {
+      "status": "ok",
+      "reason": null,
+      "columns": [
+        "xid",
+        "kind",
+        "source",
+        "identity",
+        "scope"
+      ],
+      "rows": [
+        [
+          "153024",
+          "owner",
+          "txn.prepared.transaction",
+          "kbdiag_inj_2pc_horizon",
+          "user_table"
+        ],
+        [
+          "153024",
+          "slot_retainer",
+          "slot.list.xmin",
+          "repmgr_slot_2",
+          "user_table"
+        ],
+        [
+          "153025",
+          "owner",
+          "session.activity.backend_xid",
+          "pid:14755",
+          "user_table"
+        ]
+      ],
+      "truncated": 0
+    },
+    "txn.prepared": {
+      "status": "ok",
+      "reason": null,
+      "columns": [
+        "gid",
+        "owner",
+        "database",
+        "prepared_at",
+        "age_s",
+        "transaction"
+      ],
+      "rows": [
+        [
+          "kbdiag_inj_2pc_horizon",
+          "system",
+          "test",
+          "2026-12-07T13:45:13Z",
+          11,
+          153024
+        ]
+      ],
+      "truncated": 0
+    }
+  },
+  "findings": [],
+  "redacted": []
+}
+EXIT=0
+--- Tier 3: kbdiag_ro (unprivileged) (text) ---
+txn  UNKNOWN  (primary, kbdiag_ro@local, endpoint=/tmp/.s.KINGBASE.54321,
+    2026-12-07T13:45:25Z)
+
+REDACTED
+--------
+  session.activity: 12 rows, 12 fields masked (insufficient_privilege: client_addr, client_port, backend_type,
+    backend_age_s, state, xact_age_s, query_age_s, state_age_s, wait_event_type, wait_event, blocking_pids, query)
+
+HORIZON
+-------
+  UNKNOWN scope=primary_cleanup (observed candidates)
+  oldest_observed_xid : 153024
+  user_table_candidate_xid : 153024
+  catalog_candidate_xid : -
+
+HOLDERS
+-------
+  xid=153024 owner scope=user_table 2PC kbdiag_inj_2pc_horizon (prepared xid owner)
+  xid=153024 slot_retainer scope=user_table slot repmgr_slot_2 xmin
+  xid=153025 owner scope=user_table backend PID 14755 xid (transaction owner)
+
+HORIZON COVERAGE
+----------------
+  coverage=partial; candidates do not prove tuple retention
+  session.activity.details not collected/fully visible; an older horizon holder may exist
+
+OPEN TRANSACTIONS
+-----------------
+  open : 1 | hidden/untracked without visible xid : 11
+  PID 14755 ? xact=?
+    xid=153025 xmin=- system/test
+    sql : ?
+
+PREPARED TRANSACTIONS
+---------------------
+  prepared : 1 (check 2PC coordinator before commit/rollback)
+  xid     age  gid                     owner/db
+  ------  ---  ----------------------  -----------
+  153024  12s  kbdiag_inj_2pc_horizon  system/test
+
+NEXT
+----
+  kbdiag -h '/tmp' -p 54321 -U 'kbdiag_ro' -d 'test' session 14755  # inspect horizon/transaction
+  kbdiag -h '/tmp' -p 54321 -U 'kbdiag_ro' -d 'test' slots  # inspect slot horizon
+  kbdiag -h '/tmp' -p 54321 -U 'kbdiag_ro' -d 'test' txn --json  # check 2PC coordinator before commit/rollback
+EXIT=3
+--- Tier 3: kbdiag_ro (unprivileged) --json ---
+{
+  "command": "txn",
+  "verdict": "UNKNOWN",
+  "context": {
+    "version": "KingbaseES V009R002C016",
+    "database_mode": "oracle",
+    "role": "primary",
+    "location": "local",
+    "user": "kbdiag_ro",
+    "database": "test",
+    "endpoint": "/tmp/.s.KINGBASE.54321",
+    "collected_at": "2026-12-07T13:45:26Z"
+  },
+  "data": {
+    "session.activity": {
+      "status": "ok",
+      "reason": null,
+      "columns": [
+        "pid",
+        "usename",
+        "datname",
+        "application_name",
+        "client_addr",
+        "backend_type",
+        "state",
+        "backend_xid",
+        "backend_xmin",
+        "xact_age_s",
+        "query_age_s",
+        "state_age_s",
+        "wait_event_type",
+        "wait_event",
+        "query",
+        "client_port",
+        "backend_age_s",
+        "blocking_pids",
+        "queryid"
+      ],
+      "rows": [
+        [
+          2119,
+          null,
+          null,
+          "check pointer",
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          "<insufficient privilege>",
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          2120,
+          null,
+          null,
+          "background flush",
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          "<insufficient privilege>",
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          2121,
+          null,
+          null,
+          "wal flush",
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          "<insufficient privilege>",
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          2122,
+          null,
+          null,
+          "auto vacuum",
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          "<insufficient privilege>",
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          2125,
+          "system",
+          "kingbase",
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          "<insufficient privilege>",
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          2126,
+          "system",
+          null,
+          "sys_ksh collector",
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          "<insufficient privilege>",
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          2129,
+          "system",
+          null,
+          "logical replication",
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          "<insufficient privilege>",
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          2131,
+          "esrep",
+          "esrep",
+          "internal_rwcmgr",
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          "<insufficient privilege>",
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          2136,
+          "esrep",
+          "esrep",
+          "internal_rwcmgr",
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          "<insufficient privilege>",
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          2153,
+          "esrep",
+          "esrep",
+          "internal_rwcmgr",
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          "<insufficient privilege>",
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          2156,
+          "esrep",
+          "esrep",
+          "internal_rwcmgr",
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          "<insufficient privilege>",
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          14755,
+          "system",
+          "test",
+          "ksql",
+          null,
+          null,
+          null,
+          153025,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          "<insufficient privilege>",
+          null,
+          null,
+          null,
+          null
+        ]
+      ],
+      "truncated": 0
+    },
+    "slot.list": {
+      "status": "ok",
+      "reason": null,
+      "columns": [
+        "slot_name",
+        "slot_type",
+        "active",
+        "active_pid",
+        "xmin",
+        "catalog_xmin",
+        "xmin_age",
+        "restart_lsn",
+        "retained_wal_bytes"
+      ],
+      "rows": [
+        [
+          "repmgr_slot_2",
+          "physical",
+          true,
+          2152,
+          153024,
+          null,
+          2,
+          "10/ADD48DE8",
+          0
+        ]
+      ],
+      "truncated": 0
+    },
+    "txn.feedback": {
+      "status": "ok",
+      "reason": null,
+      "columns": [
+        "pid",
+        "backend_xmin",
+        "state"
+      ],
+      "rows": [
+        [
+          2152,
+          null,
+          "streaming"
+        ]
+      ],
+      "truncated": 0
+    },
+    "txn.horizon": {
+      "status": "ok",
+      "reason": null,
+      "columns": [
+        "verdict",
+        "scope",
+        "oldest_observed_xid",
+        "user_table_candidate_xid",
+        "catalog_candidate_xid",
+        "coverage",
+        "missing_sources"
+      ],
+      "rows": [
+        [
+          "UNKNOWN",
+          "primary_cleanup",
+          "153024",
+          "153024",
+          null,
+          "partial",
+          [
+            "session.activity.details"
+          ]
+        ]
+      ],
+      "truncated": 0
+    },
+    "txn.horizon_holders": {
+      "status": "ok",
+      "reason": null,
+      "columns": [
+        "xid",
+        "kind",
+        "source",
+        "identity",
+        "scope"
+      ],
+      "rows": [
+        [
+          "153024",
+          "owner",
+          "txn.prepared.transaction",
+          "kbdiag_inj_2pc_horizon",
+          "user_table"
+        ],
+        [
+          "153024",
+          "slot_retainer",
+          "slot.list.xmin",
+          "repmgr_slot_2",
+          "user_table"
+        ],
+        [
+          "153025",
+          "owner",
+          "session.activity.backend_xid",
+          "pid:14755",
+          "user_table"
+        ]
+      ],
+      "truncated": 0
+    },
+    "txn.prepared": {
+      "status": "ok",
+      "reason": null,
+      "columns": [
+        "gid",
+        "owner",
+        "database",
+        "prepared_at",
+        "age_s",
+        "transaction"
+      ],
+      "rows": [
+        [
+          "kbdiag_inj_2pc_horizon",
+          "system",
+          "test",
+          "2026-12-07T13:45:13Z",
+          12.7,
+          153024
+        ]
+      ],
+      "truncated": 0
+    }
+  },
+  "findings": [],
+  "redacted": [
+    {
+      "probe_id": "session.activity",
+      "field": "client_addr",
+      "reason": "insufficient_privilege",
+      "rows_affected": 12
+    },
+    {
+      "probe_id": "session.activity",
+      "field": "client_port",
+      "reason": "insufficient_privilege",
+      "rows_affected": 12
+    },
+    {
+      "probe_id": "session.activity",
+      "field": "backend_type",
+      "reason": "insufficient_privilege",
+      "rows_affected": 12
+    },
+    {
+      "probe_id": "session.activity",
+      "field": "backend_age_s",
+      "reason": "insufficient_privilege",
+      "rows_affected": 12
+    },
+    {
+      "probe_id": "session.activity",
+      "field": "state",
+      "reason": "insufficient_privilege",
+      "rows_affected": 12
+    },
+    {
+      "probe_id": "session.activity",
+      "field": "xact_age_s",
+      "reason": "insufficient_privilege",
+      "rows_affected": 12
+    },
+    {
+      "probe_id": "session.activity",
+      "field": "query_age_s",
+      "reason": "insufficient_privilege",
+      "rows_affected": 12
+    },
+    {
+      "probe_id": "session.activity",
+      "field": "state_age_s",
+      "reason": "insufficient_privilege",
+      "rows_affected": 12
+    },
+    {
+      "probe_id": "session.activity",
+      "field": "wait_event_type",
+      "reason": "insufficient_privilege",
+      "rows_affected": 12
+    },
+    {
+      "probe_id": "session.activity",
+      "field": "wait_event",
+      "reason": "insufficient_privilege",
+      "rows_affected": 12
+    },
+    {
+      "probe_id": "session.activity",
+      "field": "blocking_pids",
+      "reason": "insufficient_privilege",
+      "rows_affected": 12
+    },
+    {
+      "probe_id": "session.activity",
+      "field": "query",
+      "reason": "insufficient_privilege",
+      "rows_affected": 12
+    }
+  ]
+}
+EXIT=3

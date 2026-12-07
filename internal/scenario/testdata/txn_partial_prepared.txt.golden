@@ -3,6 +3,7 @@ txn  UNKNOWN  (primary, system@local, 2026-09-26T19:40:48+08:00)
 COVERAGE
 --------
   slot.list: skipped (slot horizon not collected)
+  txn.feedback: skipped (replication feedback not collected)
   txn.prepared: skipped (timeout 57014)
 
 REDACTED
@@ -10,11 +11,25 @@ REDACTED
   session.activity: 1 rows, 6 fields masked (track_activities_off: state, state_age_s, wait_event_type, wait_event,
     blocking_pids, query)
 
-OVERVIEW
---------
-  oldest observed xid/xmin : 99
-  horizon holder : backend PID 3 xid (transaction owner)
-  incomplete : txn.prepared, slot.list not collected (an older horizon holder may exist)
+HORIZON
+-------
+  UNKNOWN scope=primary_cleanup (observed candidates)
+  oldest_observed_xid : 99
+  user_table_candidate_xid : 99
+  catalog_candidate_xid : -
+
+HOLDERS
+-------
+  xid=99 owner scope=user_table backend PID 3 xid (transaction owner)
+  xid=100 snapshot_reference scope=user_table backend PID 4 xmin (snapshot horizon)
+
+HORIZON COVERAGE
+----------------
+  coverage=partial; candidates do not prove tuple retention
+  session.activity.details not collected/fully visible; an older horizon holder may exist
+  txn.prepared not collected/fully visible; an older horizon holder may exist
+  slot.list not collected/fully visible; an older horizon holder may exist
+  txn.feedback not collected/fully visible; an older horizon holder may exist
 
 OPEN TRANSACTIONS
 -----------------

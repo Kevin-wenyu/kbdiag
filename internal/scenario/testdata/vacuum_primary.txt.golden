@@ -47,5 +47,6 @@ NEXT
 ----
   VACUUM public.kbdiag_inj_dead # connected to database test; requires table owner or superuser; turn autovacuum back on
     with ALTER TABLE ... RESET (autovacuum_enabled) unless it was turned off on purpose
-  kbdiag txn  # if dead tuples remain after VACUUM: the oldest transaction holding back the horizon
+  kbdiag txn
+    # if dead tuples remain after VACUUM: inspect observed horizon candidates; dead tuples alone do not prove retention
   kbdiag slots  # or a replication slot's xmin

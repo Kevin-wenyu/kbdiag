@@ -576,6 +576,27 @@
       "idx_blks_read",
       "idx_blks_hit"
     ],
+    "txn.feedback": [
+      "pid",
+      "backend_xmin",
+      "state"
+    ],
+    "txn.horizon": [
+      "verdict",
+      "scope",
+      "oldest_observed_xid",
+      "user_table_candidate_xid",
+      "catalog_candidate_xid",
+      "coverage",
+      "missing_sources"
+    ],
+    "txn.horizon_holders": [
+      "xid",
+      "kind",
+      "source",
+      "identity",
+      "scope"
+    ],
     "txn.long": [
       "pid",
       "usename",

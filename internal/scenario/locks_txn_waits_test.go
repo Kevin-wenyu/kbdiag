@@ -19,10 +19,14 @@ func batch2Body(t *testing.T, rep *report.Report) string {
 	}
 	text := b.String()
 	// The shared header/findings are owned by render.go; verify this batch's
-	// hierarchy from OVERVIEW onwards, including all server-originated data.
-	start := strings.Index(text, "OVERVIEW\n--------")
+	// hierarchy from its first domain section, including server-originated data.
+	section := "OVERVIEW\n--------"
+	if rep.Command == "txn" {
+		section = "HORIZON\n-------"
+	}
+	start := strings.Index(text, section)
 	if start < 0 {
-		t.Fatalf("missing overview: %s", text)
+		t.Fatalf("missing domain summary: %s", text)
 	}
 	return text[start:]
 }

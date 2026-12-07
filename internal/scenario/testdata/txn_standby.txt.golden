@@ -3,12 +3,27 @@ txn  UNKNOWN  (standby, system@local, 2026-09-26T19:42:15+08:00)
 COVERAGE
 --------
   slot.list: skipped (slot horizon not collected)
+  txn.feedback: skipped (replication feedback not collected)
 
-OVERVIEW
---------
-  oldest observed xid/xmin : 6174
-  horizon holder : backend PID 420307 xmin (snapshot horizon)
-  incomplete : slot.list not collected (an older horizon holder may exist)
+HORIZON
+-------
+  UNKNOWN scope=primary_cleanup (observed candidates)
+  oldest_observed_xid : 6174
+  user_table_candidate_xid : 6174
+  catalog_candidate_xid : -
+
+HOLDERS
+-------
+  xid=6174 snapshot_reference scope=user_table backend PID 420307 xmin (snapshot horizon)
+
+HORIZON COVERAGE
+----------------
+  coverage=partial; candidates do not prove tuple retention
+  txn.prepared not collected/fully visible; an older horizon holder may exist
+  slot.list not collected/fully visible; an older horizon holder may exist
+  txn.feedback not collected/fully visible; an older horizon holder may exist
+  primary.replication_slots not collected/fully visible; an older horizon holder may exist
+  primary.replication_feedback not collected/fully visible; an older horizon holder may exist
 
 OPEN TRANSACTIONS
 -----------------
