@@ -64,15 +64,33 @@ func objBudget(n int) int {
 // objScope builds a parameterized schema predicate. It never comma-splits
 // schema names and keeps the default exclusion list explicit.
 func objScope(schemas []string, all bool) (string, []any) {
+	return schemaScope("n.nspname", schemas, all)
+}
+
+func schemaScope(schemaCol string, schemas []string, all bool) (string, []any) {
 	if all {
 		return "where true", nil
 	}
 	if len(schemas) > 0 {
-		return "where n.nspname = ANY($1::text[])", []any{schemas}
+		return "where " + schemaCol + " = ANY($1::text[])", []any{schemas}
 	}
 	exact := append([]string(nil), facts.DefaultObjExcludedSchemas...)
 	patterns := append([]string(nil), facts.DefaultObjExcludedSchemaPatterns...)
-	return "where n.nspname <> ALL($1::text[]) and not exists (select 1 from unnest($2::text[]) p where n.nspname like p escape '\\')", []any{exact, patterns}
+	return fmt.Sprintf("where %s <> ALL($1::text[]) and not exists (select 1 from unnest($2::text[]) p where %s like p escape '\\')", schemaCol, schemaCol), []any{exact, patterns}
+}
+
+func objTargetPredicate(target, schemaCol, nameCol string, nextParam int) (string, []any) {
+	if target == "" {
+		return "", nil
+	}
+	tSchema, tName, hasSchema, ok := facts.ParseSQLTarget(target)
+	if !ok {
+		return fmt.Sprintf(" and (%s = $%d or (%s || '.' || %s) = $%d)", nameCol, nextParam, schemaCol, nameCol, nextParam), []any{target}
+	}
+	if hasSchema {
+		return fmt.Sprintf(" and %s = $%d and %s = $%d", schemaCol, nextParam, nameCol, nextParam+1), []any{tSchema, tName}
+	}
+	return fmt.Sprintf(" and %s = $%d", nameCol, nextParam), []any{tName}
 }
 
 type objSummaryScan struct {
@@ -351,7 +369,15 @@ func setObjTableSubtrees(rows []facts.ObjTable) {
 
 func ObjIndexes(ctx context.Context, x *pgx.Conn, o facts.ObjIndexesOptions) facts.ObjIndexes {
 	predicate, args := objScope(o.Schemas, o.AllSchemas)
+	tPred, tArgs := objTargetPredicate(o.Target, "n.nspname::text", "c.relname::text", len(args)+1)
+	predicate += tPred
+	args = append(args, tArgs...)
 	sql := fmt.Sprintf(objIndexesSQL, predicate)
+
+	variant := "catalog-estimate"
+	if o.Target != "" {
+		variant = "target-lookup"
+	}
 
 	var standby bool
 	sst, _, isRecovery := collectMeta(ctx, x, "obj.context", "recovery-role",
@@ -364,7 +390,7 @@ func ObjIndexes(ctx context.Context, x *pgx.Conn, o facts.ObjIndexesOptions) fac
 		standby = isRecovery[0]
 	}
 
-	st, reason, rows := collectArgsMeta(ctx, x, facts.ObjIndexesID, "catalog-estimate", sql, args,
+	st, reason, rows := collectArgsMeta(ctx, x, facts.ObjIndexesID, variant, sql, args,
 		func(r pgx.CollectableRow) (facts.ObjIndex, error) {
 			var v facts.ObjIndex
 			err := r.Scan(&v.Schema, &v.Name, &v.TableSchema, &v.TableName, &v.OID, &v.EstimatedBytes,

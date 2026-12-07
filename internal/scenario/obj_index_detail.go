@@ -30,7 +30,7 @@ func collectObjIndexDetail(ctx context.Context, target string, o facts.ObjIndexe
 		return facts.ObjIndexes{Status: d.Status, Reason: d.Reason}, d
 	}
 	scope := o
-	scope.Exact, scope.Limit, scope.Unused, scope.Invalid, scope.Target = false, 0, false, false, ""
+	scope.Exact, scope.Limit, scope.Unused, scope.Invalid, scope.Target = false, 0, false, false, target
 	list := indexes(scope)
 	if list.Status != facts.StatusOK {
 		d.Status, d.Reason = list.Status, list.Reason

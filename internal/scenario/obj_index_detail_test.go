@@ -29,7 +29,7 @@ func TestCollectObjIndexDetailResolution(t *testing.T) {
 			list, d := collectObjIndexDetail(context.Background(), tc.target, facts.ObjIndexesOptions{AllSchemas: true, Exact: true, Limit: 1, Unused: true, Invalid: true},
 				func(o facts.ObjIndexesOptions) facts.ObjIndexes {
 					listCalls++
-					if o.Exact || o.Limit != 0 || o.Unused || o.Invalid || !o.AllSchemas || o.Target != "" {
+					if o.Exact || o.Limit != 0 || o.Unused || o.Invalid || !o.AllSchemas || o.Target != tc.target {
 						t.Fatalf("resolution options: %+v", o)
 					}
 					return facts.ObjIndexes{Status: facts.StatusOK, Rows: candidates}
