@@ -330,6 +330,8 @@ func newTxn(g *globalFlags, stdout io.Writer) *cobra.Command {
 				}
 				opts := o
 				opts.Slots = &slots
+				feedback := probe.TxnFeedback(ctx, x)
+				opts.Feedback = &feedback
 				return scenario.Txn(info, a, p, opts)
 			})
 		},
