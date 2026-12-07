@@ -5,7 +5,8 @@
   - 专项场景验证: `76a8124b9f7672390d9fa19e0ad036d3f2f4faa4241aeb549871e83a9291f31c`（4 节点校验一致）
   - 226 用例矩阵（`e2e/matrix/run.py`）: `106fe6ef5fc5729b5e2f8b92e064e12011cb6b6d5b54278a8d116104ba414b03`
 - **实测约束**: 先置预期元凶与预期退出码再实跑；实测期间严禁修改源码或 golden；所有测试对象均使用 `kbdiag_inj_*` 前缀并在场景结束及全部结束时独立 SQL 核验零残留。
-- **拓扑说明**: `repmgr` 带槽拓扑下备库 `hot_standby_feedback` 记入物理槽 `repmgr_slot_2.xmin`，主库 `sys_stat_replication.backend_xmin` 为 `NULL`；场景 2a 通过临时无槽备库在 V8 实测非空 `backend_xmin` 与 `feedback_retainer`，V9 无槽非空 `backend_xmin` 分支仅单元测试验证。
+- **拓扑说明**: `repmgr` 带槽拓扑下备库 `hot_standby_feedback` 记入物理槽 `repmgr_slot_2.xmin`，主库 `sys_stat_replication.backend_xmin` 为 `NULL`；场景 2a 通过临时无槽备库在 V8 实测非空 `backend_xmin` 与 `feedback_retainer`，V9（`kes9-node1`）单次复用 `sys_basebackup` 超 90 秒未完成已终止并清理，V9 无槽非空 `backend_xmin` 分支保持“仅单元测试验证”。
+- **入仓清理说明**: `s2b_slotless_feedback_kes8.txt` 末尾 1 行因含本地临时路径（bash 终止回显）已在入仓前移除，其余内容与原始输出一致。
 
 ## 前置预期矩阵（实跑前锁定）
 
