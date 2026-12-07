@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Release gate verifier (CI check-run parity, chronicle SHA, docs SHA) and notes builder."""
+"""Release gate verifier (CI check-run parity, chronicle SHA, docs parity) and notes builder."""
 
 from __future__ import annotations
 
@@ -66,6 +66,21 @@ def check_chronicle_entry(chronicle_dir: Path, tag: str, accepted_shas: list[str
     return [
         f"chronicle/*.md missing release handoff referencing tag {tag!r} and any commit SHA {short_shas}"
     ]
+
+
+def check_docs_manifest_parity(kbdiag_dir: Path, docs_dir: Path) -> list[str]:
+    """Verify docs repo cli-manifest.json is byte-identical to kbdiag cli-manifest.json."""
+    kb_manifest = kbdiag_dir / "cmd" / "kbdiag" / "testdata" / "cli-manifest.json"
+    docs_manifest = docs_dir / "cli-manifest.json"
+    if not kb_manifest.is_file():
+        return [f"Missing main cli-manifest.json: {kb_manifest}"]
+    if not docs_manifest.is_file():
+        return [f"Missing docs cli-manifest.json: {docs_manifest}"]
+    if kb_manifest.read_bytes() != docs_manifest.read_bytes():
+        return [
+            f"Docs manifest mismatch: {docs_manifest} differs from {kb_manifest}; run scripts/sync-cli-docs.py --write --docs-repo"
+        ]
+    return []
 
 
 def verify_ci_success(
@@ -218,6 +233,7 @@ def main() -> int:
     docs_sha = sh(["git", "rev-parse", "HEAD"], cwd=args.docs_dir)
 
     errors = check_chronicle_entry(args.kbdiag_dir / "chronicle", args.tag, [peeled_sha, parent_sha])
+    errors.extend(check_docs_manifest_parity(args.kbdiag_dir, args.docs_dir))
     if errors:
         for e in errors:
             print(e, file=sys.stderr)

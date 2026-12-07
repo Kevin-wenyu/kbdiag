@@ -1764,7 +1764,7 @@
     ],
     "path": "kbdiag top-objects",
     "use": "top-objects",
-    "short": "The largest tables (heap, indexes, TOAST) and indexes of this database (lock-free estimate by default; --exact sizes at most 50 estimated candidates per list)",
+    "short": "The largest tables (heap, indexes, TOAST) and indexes of this database (low-lock estimate by default; --exact sizes at most 50 estimated candidates per list)",
     "group": "",
     "hidden": true,
     "aliases": null,

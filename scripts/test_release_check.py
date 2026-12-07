@@ -55,6 +55,27 @@ class ReleaseCheckTests(unittest.TestCase):
             self.assertIn("## Features", notes)
             self.assertIn("feat(cli): add profile command", notes)
 
+    def test_docs_manifest_parity_match_mismatch_and_missing(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            kb = root / "kbdiag"
+            docs = root / "kbdiag-docs"
+            (kb / "cmd" / "kbdiag" / "testdata").mkdir(parents=True)
+            docs.mkdir(parents=True)
+            kb_manifest = kb / "cmd" / "kbdiag" / "testdata" / "cli-manifest.json"
+            docs_manifest = docs / "cli-manifest.json"
+
+            kb_manifest.write_text('[{"path":"kbdiag"}]\n', encoding="utf-8")
+            self.assertEqual(len(release_check.check_docs_manifest_parity(kb, docs)), 1)
+
+            docs_manifest.write_text('[{"path":"kbdiag"}]\n', encoding="utf-8")
+            self.assertEqual(release_check.check_docs_manifest_parity(kb, docs), [])
+
+            docs_manifest.write_text('[{"path":"kbdiag-old"}]\n', encoding="utf-8")
+            errs = release_check.check_docs_manifest_parity(kb, docs)
+            self.assertEqual(len(errs), 1)
+            self.assertIn("mismatch", errs[0])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -62,7 +62,7 @@ The canonical CLI has 18 visible diagnostic top-level commands in 7 help section
 | `check` | --html; --html-raw-sql | Health Check |
 <!-- GENERATED:CLI-COMMANDS-EN:END -->
 
-Object, vacuum and freeze scopes accept repeatable `--schema`, mutually exclusive with `--all-schemas`. Qualified targets must match the selected schemas. Sizes use lock-free estimates by default; explicit `--exact` measures within a bounded budget.
+Object, vacuum and freeze scopes accept repeatable `--schema`, mutually exclusive with `--all-schemas`. Qualified targets must match the selected schemas. Sizes use low-lock estimates by default; explicit `--exact` measures within a bounded budget.
 
 Compatibility: `obj` (object alias), `maint vacuum/freeze`, `ha repl/slots/cluster`, and `inst params/license` remain supported.
 Old `wal checkpoint`, `session progress`, and flat `top`, `top-objects`, `archive`, `params`, `license`, `waits`, `table`, `seq` routes still work; compatibility commands are hidden from help.
@@ -207,7 +207,7 @@ echo $?                  # 0 OK，1 WARN，2 FAIL，3 UNKNOWN
 | `check` | --html; --html-raw-sql | 综合巡检 |
 <!-- GENERATED:CLI-COMMANDS-ZH:END -->
 
-对象、vacuum 和 freeze 支持可重复的 `--schema`；与 `--all-schemas` 互斥。带 schema 的目标必须在所选范围内。默认无锁估算；显式 `--exact` 才在预算内测量大小。
+对象、vacuum 和 freeze 支持可重复的 `--schema`；与 `--all-schemas` 互斥。带 schema 的目标必须在所选范围内。默认低锁估算；显式 `--exact` 才在预算内测量大小。
 
 兼容：`obj`（object 别名）、`maint vacuum/freeze`、`ha repl/slots/cluster`、`inst params/license` 保留。
 旧 `wal checkpoint`、`session progress` 和扁平入口 `top`、`top-objects`、`archive`、`params`、`license`、`waits`、`table`、`seq` 继续可用，兼容命令不显示在帮助中。
