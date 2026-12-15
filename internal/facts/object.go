@@ -29,9 +29,11 @@ func (t ObjectTable) Row() []any {
 }
 
 type ObjectTables struct {
-	Status Status
-	Reason string
-	Rows   []ObjectTable
+	Exact   bool
+	Missing int
+	Status  Status
+	Reason  string
+	Rows    []ObjectTable
 }
 
 type ObjectIndex struct {
@@ -44,7 +46,9 @@ type ObjectIndex struct {
 func (i ObjectIndex) Row() []any { return []any{i.Schemaname, i.Relname, i.TableName, i.Bytes} }
 
 type ObjectIndexes struct {
-	Status Status
-	Reason string
-	Rows   []ObjectIndex
+	Exact   bool
+	Missing int
+	Status  Status
+	Reason  string
+	Rows    []ObjectIndex
 }

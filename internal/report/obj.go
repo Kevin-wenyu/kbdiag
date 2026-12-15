@@ -235,8 +235,12 @@ func writeObjTables(w io.Writer, r *Report, t facts.ObjTables, o facts.ObjTables
 		if label == "" {
 			label = "self"
 		}
+		subtree := size(float64(v.SubtreeBytes))
+		if v.Incomplete {
+			subtree += " (scope only)"
+		}
 		name := escapeControl(v.Schema + "." + v.Name)
-		rows = append(rows, []string{name, label, size(float64(v.EstimatedBytes)), size(float64(v.SubtreeBytes)), exact, fmt.Sprint(v.EstimatedRows),
+		rows = append(rows, []string{name, label, size(float64(v.EstimatedBytes)), subtree, exact, fmt.Sprint(v.EstimatedRows),
 			fmt.Sprint(int64Ptr(v.LiveTuples)), fmt.Sprint(int64Ptr(v.DeadTuples)), fmt.Sprint(int64Ptr(v.SeqScan))})
 	}
 	if len(rows) == 0 {
@@ -248,7 +252,7 @@ func writeObjTables(w io.Writer, r *Report, t facts.ObjTables, o facts.ObjTables
 		diagnosticLine(w, pal, fmt.Sprintf("  exact: partial, budget %d, skipped %d", t.ExactBudget, t.SkippedCount), "")
 	}
 	if o.Partitioned {
-		diagnosticLine(w, pal, "  partitioned filter: parent and leaf rows; parent self size is separate from subtree", "")
+		diagnosticLine(w, pal, "  partitioned filter: self/subtree estimate table pages in scope; exact is relation-local, not a subtree total", "")
 	}
 	if r.Context.Role == "standby" {
 		diagnosticLine(w, pal, "  table live/dead/scan stats are node-local and do not reflect primary workload", "2")
@@ -259,6 +263,9 @@ func writeObjTables(w io.Writer, r *Report, t facts.ObjTables, o facts.ObjTables
 	}
 	var next []nextEntry
 	for _, table := range shown {
+		if table.SchemaDenied {
+			continue
+		}
 		if target := tableTarget(table.Schema, table.Name); target != "" {
 			next = append(next, nextEntry{Command: "kbdiag object table" + dbArg + " " + target, Note: "drill one table"})
 			break

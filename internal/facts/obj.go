@@ -1,6 +1,10 @@
 package facts
 
-import "strings"
+import (
+	"cmp"
+	"slices"
+	"strings"
+)
 
 const (
 	ObjSummaryID = "obj.summary"
@@ -81,6 +85,9 @@ type ObjTable struct {
 	Relkind        string
 	PartitionRole  string
 	ParentOID      *uint32
+	ChildCount     int64
+	SchemaDenied   bool
+	Incomplete     bool
 	EstimatedBytes int64
 	SubtreeBytes   int64
 	ExactBytes     *int64
@@ -208,4 +215,49 @@ type ObjIndexes struct {
 	Partial       bool
 	SkippedCount  int
 	SkippedReason string
+}
+
+func int64Value(v *int64) int64 {
+	if v == nil {
+		return -1
+	}
+	return *v
+}
+
+// SelectTables filters and ranks in place. Display limits never define the exact budget.
+func (o ObjTablesOptions) SelectTables(rows []ObjTable) []ObjTable {
+	if o.Partitioned {
+		rows = slices.DeleteFunc(rows, func(v ObjTable) bool { return v.Relkind != "p" && v.PartitionRole != "leaf" })
+	}
+	score := func(v ObjTable) int64 {
+		switch o.By {
+		case "rows":
+			return v.EstimatedRows
+		case "dead":
+			return int64Value(v.DeadTuples)
+		case "seq_scan":
+			return int64Value(v.SeqScan)
+		default:
+			return v.SubtreeBytes
+		}
+	}
+	slices.SortStableFunc(rows, func(a, b ObjTable) int {
+		return cmp.Or(cmp.Compare(score(b), score(a)), cmp.Compare(a.Schema, b.Schema), cmp.Compare(a.Name, b.Name))
+	})
+	return rows
+}
+
+// SelectIndexes uses the same eligibility rules for measurement and display.
+func (o ObjIndexesOptions) SelectIndexes(rows []ObjIndex, standby bool) []ObjIndex {
+	rows = slices.DeleteFunc(rows, func(v ObjIndex) bool {
+		return (o.Unused && (standby || v.IdxScan == nil || *v.IdxScan != 0)) || (o.Invalid && v.IsValid && v.IsReady)
+	})
+	slices.SortStableFunc(rows, func(a, b ObjIndex) int {
+		order := cmp.Compare(b.EstimatedBytes, a.EstimatedBytes)
+		if o.By == "scans" {
+			order = cmp.Compare(int64Value(b.IdxScan), int64Value(a.IdxScan))
+		}
+		return cmp.Or(order, cmp.Compare(a.Schema, b.Schema), cmp.Compare(a.Name, b.Name))
+	})
+	return rows
 }

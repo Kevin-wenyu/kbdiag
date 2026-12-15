@@ -175,7 +175,17 @@ func (r *Report) SetTableDiagnostics(i facts.TableInfos, z facts.TableSizes, s f
 			dbArg = dbScopeArg(r.Context.Database)
 		}
 		scope, safeScope := objScopeArgs([]string{t.Schemaname}, false)
-		if safeScope {
+		if t.Relkind == "p" {
+			target := ""
+			if t.ChildSchema != nil && t.ChildName != nil {
+				target = tableTarget(*t.ChildSchema, *t.ChildName)
+			}
+			if target != "" {
+				writeNextLine(w, h.pal, r, "  ", "kbdiag object table"+dbArg+" "+target, "inspect one direct partition", h.width)
+			} else {
+				h.line("", "No directly addressable partition; check schema access and partition names.")
+			}
+		} else if safeScope {
 			writeNextLine(w, h.pal, r, "  ", "kbdiag object table"+dbArg+scope, "inspect partition leaves separately before summing storage", h.width)
 		} else {
 			h.line("", "Inspect raw schema identifiers with --json before choosing a drilldown")

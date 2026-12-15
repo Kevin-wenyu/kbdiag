@@ -28,7 +28,7 @@ select n.nspname::text,
        c.relpages::bigint * bs.b as heap,
        coalesce(idx.pages, 0) * bs.b as idx_bytes,
        case when c.reltoastrelid <> 0 then (coalesce(tc.relpages::bigint, 0) + coalesce(tidx.pages, 0)) * bs.b end as toast_bytes,
-       c.reltuples::bigint
+       c.reltuples::bigint, c.reltoastrelid <> 0 as has_toast
 from sys_class c
 cross join bs
 join pg_catalog.pg_namespace n on n.oid = c.relnamespace
@@ -75,12 +75,11 @@ with idx as (
          pg_table_size(oid) - coalesce(case when reltoastrelid <> 0 then pg_total_relation_size(reltoastrelid) end, 0) as heap,
          pg_indexes_size(oid) as idx,
          case when reltoastrelid <> 0 then pg_total_relation_size(reltoastrelid) end as toast,
-         reltuples
+         reltuples, reltoastrelid <> 0 as has_toast
   from candidates
 )
-select schemaname, relname, relkind, total, heap, idx, toast, reltuples
+select schemaname, relname, relkind, total, heap, idx, toast, reltuples, has_toast
 from sized
-where total is not null and heap is not null and idx is not null
 order by 4 desc, 1, 2`
 
 // objectIndexesExactSQL sizes only the highest estimated candidates.
@@ -101,7 +100,6 @@ with candidates as (
 )
 select schemaname, relname, table_name, bytes
 from sized
-where bytes is not null
 order by 4 desc, 1, 2`
 
 func ObjectTables(ctx context.Context, x *pgx.Conn, exact bool) facts.ObjectTables {
@@ -111,12 +109,29 @@ func ObjectTables(ctx context.Context, x *pgx.Conn, exact bool) facts.ObjectTabl
 		q = objectTablesExactSQL
 		args = []any{topObjectsExactBudget}
 	}
+	var missing []int
+	pos := -1
 	st, reason, out := collectArgs(ctx, x, q, args, func(r pgx.CollectableRow) (facts.ObjectTable, error) {
+		pos++
 		var t facts.ObjectTable
-		err := r.Scan(&t.Schemaname, &t.Relname, &t.Relkind, &t.TotalBytes, &t.TableBytes, &t.IndexBytes, &t.ToastBytes, &t.Reltuples)
-		return t, err
+		var total, heap, idx *int64
+		var hasToast bool
+		err := r.Scan(&t.Schemaname, &t.Relname, &t.Relkind, &total, &heap, &idx, &t.ToastBytes, &t.Reltuples, &hasToast)
+		if err != nil {
+			return t, err
+		}
+		if total == nil || heap == nil || idx == nil || (hasToast && t.ToastBytes == nil) {
+			missing = append(missing, pos)
+		} else {
+			t.TotalBytes, t.TableBytes, t.IndexBytes = *total, *heap, *idx
+		}
+		return t, nil
 	})
-	return facts.ObjectTables{Status: st, Reason: reason, Rows: out}
+	if st != facts.StatusOK {
+		missing = nil
+	}
+	out = withoutMissing(out, missing)
+	return facts.ObjectTables{Status: st, Reason: reason, Rows: out, Exact: exact, Missing: len(missing)}
 }
 
 func ObjectIndexes(ctx context.Context, x *pgx.Conn, exact bool) facts.ObjectIndexes {
@@ -126,10 +141,42 @@ func ObjectIndexes(ctx context.Context, x *pgx.Conn, exact bool) facts.ObjectInd
 		q = objectIndexesExactSQL
 		args = []any{topObjectsExactBudget}
 	}
+	var missing []int
+	pos := -1
 	st, reason, out := collectArgs(ctx, x, q, args, func(r pgx.CollectableRow) (facts.ObjectIndex, error) {
+		pos++
 		var i facts.ObjectIndex
-		err := r.Scan(&i.Schemaname, &i.Relname, &i.TableName, &i.Bytes)
-		return i, err
+		var size *int64
+		err := r.Scan(&i.Schemaname, &i.Relname, &i.TableName, &size)
+		if err != nil {
+			return i, err
+		}
+		if size == nil {
+			missing = append(missing, pos)
+		} else {
+			i.Bytes = *size
+		}
+		return i, nil
 	})
-	return facts.ObjectIndexes{Status: st, Reason: reason, Rows: out}
+	if st != facts.StatusOK {
+		missing = nil
+	}
+	out = withoutMissing(out, missing)
+	return facts.ObjectIndexes{Status: st, Reason: reason, Rows: out, Exact: exact, Missing: len(missing)}
+}
+
+// Retain measured candidates, including genuine zeroes, before display truncation.
+func withoutMissing[T any](rows []T, missing []int) []T {
+	if len(missing) == 0 {
+		return rows
+	}
+	out := rows[:0]
+	for i, row := range rows {
+		if len(missing) > 0 && i == missing[0] {
+			missing = missing[1:]
+			continue
+		}
+		out = append(out, row)
+	}
+	return out
 }

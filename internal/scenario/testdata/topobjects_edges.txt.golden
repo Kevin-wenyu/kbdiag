@@ -18,4 +18,4 @@ INDEXES (TEST)
 --------------
   status : skipped
   reason : timeout 55P03: canceling statement due to lock timeout
-  a relation is locked exclusively (VACUUM FULL, TRUNCATE, ALTER TABLE ...): kbdiag lock shows who holds it
+  kbdiag lock  # inspect lock holders after 55P03

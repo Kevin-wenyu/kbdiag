@@ -53,52 +53,30 @@ func ObjTables(c facts.Context, t facts.ObjTables, o ObjTablesOptions) *report.R
 		rep.SetObjTables(t, o)
 		return rep
 	}
-	rowsOut := append([]facts.ObjTable(nil), t.Rows...)
-	switch o.By {
-	case "rows":
-		sort.SliceStable(rowsOut, func(i, j int) bool {
-			if rowsOut[i].EstimatedRows == rowsOut[j].EstimatedRows {
-				return rowsOut[i].Schema+"."+rowsOut[i].Name < rowsOut[j].Schema+"."+rowsOut[j].Name
-			}
-			return rowsOut[i].EstimatedRows > rowsOut[j].EstimatedRows
-		})
-	case "dead":
-		sort.SliceStable(rowsOut, func(i, j int) bool {
-			ai := int64Value(rowsOut[i].DeadTuples)
-			aj := int64Value(rowsOut[j].DeadTuples)
-			if ai == aj {
-				return rowsOut[i].Schema+"."+rowsOut[i].Name < rowsOut[j].Schema+"."+rowsOut[j].Name
-			}
-			return ai > aj
-		})
-	case "seq_scan":
-		sort.SliceStable(rowsOut, func(i, j int) bool {
-			ai := int64Value(rowsOut[i].SeqScan)
-			aj := int64Value(rowsOut[j].SeqScan)
-			if ai == aj {
-				return rowsOut[i].Schema+"."+rowsOut[i].Name < rowsOut[j].Schema+"."+rowsOut[j].Name
-			}
-			return ai > aj
-		})
-	default:
-		sort.SliceStable(rowsOut, func(i, j int) bool {
-			if rowsOut[i].SubtreeBytes == rowsOut[j].SubtreeBytes {
-				return rowsOut[i].Schema+"."+rowsOut[i].Name < rowsOut[j].Schema+"."+rowsOut[j].Name
-			}
-			return rowsOut[i].SubtreeBytes > rowsOut[j].SubtreeBytes
-		})
+	// Exact probes already selected and ranked these rows before spending the budget.
+	if !t.Exact {
+		t.Rows = o.SelectTables(append([]facts.ObjTable(nil), t.Rows...))
 	}
-	filtered := rowsOut[:0]
-	for _, v := range rowsOut {
-		if o.Partitioned && v.Relkind != "p" && v.PartitionRole != "leaf" {
-			continue
-		}
-		filtered = append(filtered, v)
-	}
-	t.Rows = filtered
 	r := rule.ObjTables(t)
 	rep := report.New("obj.tables", c, r)
 	rep.AddProbe(facts.ObjTablesID, t.Status, t.Reason, facts.ObjTableColumns, rows(t.Rows), o.Limit)
+	if t.Status == facts.StatusOK {
+		incomplete := 0
+		visible := make([]uint32, 0)
+		for j, v := range t.Rows {
+			if v.Incomplete {
+				incomplete++
+				if o.Limit <= 0 || j < o.Limit {
+					visible = append(visible, v.OID)
+				}
+			}
+		}
+		rep.SetProbeMeta(facts.ObjTablesID, map[string]any{
+			"subtree_scope": "selected_schemas", "subtree_basis": "catalog_table_pages",
+			"schemas": append([]string{}, o.Schemas...), "all_schemas": o.AllSchemas,
+			"incomplete_subtrees": incomplete, "visible_incomplete_oids": visible,
+		})
+	}
 	rep.SetObjTables(t, o)
 	return rep
 }
@@ -109,40 +87,10 @@ func ObjIndexes(c facts.Context, i facts.ObjIndexes, o ObjIndexesOptions) *repor
 		rep.SetObjIndexes(i, o)
 		return rep
 	}
-	rowsOut := append([]facts.ObjIndex(nil), i.Rows...)
-	if o.By == "scans" {
-		sort.SliceStable(rowsOut, func(a, b int) bool {
-			ai := int64Value(rowsOut[a].IdxScan)
-			aj := int64Value(rowsOut[b].IdxScan)
-			if ai == aj {
-				return rowsOut[a].Schema+"."+rowsOut[a].Name < rowsOut[b].Schema+"."+rowsOut[b].Name
-			}
-			return ai > aj
-		})
-	} else {
-		sort.SliceStable(rowsOut, func(a, b int) bool {
-			if rowsOut[a].EstimatedBytes == rowsOut[b].EstimatedBytes {
-				return rowsOut[a].Schema+"."+rowsOut[a].Name < rowsOut[b].Schema+"."+rowsOut[b].Name
-			}
-			return rowsOut[a].EstimatedBytes > rowsOut[b].EstimatedBytes
-		})
+	// Exact probes already selected and ranked these rows before spending the budget.
+	if !i.Exact {
+		i.Rows = o.SelectIndexes(append([]facts.ObjIndex(nil), i.Rows...), i.Standby)
 	}
-	filtered := rowsOut[:0]
-	for _, v := range rowsOut {
-		if o.Unused {
-			if i.Standby {
-				continue
-			}
-			if v.IdxScan == nil || *v.IdxScan != 0 {
-				continue
-			}
-		}
-		if o.Invalid && v.IsValid && v.IsReady {
-			continue
-		}
-		filtered = append(filtered, v)
-	}
-	i.Rows = filtered
 	r := rule.ObjIndexes(i)
 	if o.Unused && i.Standby {
 		r = rule.Result{Verdict: rule.VerdictUNKNOWN, Findings: []rule.Finding{{
@@ -157,13 +105,6 @@ func ObjIndexes(c facts.Context, i facts.ObjIndexes, o ObjIndexesOptions) *repor
 	rep.AddProbe(facts.ObjIndexesID, i.Status, i.Reason, facts.ObjIndexColumns, rows(i.Rows), o.Limit)
 	rep.SetObjIndexes(i, o)
 	return rep
-}
-
-func int64Value(v *int64) int64 {
-	if v == nil {
-		return -1
-	}
-	return *v
 }
 
 func ValidateObjBy(by string, allowed ...string) error {
