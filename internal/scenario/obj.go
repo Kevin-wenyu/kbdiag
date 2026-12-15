@@ -53,10 +53,7 @@ func ObjTables(c facts.Context, t facts.ObjTables, o ObjTablesOptions) *report.R
 		rep.SetObjTables(t, o)
 		return rep
 	}
-	// Exact probes already selected and ranked these rows before spending the budget.
-	if !t.Exact {
-		t.Rows = o.SelectTables(append([]facts.ObjTable(nil), t.Rows...))
-	}
+	t.Rows = o.SelectTables(append([]facts.ObjTable(nil), t.Rows...))
 	r := rule.ObjTables(t)
 	rep := report.New("obj.tables", c, r)
 	rep.AddProbe(facts.ObjTablesID, t.Status, t.Reason, facts.ObjTableColumns, rows(t.Rows), o.Limit)
@@ -87,10 +84,7 @@ func ObjIndexes(c facts.Context, i facts.ObjIndexes, o ObjIndexesOptions) *repor
 		rep.SetObjIndexes(i, o)
 		return rep
 	}
-	// Exact probes already selected and ranked these rows before spending the budget.
-	if !i.Exact {
-		i.Rows = o.SelectIndexes(append([]facts.ObjIndex(nil), i.Rows...), i.Standby)
-	}
+	i.Rows = o.SelectIndexes(append([]facts.ObjIndex(nil), i.Rows...), i.Standby)
 	r := rule.ObjIndexes(i)
 	if o.Unused && i.Standby {
 		r = rule.Result{Verdict: rule.VerdictUNKNOWN, Findings: []rule.Finding{{

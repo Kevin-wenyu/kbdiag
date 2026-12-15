@@ -480,6 +480,9 @@ func TestPartitionExactCandidates(t *testing.T) {
 
 func TestPartitionMissingSizesNotFiltered(t *testing.T) {
 	for _, q := range []string{objectTablesExactSQL, objectIndexesExactSQL} {
+		if !strings.Contains(q, "order by 4 desc nulls last") {
+			t.Fatal("missing sizes must sort last")
+		}
 		if strings.Contains(q, "where total is not null") || strings.Contains(q, "where bytes is not null") {
 			t.Fatal("query silently drops unmeasured candidates")
 		}

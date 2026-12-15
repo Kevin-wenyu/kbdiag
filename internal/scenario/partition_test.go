@@ -133,3 +133,11 @@ func TestPartitionTableEstimateGap(t *testing.T) {
 		t.Fatal(b.String())
 	}
 }
+
+func TestExactSelectionAtDisplay(t *testing.T) {
+	tables := ObjTables(objContext(), facts.ObjTables{Status: facts.StatusOK, Exact: true, Rows: []facts.ObjTable{{Name: "plain"}, {PartitionRole: "leaf", Name: "leaf"}}}, ObjTablesOptions{Partitioned: true})
+	indexes := ObjIndexes(objContext(), facts.ObjIndexes{Status: facts.StatusOK, Exact: true, Rows: []facts.ObjIndex{{IsReady: true, IsValid: true}, {Name: "broken"}}}, ObjIndexesOptions{Invalid: true})
+	if len(tables.Data[facts.ObjTablesID].Rows) != 1 || len(indexes.Data[facts.ObjIndexesID].Rows) != 1 {
+		t.Fatal("exact measurements bypassed display filters")
+	}
+}

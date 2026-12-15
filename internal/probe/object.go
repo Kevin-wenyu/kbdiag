@@ -80,7 +80,7 @@ with idx as (
 )
 select schemaname, relname, relkind, total, heap, idx, toast, reltuples, has_toast
 from sized
-order by 4 desc, 1, 2`
+order by 4 desc nulls last, 1, 2`
 
 // objectIndexesExactSQL sizes only the highest estimated candidates.
 const objectIndexesExactSQL = `
@@ -100,7 +100,7 @@ with candidates as (
 )
 select schemaname, relname, table_name, bytes
 from sized
-order by 4 desc, 1, 2`
+order by 4 desc nulls last, 1, 2`
 
 func ObjectTables(ctx context.Context, x *pgx.Conn, exact bool) facts.ObjectTables {
 	q := objectTablesEstSQL
