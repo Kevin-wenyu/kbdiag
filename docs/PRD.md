@@ -581,6 +581,8 @@ v0.2 的命令不再逐条写 JSON 示例（形状和 5.1 相同），这里登�
 | `profile.waits` | profile（v2.2 实例级等待采样观测，排除诊断连接自身） | `wait_event_type`、`wait_event`、`state`、`sample_observations`、`peak_sessions`、`max_wait_age_s` |
 | `inst.identity` | server（派生自 Identify） | `full_version`、`server_version_num`、`database_mode`、`role` |
 
+父表 NEXT 优先选择跨 schema 的直接子分区，要求有 schema USAGE 且 schema 和分区名均为可打印 ASCII（32–126）。若仅有中文名等不满足条件的子分区，只提示检查权限和名称，不生成直达命令。
+
 **分区容量与精确候选**：`obj.tables` 的 `subtree_bytes` 为所选 schema 内可连接的本地表分区（p → p/r，不含外部存储、普通继承）目录表页估算（含本体，父表本体按 0；上下级不可累加），不代表整树物理总量。`exact_bytes` 仅测本关系的 `pg_table_size`。先按过滤条件和 `--by` 选择物理候选，失败计入尝试次数，`--limit` 只裁展示。JSON `meta` 增加 `subtree_scope=selected_schemas`、`subtree_basis=catalog_table_pages`、`schemas`、`all_schemas`、全范围 `incomplete_subtrees` 与当前显示行的 `visible_incomplete_oids`。缺子边向祖先传播，标 `obj.subtree.incomplete` 并降级 UNKNOWN。兼容命令 `top-objects --exact` 两榜分别用 `meta.candidates`、`meta.missing` 标识候选数及必需大小为 NULL 的数量，保留已测值，缺测降级 UNKNOWN；无 TOAST 的可空字段不算缺测。表和索引估算缺测同样记录，`meta.exact` 区分测量模式。
 
 | finding.id | 级别 | 命令 | evidence 字段 |
