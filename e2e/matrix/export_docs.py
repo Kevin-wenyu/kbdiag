@@ -58,8 +58,8 @@ SECTIONS = [
     (
         "C",
         True,
-        "Hidden Compatibility Aliases (Smoke)",
-        "隐藏兼容路由（向后兼容冒烟）",
+        "Compatibility and Command Smoke Tests",
+        "兼容性与命令冒烟测试",
     ),
 ]
 
@@ -109,7 +109,7 @@ def render_doc(cases, zh=False):
             "weight: 50",
             "---",
             "",
-            f"本页由 `e2e/matrix/cases.json` 自动生成，覆盖 **{visible_cmds} 个可见命令路径**（100% 参数标志位与 0 重复，通过 `TestMECECommandMatrixCoverage` 机械校验）以及 **{compat_cnt} 条隐藏兼容路由冒烟样本**，共 **{total} 条用例**。",
+            f"本页由 `e2e/matrix/cases.json` 自动生成，覆盖 **{visible_cmds} 个可见命令路径**（100% 参数标志位与 0 重复，通过 `TestMECECommandMatrixCoverage` 机械校验）以及 **{compat_cnt} 条兼容性与命令冒烟用例**，共 **{total} 条用例**。",
             "",
             "- 查看核心排查入口：[命令手册]({{< relref \"/docs/reference\" >}})",
             "- 查看输出约定与判定等级：[读懂证据]({{< relref \"/docs/get-started/reading-results\" >}})",
@@ -124,7 +124,7 @@ def render_doc(cases, zh=False):
             "weight: 50",
             "---",
             "",
-            f"Generated directly from `e2e/matrix/cases.json`, covering **{visible_cmds} visible command paths** (100% flag coverage, zero duplicates, enforced by `TestMECECommandMatrixCoverage`) plus **{compat_cnt} sampled hidden compatibility routes** (**{total} cases total**).",
+            f"Generated directly from `e2e/matrix/cases.json`, covering **{visible_cmds} visible command paths** (100% flag coverage, zero duplicates, enforced by `TestMECECommandMatrixCoverage`) plus **{compat_cnt} compatibility and command smoke tests** (**{total} cases total**).",
             "",
             "- Command cards: [Command reference]({{< relref \"/docs/reference\" >}})",
             "- Output conventions & verdicts: [Read results]({{< relref \"/docs/get-started/reading-results\" >}})",

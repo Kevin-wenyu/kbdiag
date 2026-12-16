@@ -10,6 +10,9 @@ import (
 
 const topObjectsExactBudget = 50
 
+// Parent relpages may include descendants, but parents have no local heap.
+const localHeapPages = "case when c.relkind = 'p' then 0 else c.relpages::bigint end"
+
 // objectTablesEstSQL estimates table, index and TOAST sizes from catalog
 // relpages * block_size without taking AccessShareLock on every relation.
 // Safe on large databases and during VACUUM FULL / TRUNCATE / disk-full triage.
@@ -24,8 +27,8 @@ idx as (
 select n.nspname::text,
        c.relname::text,
        c.relkind::text,
-       (c.relpages::bigint + coalesce(idx.pages, 0) + coalesce(tc.relpages::bigint, 0) + coalesce(tidx.pages, 0)) * bs.b as total,
-       c.relpages::bigint * bs.b as heap,
+       (` + localHeapPages + ` + coalesce(idx.pages, 0) + coalesce(tc.relpages::bigint, 0) + coalesce(tidx.pages, 0)) * bs.b as total,
+       ` + localHeapPages + ` * bs.b as heap,
        coalesce(idx.pages, 0) * bs.b as idx_bytes,
        case when c.reltoastrelid <> 0 then (coalesce(tc.relpages::bigint, 0) + coalesce(tidx.pages, 0)) * bs.b end as toast_bytes,
        c.reltuples::bigint, c.reltoastrelid <> 0 as has_toast
@@ -67,7 +70,7 @@ with idx as (
   left join sys_class tc on tc.oid = c.reltoastrelid
   left join idx tidx on tidx.indrelid = c.reltoastrelid
   where c.relkind in ('r', 'p', 'm')
-  order by (c.relpages::bigint + coalesce(idx.pages, 0) + coalesce(tc.relpages::bigint, 0) + coalesce(tidx.pages, 0)) desc, 1, 2
+  order by (` + localHeapPages + ` + coalesce(idx.pages, 0) + coalesce(tc.relpages::bigint, 0) + coalesce(tidx.pages, 0)) desc, 1, 2
   limit $1
 ), sized as (
   select schemaname, relname, relkind,

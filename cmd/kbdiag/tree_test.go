@@ -409,3 +409,23 @@ func TestObjectValidationAndCheckHTMLErrorExitCode(t *testing.T) {
 		t.Fatalf("unexpected usage hint on operational HTML error: %s", errBuf.String())
 	}
 }
+
+func TestObjectExactBudget(t *testing.T) {
+	root, cleanup := newRoot(&bytes.Buffer{}, &bytes.Buffer{})
+	defer cleanup()
+	for _, args := range [][]string{{"object"}, {"object", "summary"}, {"object", "table"}, {"object", "index"}} {
+		cmd, _, err := root.Find(args)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if n, err := cmd.Flags().GetInt("exact-budget"); err != nil || n != 20 {
+			t.Errorf("%v default budget %d (%v)", args, n, err)
+		}
+		for _, value := range []string{"0", "-1"} {
+			var stderr bytes.Buffer
+			if code := run(append(args, "--exact-budget", value, "--host", "127.0.0.1", "--port", "1"), &bytes.Buffer{}, &stderr); code != 64 || !strings.Contains(stderr.String(), "--exact-budget") {
+				t.Errorf("%v budget %s got %d (%s)", args, value, code, stderr.String())
+			}
+		}
+	}
+}

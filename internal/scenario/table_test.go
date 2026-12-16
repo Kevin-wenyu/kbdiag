@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/Kevin-wenyu/kbdiag/internal/facts"
+	"github.com/Kevin-wenyu/kbdiag/internal/report"
 	"github.com/Kevin-wenyu/kbdiag/internal/rule"
 )
 
@@ -236,5 +237,29 @@ func TestTableTextEdges(t *testing.T) {
 	assertGolden(t, "table_locked", rep)
 	if rep.Verdict != rule.VerdictWARN {
 		t.Errorf("locked, autovacuum off, old table: %s", rep.Verdict)
+	}
+}
+
+func TestTableProbeCoverage(t *testing.T) {
+	c, i, s, x := tableFacts(t, "node2")
+	for _, st := range []facts.Status{facts.StatusSkipped, facts.StatusError} {
+		r, _ := Table(c, i, tableSize, s, x, freezeLimitsLab(), facts.VacuumSettings{Status: st})
+		if r.Verdict != rule.VerdictUNKNOWN || report.ExitCode(r.Verdict) != 3 {
+			t.Errorf("standby vacuum settings %s: %s", st, r.Verdict)
+		}
+	}
+}
+
+func TestTableMissingLimitsAndConfirmedFailure(t *testing.T) {
+	c, i, s, x := tableFacts(t, "node1")
+	i.Rows[0].Relkind, i.Rows[0].XIDAge = "p", nil
+	r, _ := Table(c, i, tableSize, s, x, facts.FreezeLimits{Status: facts.StatusSkipped}, vacuumSettingsLab())
+	if report.ExitCode(r.Verdict) != 3 {
+		t.Fatalf("parent without freeze limits: %s", r.Verdict)
+	}
+	i.Rows[0].Relkind, i.Rows[0].XIDAge = "r", i64(facts.XIDStopAge)
+	r, _ = Table(c, i, tableSize, s, facts.TableIndexes{Status: facts.StatusError}, freezeLimitsLab(), vacuumSettingsLab())
+	if report.ExitCode(r.Verdict) != 2 {
+		t.Fatalf("confirmed stop age with index error: %s", r.Verdict)
 	}
 }

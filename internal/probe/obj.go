@@ -14,7 +14,7 @@ import (
 const objSummarySQL = `
 select n.nspname::text, c.relname::text, c.relkind::text, c.oid,
        coalesce(c.relpages::bigint, 0) * current_setting('block_size')::bigint,
-       case when c.oid is not null and exists (select 1 from sys_inherits h where h.inhrelid = c.oid)
+       case when c.relispartition
             then (select h.inhparent from sys_inherits h where h.inhrelid = c.oid limit 1)
             end
 from pg_catalog.pg_namespace n
@@ -67,10 +67,7 @@ and t.relkind <> 't'
 order by n.nspname, c.relname`
 
 func objBudget(n int) int {
-	if n <= 0 {
-		return 20
-	}
-	return n
+	return max(n, 0)
 }
 
 // objScope builds a parameterized schema predicate. It never comma-splits

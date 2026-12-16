@@ -7,6 +7,16 @@ import release_check
 
 
 class ReleaseCheckTests(unittest.TestCase):
+    def test_release_label_guard(self):
+        workflow = (Path(__file__).resolve().parents[1] / ".github/workflows/release.yml").read_text()
+        self.assertNotIn('TAG="${{', workflow)
+        self.assertIn("TAG: ${{ github.event_name", workflow)
+        guard = workflow.split("- name: Validate version label", 1)[1].split("run: |", 1)[1].split("\n      - ", 1)[0]
+        for label in ("v2.4.0", "dry_run-1", "a" * 64, "", "a" * 65, "bad name", "a/b", "x$y", "a\nb", "版本"):
+            with self.subTest(label=label):
+                result = subprocess.run(["bash", "-ec", guard], env={"TAG": label}, capture_output=True)
+                self.assertEqual(result.returncode, 0 if label in ("v2.4.0", "dry_run-1", "a" * 64) else 1)
+
     def test_chronicle_check_accepts_parent_or_peeled_sha(self):
         with tempfile.TemporaryDirectory() as td:
             cdir = Path(td)
@@ -50,6 +60,7 @@ class ReleaseCheckTests(unittest.TestCase):
             git("tag", "v2.2.0")
 
             notes = release_check.build_release_notes(repo, "v2.2.0", head_sha)
+            self.assertNotIn("signed `barn`", notes)
             self.assertIn("## Security & Read-Only Fixes", notes)
             self.assertIn("fix(conn): strip PGOPTIONS at startup", notes)
             self.assertIn("## Features", notes)
