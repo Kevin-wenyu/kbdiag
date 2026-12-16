@@ -37,35 +37,29 @@ echo $?                  # 0 OK, 1 WARN, 2 FAIL, 3 UNKNOWN
 
 ## Commands
 
-**Troubleshooting**: `status` → `session` / `lock --tree` / `txn` / `sql top` / `sql show` / `profile` / `vacuum` → `wal` / `wal archive` / `checkpoint` / `repl` / `slots` / `cluster` → `check --html health.html`.
+**Troubleshooting**: `status` → `session` / `lock --tree` / `txn` / `sql top` / `sql show` / `status sample` / `maint vacuum` → `wal` / `wal archive` / `wal checkpoint` / `ha repl` / `ha slots` / `ha cluster` → `check --html health.html`.
 
-**Inventory**: `status` → `server params` / `server license` → `space` → `object summary` / `object table` / `object index` / `object seq` → `freeze`.
+**Inventory**: `status` → `server params` / `server license` → `space` → `object summary` / `object table` / `object index` / `object seq` → `maint freeze`.
 
 Choose the relevant commands at each step; `/` separates alternatives. Modes describe intended use: `triage`, `inventory`, or `both`.
 
 <!-- GENERATED:CLI-COMMANDS-EN:START -->
-The canonical CLI has 18 visible diagnostic top-level commands in 7 help sections:
+The canonical CLI has 12 visible diagnostic top-level commands in 6 help sections:
 
 | Command | Subcommands, aliases, and local flags | Help section | Mode |
 |---|---|---|---|
-| `status` | — | Entry | Both |
-| `session` | [pid]; waits; alias sessions; --all; --app; --idle-in-txn-warn; --limit; --lock-wait-warn; --min-xact-age; --session-db; --session-user; --sort; --sql-len; --state; --wait-type; --wide | Runtime & Concurrency | Triage |
+| `status` | sample; --duration | Start here | Both |
+| `check` | --html; --html-raw-sql | Start here | Both |
+| `session` | [pid]; waits; progress; alias sessions; --all; --app; --idle-in-txn-warn; --limit; --lock-wait-warn; --min-xact-age; --session-db; --session-user; --sort; --sql-len; --state; --wait-type; --wide | Runtime & Concurrency | Triage |
 | `lock` | [pid]; alias locks; --limit; --lock-wait-warn; --table; --tree | Runtime & Concurrency | Triage |
-| `txn` | --gid; --limit; --prepared-warn; --xact-warn; --xid | Runtime & Concurrency | Triage |
-| `progress` | — | Runtime & Concurrency | Triage |
+| `txn` | alias trx; --gid; --limit; --prepared-warn; --xact-warn; --xid | Runtime & Concurrency | Triage |
 | `sql` | top; show [signed-int64]; --by; --id; --limit; --sql-db; --sql-user | Workload | Both |
-| `profile` | --duration | Workload | Triage |
-| `space` | — | Storage & Objects | Both |
-| `object` | summary; table [name] (alias tables); index [name] (alias indexes); seq [name]; alias obj; --all-schemas; --by; --exact; --exact-budget; --invalid; --limit; --partitioned; --schema; --unused | Storage & Objects | Both |
-| `vacuum` | --all-schemas; --limit; --schema | Storage & Objects | Triage |
-| `freeze` | --all-schemas; --limit; --schema | Storage & Objects | Both |
-| `wal` | archive | Durability & Flush | Triage |
-| `checkpoint` | — | Durability & Flush | Both |
-| `repl` | — | Replication & Server | Triage |
-| `slots` | [name] | Replication & Server | Triage |
-| `cluster` | --events-limit | Replication & Server | Triage |
+| `space` | db [name]; tablespace [name]; --limit | Storage, objects & maintenance | Both |
+| `object` | summary; table [name] (alias tables); index [name] (alias indexes); seq [name] (alias sequence); alias obj; --all-schemas; --by; --exact; --exact-budget; --invalid; --limit; --partitioned; --schema; --unused | Storage, objects & maintenance | Both |
+| `maint` | summary; vacuum; freeze; --all-schemas; --limit; --schema | Storage, objects & maintenance | Both |
+| `wal` | archive; checkpoint; retention | Durability & Flush | Triage |
+| `ha` | summary; repl (alias replication); slots [name]; cluster; --events-limit | Replication & Server | Both |
 | `server` | params; license; --name | Replication & Server | Inventory |
-| `check` | --html; --html-raw-sql | Health Check | Both |
 
 NEXT offers up to two diagnostic actions. SQL drilldowns keep the selected database and user.
 <!-- GENERATED:CLI-COMMANDS-EN:END -->
@@ -73,7 +67,7 @@ NEXT offers up to two diagnostic actions. SQL drilldowns keep the selected datab
 Object, vacuum and freeze scopes accept repeatable `--schema`, mutually exclusive with `--all-schemas`. Qualified targets must match the selected schemas. Sizes use low-lock estimates by default; explicit `--exact` measures within a bounded budget.
 
 Compatibility: `obj` (object alias), `maint vacuum/freeze`, `ha repl/slots/cluster`, and `inst params/license` remain supported.
-Old `wal checkpoint`, `session progress`, and flat `top`, `top-objects`, `archive`, `params`, `license`, `waits`, `table`, `seq` routes still work; compatibility commands are hidden from help.
+Hidden compatibility routes include `checkpoint`, `progress`, `profile`, `vacuum`, `freeze`, `repl`, `slots`, `cluster` and flat `top`, `top-objects`, `archive`, `params`, `license`, `waits`, `table`, `seq` routes still work; compatibility commands are hidden from help.
 JSON `Report.Command`, probe_id, finding.id and evidence contracts remain compatible.
 
 Defaults: idle in transaction 300 s, lock wait 10 s, transaction 300 s, prepared transaction 900 s, all WARN. `--limit` only trims what is shown; findings always cover every row.
@@ -194,35 +188,29 @@ echo $?                  # 0 OK，1 WARN，2 FAIL，3 UNKNOWN
 
 ## 命令
 
-**出问题了（排障）**：`status` → `session` / `lock --tree` / `txn` / `sql top` / `sql show` / `profile` / `vacuum` → `wal` / `wal archive` / `checkpoint` / `repl` / `slots` / `cluster` → `check --html health.html`。
+**出问题了（排障）**：`status` → `session` / `lock --tree` / `txn` / `sql top` / `sql show` / `status sample` / `maint vacuum` → `wal` / `wal archive` / `wal checkpoint` / `ha repl` / `ha slots` / `ha cluster` → `check --html health.html`。
 
-**想摸底（盘点）**：`status` → `server params` / `server license` → `space` → `object summary` / `object table` / `object index` / `object seq` → `freeze`。
+**想摸底（盘点）**：`status` → `server params` / `server license` → `space` → `object summary` / `object table` / `object index` / `object seq` → `maint freeze`。
 
 每一步按问题选择相关命令，`/` 表示备选入口。模式表示用途：`triage`（排障）、`inventory`（盘点）或 `both`（两者兼有）。
 
 <!-- GENERATED:CLI-COMMANDS-ZH:START -->
-当前规范 CLI 有 18 个可见诊断顶层命令，分为 7 组：
+当前规范 CLI 有 12 个可见诊断顶层命令，分为 6 组：
 
 | 命令 | 子命令、别名与本地参数 | 帮助分组 | 模式 |
 |---|---|---|---|
-| `status` | — | 总入口 | 两者兼有 |
-| `session` | [pid]; waits; alias sessions; --all; --app; --idle-in-txn-warn; --limit; --lock-wait-warn; --min-xact-age; --session-db; --session-user; --sort; --sql-len; --state; --wait-type; --wide | 运行与并发 | 排障 |
+| `status` | sample; --duration | 总入口 | 两者兼有 |
+| `check` | --html; --html-raw-sql | 总入口 | 两者兼有 |
+| `session` | [pid]; waits; progress; alias sessions; --all; --app; --idle-in-txn-warn; --limit; --lock-wait-warn; --min-xact-age; --session-db; --session-user; --sort; --sql-len; --state; --wait-type; --wide | 运行与并发 | 排障 |
 | `lock` | [pid]; alias locks; --limit; --lock-wait-warn; --table; --tree | 运行与并发 | 排障 |
-| `txn` | --gid; --limit; --prepared-warn; --xact-warn; --xid | 运行与并发 | 排障 |
-| `progress` | — | 运行与并发 | 排障 |
+| `txn` | alias trx; --gid; --limit; --prepared-warn; --xact-warn; --xid | 运行与并发 | 排障 |
 | `sql` | top; show [signed-int64]; --by; --id; --limit; --sql-db; --sql-user | 工作负载 | 两者兼有 |
-| `profile` | --duration | 工作负载 | 排障 |
-| `space` | — | 存储与对象 | 两者兼有 |
-| `object` | summary; table [name] (alias tables); index [name] (alias indexes); seq [name]; alias obj; --all-schemas; --by; --exact; --exact-budget; --invalid; --limit; --partitioned; --schema; --unused | 存储与对象 | 两者兼有 |
-| `vacuum` | --all-schemas; --limit; --schema | 存储与对象 | 排障 |
-| `freeze` | --all-schemas; --limit; --schema | 存储与对象 | 两者兼有 |
-| `wal` | archive | 持久化与刷盘 | 排障 |
-| `checkpoint` | — | 持久化与刷盘 | 两者兼有 |
-| `repl` | — | 复制与实例 | 排障 |
-| `slots` | [name] | 复制与实例 | 排障 |
-| `cluster` | --events-limit | 复制与实例 | 排障 |
+| `space` | db [name]; tablespace [name]; --limit | 存储、对象与维护 | 两者兼有 |
+| `object` | summary; table [name] (alias tables); index [name] (alias indexes); seq [name] (alias sequence); alias obj; --all-schemas; --by; --exact; --exact-budget; --invalid; --limit; --partitioned; --schema; --unused | 存储、对象与维护 | 两者兼有 |
+| `maint` | summary; vacuum; freeze; --all-schemas; --limit; --schema | 存储、对象与维护 | 两者兼有 |
+| `wal` | archive; checkpoint; retention | 持久化与刷盘 | 排障 |
+| `ha` | summary; repl (alias replication); slots [name]; cluster; --events-limit | 复制与实例 | 两者兼有 |
 | `server` | params; license; --name | 复制与实例 | 盘点 |
-| `check` | --html; --html-raw-sql | 综合巡检 | 两者兼有 |
 
 NEXT 最多给出两条诊断建议。SQL 钻取保留所选行的库和用户。
 <!-- GENERATED:CLI-COMMANDS-ZH:END -->
@@ -230,7 +218,7 @@ NEXT 最多给出两条诊断建议。SQL 钻取保留所选行的库和用户�
 对象、vacuum 和 freeze 支持可重复的 `--schema`；与 `--all-schemas` 互斥。带 schema 的目标必须在所选范围内。默认低锁估算；显式 `--exact` 才在预算内测量大小。
 
 兼容：`obj`（object 别名）、`maint vacuum/freeze`、`ha repl/slots/cluster`、`inst params/license` 保留。
-旧 `wal checkpoint`、`session progress` 和扁平入口 `top`、`top-objects`、`archive`、`params`、`license`、`waits`、`table`、`seq` 继续可用，兼容命令不显示在帮助中。
+旧 `checkpoint`、`progress`、`profile`、`vacuum`、`freeze`、`repl`、`slots`、`cluster` 和扁平入口 `top`、`top-objects`、`archive`、`params`、`license`、`waits`、`table`、`seq` 继续可用，兼容命令不显示在帮助中。
 JSON 的 `Report.Command`、probe_id、finding.id 与 evidence 契约保持兼容。
 
 默认阈值：idle in transaction 300 秒，等锁 10 秒，事务 300 秒，两阶段事务 900 秒，都报 WARN。`--limit` 只影响显示，判定始终覆盖全部行。

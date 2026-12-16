@@ -1,4 +1,4 @@
-cluster  WARN  (primary, system@local, db=esrep, 2026-09-27T21:20:09+08:00)
+ha cluster  WARN  (primary, system@local, db=esrep, 2026-09-27T21:20:09+08:00)
 
 NODES
 -----
@@ -62,4 +62,4 @@ FINDINGS
 NEXT
 ----
   kbdiag status  # run on node2: is it up, is it receiving WAL
-  kbdiag slots  # whether its slot here is inactive
+  kbdiag ha slots  # whether its slot here is inactive

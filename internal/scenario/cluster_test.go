@@ -217,7 +217,7 @@ func TestClusterNarrow80ColsAndNextHints(t *testing.T) {
 	if err := noRepmgr.WriteText(&buf); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(buf.String(), "NEXT\n----\n  kbdiag cluster -d esrep  # connect to the repmgr metadata database") {
+	if !strings.Contains(buf.String(), "NEXT\n----\n  kbdiag ha cluster -d esrep  # connect to the repmgr metadata database") {
 		t.Errorf("missing no-repmgr next hint in:\n%s", buf.String())
 	}
 
@@ -230,7 +230,7 @@ func TestClusterNarrow80ColsAndNextHints(t *testing.T) {
 	if err := ro.WriteText(&buf); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(buf.String(), "NEXT\n----\n  kbdiag cluster -U system  # or grant USAGE/SELECT on schema repmgr") {
+	if !strings.Contains(buf.String(), "NEXT\n----\n  kbdiag ha cluster -U system  # or grant USAGE/SELECT on schema repmgr") {
 		t.Errorf("missing ro next hint in:\n%s", buf.String())
 	}
 }

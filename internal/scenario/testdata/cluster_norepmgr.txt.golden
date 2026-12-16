@@ -1,4 +1,4 @@
-cluster  OK  (primary, system@local, db=test, 2026-09-27T21:20:09+08:00)
+ha cluster  OK  (primary, system@local, db=test, 2026-09-27T21:20:09+08:00)
 
 IDENTIFICATION
 --------------
@@ -17,4 +17,4 @@ EVENTS
 
 NEXT
 ----
-  kbdiag cluster -d esrep  # connect to the repmgr metadata database
+  kbdiag ha cluster -d esrep  # connect to the repmgr metadata database

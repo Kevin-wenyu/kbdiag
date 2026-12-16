@@ -178,7 +178,7 @@ func TestReviewActions(t *testing.T) {
 	c := facts.Context{Host: "kingbase-primary.internal", Endpoint: "kingbase-primary.internal:54321", Port: 54321, User: "monitor", Database: "sales_reporting", SSLMode: "require"}
 	r := New("cluster", c, rule.Result{Verdict: rule.VerdictWARN})
 	r.layout = func(*Report, io.Writer) error { return nil }
-	r.Findings = []Finding{{ID: "inactive", Next: []Next{{Command: "kbdiag status", Note: "inactive"}}}, {ID: "detached", Next: []Next{{Command: "kbdiag status", Note: "detached"}, {Command: "kbdiag slots"}}}}
+	r.Findings = []Finding{{ID: "inactive", Next: []Next{{Command: "kbdiag status", Note: "inactive"}}}, {ID: "detached", Next: []Next{{Command: "kbdiag status", Note: "detached"}, {Command: "kbdiag ha slots"}}}}
 	var b bytes.Buffer
 	if err := r.WriteText(&b); err != nil {
 		t.Fatal(err)

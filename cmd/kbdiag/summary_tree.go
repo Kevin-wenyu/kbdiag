@@ -25,12 +25,14 @@ func newHATree(g *globalFlags, w io.Writer) *cobra.Command {
 			return r
 		})
 	}}
-	c.AddCommand(summary, newRepl(g, w), newSlots(g, w), newCluster(g, w))
+	repl := newRepl(g, w)
+	repl.Aliases = []string{"replication"}
+	c.AddCommand(summary, repl, newSlots(g, w), newCluster(g, w))
 	c.RunE = summary.RunE
 	return c
 }
 func newMaintTree(g *globalFlags, w io.Writer) *cobra.Command {
-	c := commandGroup("maint", "Maintenance health")
+	c := commandGroup("maint", "Vacuum, freeze, and maintenance health")
 	var vacSchemas, frSchemas []string
 	var vacAll, frAll bool
 	vac := newVacuum(g, w)
@@ -67,6 +69,7 @@ func newMaintTree(g *globalFlags, w io.Writer) *cobra.Command {
 			return r
 		})
 	}}
+	objScopeFlags(c, &ss, &aa)
 	sum.Flags().StringArrayVar(&ss, "schema", nil, "filter table schemas (repeatable)")
 	sum.Flags().BoolVar(&aa, "all-schemas", false, "include all schemas")
 	c.AddCommand(sum, vac, fr)

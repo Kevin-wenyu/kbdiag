@@ -1007,7 +1007,7 @@
     "doc_ref": "reference/txn.md"
   },
   {
-    "id": "A-progress-primary-index",
+    "id": "C-compat-A-progress-primary-index",
     "domain": "A",
     "command_path": "kbdiag progress",
     "flags_covered": [],
@@ -1028,7 +1028,7 @@
     "doc_ref": "reference/progress.md"
   },
   {
-    "id": "A-progress-standby",
+    "id": "C-compat-A-progress-standby",
     "domain": "A",
     "command_path": "kbdiag progress",
     "flags_covered": [],
@@ -1686,7 +1686,7 @@
     "doc_ref": "reference/object.md"
   },
   {
-    "id": "vacuum-schema-zero-limit",
+    "id": "C-compat-vacuum-schema-zero-limit",
     "domain": "B",
     "command_path": "kbdiag vacuum",
     "flags_covered": [
@@ -1713,7 +1713,7 @@
     "doc_ref": "reference/vacuum.md"
   },
   {
-    "id": "vacuum-all-schemas-standby",
+    "id": "C-compat-vacuum-all-schemas-standby",
     "domain": "B",
     "command_path": "kbdiag vacuum",
     "flags_covered": [
@@ -1739,7 +1739,7 @@
     "doc_ref": "reference/vacuum.md"
   },
   {
-    "id": "vacuum-restricted-user",
+    "id": "C-compat-vacuum-restricted-user",
     "domain": "B",
     "command_path": "kbdiag vacuum",
     "flags_covered": [
@@ -1766,7 +1766,7 @@
     "doc_ref": "reference/vacuum.md"
   },
   {
-    "id": "vacuum-scope-conflict",
+    "id": "C-compat-vacuum-scope-conflict",
     "domain": "B",
     "command_path": "kbdiag vacuum",
     "flags_covered": [
@@ -1791,7 +1791,7 @@
     "doc_ref": "reference/vacuum.md"
   },
   {
-    "id": "freeze-schema-zero-limit",
+    "id": "C-compat-freeze-schema-zero-limit",
     "domain": "B",
     "command_path": "kbdiag freeze",
     "flags_covered": [
@@ -1819,7 +1819,7 @@
     "doc_ref": "reference/freeze.md"
   },
   {
-    "id": "freeze-all-schemas-standby",
+    "id": "C-compat-freeze-all-schemas-standby",
     "domain": "B",
     "command_path": "kbdiag freeze",
     "flags_covered": [
@@ -1847,7 +1847,7 @@
     "doc_ref": "reference/freeze.md"
   },
   {
-    "id": "freeze-scope-conflict",
+    "id": "C-compat-freeze-scope-conflict",
     "domain": "B",
     "command_path": "kbdiag freeze",
     "flags_covered": [
@@ -2147,7 +2147,7 @@
     "doc_ref": "reference/wal.md"
   },
   {
-    "id": "C-checkpoint-primary",
+    "id": "C-compat-C-checkpoint-primary",
     "domain": "C",
     "command_path": "kbdiag checkpoint",
     "flags_covered": [],
@@ -2168,7 +2168,7 @@
     "doc_ref": "reference/checkpoint.md"
   },
   {
-    "id": "C-checkpoint-standby",
+    "id": "C-compat-C-checkpoint-standby",
     "domain": "C",
     "command_path": "kbdiag checkpoint",
     "flags_covered": [],
@@ -2189,7 +2189,7 @@
     "doc_ref": "reference/checkpoint.md"
   },
   {
-    "id": "C-repl-primary",
+    "id": "C-compat-C-repl-primary",
     "domain": "C",
     "command_path": "kbdiag repl",
     "flags_covered": [],
@@ -2210,7 +2210,7 @@
     "doc_ref": "reference/repl.md"
   },
   {
-    "id": "C-repl-standby",
+    "id": "C-compat-C-repl-standby",
     "domain": "C",
     "command_path": "kbdiag repl",
     "flags_covered": [],
@@ -2231,7 +2231,7 @@
     "doc_ref": "reference/repl.md"
   },
   {
-    "id": "C-repl-nonmonitor",
+    "id": "C-compat-C-repl-nonmonitor",
     "domain": "C",
     "command_path": "kbdiag repl",
     "flags_covered": [],
@@ -2252,7 +2252,7 @@
     "doc_ref": "reference/repl.md"
   },
   {
-    "id": "C-slots-overview-primary",
+    "id": "C-compat-C-slots-overview-primary",
     "domain": "C",
     "command_path": "kbdiag slots",
     "flags_covered": [],
@@ -2272,7 +2272,7 @@
     "doc_ref": "reference/slots.md"
   },
   {
-    "id": "C-slots-target-active",
+    "id": "C-compat-C-slots-target-active",
     "domain": "C",
     "command_path": "kbdiag slots",
     "flags_covered": [],
@@ -2293,7 +2293,7 @@
     "doc_ref": "reference/slots.md"
   },
   {
-    "id": "C-slots-target-inactive-warn",
+    "id": "C-compat-C-slots-target-inactive-warn",
     "domain": "C",
     "command_path": "kbdiag slots",
     "flags_covered": [],
@@ -2315,7 +2315,7 @@
     "doc_ref": "reference/slots.md"
   },
   {
-    "id": "C-slots-target-standby-missing",
+    "id": "C-compat-C-slots-target-standby-missing",
     "domain": "C",
     "command_path": "kbdiag slots",
     "flags_covered": [],
@@ -2336,7 +2336,7 @@
     "doc_ref": "reference/slots.md"
   },
   {
-    "id": "C-slots-empty-name",
+    "id": "C-compat-C-slots-empty-name",
     "domain": "C",
     "command_path": "kbdiag slots",
     "flags_covered": [],
@@ -2357,7 +2357,7 @@
     "doc_ref": "reference/slots.md"
   },
   {
-    "id": "C-slots-nonmonitor",
+    "id": "C-compat-C-slots-nonmonitor",
     "domain": "C",
     "command_path": "kbdiag slots",
     "flags_covered": [],
@@ -2378,7 +2378,7 @@
     "doc_ref": "reference/slots.md"
   },
   {
-    "id": "C-cluster-default-esrep",
+    "id": "C-compat-C-cluster-default-esrep",
     "domain": "C",
     "command_path": "kbdiag cluster",
     "flags_covered": [
@@ -2403,7 +2403,7 @@
     "doc_ref": "reference/cluster.md"
   },
   {
-    "id": "C-cluster-all-events-standby",
+    "id": "C-compat-C-cluster-all-events-standby",
     "domain": "C",
     "command_path": "kbdiag cluster",
     "flags_covered": [
@@ -2428,7 +2428,7 @@
     "doc_ref": "reference/cluster.md"
   },
   {
-    "id": "C-cluster-explicit-non-repmgr-db",
+    "id": "C-compat-C-cluster-explicit-non-repmgr-db",
     "domain": "C",
     "command_path": "kbdiag cluster",
     "flags_covered": [],
@@ -2447,7 +2447,7 @@
     "doc_ref": "reference/cluster.md"
   },
   {
-    "id": "C-cluster-negative-events-limit",
+    "id": "C-compat-C-cluster-negative-events-limit",
     "domain": "C",
     "command_path": "kbdiag cluster",
     "flags_covered": [
@@ -2940,7 +2940,7 @@
     "doc_ref": "README.md"
   },
   {
-    "id": "B-profile-primary",
+    "id": "C-compat-B-profile-primary",
     "domain": "B",
     "command_path": "kbdiag profile",
     "flags_covered": [
@@ -2958,7 +2958,7 @@
       3
     ],
     "assert_contains": [
-      "profile",
+      "status sample",
       "WINDOW",
       "DATABASE DELTA",
       "WAIT SAMPLES"
@@ -2968,7 +2968,7 @@
     "doc_ref": "reference/profile.md"
   },
   {
-    "id": "B-profile-standby",
+    "id": "C-compat-B-profile-standby",
     "domain": "B",
     "command_path": "kbdiag profile",
     "flags_covered": [
@@ -2986,7 +2986,7 @@
       3
     ],
     "assert_contains": [
-      "profile",
+      "status sample",
       "WINDOW",
       "standby"
     ],
@@ -2995,7 +2995,7 @@
     "doc_ref": "reference/profile.md"
   },
   {
-    "id": "B-profile-ro",
+    "id": "C-compat-B-profile-ro",
     "domain": "B",
     "command_path": "kbdiag profile",
     "flags_covered": [
@@ -3013,7 +3013,7 @@
       3
     ],
     "assert_contains": [
-      "profile",
+      "status sample",
       "WINDOW",
       "DATABASE DELTA"
     ],
@@ -3022,7 +3022,7 @@
     "doc_ref": "reference/profile.md"
   },
   {
-    "id": "B-profile-duration-invalid",
+    "id": "C-compat-B-profile-duration-invalid",
     "domain": "B",
     "command_path": "kbdiag profile",
     "flags_covered": [
@@ -3045,7 +3045,7 @@
     "doc_ref": "reference/profile.md"
   },
   {
-    "id": "B-profile-duration-exceeds-budget",
+    "id": "C-compat-B-profile-duration-exceeds-budget",
     "domain": "B",
     "command_path": "kbdiag profile",
     "flags_covered": [
@@ -3069,5 +3069,926 @@
     "purpose": "Reject incompatible --duration vs --total-timeout budgets before connecting.",
     "purpose_zh": "在建连前拒绝与 --total-timeout 冲突的 --duration 窗口配置。",
     "doc_ref": "reference/profile.md"
+  },
+  {
+    "id": "V24-A-progress-primary-index",
+    "domain": "A",
+    "command_path": "kbdiag session progress",
+    "flags_covered": [],
+    "target_role": "primary",
+    "db_user": "kbdiag_lab_mon",
+    "db_name": "kbdiag_lab_shop",
+    "args": [],
+    "expected_exits": [
+      0,
+      1,
+      3
+    ],
+    "assert_contains": [
+      "progress"
+    ],
+    "purpose": "Observe the live CREATE INDEX progress fixture on public.orders as the monitoring account.",
+    "purpose_zh": "使用监控账号观察 public.orders 上实时 CREATE INDEX 进度夹具。",
+    "doc_ref": "reference/session.md"
+  },
+  {
+    "id": "V24-A-progress-standby",
+    "domain": "A",
+    "command_path": "kbdiag session progress",
+    "flags_covered": [],
+    "target_role": "standby",
+    "db_user": "system",
+    "db_name": "kbdiag_lab_shop",
+    "args": [],
+    "expected_exits": [
+      0,
+      1,
+      3
+    ],
+    "assert_contains": [
+      "progress"
+    ],
+    "purpose": "Verify progress reporting on a standby without assuming primary-only operations.",
+    "purpose_zh": "验证备库上的进度报告不会假设存在仅主库才有的操作。",
+    "doc_ref": "reference/session.md"
+  },
+  {
+    "id": "V24-vacuum-schema-zero-limit",
+    "domain": "B",
+    "command_path": "kbdiag maint vacuum",
+    "flags_covered": [
+      "--schema",
+      "--limit"
+    ],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "kbdiag_lab_shop",
+    "args": [
+      "--schema=public",
+      "--limit=0"
+    ],
+    "expected_exits": [
+      0,
+      1,
+      3
+    ],
+    "assert_contains": [
+      "vacuum"
+    ],
+    "purpose": "Check all in-scope vacuum findings while removing the table display cap.",
+    "purpose_zh": "检查范围内全部 vacuum 判定，并取消表格显示上限。",
+    "doc_ref": "reference/maint.md"
+  },
+  {
+    "id": "V24-vacuum-all-schemas-standby",
+    "domain": "B",
+    "command_path": "kbdiag maint vacuum",
+    "flags_covered": [
+      "--all-schemas",
+      "--limit"
+    ],
+    "target_role": "standby",
+    "db_user": "system",
+    "db_name": "kbdiag_lab_shop",
+    "args": [
+      "--all-schemas",
+      "--limit=20"
+    ],
+    "expected_exits": [
+      0,
+      3
+    ],
+    "assert_contains": [
+      "vacuum"
+    ],
+    "purpose": "Verify all-schema vacuum reporting and standby not-applicable handling.",
+    "purpose_zh": "验证备库全 schema vacuum 报告及 not_applicable 处理。",
+    "doc_ref": "reference/maint.md"
+  },
+  {
+    "id": "V24-vacuum-restricted-user",
+    "domain": "B",
+    "command_path": "kbdiag maint vacuum",
+    "flags_covered": [
+      "--schema",
+      "--limit"
+    ],
+    "target_role": "primary",
+    "db_user": "kbdiag_lab_order",
+    "db_name": "kbdiag_lab_shop",
+    "args": [
+      "--schema=public",
+      "--limit=20"
+    ],
+    "expected_exits": [
+      0,
+      1,
+      3
+    ],
+    "assert_contains": [
+      "vacuum"
+    ],
+    "purpose": "Exercise vacuum catalogue visibility and incomplete-probe reporting as the restricted lab account.",
+    "purpose_zh": "使用受限实验账号验证 vacuum 目录可见性和采集不完整时的报告。",
+    "doc_ref": "reference/maint.md"
+  },
+  {
+    "id": "V24-vacuum-scope-conflict",
+    "domain": "B",
+    "command_path": "kbdiag maint vacuum",
+    "flags_covered": [
+      "--schema",
+      "--all-schemas"
+    ],
+    "target_role": "host",
+    "db_user": "none",
+    "db_name": "default",
+    "args": [
+      "--schema=public",
+      "--all-schemas"
+    ],
+    "expected_exits": [
+      64
+    ],
+    "assert_contains": [
+      "--schema and --all-schemas are mutually exclusive"
+    ],
+    "purpose": "Confirm vacuum scope selectors reject conflicting input before connecting.",
+    "purpose_zh": "确认 vacuum 范围选项冲突时在连接前返回用法错误。",
+    "doc_ref": "reference/maint.md"
+  },
+  {
+    "id": "V24-freeze-schema-zero-limit",
+    "domain": "B",
+    "command_path": "kbdiag maint freeze",
+    "flags_covered": [
+      "--schema",
+      "--limit"
+    ],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "kbdiag_lab_shop",
+    "args": [
+      "--schema=kbdiag_lab_s1",
+      "--limit=0"
+    ],
+    "expected_exits": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "assert_contains": [
+      "freeze"
+    ],
+    "purpose": "Inspect instance-wide XID risk and every selected-schema relation without a display limit.",
+    "purpose_zh": "检查实例级 XID 风险及指定 schema 全部关系，不限制显示条数。",
+    "doc_ref": "reference/maint.md"
+  },
+  {
+    "id": "V24-freeze-all-schemas-standby",
+    "domain": "B",
+    "command_path": "kbdiag maint freeze",
+    "flags_covered": [
+      "--all-schemas",
+      "--limit"
+    ],
+    "target_role": "standby",
+    "db_user": "system",
+    "db_name": "kbdiag_lab_shop",
+    "args": [
+      "--all-schemas",
+      "--limit=20"
+    ],
+    "expected_exits": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "assert_contains": [
+      "freeze"
+    ],
+    "purpose": "Verify all-schema freeze reporting on a standby while retaining cluster-wide database judgment.",
+    "purpose_zh": "验证备库全 schema freeze 报告，同时保留集群级数据库判定。",
+    "doc_ref": "reference/maint.md"
+  },
+  {
+    "id": "V24-freeze-scope-conflict",
+    "domain": "B",
+    "command_path": "kbdiag maint freeze",
+    "flags_covered": [
+      "--schema",
+      "--all-schemas"
+    ],
+    "target_role": "host",
+    "db_user": "none",
+    "db_name": "default",
+    "args": [
+      "--schema=kbdiag_lab_s1",
+      "--all-schemas"
+    ],
+    "expected_exits": [
+      64
+    ],
+    "assert_contains": [
+      "--schema and --all-schemas are mutually exclusive"
+    ],
+    "purpose": "Confirm freeze scope selectors reject conflicting input before database access.",
+    "purpose_zh": "确认 freeze 范围选项冲突时在访问数据库前返回用法错误。",
+    "doc_ref": "reference/maint.md"
+  },
+  {
+    "id": "V24-C-checkpoint-standby",
+    "domain": "C",
+    "command_path": "kbdiag wal checkpoint",
+    "flags_covered": [],
+    "target_role": "standby",
+    "db_user": "system",
+    "db_name": "test",
+    "args": [],
+    "expected_exits": [
+      0,
+      1,
+      3
+    ],
+    "assert_contains": [
+      "checkpoint"
+    ],
+    "purpose": "Verify restartpoint/checkpoint reporting on a streaming standby.",
+    "purpose_zh": "验证备库上的 restartpoint/检查点输出。",
+    "doc_ref": "reference/wal.md"
+  },
+  {
+    "id": "V24-C-repl-standby",
+    "domain": "C",
+    "command_path": "kbdiag ha repl",
+    "flags_covered": [],
+    "target_role": "standby",
+    "db_user": "system",
+    "db_name": "test",
+    "args": [],
+    "expected_exits": [
+      0,
+      1,
+      3
+    ],
+    "assert_contains": [
+      "repl"
+    ],
+    "purpose": "Inspect WAL receiver status and receive/replay lag on standby.",
+    "purpose_zh": "检查备库 WAL 接收器状态与接收/回放延迟。",
+    "doc_ref": "reference/ha.md"
+  },
+  {
+    "id": "V24-C-repl-nonmonitor",
+    "domain": "C",
+    "command_path": "kbdiag ha repl",
+    "flags_covered": [],
+    "target_role": "primary",
+    "db_user": "kbdiag_lab_order",
+    "db_name": "kbdiag_lab_shop",
+    "args": [],
+    "expected_exits": [
+      0,
+      1,
+      3
+    ],
+    "assert_contains": [
+      "repl"
+    ],
+    "purpose": "Verify non-monitor account permission handling on replication status.",
+    "purpose_zh": "验证非监控账号查看复制状态时的权限降级表现。",
+    "doc_ref": "reference/ha.md"
+  },
+  {
+    "id": "V24-C-slots-overview-primary",
+    "domain": "C",
+    "command_path": "kbdiag ha slots",
+    "flags_covered": [],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "test",
+    "args": [],
+    "expected_exits": [
+      0,
+      1
+    ],
+    "assert_contains": [
+      "slot"
+    ],
+    "purpose": "List all replication slots and flag inactive WAL-retaining slots.",
+    "purpose_zh": "列出全部复制槽并标记非活跃滞留 WAL 槽位。",
+    "doc_ref": "reference/ha.md"
+  },
+  {
+    "id": "V24-C-slots-target-active",
+    "domain": "C",
+    "command_path": "kbdiag ha slots",
+    "flags_covered": [],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "test",
+    "args": [
+      "repmgr_slot_2"
+    ],
+    "expected_exits": [
+      0
+    ],
+    "assert_contains": [
+      "repmgr_slot_2"
+    ],
+    "purpose": "Drill down into active cluster physical slot repmgr_slot_2.",
+    "purpose_zh": "定点钻取活跃集群物理槽 repmgr_slot_2。",
+    "doc_ref": "reference/ha.md"
+  },
+  {
+    "id": "V24-C-slots-target-inactive-warn",
+    "domain": "C",
+    "command_path": "kbdiag ha slots",
+    "flags_covered": [],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "test",
+    "args": [
+      "kbdiag_lab_standby_slot"
+    ],
+    "expected_exits": [
+      1
+    ],
+    "assert_contains": [
+      "slot.inactive",
+      "kbdiag_lab_standby_slot"
+    ],
+    "purpose": "Drill down into inactive kbdiag_lab_standby_slot retaining WAL and assert WARN (1).",
+    "purpose_zh": "定点钻取滞留 WAL 的非活跃槽 kbdiag_lab_standby_slot 并断言 WARN (1)。",
+    "doc_ref": "reference/ha.md"
+  },
+  {
+    "id": "V24-C-slots-target-standby-missing",
+    "domain": "C",
+    "command_path": "kbdiag ha slots",
+    "flags_covered": [],
+    "target_role": "standby",
+    "db_user": "system",
+    "db_name": "test",
+    "args": [
+      "kbdiag_lab_no_such_slot"
+    ],
+    "expected_exits": [
+      3
+    ],
+    "assert_contains": [
+      "slot.not_found"
+    ],
+    "purpose": "Confirm missing slot returns slot.not_found and exit 3 on standby.",
+    "purpose_zh": "确认备库查不存在槽位返回 slot.not_found 与退出码 3。",
+    "doc_ref": "reference/ha.md"
+  },
+  {
+    "id": "V24-C-slots-empty-name",
+    "domain": "C",
+    "command_path": "kbdiag ha slots",
+    "flags_covered": [],
+    "target_role": "host",
+    "db_user": "none",
+    "db_name": "default",
+    "args": [
+      ""
+    ],
+    "expected_exits": [
+      64
+    ],
+    "assert_contains": [
+      "must not be empty"
+    ],
+    "purpose": "Reject empty positional slot name with usage exit 64 before connecting.",
+    "purpose_zh": "空槽位名参数在连库前以 64 用法错误拒绝。",
+    "doc_ref": "reference/ha.md"
+  },
+  {
+    "id": "V24-C-slots-nonmonitor",
+    "domain": "C",
+    "command_path": "kbdiag ha slots",
+    "flags_covered": [],
+    "target_role": "primary",
+    "db_user": "kbdiag_lab_order",
+    "db_name": "kbdiag_lab_shop",
+    "args": [],
+    "expected_exits": [
+      0,
+      1,
+      3
+    ],
+    "assert_contains": [
+      "slots"
+    ],
+    "purpose": "Verify non-monitor role can still read slots overview cleanly.",
+    "purpose_zh": "验证非监控账号仍可正常查询复制槽总览。",
+    "doc_ref": "reference/ha.md"
+  },
+  {
+    "id": "V24-C-cluster-default-esrep",
+    "domain": "C",
+    "command_path": "kbdiag ha cluster",
+    "flags_covered": [
+      "--events-limit"
+    ],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "default",
+    "args": [
+      "--events-limit=5"
+    ],
+    "expected_exits": [
+      0,
+      1,
+      3
+    ],
+    "assert_contains": [
+      "cluster"
+    ],
+    "purpose": "Connect automatically to default repmgr database esrep with bounded event display.",
+    "purpose_zh": "未显式指定 -d 时自动探连 esrep 并按 --events-limit 显示事件。",
+    "doc_ref": "reference/ha.md"
+  },
+  {
+    "id": "V24-C-cluster-all-events-standby",
+    "domain": "C",
+    "command_path": "kbdiag ha cluster",
+    "flags_covered": [
+      "--events-limit"
+    ],
+    "target_role": "standby",
+    "db_user": "system",
+    "db_name": "default",
+    "args": [
+      "--events-limit=0"
+    ],
+    "expected_exits": [
+      0,
+      1,
+      3
+    ],
+    "assert_contains": [
+      "cluster"
+    ],
+    "purpose": "Show all collected repmgr events (--events-limit=0) from standby perspective.",
+    "purpose_zh": "在备库侧显示全部已采集的 repmgr 事件（--events-limit=0）。",
+    "doc_ref": "reference/ha.md"
+  },
+  {
+    "id": "V24-C-cluster-explicit-non-repmgr-db",
+    "domain": "C",
+    "command_path": "kbdiag ha cluster",
+    "flags_covered": [],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "kbdiag_lab_shop",
+    "args": [],
+    "expected_exits": [
+      3
+    ],
+    "assert_contains": [
+      "no repmgr schema"
+    ],
+    "purpose": "Confirm explicit -d non-repmgr DB reports skipped/UNKNOWN instead of silently switching DBs.",
+    "purpose_zh": "确认显式 -d 指向非 repmgr 库时报告缺失 repmgr schema 并退 3。",
+    "doc_ref": "reference/ha.md"
+  },
+  {
+    "id": "V24-C-cluster-negative-events-limit",
+    "domain": "C",
+    "command_path": "kbdiag ha cluster",
+    "flags_covered": [
+      "--events-limit"
+    ],
+    "target_role": "host",
+    "db_user": "none",
+    "db_name": "default",
+    "args": [
+      "--events-limit=-1"
+    ],
+    "expected_exits": [
+      64
+    ],
+    "assert_contains": [
+      "--events-limit must be non-negative"
+    ],
+    "purpose": "Reject negative --events-limit with exit 64 before connecting.",
+    "purpose_zh": "负数 --events-limit 在连库前以 64 用法错误拒绝。",
+    "doc_ref": "reference/ha.md"
+  },
+  {
+    "id": "V24-B-profile-primary",
+    "domain": "B",
+    "command_path": "kbdiag status sample",
+    "flags_covered": [
+      "--duration"
+    ],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "kbdiag_lab_shop",
+    "args": [
+      "--duration=3s"
+    ],
+    "expected_exits": [
+      0,
+      1,
+      3
+    ],
+    "assert_contains": [
+      "status sample",
+      "WINDOW",
+      "DATABASE DELTA",
+      "WAIT SAMPLES"
+    ],
+    "purpose": "Sample 3s of primary database counter deltas, WAL generation rate, and wait events.",
+    "purpose_zh": "在主库上采样 3 秒数据库计数器增量、WAL 生成速率与等待事件。",
+    "doc_ref": "reference/status.md"
+  },
+  {
+    "id": "V24-B-profile-standby",
+    "domain": "B",
+    "command_path": "kbdiag status sample",
+    "flags_covered": [
+      "--duration"
+    ],
+    "target_role": "standby",
+    "db_user": "system",
+    "db_name": "test",
+    "args": [
+      "--duration=3s"
+    ],
+    "expected_exits": [
+      0,
+      1,
+      3
+    ],
+    "assert_contains": [
+      "status sample",
+      "WINDOW",
+      "standby"
+    ],
+    "purpose": "Sample 3s of standby replay throughput and database delta activity.",
+    "purpose_zh": "在备库上采样 3 秒 WAL 回放吞吐与数据库增量活动。",
+    "doc_ref": "reference/status.md"
+  },
+  {
+    "id": "V24-B-profile-ro",
+    "domain": "B",
+    "command_path": "kbdiag status sample",
+    "flags_covered": [
+      "--duration"
+    ],
+    "target_role": "primary",
+    "db_user": "kbdiag_lab_order",
+    "db_name": "kbdiag_lab_shop",
+    "args": [
+      "--duration=3s"
+    ],
+    "expected_exits": [
+      0,
+      1,
+      3
+    ],
+    "assert_contains": [
+      "status sample",
+      "WINDOW",
+      "DATABASE DELTA"
+    ],
+    "purpose": "Verify non-monitor behavior preserves database deltas while honestly reporting redacted wait observations.",
+    "purpose_zh": "验证非监控角色仍能输出数据库增量，并如实报告被脱敏遮蔽的等待观测。",
+    "doc_ref": "reference/status.md"
+  },
+  {
+    "id": "V24-B-profile-duration-invalid",
+    "domain": "B",
+    "command_path": "kbdiag status sample",
+    "flags_covered": [
+      "--duration"
+    ],
+    "target_role": "host",
+    "db_user": "none",
+    "db_name": "default",
+    "args": [
+      "--duration=0s"
+    ],
+    "expected_exits": [
+      64
+    ],
+    "assert_contains": [
+      "--duration must be between 1s and 60s"
+    ],
+    "purpose": "Reject invalid --duration values before prompting or connecting.",
+    "purpose_zh": "在输密或建连前拒绝非法的 --duration 取值。",
+    "doc_ref": "reference/status.md"
+  },
+  {
+    "id": "V24-B-profile-duration-exceeds-budget",
+    "domain": "B",
+    "command_path": "kbdiag status sample",
+    "flags_covered": [
+      "--duration",
+      "--total-timeout"
+    ],
+    "target_role": "host",
+    "db_user": "none",
+    "db_name": "default",
+    "args": [
+      "--duration=10s",
+      "--total-timeout=10s"
+    ],
+    "expected_exits": [
+      64
+    ],
+    "assert_contains": [
+      "--duration",
+      "--total-timeout"
+    ],
+    "purpose": "Reject incompatible --duration vs --total-timeout budgets before connecting.",
+    "purpose_zh": "在建连前拒绝与 --total-timeout 冲突的 --duration 窗口配置。",
+    "doc_ref": "reference/status.md"
+  },
+  {
+    "id": "V24-maint",
+    "domain": "C",
+    "command_path": "kbdiag maint",
+    "flags_covered": [
+      "--schema"
+    ],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "kbdiag_lab_shop",
+    "args": [
+      "--schema",
+      "public"
+    ],
+    "expected_exits": [
+      0,
+      1,
+      3
+    ],
+    "assert_contains": [
+      "maint"
+    ],
+    "purpose": "Verify maint --schema public",
+    "purpose_zh": "核验 maint --schema public",
+    "doc_ref": "reference/maint.md"
+  },
+  {
+    "id": "V24-maint-all",
+    "domain": "C",
+    "command_path": "kbdiag maint",
+    "flags_covered": [
+      "--all-schemas"
+    ],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "kbdiag_lab_shop",
+    "args": [
+      "--all-schemas"
+    ],
+    "expected_exits": [
+      0,
+      1,
+      3
+    ],
+    "assert_contains": [
+      "maint"
+    ],
+    "purpose": "Verify maint --all-schemas",
+    "purpose_zh": "核验 maint --all-schemas",
+    "doc_ref": "reference/maint.md"
+  },
+  {
+    "id": "V24-maint-summary",
+    "domain": "C",
+    "command_path": "kbdiag maint summary",
+    "flags_covered": [
+      "--schema"
+    ],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "kbdiag_lab_shop",
+    "args": [
+      "--schema",
+      "public"
+    ],
+    "expected_exits": [
+      0,
+      1,
+      3
+    ],
+    "assert_contains": [
+      "maint"
+    ],
+    "purpose": "Verify maint summary --schema public",
+    "purpose_zh": "核验 maint summary --schema public",
+    "doc_ref": "reference/maint.md"
+  },
+  {
+    "id": "V24-maint-summary-all",
+    "domain": "C",
+    "command_path": "kbdiag maint summary",
+    "flags_covered": [
+      "--all-schemas"
+    ],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "kbdiag_lab_shop",
+    "args": [
+      "--all-schemas"
+    ],
+    "expected_exits": [
+      0,
+      1,
+      3
+    ],
+    "assert_contains": [
+      "maint"
+    ],
+    "purpose": "Verify maint summary --all-schemas",
+    "purpose_zh": "核验 maint summary --all-schemas",
+    "doc_ref": "reference/maint.md"
+  },
+  {
+    "id": "V24-ha",
+    "domain": "C",
+    "command_path": "kbdiag ha",
+    "flags_covered": [],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "kbdiag_lab_shop",
+    "args": [],
+    "expected_exits": [
+      0,
+      1,
+      3
+    ],
+    "assert_contains": [
+      "ha"
+    ],
+    "purpose": "Verify ha ",
+    "purpose_zh": "核验 ha ",
+    "doc_ref": "reference/ha.md"
+  },
+  {
+    "id": "V24-ha-summary",
+    "domain": "C",
+    "command_path": "kbdiag ha summary",
+    "flags_covered": [],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "kbdiag_lab_shop",
+    "args": [],
+    "expected_exits": [
+      0,
+      1,
+      3
+    ],
+    "assert_contains": [
+      "ha"
+    ],
+    "purpose": "Verify ha summary ",
+    "purpose_zh": "核验 ha summary ",
+    "doc_ref": "reference/ha.md"
+  },
+  {
+    "id": "V24-space-db",
+    "domain": "C",
+    "command_path": "kbdiag space db",
+    "flags_covered": [
+      "--limit"
+    ],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "kbdiag_lab_shop",
+    "args": [
+      "--limit",
+      "2"
+    ],
+    "expected_exits": [
+      0,
+      1,
+      3
+    ],
+    "assert_contains": [
+      "space db"
+    ],
+    "purpose": "Verify space db --limit 2",
+    "purpose_zh": "核验 space db --limit 2",
+    "doc_ref": "reference/space.md"
+  },
+  {
+    "id": "V24-space-tablespace",
+    "domain": "C",
+    "command_path": "kbdiag space tablespace",
+    "flags_covered": [
+      "--limit"
+    ],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "kbdiag_lab_shop",
+    "args": [
+      "--limit",
+      "2"
+    ],
+    "expected_exits": [
+      0,
+      1,
+      3
+    ],
+    "assert_contains": [
+      "space tablespace"
+    ],
+    "purpose": "Verify space tablespace --limit 2",
+    "purpose_zh": "核验 space tablespace --limit 2",
+    "doc_ref": "reference/space.md"
+  },
+  {
+    "id": "V24-wal-retention",
+    "domain": "C",
+    "command_path": "kbdiag wal retention",
+    "flags_covered": [],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "kbdiag_lab_shop",
+    "args": [],
+    "expected_exits": [
+      0,
+      1,
+      3
+    ],
+    "assert_contains": [
+      "Do not sum",
+      "restart LSN"
+    ],
+    "purpose": "Verify wal retention ",
+    "purpose_zh": "核验 wal retention ",
+    "doc_ref": "reference/wal.md"
+  },
+  {
+    "id": "V24-trx",
+    "domain": "C",
+    "command_path": "kbdiag trx",
+    "flags_covered": [],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "kbdiag_lab_shop",
+    "args": [],
+    "expected_exits": [
+      0,
+      1,
+      3
+    ],
+    "assert_contains": [
+      "txn"
+    ],
+    "purpose": "Verify trx ",
+    "purpose_zh": "核验 trx ",
+    "doc_ref": "reference/trx.md"
+  },
+  {
+    "id": "V24-object-sequence",
+    "domain": "C",
+    "command_path": "kbdiag object sequence",
+    "flags_covered": [],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "kbdiag_lab_shop",
+    "args": [],
+    "expected_exits": [
+      0,
+      1,
+      3
+    ],
+    "assert_contains": [
+      "object seq"
+    ],
+    "purpose": "Verify object sequence ",
+    "purpose_zh": "核验 object sequence ",
+    "doc_ref": "reference/object.md"
+  },
+  {
+    "id": "V24-ha-replication",
+    "domain": "C",
+    "command_path": "kbdiag ha replication",
+    "flags_covered": [],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "kbdiag_lab_shop",
+    "args": [],
+    "expected_exits": [
+      0,
+      1,
+      3
+    ],
+    "assert_contains": [
+      "repl"
+    ],
+    "purpose": "Verify ha replication ",
+    "purpose_zh": "核验 ha replication ",
+    "doc_ref": "reference/ha.md"
   }
 ]

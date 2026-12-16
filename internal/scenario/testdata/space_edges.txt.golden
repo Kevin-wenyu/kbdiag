@@ -19,7 +19,7 @@ WAL
   total_size   : 5120 MB
   max_wal_size : 1024 MB
   wal_keep     : 0 bytes  (0 x 16 MB)
-  note: exceeds max_wal_size + wal_keep; check kbdiag slots or kbdiag wal archive
+  note: exceeds max_wal_size + wal_keep; check kbdiag ha slots or kbdiag wal archive
 
 DATABASES
 ---------

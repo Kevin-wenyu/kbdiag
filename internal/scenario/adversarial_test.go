@@ -153,7 +153,7 @@ func TestAdversarialSchemaScopedNext(t *testing.T) {
 	if strings.Contains(text, "inspect partition leaves") {
 		t.Fatal(text)
 	}
-	for _, cmd := range []string{"kbdiag vacuum --schema 'KbAdv-Mix'"} {
+	for _, cmd := range []string{"kbdiag maint vacuum --schema 'KbAdv-Mix'"} {
 		if !strings.Contains(text, cmd) {
 			t.Fatal(text)
 		}
@@ -162,9 +162,9 @@ func TestAdversarialSchemaScopedNext(t *testing.T) {
 
 func TestAdversarialHAClusterDatabaseNext(t *testing.T) {
 	for _, tc := range []struct{ db, reason, want string }{
-		{"test", "no repmgr schema in database test", "kbdiag cluster -d esrep"},
-		{"esrep", "no repmgr schema in database esrep", "kbdiag cluster  #"},
-		{"test", "insufficient_privilege", "kbdiag cluster  #"},
+		{"test", "no repmgr schema in database test", "kbdiag ha cluster -d esrep"},
+		{"esrep", "no repmgr schema in database esrep", "kbdiag ha cluster  #"},
+		{"test", "insufficient_privilege", "kbdiag ha cluster  #"},
 	} {
 		c := objContext()
 		c.Database = tc.db

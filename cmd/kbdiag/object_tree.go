@@ -105,7 +105,7 @@ func newObjectCommands(g *globalFlags, out, stderr io.Writer) *cobra.Command {
 	indexes.Flags().BoolVar(&unused, "unused", false, "show zero-scan indexes (review only)")
 	indexes.Flags().BoolVar(&invalid, "invalid", false, "show invalid/not-ready indexes")
 	var seqLimit int
-	seq := &cobra.Command{Use: "seq [name]", Short: "Check sequence capacity and exhaustion risk", Args: cobra.MaximumNArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
+	seq := &cobra.Command{Use: "seq [name]", Aliases: []string{"sequence"}, Short: "Check sequence capacity and exhaustion risk", Args: cobra.MaximumNArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
 		target := ""
 		if len(args) == 1 {
 			target = args[0]

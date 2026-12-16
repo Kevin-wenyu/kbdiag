@@ -103,7 +103,7 @@ func TestDisplayCommandLabelPreservesOperationIDs(t *testing.T) {
 		"ha.summary":    "ha",
 		"maint.summary": "maint",
 		"inst.summary":  "server",
-		"profile":       "profile",
+		"profile":       "status sample",
 	}
 	for op, want := range cases {
 		if got := displayCommandLabel(op); got != want {

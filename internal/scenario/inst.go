@@ -1,6 +1,9 @@
 package scenario
 
 import (
+	"cmp"
+	"slices"
+
 	"github.com/Kevin-wenyu/kbdiag/internal/facts"
 	"github.com/Kevin-wenyu/kbdiag/internal/report"
 	"github.com/Kevin-wenyu/kbdiag/internal/rule"
@@ -56,4 +59,44 @@ func Space(c facts.Context, d facts.InstDatabases, t facts.SpaceTablespaces, w f
 	rep.AddRedacted(t.Redacted())
 	rep.SetSpace(disk)
 	return rep
+}
+
+func sizeOrder(a, b *int64) int {
+	if a == nil && b == nil {
+		return 0
+	}
+	if a == nil {
+		return 1
+	}
+	if b == nil {
+		return -1
+	}
+	return cmp.Compare(*b, *a)
+}
+func SpaceDatabases(c facts.Context, d facts.InstDatabases, name string, limit int) *report.Report {
+	d.Rows = slices.Clone(d.Rows)
+	slices.SortStableFunc(d.Rows, func(a, b facts.Database) int { return sizeOrder(a.SizeBytes, b.SizeBytes) })
+	if name != "" {
+		d.Rows = slices.DeleteFunc(d.Rows, func(v facts.Database) bool { return v.Datname != name })
+	}
+	return spaceList(c, "space.db", facts.InstDatabasesID, d.Status, d.Reason, facts.DatabaseColumns, rows(d.Rows), d.Redacted(), name, limit)
+}
+func SpaceTablespaces(c facts.Context, t facts.SpaceTablespaces, name string, limit int) *report.Report {
+	t.Rows = slices.Clone(t.Rows)
+	slices.SortStableFunc(t.Rows, func(a, b facts.Tablespace) int { return sizeOrder(a.SizeBytes, b.SizeBytes) })
+	if name != "" {
+		t.Rows = slices.DeleteFunc(t.Rows, func(v facts.Tablespace) bool { return v.Name != name })
+	}
+	return spaceList(c, "space.tablespace", facts.SpaceTablespacesID, t.Status, t.Reason, facts.TablespaceColumns, rows(t.Rows), t.Redacted(), name, limit)
+}
+func spaceList(c facts.Context, cmd, id string, st facts.Status, reason string, cols []string, data [][]any, hidden []facts.Redaction, name string, limit int) *report.Report {
+	if st == facts.StatusOK && name != "" && len(data) == 0 {
+		st = facts.StatusSkipped
+		reason = "target absent or not visible"
+	}
+	r := report.New(cmd, c, rule.Display(len(hidden) > 0, st))
+	r.AddProbe(id, st, reason, cols, data, limit)
+	r.AddRedacted(hidden)
+	r.SetSpaceList(id)
+	return r
 }

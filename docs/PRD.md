@@ -749,3 +749,7 @@ v0.2 的命令不再逐条写 JSON 示例（形状和 5.1 相同），这里登�
 
 ### v2-ready 巡检
 check 新增 indexes 域，obj.indexes 只作存在性证据。archive.noop 为 WARN，识别已启用的显式空操作，不执行或解释任意 shell。覆盖表示证据可用，不证明备份可恢复。
+
+## v2.4 路由增量（覆盖历史入口表）
+
+README 生成表列出 12 个规范顶层。原扁平入口继续解析，status sample 的操作 ID 为 profile。其他归位路径保留原 ID 和退出码。space.db、space.tablespace 使用 inst.databases 和 space.tablespaces，先选名称后按容量排名，缺值 UNKNOWN。wal.retention 复用 wal 证据，最大槽跨度与归档积压可能重叠，禁止相加。支持 trx、object sequence、ha replication 别名。

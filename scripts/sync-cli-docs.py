@@ -18,7 +18,7 @@ GROUP_ZH = {
     "entry": "总入口",
     "runtime": "运行与并发",
     "workload": "工作负载",
-    "storage": "存储与对象",
+    "storage": "存储、对象与维护",
     "durability": "持久化与刷盘",
     "server": "复制与实例",
     "patrol": "综合巡检",

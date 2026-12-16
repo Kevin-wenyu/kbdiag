@@ -189,15 +189,15 @@ func (r *Report) SetTableDiagnostics(i facts.TableInfos, z facts.TableSizes, s f
 		for _, clue := range rule.TableClues(i, s, x, l) {
 			h.section(clue.Title, clue.Detail)
 			next := clue.Next
-			if strings.Contains(next, "kbdiag vacuum") {
+			if strings.Contains(next, "kbdiag maint vacuum") {
 				if safeScope {
-					next = strings.ReplaceAll(next, "kbdiag vacuum", "kbdiag vacuum"+dbArg+scope)
+					next = strings.ReplaceAll(next, "kbdiag maint vacuum", "kbdiag maint vacuum"+dbArg+scope)
 				} else {
 					next = "Inspect raw schema identifiers with --json before reviewing vacuum coverage"
 				}
 			}
-			if dbArg != "" && strings.Contains(next, "kbdiag freeze") {
-				next = strings.ReplaceAll(next, "kbdiag freeze", "kbdiag freeze"+dbArg)
+			if dbArg != "" && strings.Contains(next, "kbdiag maint freeze") {
+				next = strings.ReplaceAll(next, "kbdiag maint freeze", "kbdiag maint freeze"+dbArg)
 			}
 			if strings.HasPrefix(next, "kbdiag ") && r.targetContext().Endpoint != "" {
 				writeNextLine(w, h.pal, r, "  ", next, "", h.width)

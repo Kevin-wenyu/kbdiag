@@ -34,4 +34,4 @@ FINDINGS
 
 NEXT
 ----
-  kbdiag slots  # run on the primary: is this standby's slot inactive?
+  kbdiag ha slots  # run on the primary: is this standby's slot inactive?

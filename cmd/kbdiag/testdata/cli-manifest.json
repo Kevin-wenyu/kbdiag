@@ -23,7 +23,7 @@
     "groups": [
       {
         "id": "entry",
-        "title": "Entry"
+        "title": "Start here"
       },
       {
         "id": "runtime",
@@ -35,7 +35,7 @@
       },
       {
         "id": "storage",
-        "title": "Storage \u0026 Objects"
+        "title": "Storage, objects \u0026 maintenance"
       },
       {
         "id": "durability",
@@ -44,10 +44,6 @@
       {
         "id": "server",
         "title": "Replication \u0026 Server"
-      },
-      {
-        "id": "patrol",
-        "title": "Health Check"
       }
     ],
     "local_flags": [
@@ -129,6 +125,76 @@
       "timeout",
       "total-timeout",
       "user"
+    ]
+  },
+  {
+    "operations": [
+      "profile"
+    ],
+    "path": "kbdiag status sample",
+    "use": "sample",
+    "short": "Sample bounded 1s deltas of database counters, WAL rate, and wait events",
+    "group": "",
+    "hidden": false,
+    "aliases": null,
+    "flags": [
+      "dbname",
+      "debug",
+      "duration",
+      "help",
+      "host",
+      "json",
+      "password",
+      "port",
+      "sslmode",
+      "timeout",
+      "total-timeout",
+      "user"
+    ],
+    "local_flags": [
+      {
+        "name": "duration",
+        "default": "10s",
+        "usage": "sampling window length between 1s and 60s"
+      }
+    ]
+  },
+  {
+    "operations": [
+      "check"
+    ],
+    "path": "kbdiag check",
+    "use": "check",
+    "short": "Bounded health check: fatal findings first, with explicit domain coverage [both]",
+    "mode": "both",
+    "group": "entry",
+    "hidden": false,
+    "aliases": null,
+    "flags": [
+      "dbname",
+      "debug",
+      "help",
+      "host",
+      "html",
+      "html-raw-sql",
+      "json",
+      "password",
+      "port",
+      "sslmode",
+      "timeout",
+      "total-timeout",
+      "user"
+    ],
+    "local_flags": [
+      {
+        "name": "html",
+        "usage": "write an offline static HTML report"
+      },
+      {
+        "name": "html-raw-sql",
+        "default": "false",
+        "usage": "include raw SQL in HTML report"
+      }
     ]
   },
   {
@@ -266,7 +332,7 @@
     "use": "progress",
     "short": "How far running VACUUM, CREATE INDEX, CLUSTER / VACUUM FULL and CHECKPOINT have got",
     "group": "",
-    "hidden": true,
+    "hidden": false,
     "aliases": null,
     "flags": [
       "dbname",
@@ -340,11 +406,13 @@
     ],
     "path": "kbdiag txn",
     "use": "txn",
-    "short": "List open transactions and prepared (2PC) ones, or drill down by --xid/--gid [triage]",
+    "short": "Transactions, 2PC, and XID horizon [triage]",
     "mode": "triage",
     "group": "runtime",
     "hidden": false,
-    "aliases": null,
+    "aliases": [
+      "trx"
+    ],
     "flags": [
       "dbname",
       "debug",
@@ -387,31 +455,6 @@
         "name": "xid",
         "usage": "drill down into a transaction or horizon reference by positive uint64 XID"
       }
-    ]
-  },
-  {
-    "operations": [
-      "progress"
-    ],
-    "path": "kbdiag progress",
-    "use": "progress",
-    "short": "How far running VACUUM, CREATE INDEX, CLUSTER / VACUUM FULL and CHECKPOINT have got [triage]",
-    "mode": "triage",
-    "group": "runtime",
-    "hidden": false,
-    "aliases": null,
-    "flags": [
-      "dbname",
-      "debug",
-      "help",
-      "host",
-      "json",
-      "password",
-      "port",
-      "sslmode",
-      "timeout",
-      "total-timeout",
-      "user"
     ]
   },
   {
@@ -554,39 +597,6 @@
   },
   {
     "operations": [
-      "profile"
-    ],
-    "path": "kbdiag profile",
-    "use": "profile",
-    "short": "Sample bounded 1s deltas of database counters, WAL rate, and wait events [triage]",
-    "mode": "triage",
-    "group": "workload",
-    "hidden": false,
-    "aliases": null,
-    "flags": [
-      "dbname",
-      "debug",
-      "duration",
-      "help",
-      "host",
-      "json",
-      "password",
-      "port",
-      "sslmode",
-      "timeout",
-      "total-timeout",
-      "user"
-    ],
-    "local_flags": [
-      {
-        "name": "duration",
-        "default": "10s",
-        "usage": "sampling window length between 1s and 60s"
-      }
-    ]
-  },
-  {
-    "operations": [
       "space"
     ],
     "path": "kbdiag space",
@@ -608,6 +618,70 @@
       "timeout",
       "total-timeout",
       "user"
+    ]
+  },
+  {
+    "operations": [
+      "space.db"
+    ],
+    "path": "kbdiag space db",
+    "use": "db [name]",
+    "short": "Rank database sizes or inspect one database",
+    "group": "",
+    "hidden": false,
+    "aliases": null,
+    "flags": [
+      "dbname",
+      "debug",
+      "help",
+      "host",
+      "json",
+      "limit",
+      "password",
+      "port",
+      "sslmode",
+      "timeout",
+      "total-timeout",
+      "user"
+    ],
+    "local_flags": [
+      {
+        "name": "limit",
+        "default": "50",
+        "usage": "max rows to show, 0 for all (findings still cover every row)"
+      }
+    ]
+  },
+  {
+    "operations": [
+      "space.tablespace"
+    ],
+    "path": "kbdiag space tablespace",
+    "use": "tablespace [name]",
+    "short": "Rank tablespace sizes and show storage paths",
+    "group": "",
+    "hidden": false,
+    "aliases": null,
+    "flags": [
+      "dbname",
+      "debug",
+      "help",
+      "host",
+      "json",
+      "limit",
+      "password",
+      "port",
+      "sslmode",
+      "timeout",
+      "total-timeout",
+      "user"
+    ],
+    "local_flags": [
+      {
+        "name": "limit",
+        "default": "50",
+        "usage": "max rows to show, 0 for all (findings still cover every row)"
+      }
     ]
   },
   {
@@ -869,7 +943,9 @@
     "short": "Check sequence capacity and exhaustion risk",
     "group": "",
     "hidden": false,
-    "aliases": null,
+    "aliases": [
+      "sequence"
+    ],
     "flags": [
       "all-schemas",
       "dbname",
@@ -906,13 +982,88 @@
   },
   {
     "operations": [
+      "maint.summary"
+    ],
+    "path": "kbdiag maint",
+    "use": "maint",
+    "short": "Vacuum, freeze, and maintenance health [both]",
+    "mode": "both",
+    "group": "storage",
+    "hidden": false,
+    "aliases": null,
+    "flags": [
+      "all-schemas",
+      "dbname",
+      "debug",
+      "help",
+      "host",
+      "json",
+      "password",
+      "port",
+      "schema",
+      "sslmode",
+      "timeout",
+      "total-timeout",
+      "user"
+    ],
+    "local_flags": [
+      {
+        "name": "all-schemas",
+        "default": "false",
+        "usage": "include all schemas"
+      },
+      {
+        "name": "schema",
+        "default": "[]",
+        "usage": "include schema (repeatable)"
+      }
+    ]
+  },
+  {
+    "operations": [
+      "maint.summary"
+    ],
+    "path": "kbdiag maint summary",
+    "use": "summary",
+    "group": "",
+    "hidden": false,
+    "aliases": null,
+    "flags": [
+      "all-schemas",
+      "dbname",
+      "debug",
+      "help",
+      "host",
+      "json",
+      "password",
+      "port",
+      "schema",
+      "sslmode",
+      "timeout",
+      "total-timeout",
+      "user"
+    ],
+    "local_flags": [
+      {
+        "name": "all-schemas",
+        "default": "false",
+        "usage": "include all schemas"
+      },
+      {
+        "name": "schema",
+        "default": "[]",
+        "usage": "filter table schemas (repeatable)"
+      }
+    ]
+  },
+  {
+    "operations": [
       "vacuum"
     ],
-    "path": "kbdiag vacuum",
+    "path": "kbdiag maint vacuum",
     "use": "vacuum",
-    "short": "Which tables have the most dead tuples, whether autovacuum will clean them, and what is vacuuming now [triage]",
-    "mode": "triage",
-    "group": "storage",
+    "short": "Which tables have the most dead tuples, whether autovacuum will clean them, and what is vacuuming now",
+    "group": "",
     "hidden": false,
     "aliases": null,
     "flags": [
@@ -953,11 +1104,10 @@
     "operations": [
       "freeze"
     ],
-    "path": "kbdiag freeze",
+    "path": "kbdiag maint freeze",
     "use": "freeze",
-    "short": "How far each database is from transaction ID wraparound; the oldest tables of this one [both]",
-    "mode": "both",
-    "group": "storage",
+    "short": "How far each database is from transaction ID wraparound; the oldest tables of this one",
+    "group": "",
     "hidden": false,
     "aliases": null,
     "flags": [
@@ -1051,7 +1201,7 @@
     "use": "checkpoint",
     "short": "The last checkpoint, timed vs requested checkpoints, who writes dirty buffers, and the settings",
     "group": "",
-    "hidden": true,
+    "hidden": false,
     "aliases": null,
     "flags": [
       "dbname",
@@ -1069,13 +1219,60 @@
   },
   {
     "operations": [
-      "checkpoint"
+      "wal.retention"
     ],
-    "path": "kbdiag checkpoint",
-    "use": "checkpoint",
-    "short": "The last checkpoint, timed vs requested checkpoints, who writes dirty buffers, and the settings [both]",
+    "path": "kbdiag wal retention",
+    "use": "retention",
+    "short": "Compare slot restart positions, archive backlog and WAL retention settings",
+    "group": "",
+    "hidden": false,
+    "aliases": null,
+    "flags": [
+      "dbname",
+      "debug",
+      "help",
+      "host",
+      "json",
+      "password",
+      "port",
+      "sslmode",
+      "timeout",
+      "total-timeout",
+      "user"
+    ]
+  },
+  {
+    "operations": [
+      "ha.summary"
+    ],
+    "path": "kbdiag ha",
+    "use": "ha",
+    "short": "Replication and repmgr cluster [both]",
     "mode": "both",
-    "group": "durability",
+    "group": "server",
+    "hidden": false,
+    "aliases": null,
+    "flags": [
+      "dbname",
+      "debug",
+      "help",
+      "host",
+      "json",
+      "password",
+      "port",
+      "sslmode",
+      "timeout",
+      "total-timeout",
+      "user"
+    ]
+  },
+  {
+    "operations": [
+      "ha.summary"
+    ],
+    "path": "kbdiag ha summary",
+    "use": "summary",
+    "group": "",
     "hidden": false,
     "aliases": null,
     "flags": [
@@ -1096,13 +1293,14 @@
     "operations": [
       "repl"
     ],
-    "path": "kbdiag repl",
+    "path": "kbdiag ha repl",
     "use": "repl",
-    "short": "Replication from this node's side: each standby's lag and the synchronous settings on a primary; receive and replay on a standby [triage]",
-    "mode": "triage",
-    "group": "server",
+    "short": "Replication from this node's side: each standby's lag and the synchronous settings on a primary; receive and replay on a standby",
+    "group": "",
     "hidden": false,
-    "aliases": null,
+    "aliases": [
+      "replication"
+    ],
     "flags": [
       "dbname",
       "debug",
@@ -1121,11 +1319,10 @@
     "operations": [
       "slots"
     ],
-    "path": "kbdiag slots",
+    "path": "kbdiag ha slots",
     "use": "slots [name]",
-    "short": "List replication slots or inspect one slot in detail; flag inactive or WAL-lost ones [triage]",
-    "mode": "triage",
-    "group": "server",
+    "short": "List replication slots or inspect one slot in detail; flag inactive or WAL-lost ones",
+    "group": "",
     "hidden": false,
     "aliases": null,
     "flags": [
@@ -1146,11 +1343,10 @@
     "operations": [
       "cluster"
     ],
-    "path": "kbdiag cluster",
+    "path": "kbdiag ha cluster",
     "use": "cluster",
-    "short": "repmgr's view of the cluster (nodes, roles, upstreams, latest events), checked against this node; connects to database esrep unless -d is given [triage]",
-    "mode": "triage",
-    "group": "server",
+    "short": "repmgr's view of the cluster (nodes, roles, upstreams, latest events), checked against this node; connects to database esrep unless -d is given",
+    "group": "",
     "hidden": false,
     "aliases": null,
     "flags": [
@@ -1280,22 +1476,20 @@
   },
   {
     "operations": [
-      "check"
+      "profile"
     ],
-    "path": "kbdiag check",
-    "use": "check",
-    "short": "Bounded health check: fatal findings first, with explicit domain coverage [both]",
-    "mode": "both",
-    "group": "patrol",
-    "hidden": false,
+    "path": "kbdiag profile",
+    "use": "profile",
+    "short": "Sample bounded 1s deltas of database counters, WAL rate, and wait events",
+    "group": "",
+    "hidden": true,
     "aliases": null,
     "flags": [
       "dbname",
       "debug",
+      "duration",
       "help",
       "host",
-      "html",
-      "html-raw-sql",
       "json",
       "password",
       "port",
@@ -1306,23 +1500,19 @@
     ],
     "local_flags": [
       {
-        "name": "html",
-        "usage": "write an offline static HTML report"
-      },
-      {
-        "name": "html-raw-sql",
-        "default": "false",
-        "usage": "include raw SQL in HTML report"
+        "name": "duration",
+        "default": "10s",
+        "usage": "sampling window length between 1s and 60s"
       }
     ]
   },
   {
     "operations": [
-      "maint.summary"
+      "progress"
     ],
-    "path": "kbdiag maint",
-    "use": "maint",
-    "short": "Maintenance health",
+    "path": "kbdiag progress",
+    "use": "progress",
+    "short": "How far running VACUUM, CREATE INDEX, CLUSTER / VACUUM FULL and CHECKPOINT have got",
     "group": "",
     "hidden": true,
     "aliases": null,
@@ -1338,50 +1528,13 @@
       "timeout",
       "total-timeout",
       "user"
-    ]
-  },
-  {
-    "operations": [
-      "maint.summary"
-    ],
-    "path": "kbdiag maint summary",
-    "use": "summary",
-    "group": "",
-    "hidden": true,
-    "aliases": null,
-    "flags": [
-      "all-schemas",
-      "dbname",
-      "debug",
-      "help",
-      "host",
-      "json",
-      "password",
-      "port",
-      "schema",
-      "sslmode",
-      "timeout",
-      "total-timeout",
-      "user"
-    ],
-    "local_flags": [
-      {
-        "name": "all-schemas",
-        "default": "false",
-        "usage": "include all schemas"
-      },
-      {
-        "name": "schema",
-        "default": "[]",
-        "usage": "filter table schemas (repeatable)"
-      }
     ]
   },
   {
     "operations": [
       "vacuum"
     ],
-    "path": "kbdiag maint vacuum",
+    "path": "kbdiag vacuum",
     "use": "vacuum",
     "short": "Which tables have the most dead tuples, whether autovacuum will clean them, and what is vacuuming now",
     "group": "",
@@ -1425,7 +1578,7 @@
     "operations": [
       "freeze"
     ],
-    "path": "kbdiag maint freeze",
+    "path": "kbdiag freeze",
     "use": "freeze",
     "short": "How far each database is from transaction ID wraparound; the oldest tables of this one",
     "group": "",
@@ -1467,34 +1620,11 @@
   },
   {
     "operations": [
-      "ha.summary"
+      "checkpoint"
     ],
-    "path": "kbdiag ha",
-    "use": "ha",
-    "short": "Replication and repmgr cluster",
-    "group": "",
-    "hidden": true,
-    "aliases": null,
-    "flags": [
-      "dbname",
-      "debug",
-      "help",
-      "host",
-      "json",
-      "password",
-      "port",
-      "sslmode",
-      "timeout",
-      "total-timeout",
-      "user"
-    ]
-  },
-  {
-    "operations": [
-      "ha.summary"
-    ],
-    "path": "kbdiag ha summary",
-    "use": "summary",
+    "path": "kbdiag checkpoint",
+    "use": "checkpoint",
+    "short": "The last checkpoint, timed vs requested checkpoints, who writes dirty buffers, and the settings",
     "group": "",
     "hidden": true,
     "aliases": null,
@@ -1516,7 +1646,7 @@
     "operations": [
       "repl"
     ],
-    "path": "kbdiag ha repl",
+    "path": "kbdiag repl",
     "use": "repl",
     "short": "Replication from this node's side: each standby's lag and the synchronous settings on a primary; receive and replay on a standby",
     "group": "",
@@ -1540,7 +1670,7 @@
     "operations": [
       "slots"
     ],
-    "path": "kbdiag ha slots",
+    "path": "kbdiag slots",
     "use": "slots [name]",
     "short": "List replication slots or inspect one slot in detail; flag inactive or WAL-lost ones",
     "group": "",
@@ -1564,7 +1694,7 @@
     "operations": [
       "cluster"
     ],
-    "path": "kbdiag ha cluster",
+    "path": "kbdiag cluster",
     "use": "cluster",
     "short": "repmgr's view of the cluster (nodes, roles, upstreams, latest events), checked against this node; connects to database esrep unless -d is given",
     "group": "",

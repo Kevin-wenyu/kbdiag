@@ -17,8 +17,8 @@ TABLE
 2 VACUUM / ANALYZE
 ------------------
   unavailable: table statistics were not collected or have no row
-  note: Review kbdiag vacuum --schema 'app' and table statistics on the primary; check collection and last maintenance
-  times
+  note: Review kbdiag maint vacuum --schema 'app' and table statistics on the primary; check collection and last
+  maintenance times
 
 3 INDEX HEALTH
 --------------
@@ -58,4 +58,4 @@ FINDINGS
 NEXT
 ----
   kbdiag txn  # the oldest transaction or 2PC holding back freezing
-  kbdiag slots  # a replication slot's xmin holds it back too
+  kbdiag ha slots  # a replication slot's xmin holds it back too

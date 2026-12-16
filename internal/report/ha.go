@@ -134,13 +134,13 @@ func renderDomainBody(r *Report, w io.Writer) error {
 	var drilldowns []string
 	switch r.Command {
 	case "ha.summary":
-		drilldowns = []string{"kbdiag cluster", "kbdiag repl", "kbdiag slots", "kbdiag wal", "kbdiag wal archive"}
+		drilldowns = []string{"kbdiag ha cluster", "kbdiag ha repl", "kbdiag ha slots", "kbdiag wal", "kbdiag wal archive"}
 		if p, ok := r.Data[facts.ClusterNodesID]; ok && r.Context.Database != "esrep" &&
 			p.Status != facts.StatusOK && p.Reason != nil && strings.Contains(*p.Reason, "no repmgr schema") {
-			drilldowns[0] = "kbdiag cluster -d esrep"
+			drilldowns[0] = "kbdiag ha cluster -d esrep"
 		}
 	case "maint.summary":
-		drilldowns = []string{"kbdiag vacuum", "kbdiag freeze", "kbdiag checkpoint"}
+		drilldowns = []string{"kbdiag maint vacuum", "kbdiag maint freeze", "kbdiag wal checkpoint"}
 	case "inst.summary":
 		if r.Verdict == "OK" {
 			return nil

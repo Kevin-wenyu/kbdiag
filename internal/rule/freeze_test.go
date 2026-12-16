@@ -69,7 +69,7 @@ func TestFreezeNext(t *testing.T) {
 	for _, n := range r.Findings[0].Next {
 		cmds = append(cmds, n.Command+n.SQL)
 	}
-	if strings.Join(cmds, "|") != "kbdiag txn|kbdiag slots|kbdiag -d a freeze|VACUUM (FREEZE, VERBOSE) <table>" {
+	if strings.Join(cmds, "|") != "kbdiag txn|kbdiag ha slots|kbdiag -d a freeze|VACUUM (FREEZE, VERBOSE) <table>" {
 		t.Errorf("next = %v", cmds)
 	}
 	if !strings.Contains(r.Findings[0].Next[3].Note, "on the primary") {

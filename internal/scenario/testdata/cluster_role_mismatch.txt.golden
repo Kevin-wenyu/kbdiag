@@ -1,4 +1,4 @@
-cluster  WARN  (standby, system@local, db=esrep, 2026-09-27T21:20:09+08:00)
+ha cluster  WARN  (standby, system@local, db=esrep, 2026-09-27T21:20:09+08:00)
 
 NODES
 -----
@@ -17,4 +17,4 @@ FINDINGS
 
 NEXT
 ----
-  kbdiag repl  # what this node streams to or from
+  kbdiag ha repl  # what this node streams to or from

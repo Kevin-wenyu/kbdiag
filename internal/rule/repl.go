@@ -102,7 +102,7 @@ func syncShort(d facts.ReplDownstreams, s facts.ReplSync) (f Finding, found, unk
 			"synchronous_standby_names": names, "synchronous_commit": set.Commit, "required": need, "candidates": streaming,
 		}}},
 		Next: []Next{
-			{Kind: "verify", Command: "kbdiag slots", Note: "whether the missing standby's slot is inactive"},
+			{Kind: "verify", Command: "kbdiag ha slots", Note: "whether the missing standby's slot is inactive"},
 			{Kind: "verify", Command: "kbdiag status", Note: "run on the missing standby: is it receiving WAL"},
 		},
 	}, true, false

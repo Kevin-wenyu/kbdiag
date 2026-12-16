@@ -412,7 +412,7 @@ func TestCheckPrioritizesFailNextNoTruncatedSummaryAndPartialDisk(t *testing.T) 
 	if !hasNext {
 		t.Fatalf("missing NEXT section:\n%s", text)
 	}
-	freezeIdx := strings.Index(nextSec, "kbdiag freeze")
+	freezeIdx := strings.Index(nextSec, "kbdiag maint freeze")
 	spaceIdx := strings.Index(nextSec, "kbdiag space")
 	sessIdx := strings.Index(nextSec, "kbdiag session")
 	if freezeIdx < 0 || spaceIdx < 0 {

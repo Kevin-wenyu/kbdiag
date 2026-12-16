@@ -820,7 +820,11 @@ func newWAL(g *globalFlags, stdout io.Writer) *cobra.Command {
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			ctx := cmd.Context()
 			return diagnose(ctx, g, stdout, func(x *pgx.Conn, info facts.Context) *report.Report {
-				return scenario.WAL(info, probe.WALPosition(ctx, x), probe.SpaceWAL(ctx, x), probe.SlotList(ctx, x), probe.ArchiveReady(ctx, x))
+				rep := scenario.WAL(info, probe.WALPosition(ctx, x), probe.SpaceWAL(ctx, x), probe.SlotList(ctx, x), probe.ArchiveReady(ctx, x))
+				if cmd.Name() == "retention" {
+					rep.Command = "wal.retention"
+				}
+				return rep
 			})
 		},
 	}

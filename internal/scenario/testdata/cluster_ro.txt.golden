@@ -1,4 +1,4 @@
-cluster  UNKNOWN  (primary, kbdiag_ro@remote, db=esrep,
+ha cluster  UNKNOWN  (primary, kbdiag_ro@remote, db=esrep,
     2026-09-27T21:20:09+08:00)
 
 COVERAGE
@@ -27,4 +27,4 @@ EVENTS
 
 NEXT
 ----
-  kbdiag cluster -U system  # or grant USAGE/SELECT on schema repmgr
+  kbdiag ha cluster -U system  # or grant USAGE/SELECT on schema repmgr

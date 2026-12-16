@@ -81,6 +81,21 @@ func (v *walView) write(r *Report, w io.Writer) error {
 	} else {
 		kv = append(kv, [2]string{"archiving", "? (" + string(v.a.Status) + ")"})
 	}
+	if r.Command == "wal.retention" {
+		var largest *facts.Slot
+		for j := range v.s.Rows {
+			s := &v.s.Rows[j]
+			if s.RetainedWALBytes != nil && (largest == nil || *s.RetainedWALBytes > *largest.RetainedWALBytes) {
+				largest = s
+			}
+		}
+		if largest != nil {
+			kv = append(kv, [2]string{"largest slot span", escapeControl(largest.Name) + " " + size(float64(max(0, *largest.RetainedWALBytes)))})
+		}
+		if readyWaiting > 0 && v.a.Rows[0].OldestReadyAgeS != nil {
+			kv = append(kv, [2]string{"oldest ready", ago(v.a.Rows[0].OldestReadyAgeS)})
+		}
+	}
 	fmt.Fprintln(w, "\nwhat keeps WAL here\n  Slot ranges and pending archives can overlap. Do not sum them or add them to disk usage.")
 	writeKV(w, 0, kv)
 	if hasSlots {
@@ -99,7 +114,7 @@ func (v *walView) write(r *Report, w io.Writer) error {
 	}
 	var nextLines [][2]string
 	if hasInactiveSlot {
-		nextLines = append(nextLines, [2]string{"kbdiag slots", "inspect inactive replication slot retaining WAL"})
+		nextLines = append(nextLines, [2]string{"kbdiag ha slots", "inspect inactive replication slot retaining WAL"})
 	}
 	if readyWaiting > 0 {
 		nextLines = append(nextLines, [2]string{"kbdiag wal archive", "inspect pending .ready WAL archive files"})

@@ -19,14 +19,13 @@ import (
 
 // commandModes is the source for top-level help and generated CLI documentation.
 var commandModes = map[string]string{
-	"session": "triage", "lock": "triage", "txn": "triage", "progress": "triage", "profile": "triage",
-	"vacuum": "triage", "wal": "triage", "repl": "triage", "slots": "triage", "cluster": "triage",
+	"session": "triage", "lock": "triage", "txn": "triage", "wal": "triage", "maint": "both", "ha": "both",
 	"server": "inventory",
-	"status": "both", "sql": "both", "space": "both", "object": "both", "freeze": "both", "checkpoint": "both", "check": "both",
+	"status": "both", "sql": "both", "space": "both", "object": "both", "check": "both",
 }
 
 func addCommandTree(root *cobra.Command, g *globalFlags, stdout, stderr io.Writer) {
-	root.AddGroup(&cobra.Group{ID: "entry", Title: "Entry:"}, &cobra.Group{ID: "runtime", Title: "Runtime & Concurrency:"}, &cobra.Group{ID: "workload", Title: "Workload:"}, &cobra.Group{ID: "storage", Title: "Storage & Objects:"}, &cobra.Group{ID: "durability", Title: "Durability & Flush:"}, &cobra.Group{ID: "server", Title: "Replication & Server:"}, &cobra.Group{ID: "patrol", Title: "Health Check:"})
+	root.AddGroup(&cobra.Group{ID: "entry", Title: "Start here:"}, &cobra.Group{ID: "runtime", Title: "Runtime & Concurrency:"}, &cobra.Group{ID: "workload", Title: "Workload:"}, &cobra.Group{ID: "storage", Title: "Storage, objects & maintenance:"}, &cobra.Group{ID: "durability", Title: "Durability & Flush:"}, &cobra.Group{ID: "server", Title: "Replication & Server:"})
 	root.SetHelpCommandGroupID("entry")
 	root.SetCompletionCommandGroupID("entry")
 	sql := newTop(g, stdout)
@@ -37,9 +36,21 @@ func addCommandTree(root *cobra.Command, g *globalFlags, stdout, stderr io.Write
 	object.Use, object.Aliases = "object", []string{"obj"}
 	wal := newWAL(g, stdout)
 	wal.Args = noUnknownArgs
-	checkpointCompat := newCheckpoint(g, stdout)
-	checkpointCompat.Hidden = true
-	wal.AddCommand(newArchive(g, stdout), checkpointCompat)
+	retention := newWAL(g, stdout)
+	retention.Use = "retention"
+	retention.Short = "Compare slot restart positions, archive backlog and WAL retention settings"
+	wal.AddCommand(newArchive(g, stdout), newCheckpoint(g, stdout), retention)
+	status := newStatus(g, stdout)
+	status.Args = noUnknownArgs
+	sample := newProfile(g, stdout)
+	sample.Use = "sample"
+	status.AddCommand(sample)
+	space := newSpace(g, stdout)
+	space.Args = noUnknownArgs
+	space.AddCommand(newSpaceList(g, stdout, "db"), newSpaceList(g, stdout, "tablespace"))
+	txn := newTxn(g, stdout)
+	txn.Aliases = []string{"trx"}
+	txn.Short = "Transactions, 2PC, and XID horizon"
 	server := newInstTree(g, stdout)
 	server.Use = "server"
 	for _, child := range server.Commands() {
@@ -47,21 +58,20 @@ func addCommandTree(root *cobra.Command, g *globalFlags, stdout, stderr io.Write
 			child.Hidden = true
 		}
 	}
-	maint := newMaintTree(g, stdout)
-	vac, _, _ := maint.Find([]string{"vacuum"})
-	fr, _, _ := maint.Find([]string{"freeze"})
-	maint.RemoveCommand(vac, fr)
+	compat := newMaintTree(g, stdout)
+	vac, _, _ := compat.Find([]string{"vacuum"})
+	fr, _, _ := compat.Find([]string{"freeze"})
+	compat.RemoveCommand(vac, fr)
 	groups := []struct {
 		id       string
 		commands []*cobra.Command
 	}{
-		{"entry", []*cobra.Command{newStatus(g, stdout)}},
-		{"runtime", []*cobra.Command{newSessionTree(g, stdout, stderr), newLockTree(g, stdout), newTxn(g, stdout), newProgress(g, stdout)}},
-		{"workload", []*cobra.Command{sql, newProfile(g, stdout)}},
-		{"storage", []*cobra.Command{newSpace(g, stdout), object, vac, fr}},
-		{"durability", []*cobra.Command{wal, newCheckpoint(g, stdout)}},
-		{"server", []*cobra.Command{newRepl(g, stdout), newSlots(g, stdout), newCluster(g, stdout), server}},
-		{"patrol", []*cobra.Command{newCheck(g, stdout)}},
+		{"entry", []*cobra.Command{status, newCheck(g, stdout)}},
+		{"runtime", []*cobra.Command{newSessionTree(g, stdout, stderr), newLockTree(g, stdout), txn}},
+		{"workload", []*cobra.Command{sql}},
+		{"storage", []*cobra.Command{space, object, newMaintTree(g, stdout)}},
+		{"durability", []*cobra.Command{wal}},
+		{"server", []*cobra.Command{newHATree(g, stdout), server}},
 	}
 	for _, group := range groups {
 		for _, cmd := range group.commands {
@@ -72,7 +82,7 @@ func addCommandTree(root *cobra.Command, g *globalFlags, stdout, stderr io.Write
 			root.AddCommand(cmd)
 		}
 	}
-	for _, cmd := range []*cobra.Command{newMaintTree(g, stdout), newHATree(g, stdout), newInstTree(g, stdout), newParams(g, stdout), newLicense(g, stdout), newTop(g, stdout), newTopObjects(g, stdout), newSeq(g, stdout), newArchive(g, stdout), newWaits(g, stdout), newTable(g, stdout, stderr)} {
+	for _, cmd := range []*cobra.Command{newProfile(g, stdout), newProgress(g, stdout), vac, fr, newCheckpoint(g, stdout), newRepl(g, stdout), newSlots(g, stdout), newCluster(g, stdout), newInstTree(g, stdout), newParams(g, stdout), newLicense(g, stdout), newTop(g, stdout), newTopObjects(g, stdout), newSeq(g, stdout), newArchive(g, stdout), newWaits(g, stdout), newTable(g, stdout, stderr)} {
 		cmd.Hidden = true
 		root.AddCommand(cmd)
 	}
@@ -131,7 +141,7 @@ func newSessionTree(g *globalFlags, stdout, stderr io.Writer) *cobra.Command {
 		return drill.RunE(cmd, args)
 	}
 	progress := newProgress(g, stdout)
-	progress.Hidden = true
+
 	c.AddCommand(newWaits(g, stdout), progress)
 	return c
 }
@@ -256,7 +266,7 @@ func validateCommandFlags(cmd *cobra.Command, args []string, g *globalFlags) err
 		}
 	}
 
-	if cmd.Name() == "profile" {
+	if cmd.Name() == "profile" || cmd.Name() == "sample" {
 		if dur, err := cmd.Flags().GetDuration("duration"); err == nil {
 			if err := validateProfileFlags(dur, g.totalTimeout); err != nil {
 				return err
@@ -321,4 +331,29 @@ func validateCommandFlags(cmd *cobra.Command, args []string, g *globalFlags) err
 		}
 	}
 	return nil
+}
+
+func newSpaceList(g *globalFlags, out io.Writer, kind string) *cobra.Command {
+	var limit int
+	c := &cobra.Command{Use: kind + " [name]", Short: "Rank database sizes or inspect one database", Args: cobra.MaximumNArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
+		name := ""
+		if len(args) > 0 {
+			name = args[0]
+			if name == "" {
+				return fmt.Errorf("empty %s name", kind)
+			}
+		}
+		ctx := cmd.Context()
+		return diagnose(ctx, g, out, func(x *pgx.Conn, i facts.Context) *report.Report {
+			if kind == "db" {
+				return scenario.SpaceDatabases(i, probe.InstDatabases(ctx, x), name, limit)
+			}
+			return scenario.SpaceTablespaces(i, probe.SpaceTablespaces(ctx, x), name, limit)
+		})
+	}}
+	if kind == "tablespace" {
+		c.Short = "Rank tablespace sizes and show storage paths"
+	}
+	limitFlag(c, &limit)
+	return c
 }

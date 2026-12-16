@@ -61,7 +61,7 @@ func (v *txnView) write(r *Report, w io.Writer) error {
 	if v.slots != nil && v.slots.Status == facts.StatusOK {
 		for _, s := range v.slots.Rows {
 			if s.Xmin != nil || s.CatalogXmin != nil {
-				entries = append(entries, nextEntry{Command: "kbdiag slots", Note: "inspect slot horizon"})
+				entries = append(entries, nextEntry{Command: "kbdiag ha slots", Note: "inspect slot horizon"})
 				break
 			}
 		}

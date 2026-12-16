@@ -70,7 +70,7 @@ func upstream(u facts.InstUpstream) (f Finding, found, unknown bool) {
 	if !judge {
 		return Finding{}, false, unknown
 	}
-	next := []Next{{Kind: "verify", Command: "kbdiag slots", Note: "run on the primary: is this standby's slot inactive?"}}
+	next := []Next{{Kind: "verify", Command: "kbdiag ha slots", Note: "run on the primary: is this standby's slot inactive?"}}
 	if len(u.Rows) == 0 {
 		return Finding{
 			ID:       "inst.upstream",

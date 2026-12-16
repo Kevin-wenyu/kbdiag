@@ -63,7 +63,7 @@ func Cluster(n facts.ClusterNodes, d facts.InstDownstreams, s facts.ClusterSyncs
 			Symptom: fmt.Sprintf("repmgr says this node (%s) is a %s, but the database is a %s: repmgr acts on the wrong role until its metadata is corrected",
 				local.NodeName, local.Type, role),
 			Evidence: []Evidence{{ProbeID: facts.ClusterNodesID, Fields: map[string]any{"node_id": local.NodeID, "node_name": local.NodeName, "type": local.Type, "role": role}}},
-			Next:     []Next{{Kind: "verify", Command: "kbdiag repl", Note: "what this node streams to or from"}},
+			Next:     []Next{{Kind: "verify", Command: "kbdiag ha repl", Note: "what this node streams to or from"}},
 		})
 	}
 	if role != "primary" || local.Type != "primary" {
@@ -95,7 +95,7 @@ func Cluster(n facts.ClusterNodes, d facts.InstDownstreams, s facts.ClusterSyncs
 			Evidence: []Evidence{{ProbeID: facts.ClusterNodesID, Fields: map[string]any{"node_id": x.NodeID, "node_name": x.NodeName, "upstream_node_id": local.NodeID}}},
 			Next: []Next{
 				{Kind: "verify", Command: "kbdiag status", Note: "run on " + x.NodeName + ": is it up, is it receiving WAL"},
-				{Kind: "verify", Command: "kbdiag slots", Note: "whether its slot here is inactive"},
+				{Kind: "verify", Command: "kbdiag ha slots", Note: "whether its slot here is inactive"},
 			},
 		})
 	}
@@ -140,7 +140,7 @@ func syncDegraded(s facts.ClusterSync, n facts.ClusterNodes, d facts.InstDownstr
 		return Finding{}, false
 	}
 	why := "while a synchronous standby is away repmgrd switches to asynchronous; it switches back when the standby returns"
-	next := []Next{{Kind: "verify", Command: "kbdiag repl", Note: "which standbys stream and what synchronous_standby_names says"}}
+	next := []Next{{Kind: "verify", Command: "kbdiag ha repl", Note: "which standbys stream and what synchronous_standby_names says"}}
 	if dj {
 		var away []string
 		for _, x := range Followers(n, local.NodeID) {

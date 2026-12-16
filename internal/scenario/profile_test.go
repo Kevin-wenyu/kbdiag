@@ -12,7 +12,7 @@ import (
 	"github.com/Kevin-wenyu/kbdiag/internal/rule"
 )
 
-func strPtr(s string) *string    { return &s }
+func strPtr(s string) *string   { return &s }
 func f64Ptr(v float64) *float64 { return &v }
 
 func TestProfileEdgeCasesAndContract(t *testing.T) {
@@ -68,7 +68,7 @@ func TestProfileEdgeCasesAndContract(t *testing.T) {
 			t.Fatal(err)
 		}
 		text := out.String()
-		for _, want := range []string{"profile  UNKNOWN", "WINDOW", "DATABASE DELTA", "WAIT SAMPLES", "1024 kB generated", "stats_reset changed"} {
+		for _, want := range []string{"status sample  UNKNOWN", "WINDOW", "DATABASE DELTA", "WAIT SAMPLES", "1024 kB generated", "stats_reset changed"} {
 			if !strings.Contains(text, want) {
 				t.Fatalf("missing %q in:\n%s", want, text)
 			}
@@ -188,7 +188,7 @@ func TestProfileEdgeCasesAndContract(t *testing.T) {
 			t.Fatal(err)
 		}
 		text := out.String()
-		for _, want := range []string{"profile  WARN", "REDACTED\n--------", "FINDINGS\n--------", "profile.deadlocks", "profile.temp_spill", "profile.lock_waits", "1.50s"} {
+		for _, want := range []string{"status sample  WARN", "REDACTED\n--------", "FINDINGS\n--------", "profile.deadlocks", "profile.temp_spill", "profile.lock_waits", "1.50s"} {
 			if !strings.Contains(text, want) {
 				t.Fatalf("missing %q in:\n%s", want, text)
 			}

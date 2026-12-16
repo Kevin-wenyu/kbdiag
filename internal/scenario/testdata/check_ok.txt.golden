@@ -14,10 +14,10 @@ DOMAIN MATRIX
   connections  ok      OK       within collected thresholds  kbdiag session
   license      ok      OK       within collected thresholds  kbdiag server license
   disk         ok      OK       within collected thresholds  kbdiag space
-  replication  ok      OK       within collected thresholds  kbdiag repl
-  slots        ok      OK       within collected thresholds  kbdiag slots
+  replication  ok      OK       within collected thresholds  kbdiag ha repl
+  slots        ok      OK       within collected thresholds  kbdiag ha slots
   archive      ok      OK       within collected thresholds  kbdiag wal archive
-  freeze       ok      OK       within collected thresholds  kbdiag freeze
+  freeze       ok      OK       within collected thresholds  kbdiag maint freeze
   locks        ok      OK       within collected thresholds  kbdiag lock
   txn          ok      OK       within collected thresholds  kbdiag txn
   indexes      ok      OK       within collected thresholds  kbdiag object index --invalid --all-schemas

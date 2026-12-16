@@ -34,11 +34,11 @@ class CommandModeTests(unittest.TestCase):
             with self.subTest(zh=zh):
                 table = sync_cli_docs.render_readme_table(manifest, zh)
                 rows = {line.split("`")[1]: line for line in table.splitlines() if line.startswith("| `")}
-                self.assertEqual(len(rows), 18)
-                self.assertTrue(rows["vacuum"].endswith(f"| {labels[0]} |"))
+                self.assertEqual(len(rows), 12)
+                self.assertTrue(rows["wal"].endswith(f"| {labels[0]} |"))
                 self.assertTrue(rows["server"].endswith(f"| {labels[1]} |"))
-                self.assertTrue(rows["freeze"].endswith(f"| {labels[2]} |"))
-                for label, count in zip(labels, (10, 1, 7)):
+                self.assertTrue(rows["maint"].endswith(f"| {labels[2]} |"))
+                for label, count in zip(labels, (4, 1, 7)):
                     self.assertEqual(sum(row.endswith(f"| {label} |") for row in rows.values()), count)
 
     def test_write_preserves_text_outside_generated_blocks(self):

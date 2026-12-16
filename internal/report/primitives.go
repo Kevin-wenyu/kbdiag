@@ -37,6 +37,25 @@ type nextEntry struct {
 // into canonical CLI labels for text headers without changing JSON report.command.
 func displayCommandLabel(op string) string {
 	switch op {
+	case "profile":
+		return "status sample"
+	case "progress":
+		return "session progress"
+	case "vacuum":
+		return "maint vacuum"
+	case "freeze":
+		return "maint freeze"
+	case "checkpoint":
+		return "wal checkpoint"
+	case "repl":
+		return "ha repl"
+	case "slots":
+		return "ha slots"
+	case "cluster":
+		return "ha cluster"
+	case "wal.retention", "space.db", "space.tablespace":
+		return strings.ReplaceAll(op, ".", " ")
+
 	case "sessions":
 		return "session"
 	case "locks":

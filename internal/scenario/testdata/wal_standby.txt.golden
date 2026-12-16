@@ -19,5 +19,5 @@ WHAT KEEPS WAL HERE
 
 NEXT
 ----
-  kbdiag slots  # inspect inactive replication slot retaining WAL
+  kbdiag ha slots  # inspect inactive replication slot retaining WAL
   kbdiag wal archive  # inspect pending .ready WAL archive files

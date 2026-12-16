@@ -149,7 +149,7 @@ func writeWAL(w io.Writer, p Probe) {
 		}
 		writeKV(w, 0, kv)
 		if hasMax && hasKeep && bytes > limit {
-			fmt.Fprintln(w, "  note: exceeds max_wal_size + wal_keep; check kbdiag slots or kbdiag wal archive")
+			fmt.Fprintln(w, "  note: exceeds max_wal_size + wal_keep; check kbdiag ha slots or kbdiag wal archive")
 		}
 	}
 }
@@ -178,4 +178,22 @@ func writeTablespaces(w io.Writer, p Probe) error {
 		{Title: "size", Align: AlignRight},
 	}
 	return writeAlignedTable(w, "  ", cols, rows, layoutWidth(w))
+}
+
+func (r *Report) SetSpaceList(id string) {
+	r.layout = func(r *Report, w io.Writer) error {
+		p := r.Data[id]
+		if p.Status != facts.StatusOK {
+			writeNotOK(w, id, p)
+			return nil
+		}
+		fmt.Fprintln(w, "\ncapacity scope\n  Databases and tablespaces overlap. Do not add these totals.")
+		if p.Truncated > 0 {
+			fmt.Fprintf(w, "  Shown rows only, %d omitted.\n", p.Truncated)
+		}
+		if id == facts.InstDatabasesID {
+			return writeDatabases(w, p, "databases")
+		}
+		return writeTablespaces(w, p)
+	}
 }
