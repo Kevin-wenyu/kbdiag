@@ -31,6 +31,7 @@ func Status(c facts.Context, i facts.InstInfo, d facts.InstDatabases, down facts
 	rep.AddProbe(facts.ReplReplayID, replay.Status, replay.Reason, facts.ReplReplayColumns, rows(replay.Rows), 0)
 	rep.AddProbe(facts.WaitSummaryID, waits.Status, waits.Reason, facts.WaitColumns, rows(waits.Rows), 0)
 	rep.AddProbe(facts.ReplDownstreamsID, down.Status, down.Reason, facts.ReplDownstreamColumns, rows(down.Rows), 0)
+	rep.SetStatusActivity(waits.Rows)
 	rep.AddRedacted(waits.Redacted())
 	rep.AddRedacted(d.Redacted())
 	rep.AddRedacted(n.Redacted())

@@ -109,9 +109,15 @@ func (v *sessionView) writeActivity(w io.Writer, s facts.Session) {
 		wait = "?"
 	} else if isNonIdleWait(s) {
 		wait = cell(s.WaitEventType) + ":" + cell(s.WaitEvent)
+		if *s.WaitEventType != "Lock" && deref(s.State) == "active" {
+			wait += " (non-lock wait)"
+		}
 		if *s.WaitEventType == "Client" && s.State != nil && (*s.State == "idle in transaction" || *s.State == "idle in transaction (aborted)") {
 			wait += "  (waiting for client; SQL ended, txn open)"
 		}
+	}
+	if wait == "-" && deref(s.State) == "active" && s.WaitEventType == nil {
+		wait = "running (no wait sampled)"
 	}
 	backend := hidden(s.BackendAgeS)
 	if !s.Masked() && s.BackendAgeS != nil {

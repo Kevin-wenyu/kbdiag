@@ -8,6 +8,7 @@ REDACTED
 OVERVIEW
 --------
   connected   : 4 client sessions (not counting kbdiag), 1 walsender, 7 background
+  active clients: 0 running (no wait), 0 lock waits, 0 non-lock waits
   states      : idle=3, untracked=1
 
 ACTIVE & IN-TXN SESSIONS (1)

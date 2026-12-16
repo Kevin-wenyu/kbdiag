@@ -13,7 +13,10 @@ REDACTED
 INSTANCE
 --------
   instance    : unavailable (42P01: relation does not exist)
-  activity    : 0 active, 0 waiting, 0 idle-in-txn
+  activity    : 0 clients, 0 background/workers, 0 unclassified (collector
+    excluded)
+  clients     : 0 running (no wait), 0 lock waits, 0 non-lock waits, 0
+    idle-in-txn
   license     : permanent
 
 REPLICATION

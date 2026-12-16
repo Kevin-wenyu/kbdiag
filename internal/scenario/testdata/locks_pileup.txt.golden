@@ -6,6 +6,7 @@ REDACTED
 
 OVERVIEW
 --------
+  chains  : ungranted requests (non-lock waits excluded)
   partial : blocker lookup PID budget=50 (1 unprobed; missing edges may hide root holders/cycles)
   waiting : 5 sessions, 5 lock requests
 

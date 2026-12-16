@@ -2,6 +2,7 @@ lock  OK  (primary, system@local, db=, 2026-09-26T19:41:31+08:00)
 
 OVERVIEW
 --------
+  chains  : ungranted requests (non-lock waits excluded)
   waiting : 1 sessions, 1 lock requests
 
 BLOCKERS

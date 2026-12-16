@@ -10,6 +10,7 @@ REDACTED
 OVERVIEW
 --------
   connected   : 6 client sessions (not counting kbdiag), 1 walsender, 1 hidden
+  active clients: 2 running (no wait), 0 lock waits, 1 non-lock waits
   states      : active=3, aborted=1, idle=1, untracked=1, hidden=1
   wait events : IO=1 (excl. idle Client/Activity)
 

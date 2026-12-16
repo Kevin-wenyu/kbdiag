@@ -276,7 +276,7 @@ func (v *locksView) write(r *Report, w io.Writer, p Probe) error {
 			}
 		}
 	}
-	var overview []kvItem
+	overview := []kvItem{{Key: "chains", Value: "ungranted requests (non-lock waits excluded)"}}
 	if len(allWaiters) > lockTreePIDBudget || len(unprobedWaiters) > 0 {
 		overview = append(overview, kvItem{
 			Key:   "partial",

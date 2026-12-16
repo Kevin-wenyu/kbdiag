@@ -32,9 +32,9 @@ func TestStatusVitalSignals(t *testing.T) {
 			c, i, d, _, u, _ := statusFacts("standby")
 			c.Caps.DatabaseMode = "oracle"
 			wait := facts.WaitSummary{Status: facts.StatusOK, Rows: []facts.Wait{
-				{State: str("active"), WaitEventType: str("Lock"), Sessions: 2},
-				{State: str("active"), WaitEventType: str("Activity"), WaitEvent: str("WalSenderMain"), Sessions: 1},
-				{State: str("idle in transaction"), Sessions: 1},
+				{State: str("active"), WaitEventType: str("Lock"), Sessions: 2, Clients: 2},
+				{State: str("active"), WaitEventType: str("Activity"), WaitEvent: str("WalSenderMain"), Sessions: 1, OtherBackends: 1},
+				{State: str("idle in transaction"), Sessions: 1, Clients: 1},
 			}}
 			if tc.masked {
 				wait.Rows = append(wait.Rows, facts.Wait{Sessions: 3, Masked: 3})
@@ -74,7 +74,7 @@ func TestStatusVitalSignals(t *testing.T) {
 					t.Fatalf("wide line: %s", line)
 				}
 			}
-			for _, want := range []string{"oracle", "INSTANCE\n--------", "REPLICATION\n-----------", "STORAGE\n-------", "2 active, 2 waiting, 1 idle-in-txn", "replay_lag", "2048 bytes"} {
+			for _, want := range []string{"oracle", "INSTANCE\n--------", "REPLICATION\n-----------", "STORAGE\n-------", "3 clients, 1 background/workers", "2 lock waits, 0 non-lock waits", "idle-in-txn", "replay_lag", "2048 bytes"} {
 				if !strings.Contains(text.String(), want) {
 					t.Errorf("missing %s:\n%s", want, text.String())
 				}

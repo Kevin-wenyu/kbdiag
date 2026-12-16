@@ -14,8 +14,11 @@ INSTANCE
 --------
   uptime      : 5d 20h  (since 2026-09-20 22:19:13)
   data_dir    : -  (port 54321)
-  connections : 99 / 97  (max 100, reserved 3)
-  activity    : 0 active, 0 waiting, 0 idle-in-txn
+  connections : 99 / 97  (max 100, reserved 3, includes collector)
+  activity    : 0 clients, 0 background/workers, 0 unclassified (collector
+    excluded)
+  clients     : 0 running (no wait), 0 lock waits, 0 non-lock waits, 0
+    idle-in-txn
   license     : permanent
 
 REPLICATION

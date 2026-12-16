@@ -159,3 +159,15 @@ func TestNamedParameter(t *testing.T) {
 		}
 	}
 }
+
+func TestClientActivity(t *testing.T) {
+	var a clientActivity
+	lock, timeout, lw := "Lock", "Timeout", "LWLock"
+	a.add(nil, 1)
+	a.add(&lock, 2)
+	a.add(&timeout, 3)
+	a.add(&lw, 1)
+	if a != (clientActivity{1, 2, 4}) {
+		t.Fatal(a)
+	}
+}

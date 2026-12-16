@@ -11,7 +11,7 @@ SESSION 7
   state       : active  (for 0s)
   xact        : 1d 1h
   query       : 0s
-  wait        : IO:DataFileRead
+  wait        : IO:DataFileRead (non-lock wait)
   xid / xmin  : - / -
 
 SQL
