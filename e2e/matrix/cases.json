@@ -3990,5 +3990,269 @@
     "purpose": "Verify ha replication ",
     "purpose_zh": "核验 ha replication ",
     "doc_ref": "reference/ha.md"
+  },
+  {
+    "id": "V24-object-partition-list",
+    "domain": "C",
+    "command_path": "kbdiag object partition",
+    "flags_covered": [
+      "--by",
+      "--limit"
+    ],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "kbdiag_lab_shop",
+    "args": [
+      "--by",
+      "size",
+      "--limit",
+      "10"
+    ],
+    "expected_exits": [
+      0,
+      3
+    ],
+    "assert_contains": [
+      "object partition",
+      "PARTITION SUMMARY",
+      "xpart_p.audit24_trade"
+    ],
+    "purpose": "List partitioned root tables ordered by leaf heap estimate without taking relation locks.",
+    "purpose_zh": "无锁列出分区根表并按叶子估算容量排序。",
+    "doc_ref": "reference/object.md"
+  },
+  {
+    "id": "V24-object-partition-composite-drill",
+    "domain": "C",
+    "command_path": "kbdiag object partition",
+    "flags_covered": [
+      "--tree",
+      "--bounds",
+      "--group-by"
+    ],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "kbdiag_lab_shop",
+    "args": [
+      "xpart_p.audit24_trade",
+      "--tree",
+      "--bounds",
+      "--group-by",
+      "schema"
+    ],
+    "expected_exits": [
+      0
+    ],
+    "assert_contains": [
+      "object partition",
+      "PARTITION TREE",
+      "[root]",
+      "[branch]",
+      "[leaf]",
+      "CAPACITY BY LEAF SCHEMA",
+      "FOR VALUES"
+    ],
+    "purpose": "Inspect 2-level composite partition tree, lock-free bounds, and leaf capacity grouped by schema.",
+    "purpose_zh": "钻取二级复合分区树、无锁分区边界与按 schema 分组的叶子容量。",
+    "doc_ref": "reference/object.md"
+  },
+  {
+    "id": "V24-object-partition-standby",
+    "domain": "C",
+    "command_path": "kbdiag object partition",
+    "flags_covered": [
+      "--tree",
+      "--bounds",
+      "--group-by"
+    ],
+    "target_role": "standby",
+    "db_user": "system",
+    "db_name": "kbdiag_lab_shop",
+    "args": [
+      "xpart_p.audit24_trade",
+      "--tree",
+      "--bounds",
+      "--group-by",
+      "schema"
+    ],
+    "expected_exits": [
+      0
+    ],
+    "assert_contains": [
+      "object partition",
+      "PARTITION TREE",
+      "CAPACITY BY LEAF SCHEMA"
+    ],
+    "purpose": "Verify primary/standby parity for pure-catalog partition topology and bounds.",
+    "purpose_zh": "验证主备节点纯目录分区拓扑与边界输出一致。",
+    "doc_ref": "reference/object.md"
+  },
+  {
+    "id": "V24-object-partition-cross-schema-gap",
+    "domain": "C",
+    "command_path": "kbdiag object partition",
+    "flags_covered": [
+      "--schema"
+    ],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "kbdiag_lab_shop",
+    "args": [
+      "--schema",
+      "xpart_p"
+    ],
+    "expected_exits": [
+      3
+    ],
+    "assert_contains": [
+      "UNKNOWN",
+      "out_of_scope_leaves",
+      "--all-schemas"
+    ],
+    "purpose": "Degrade to UNKNOWN when a scoped root has cross-schema leaves outside --schema.",
+    "purpose_zh": "当 --schema 范围外的跨 schema 叶子缺失时显式标缺口并降级 UNKNOWN。",
+    "doc_ref": "reference/object.md"
+  },
+  {
+    "id": "V24-object-partition-all-schemas",
+    "domain": "C",
+    "command_path": "kbdiag object partition",
+    "flags_covered": [
+      "--all-schemas",
+      "--by"
+    ],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "kbdiag_lab_shop",
+    "args": [
+      "--all-schemas",
+      "--by",
+      "leaves"
+    ],
+    "expected_exits": [
+      0
+    ],
+    "assert_contains": [
+      "object partition",
+      "scope=all"
+    ],
+    "purpose": "Include all schemas to compute complete cross-schema partition leaf totals.",
+    "purpose_zh": "使用 --all-schemas 覆盖全库 schema 获取完整跨 schema 叶子汇总。",
+    "doc_ref": "reference/object.md"
+  },
+  {
+    "id": "V24-object-partition-alias-part",
+    "domain": "C",
+    "command_path": "kbdiag object part",
+    "flags_covered": [],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "kbdiag_lab_shop",
+    "args": [
+      "--limit",
+      "5"
+    ],
+    "expected_exits": [
+      0,
+      3
+    ],
+    "assert_contains": [
+      "object partition"
+    ],
+    "purpose": "Verify hidden alias object part resolves to object partition.",
+    "purpose_zh": "核验隐藏别名 object part 指向 object partition。",
+    "doc_ref": "reference/object.md"
+  },
+  {
+    "id": "V24-object-partition-alias-partitions",
+    "domain": "C",
+    "command_path": "kbdiag object partitions",
+    "flags_covered": [],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "kbdiag_lab_shop",
+    "args": [
+      "--limit",
+      "5"
+    ],
+    "expected_exits": [
+      0,
+      3
+    ],
+    "assert_contains": [
+      "object partition"
+    ],
+    "purpose": "Verify hidden alias object partitions resolves to object partition.",
+    "purpose_zh": "核验隐藏别名 object partitions 指向 object partition。",
+    "doc_ref": "reference/object.md"
+  },
+  {
+    "id": "V24-object-partition-invalid-flags",
+    "domain": "C",
+    "command_path": "kbdiag object partition",
+    "flags_covered": [],
+    "target_role": "host",
+    "db_user": "none",
+    "db_name": "default",
+    "args": [
+      "--by",
+      "bogus"
+    ],
+    "expected_exits": [
+      64
+    ],
+    "assert_contains": [
+      "--by must be one of"
+    ],
+    "purpose": "Reject invalid --by value on object partition before connecting.",
+    "purpose_zh": "连库前拒绝 object partition 非法 --by 参数（exit 64）。",
+    "doc_ref": "reference/object.md"
+  },
+  {
+    "id": "V24-object-table-catalog-only",
+    "domain": "C",
+    "command_path": "kbdiag object table",
+    "flags_covered": [
+      "--catalog-only"
+    ],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "kbdiag_lab_shop",
+    "args": [
+      "xpart_c.orders_xpart_p2",
+      "--catalog-only"
+    ],
+    "expected_exits": [
+      0,
+      1
+    ],
+    "assert_contains": [
+      "object table",
+      "catalog-only"
+    ],
+    "purpose": "Inspect a single table in --catalog-only mode without taking AccessShareLock size/indexdef probes.",
+    "purpose_zh": "以 --catalog-only 低锁模式诊断单表，跳过 AccessShareLock 大小与索引定义探针。",
+    "doc_ref": "reference/object.md"
+  },
+  {
+    "id": "V24-object-table-catalog-only-list-reject",
+    "domain": "C",
+    "command_path": "kbdiag object table",
+    "flags_covered": [],
+    "target_role": "host",
+    "db_user": "none",
+    "db_name": "default",
+    "args": [
+      "--catalog-only"
+    ],
+    "expected_exits": [
+      64
+    ],
+    "assert_contains": [
+      "--catalog-only applies only to single-table lookup"
+    ],
+    "purpose": "Reject --catalog-only on table list mode before connecting.",
+    "purpose_zh": "列表模式下拒绝 --catalog-only 参数（exit 64）。",
+    "doc_ref": "reference/object.md"
   }
 ]

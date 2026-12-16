@@ -55,7 +55,7 @@ The canonical CLI has 12 visible diagnostic top-level commands in 6 help section
 | `txn` | alias trx; --gid; --limit; --prepared-warn; --xact-warn; --xid | Runtime & Concurrency | Triage |
 | `sql` | top; show [signed-int64]; --by; --id; --limit; --sql-db; --sql-user | Workload | Both |
 | `space` | db [name]; tablespace [name]; --limit | Storage, objects & maintenance | Both |
-| `object` | summary; table [name] (alias tables); index [name] (alias indexes); seq [name] (alias sequence); alias obj; --all-schemas; --by; --exact; --exact-budget; --invalid; --limit; --partitioned; --schema; --unused | Storage, objects & maintenance | Both |
+| `object` | summary; table [name] (alias tables); partition [name] (alias partitions, part); index [name] (alias indexes); seq [name] (alias sequence); alias obj; --all-schemas; --bounds; --by; --catalog-only; --exact; --exact-budget; --group-by; --invalid; --limit; --partitioned; --schema; --tree; --unused | Storage, objects & maintenance | Both |
 | `maint` | summary; vacuum; freeze; --all-schemas; --limit; --schema | Storage, objects & maintenance | Both |
 | `wal` | archive; checkpoint; retention | Durability & Flush | Triage |
 | `ha` | summary; repl (alias replication); slots [name]; cluster; --events-limit | Replication & Server | Both |
@@ -206,7 +206,7 @@ echo $?                  # 0 OK，1 WARN，2 FAIL，3 UNKNOWN
 | `txn` | alias trx; --gid; --limit; --prepared-warn; --xact-warn; --xid | 运行与并发 | 排障 |
 | `sql` | top; show [signed-int64]; --by; --id; --limit; --sql-db; --sql-user | 工作负载 | 两者兼有 |
 | `space` | db [name]; tablespace [name]; --limit | 存储、对象与维护 | 两者兼有 |
-| `object` | summary; table [name] (alias tables); index [name] (alias indexes); seq [name] (alias sequence); alias obj; --all-schemas; --by; --exact; --exact-budget; --invalid; --limit; --partitioned; --schema; --unused | 存储、对象与维护 | 两者兼有 |
+| `object` | summary; table [name] (alias tables); partition [name] (alias partitions, part); index [name] (alias indexes); seq [name] (alias sequence); alias obj; --all-schemas; --bounds; --by; --catalog-only; --exact; --exact-budget; --group-by; --invalid; --limit; --partitioned; --schema; --tree; --unused | 存储、对象与维护 | 两者兼有 |
 | `maint` | summary; vacuum; freeze; --all-schemas; --limit; --schema | 存储、对象与维护 | 两者兼有 |
 | `wal` | archive; checkpoint; retention | 持久化与刷盘 | 排障 |
 | `ha` | summary; repl (alias replication); slots [name]; cluster; --events-limit | 复制与实例 | 两者兼有 |

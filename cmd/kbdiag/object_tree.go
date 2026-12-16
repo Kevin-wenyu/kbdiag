@@ -20,7 +20,7 @@ func objScopeFlags(c *cobra.Command, schemas *[]string, all *bool) {
 }
 func newObjectCommands(g *globalFlags, out, stderr io.Writer) *cobra.Command {
 	var schemas []string
-	var all, exact, partitioned, unused, invalid bool
+	var all, exact, partitioned, catalogOnly, unused, invalid bool
 	var budget, limit int
 	var by string
 	build := func(cmd *cobra.Command, x *pgx.Conn, info facts.Context) *report.Report {
@@ -55,7 +55,7 @@ func newObjectCommands(g *globalFlags, out, stderr io.Writer) *cobra.Command {
 			return err
 		}
 		if len(args) == 1 {
-			return runTableLookup(cmd.Context(), g, out, stderr, args[0], schemas)
+			return runTableLookup(cmd.Context(), g, out, stderr, args[0], schemas, catalogOnly)
 		}
 		return diagnose(cmd.Context(), g, out, func(x *pgx.Conn, i facts.Context) *report.Report {
 			o := facts.ObjTablesOptions{Schemas: schemas, AllSchemas: all, Exact: exact, ExactBudget: budget, Limit: limit, By: by, Partitioned: partitioned}
@@ -68,6 +68,7 @@ func newObjectCommands(g *globalFlags, out, stderr io.Writer) *cobra.Command {
 	tables.Flags().IntVar(&limit, "limit", 20, "rows to display")
 	tables.Flags().StringVar(&by, "by", "size", "order by size, rows, dead or seq_scan")
 	tables.Flags().BoolVar(&partitioned, "partitioned", false, "show partition parents and leaves")
+	tables.Flags().BoolVar(&catalogOnly, "catalog-only", false, "skip AccessShareLock size/indexdef probes on single-table lookup and use catalog estimates")
 	indexes := &cobra.Command{Use: "index [name]", Aliases: []string{"indexes"}, Short: "Rank indexes or inspect a single index", Args: cobra.MaximumNArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
 		if by != "" && by != "size" && by != "scans" {
 			return fmt.Errorf("--by must be size or scans")
@@ -135,11 +136,55 @@ func newObjectCommands(g *globalFlags, out, stderr io.Writer) *cobra.Command {
 	}}
 	objScopeFlags(seq, &schemas, &all)
 	seq.Flags().IntVar(&seqLimit, "limit", 20, "rows to display")
-	c.AddCommand(summary, tables, indexes, seq)
+	var partSchemas []string
+	var partAll, partTree, partBounds bool
+	var partLimit int
+	var partBy, partGroupBy string
+	partition := &cobra.Command{
+		Use:     "partition [name]",
+		Aliases: []string{"partitions", "part"},
+		Short:   "Inspect partition topology, hierarchy and leaf capacity",
+		Args:    cobra.MaximumNArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			target := ""
+			if len(args) == 1 {
+				target = args[0]
+				if strings.TrimSpace(target) == "" {
+					return fmt.Errorf("partition target name must not be empty")
+				}
+			}
+			if err := validateObjTarget(partSchemas, partAll, target); err != nil {
+				return err
+			}
+			return diagnose(cmd.Context(), g, out, func(x *pgx.Conn, i facts.Context) *report.Report {
+				ctx := cmd.Context()
+				o := facts.PartitionOptions{
+					Target:     target,
+					By:         partBy,
+					GroupBy:    partGroupBy,
+					Schemas:    partSchemas,
+					Tree:       partTree,
+					Bounds:     partBounds,
+					AllSchemas: partAll,
+					Limit:      partLimit,
+				}
+				return scenario.Partition(i, probe.Partitions(ctx, x), o, func(parents map[uint32]uint32) facts.PartitionBounds {
+					return probe.PartitionBounds(ctx, x, parents)
+				})
+			})
+		},
+	}
+	objScopeFlags(partition, &partSchemas, &partAll)
+	partition.Flags().StringVar(&partBy, "by", "leaves", "order roots by leaves or size")
+	partition.Flags().IntVar(&partLimit, "limit", 20, "rows to display")
+	partition.Flags().BoolVar(&partTree, "tree", false, "show full partition hierarchy tree")
+	partition.Flags().BoolVar(&partBounds, "bounds", false, "show lock-free partition bound expressions")
+	partition.Flags().StringVar(&partGroupBy, "group-by", "", "group leaf capacity by schema")
+	c.AddCommand(summary, tables, partition, indexes, seq)
 	return c
 }
 
-func runTableLookup(ctx context.Context, g *globalFlags, stdout, stderr io.Writer, rawName string, schemas []string) error {
+func runTableLookup(ctx context.Context, g *globalFlags, stdout, stderr io.Writer, rawName string, schemas []string, catalogOnly bool) error {
 	if strings.TrimSpace(rawName) == "" {
 		return fmt.Errorf("table name must not be empty")
 	}
@@ -158,10 +203,16 @@ func runTableLookup(ctx context.Context, g *globalFlags, stdout, stderr io.Write
 		ix := facts.TableIndexes{Status: st, Reason: reason}
 		if i.Status == facts.StatusOK && len(i.Rows) == 1 && scenario.TableKinds[i.Rows[0].Relkind] {
 			oid := i.Rows[0].OID
-			z, s = probe.TableSize(ctx, x, oid), probe.TableStats(ctx, x, info, oid)
-			ix = probe.TableIndexes(ctx, x, oid, z.Status == facts.StatusOK)
+			s = probe.TableStats(ctx, x, info, oid)
+			if catalogOnly {
+				z = facts.TableSizes{Status: facts.StatusNotApplicable, Reason: "catalog-only: skipped AccessShareLock size probes; see sys_class.relpages estimate"}
+				ix = probe.TableIndexesCatalogOnly(ctx, x, oid)
+			} else {
+				z = probe.TableSize(ctx, x, oid)
+				ix = probe.TableIndexes(ctx, x, oid, z.Status == facts.StatusOK)
+			}
 		}
-		rep, found := scenario.Table(info, i, z, s, ix, probe.FreezeLimits(ctx, x), probe.VacuumSettings(ctx, x))
+		rep, found := scenario.TableWithOptions(info, i, z, s, ix, probe.FreezeLimits(ctx, x), probe.VacuumSettings(ctx, x), scenario.TableOptions{CatalogOnly: catalogOnly})
 		switch {
 		case found:
 		case len(ambiguous) > 1:

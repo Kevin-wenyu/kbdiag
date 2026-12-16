@@ -36,6 +36,7 @@ type TableInfo struct {
 	// One direct partition for a qualified NEXT target.
 	ChildSchema *string
 	ChildName   *string
+	BlockSize   int64
 }
 
 func (t TableInfo) Row() []any {

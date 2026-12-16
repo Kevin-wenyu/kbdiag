@@ -135,10 +135,24 @@ func writeObjSummary(w io.Writer, r *Report, s facts.ObjSummary, o facts.ObjSumm
 			next = append(next, nextEntry{Command: "kbdiag lock" + dbArg + " --tree", Note: "check lock contention or privilege issues during --exact"})
 		}
 	} else {
-		next = append(next,
-			nextEntry{Command: "kbdiag object table" + dbArg + scope, Note: "drill tables and partition leaves"},
-			nextEntry{Command: "kbdiag object index" + dbArg + scope, Note: "drill indexes"},
-		)
+		hasPartition := false
+		for _, row := range s.Rows {
+			if row.PartitionRole == "parent" || row.PartitionRole == "leaf" || row.ObjectType == "partitioned table" {
+				hasPartition = true
+				break
+			}
+		}
+		if hasPartition {
+			next = append(next,
+				nextEntry{Command: "kbdiag object partition" + dbArg + scope, Note: "inspect partition topology and leaf capacity"},
+				nextEntry{Command: "kbdiag object table" + dbArg + scope, Note: "drill tables and partition leaves"},
+			)
+		} else {
+			next = append(next,
+				nextEntry{Command: "kbdiag object table" + dbArg + scope, Note: "drill tables and partition leaves"},
+				nextEntry{Command: "kbdiag object index" + dbArg + scope, Note: "drill indexes"},
+			)
+		}
 	}
 	for _, f := range r.Findings {
 		for _, n := range f.Next {

@@ -240,6 +240,8 @@ func allowedByValues(cmd *cobra.Command) []string {
 	switch cmd.Name() {
 	case "table":
 		return []string{"size", "rows", "dead", "seq_scan"}
+	case "partition":
+		return []string{"leaves", "size"}
 	case "index":
 		return []string{"size", "scans"}
 	case "sql", "top":
@@ -258,11 +260,21 @@ func validateCommandFlags(cmd *cobra.Command, args []string, g *globalFlags) err
 			return err
 		}
 	}
-	if cmd.Name() == "table" && cmd.Parent() != nil && (cmd.Parent().Name() == "obj" || cmd.Parent().Name() == "object") && len(args) == 1 {
-		for _, flagName := range []string{"exact", "exact-budget", "limit", "by", "partitioned"} {
-			if f := cmd.Flags().Lookup(flagName); f != nil && f.Changed {
-				return fmt.Errorf("--%s applies only to table lists, not single-table lookup", flagName)
+	if cmd.Name() == "table" && cmd.Parent() != nil && (cmd.Parent().Name() == "obj" || cmd.Parent().Name() == "object") {
+		if len(args) == 1 {
+			for _, flagName := range []string{"exact", "exact-budget", "limit", "by", "partitioned"} {
+				if f := cmd.Flags().Lookup(flagName); f != nil && f.Changed {
+					return fmt.Errorf("--%s applies only to table lists, not single-table lookup", flagName)
+				}
 			}
+		} else if f := cmd.Flags().Lookup("catalog-only"); f != nil && f.Changed {
+			return fmt.Errorf("--catalog-only applies only to single-table lookup, not table lists")
+		}
+	}
+	if cmd.Name() == "partition" && cmd.Flags().Lookup("group-by") != nil {
+		gb, _ := cmd.Flags().GetString("group-by")
+		if gb != "" && gb != "schema" {
+			return fmt.Errorf("--group-by must be schema, got %q", gb)
 		}
 	}
 

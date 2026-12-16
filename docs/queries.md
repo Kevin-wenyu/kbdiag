@@ -91,7 +91,8 @@ JSON 的 `Report.Command`、probe_id、finding.id 与 evidence 契约保持兼�
 | 规范入口 | probe_id | 策略与证据状态 |
 |---|---|---|
 | object summary | obj.summary | 默认目录估算，仅系统目录 `AccessShareLock`；显式 `--exact` 的大小函数触碰用户对象 `AccessShareLock`，受 `lock_timeout=500ms` 与精确预算约束；主备冒烟通过 |
-| object table | obj.tables；table.info；table.size；table.stats；table.indexes | 列表默认目录估算，仅系统目录 `AccessShareLock`；显式 `--exact` / 单表定点的 `pg_*_size` 与 `pg_get_indexdef` 触碰用户对象 `AccessShareLock`，受 `lock_timeout=500ms` 约束；V8+V9 四节点通过（Chain 4） |
+| object table | obj.tables；table.info；table.size；table.stats；table.indexes | 列表默认目录估算，仅系统目录 `AccessShareLock`；显式 `--exact` / 单表定点的 `pg_*_size` 与 `pg_get_indexdef` 触碰用户对象 `AccessShareLock`，受 `lock_timeout=500ms` 约束；`--catalog-only` 跳过 `table.size` 与 `pg_get_indexdef`/`pg_relation_size`，仅走纯目录 `relpages` 估算与 `sys_stat_user_tables`，表被 `AccessExclusiveLock` 持锁时仍可秒级返回；V8+V9 四节点通过 |
+| object partition（别名 `partitions`、`part`） | obj.partition.summary；obj.partition.nodes；obj.partition.schemas；obj.partition.bounds | 纯目录无锁优先（`sys_class`/`sys_inherits`/`sys_partitioned_table`/`sys_attribute`）；三层严格分账（root/branch/leaf），根/中间分区 `relpages` 绝不与叶子重复计容；全拓扑构建后再做 schema 作用域展示，跨 schema 缺失叶子强制标缺口并降级 `UNKNOWN`；`--bounds` 使用无锁 `pg_get_expr(c.relpartbound, 0::oid)`（单条异常降级不拖垮整表）；V8+V9 四节点实测 |
 | object index | obj.indexes；obj.index.detail | 列表默认目录估算，仅系统目录 `AccessShareLock`；显式 `--exact` 才调用 `pg_relation_size`；单索引详情始终查询 `pg_get_indexdef`，触碰用户对象 `AccessShareLock`（受 `lock_timeout=500ms` 约束），不等同列表低锁估算；无 SQL `to_regclass`；备库扫描为 NULL；同名歧义/未找到 UNKNOWN(3)；`--unused`/`--invalid` 互斥(64)；V8+V9 四节点通过（Chain 4） |
 | object seq | seq.list | 按 `--schema`/`--all-schemas`/目标过滤；权限缺失明确报告；主备冒烟通过 |
 | sql show / top | sql.top；sql.show；sql.show.active | `sql top` 默认加全实例作用域提示（保留 `track=none`）；累计画像与活跃关联，不自动 EXPLAIN；V8+V9 四节点通过（Chain 1/4） |

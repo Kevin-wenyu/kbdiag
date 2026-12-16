@@ -746,14 +746,17 @@ func newTopObjects(g *globalFlags, stdout io.Writer) *cobra.Command {
 }
 
 func newTable(g *globalFlags, stdout, stderr io.Writer) *cobra.Command {
-	return &cobra.Command{
+	var catalogOnly bool
+	c := &cobra.Command{
 		Use:   "table <name>",
 		Short: "One table: size, rows, vacuum and analyze, freeze age, access, indexes (the name follows SQL rules: unquoted folds to lower case)",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return runTableLookup(cmd.Context(), g, stdout, stderr, args[0], nil)
+			return runTableLookup(cmd.Context(), g, stdout, stderr, args[0], nil, catalogOnly)
 		},
 	}
+	c.Flags().BoolVar(&catalogOnly, "catalog-only", false, "skip AccessShareLock size/indexdef probes and use catalog estimates")
+	return c
 }
 
 func newTop(g *globalFlags, stdout io.Writer) *cobra.Command {

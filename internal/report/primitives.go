@@ -68,6 +68,8 @@ func displayCommandLabel(op string) string {
 		return "sql show"
 	case "obj.summary":
 		return "object summary"
+	case "obj.partition":
+		return "object partition"
 	case "obj.tables":
 		return "object table"
 	case "obj.indexes":

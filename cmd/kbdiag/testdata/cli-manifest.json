@@ -803,6 +803,7 @@
     "flags": [
       "all-schemas",
       "by",
+      "catalog-only",
       "dbname",
       "debug",
       "exact",
@@ -832,6 +833,11 @@
         "usage": "order by size, rows, dead or seq_scan"
       },
       {
+        "name": "catalog-only",
+        "default": "false",
+        "usage": "skip AccessShareLock size/indexdef probes on single-table lookup and use catalog estimates"
+      },
+      {
         "name": "exact",
         "default": "false",
         "usage": "compute exact sizes"
@@ -855,6 +861,76 @@
         "name": "schema",
         "default": "[]",
         "usage": "include schema (repeatable)"
+      }
+    ]
+  },
+  {
+    "operations": [
+      "obj.partition"
+    ],
+    "path": "kbdiag object partition",
+    "use": "partition [name]",
+    "short": "Inspect partition topology, hierarchy and leaf capacity",
+    "group": "",
+    "hidden": false,
+    "aliases": [
+      "partitions",
+      "part"
+    ],
+    "flags": [
+      "all-schemas",
+      "bounds",
+      "by",
+      "dbname",
+      "debug",
+      "group-by",
+      "help",
+      "host",
+      "json",
+      "limit",
+      "password",
+      "port",
+      "schema",
+      "sslmode",
+      "timeout",
+      "total-timeout",
+      "tree",
+      "user"
+    ],
+    "local_flags": [
+      {
+        "name": "all-schemas",
+        "default": "false",
+        "usage": "include all schemas"
+      },
+      {
+        "name": "bounds",
+        "default": "false",
+        "usage": "show lock-free partition bound expressions"
+      },
+      {
+        "name": "by",
+        "default": "leaves",
+        "usage": "order roots by leaves or size"
+      },
+      {
+        "name": "group-by",
+        "usage": "group leaf capacity by schema"
+      },
+      {
+        "name": "limit",
+        "default": "20",
+        "usage": "rows to display"
+      },
+      {
+        "name": "schema",
+        "default": "[]",
+        "usage": "include schema (repeatable)"
+      },
+      {
+        "name": "tree",
+        "default": "false",
+        "usage": "show full partition hierarchy tree"
       }
     ]
   },
@@ -2056,6 +2132,7 @@
     "hidden": true,
     "aliases": null,
     "flags": [
+      "catalog-only",
       "dbname",
       "debug",
       "help",
@@ -2067,6 +2144,13 @@
       "timeout",
       "total-timeout",
       "user"
+    ],
+    "local_flags": [
+      {
+        "name": "catalog-only",
+        "default": "false",
+        "usage": "skip AccessShareLock size/indexdef probes and use catalog estimates"
+      }
     ]
   }
 ]

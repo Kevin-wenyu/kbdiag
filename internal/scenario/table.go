@@ -20,10 +20,20 @@ func TableAfter(i facts.TableInfos) (facts.Status, string) {
 	return facts.StatusNotApplicable, "no such table"
 }
 
+// TableOptions controls optional low-lock behavior for single-table lookup.
+type TableOptions struct {
+	CatalogOnly bool
+}
+
 // Table builds the table report. found is false when the name resolved to
 // no relation, or to one that is not a table: the verdict is then UNKNOWN,
 // as for a session pid that is gone.
 func Table(c facts.Context, i facts.TableInfos, z facts.TableSizes, s facts.TableStats, x facts.TableIndexes, l facts.FreezeLimits, v facts.VacuumSettings) (*report.Report, bool) {
+	return TableWithOptions(c, i, z, s, x, l, v, TableOptions{})
+}
+
+// TableWithOptions builds the table report with optional catalog-only metadata.
+func TableWithOptions(c facts.Context, i facts.TableInfos, z facts.TableSizes, s facts.TableStats, x facts.TableIndexes, l facts.FreezeLimits, v facts.VacuumSettings, o TableOptions) (*report.Report, bool) {
 	found := i.Status != facts.StatusOK || (len(i.Rows) == 1 && TableKinds[i.Rows[0].Relkind])
 	r := rule.Result{Verdict: rule.VerdictUNKNOWN}
 	if found {
@@ -36,6 +46,28 @@ func Table(c facts.Context, i facts.TableInfos, z facts.TableSizes, s facts.Tabl
 	rep.AddProbe(facts.TableIndexesID, x.Status, x.Reason, facts.TableIndexColumns, rows(x.Rows), 0)
 	rep.AddProbe(facts.FreezeLimitsID, l.Status, l.Reason, facts.FreezeLimitColumns, rows(l.Rows), 0)
 	rep.AddProbe(facts.VacuumSettingsID, v.Status, v.Reason, facts.VacuumSettingColumns, rows(v.Rows), 0)
+	if o.CatalogOnly && found && len(i.Rows) == 1 {
+		t := i.Rows[0]
+		bs := t.BlockSize
+		if bs <= 0 {
+			bs = 8192
+		}
+		var est any
+		if t.Relpages >= 0 {
+			est = int64(t.Relpages) * bs
+		}
+		rep.SetProbeMeta(facts.TableSizeID, map[string]any{
+			"mode":                 "catalog-only",
+			"estimated_heap_bytes": est,
+			"relpages":             t.Relpages,
+			"block_size":           bs,
+		})
+		rep.SetProbeMeta(facts.TableIndexesID, map[string]any{
+			"mode":        "catalog-only",
+			"size_method": "relpages x block_size",
+			"definition":  "skipped",
+		})
+	}
 	rep.SetTableDiagnostics(i, z, s, x, l, found)
 	return rep, found
 }

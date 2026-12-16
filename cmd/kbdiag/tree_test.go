@@ -298,6 +298,35 @@ func TestFreezeRejectsConflictingSchemaFlags(t *testing.T) {
 	}
 }
 
+func TestObjectPartitionRoutesAndFlags(t *testing.T) {
+	root, cleanup := newRoot(&bytes.Buffer{}, &bytes.Buffer{})
+	defer cleanup()
+	for _, route := range [][]string{
+		{"object", "partition"},
+		{"object", "partitions"},
+		{"object", "part"},
+		{"obj", "partition"},
+		{"obj", "part"},
+	} {
+		cmd, _, err := root.Find(route)
+		if err != nil || cmd.Name() != "partition" {
+			t.Fatalf("route %v resolved to %v (%v), want partition", route, cmd, err)
+		}
+	}
+	for _, bad := range [][]string{
+		{"object", "partition", "--by", "invalid"},
+		{"object", "partition", "--group-by", "invalid"},
+		{"object", "partition", "--schema", "a", "--all-schemas"},
+		{"object", "partition", "--schema", "a", "b.orders"},
+		{"object", "table", "--catalog-only"},
+	} {
+		var out, errBuf bytes.Buffer
+		if code := run(bad, &out, &errBuf); code != 64 {
+			t.Errorf("args %v: exit = %d, want 64 (stderr=%q)", bad, code, errBuf.String())
+		}
+	}
+}
+
 func TestObjectValidationAndCheckHTMLErrorExitCode(t *testing.T) {
 	var out, errBuf bytes.Buffer
 	if code := run([]string{"object", "table", "--by", "time"}, &out, &errBuf); code != 64 {
