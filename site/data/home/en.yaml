@@ -1,0 +1,193 @@
+{
+  "sections": [
+    "hero",
+    "code-plate",
+    "cards",
+    "capabilities",
+    "faq",
+    "cta"
+  ],
+  "hero": {
+    "align": "center",
+    "eyebrow": "KINGBASEES · CLI DIAGNOSTICS",
+    "title_lines": [
+      {
+        "words": [
+          {
+            "text": "kbdiag"
+          }
+        ]
+      },
+      {
+        "words": [
+          {
+            "text": "A verdict, the evidence, the next step"
+          }
+        ]
+      }
+    ],
+    "lead": "Read-only diagnostics for KES V8R6 + V9. One static binary, 12 canonical commands: a verdict, the evidence and the next step.",
+    "actions": [
+      {
+        "label": "Run your first check",
+        "url": "docs/get-started/",
+        "style": "primary",
+        "icon": "fa-solid fa-terminal"
+      },
+      {
+        "label": "Explore capabilities",
+        "url": "docs/features/",
+        "style": "ghost"
+      },
+      {
+        "label": "GitHub",
+        "url": "https://github.com/Kevin-wenyu/kbdiag",
+        "style": "ghost"
+      }
+    ]
+  },
+  "code-plate": {
+    "eyebrow": "START WITH A QUESTION",
+    "title": "What is this instance? Is anything stuck?",
+    "desc": "Command examples, not captured output. Build the binary and copy it to the database host first.",
+    "lang": "bash",
+    "code": "kbdiag status\nkbdiag check --html ./patrol.html\nkbdiag lock --tree\nkbdiag session <pid>\nkbdiag sql top"
+  },
+  "cards": {
+    "eyebrow": "FIND YOUR STARTING POINT",
+    "title": "12 commands, 6 groups",
+    "columns": 3,
+    "items": [
+      {
+        "title": "Start here",
+        "desc": "status, check",
+        "url": "docs/reference/#group-0",
+        "icon": "fa-solid fa-terminal"
+      },
+      {
+        "title": "Runtime & Concurrency",
+        "desc": "session, lock, txn",
+        "url": "docs/reference/#group-1",
+        "icon": "fa-solid fa-terminal"
+      },
+      {
+        "title": "Workload",
+        "desc": "sql",
+        "url": "docs/reference/#group-2",
+        "icon": "fa-solid fa-terminal"
+      },
+      {
+        "title": "Storage, objects & maintenance",
+        "desc": "space, object, maint",
+        "url": "docs/reference/#group-3",
+        "icon": "fa-solid fa-terminal"
+      },
+      {
+        "title": "Durability & Flush",
+        "desc": "wal",
+        "url": "docs/reference/#group-4",
+        "icon": "fa-solid fa-terminal"
+      },
+      {
+        "title": "Replication & Server",
+        "desc": "ha, server",
+        "url": "docs/reference/#group-5",
+        "icon": "fa-solid fa-terminal"
+      }
+    ]
+  },
+  "capabilities": {
+    "eyebrow": "LOOK · QUERY · FOLLOW",
+    "title": "Every finding tells you where to look next",
+    "items": [
+      {
+        "ref": "01 / LOOK",
+        "title": "Start with the facts",
+        "bullets": [
+          "Is the instance reachable? What is its role? Are connections running out?",
+          "The exit code carries the verdict: 0 OK, 1 WARN, 2 FAIL, 3 UNKNOWN."
+        ],
+        "url": "docs/get-started/",
+        "visual": {
+          "type": "code",
+          "title": "kbdiag",
+          "lines": [
+            {
+              "text": "~/kbdiag status"
+            },
+            {
+              "text": "echo $?"
+            }
+          ]
+        }
+      },
+      {
+        "ref": "02 / QUERY",
+        "title": "Look at one dimension",
+        "bullets": [
+          "Choose by scope: instance, current database or esrep metadata.",
+          "Missing, masked and inapplicable evidence stay distinct."
+        ],
+        "url": "docs/features/",
+        "visual": {
+          "type": "code",
+          "title": "kbdiag",
+          "lines": [
+            {
+              "text": "kbdiag session waits"
+            },
+            {
+              "text": "kbdiag lock --tree"
+            },
+            {
+              "text": "kbdiag sql show --id=-123"
+            }
+          ]
+        }
+      },
+      {
+        "ref": "03 / FOLLOW",
+        "title": "Follow the next steps",
+        "bullets": [
+          "Findings suggest a follow-up verification command or remediation action for review.",
+          "Suggested fixes are printed, never run."
+        ],
+        "url": "docs/scenarios/",
+        "visual": {
+          "type": "code",
+          "title": "kbdiag",
+          "lines": [
+            {
+              "text": "kbdiag session 435308"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "faq": {
+    "title": "Before you start",
+    "style": "flat",
+    "items": [
+      {
+        "question": "What do I need on the database host?",
+        "answer": "Only the binary. It speaks the wire protocol itself, so it does not need ksql or any runtime; connect over the local socket as the kingbase OS user."
+      },
+      {
+        "question": "Can it change my database?",
+        "answer": "No. Every connection is a read-only transaction with a lock_timeout. Suggested fixes such as ROLLBACK PREPARED are printed for you to review, never executed."
+      },
+      {
+        "question": "Which versions are supported?",
+        "answer": "KES V8R6 + V9, with SQL selected by capability. cluster checks repmgr topology separately."
+      }
+    ]
+  },
+  "cta": {
+    "title": "Run your first check",
+    "text": "Copy the binary to a KES V8R6 or V9 host, start with status, then save an offline report with check --html.",
+    "label": "Open the quick start",
+    "url": "docs/get-started/",
+    "style": "primary"
+  }
+}

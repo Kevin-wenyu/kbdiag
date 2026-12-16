@@ -10,7 +10,7 @@ KingbaseES command-line diagnostics. One static binary that talks the wire proto
 
 kbdiag 2.0 supports KES V8R6 + V9 with capability detection in one Go binary. The shell toolkit (`v1.x`) is frozen; use release [`v1.0.0`](https://github.com/Kevin-wenyu/kbdiag/releases/tag/v1.0.0) if you need it.
 
-See [command field guides](https://github.com/Kevin-wenyu/kbdiag-docs) for diagnostic workflows.
+See [command field guides](https://kevin-wenyu.github.io/kbdiag/) for diagnostic workflows.
 
 ## Install
 
@@ -161,7 +161,7 @@ KingbaseES 命令行诊断工具。单个静态二进制，直连线协议：不
 
 kbdiag 2.0 用一个 Go 二进制按能力自适应支持 KES V8R6 + V9。shell 版（`v1.x`）已冻结，需要时用 [`v1.0.0`](https://github.com/Kevin-wenyu/kbdiag/releases/tag/v1.0.0)。
 
-诊断流程参见[命令实战卡](https://github.com/Kevin-wenyu/kbdiag-docs)。
+诊断流程参见[命令实战卡](https://kevin-wenyu.github.io/kbdiag/zh/)。
 
 ## 安装
 

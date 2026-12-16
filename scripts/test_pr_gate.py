@@ -91,13 +91,11 @@ class PRGateTests(unittest.TestCase):
         errs, _, _ = pr_gate.evaluate_pr("docs(core): update readme", missing_body, [])
         self.assertTrue(any("风险与回滚" in e for e in errs))
 
-    def test_dual_repo_checked_requires_docs_reference(self):
-        dual_body = VALID_BODY.replace("- [ ] 文档", "- [x] 双仓（kbdiag-docs）")
-        errs, _, _ = pr_gate.evaluate_pr("feat(docs): update cli", dual_body, [])
-        self.assertTrue(any("kbdiag-docs" in e for e in errs))
-
-        dual_ok = dual_body + "\nhttps://github.com/Kevin-wenyu/kbdiag-docs/pull/1\n"
-        errs, _, _ = pr_gate.evaluate_pr("feat(docs): update cli", dual_ok, [])
+    def test_site_docs_checked_requires_no_external_pr_link(self):
+        site_body = VALID_BODY.replace("- [ ] 文档", "- [x] 文档站（`site/`）")
+        errs, _, _ = pr_gate.evaluate_pr("feat(docs): update cli", site_body, [
+            {"filename": "site/content/docs/cli-reference.md", "additions": 900, "deletions": 0},
+        ])
         self.assertEqual(errs, [])
 
     def test_golden_change_requires_rationale(self):

@@ -13,6 +13,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_MANIFEST = ROOT / "cmd" / "kbdiag" / "testdata" / "cli-manifest.json"
 DEFAULT_README = ROOT / "README.md"
+DEFAULT_DOCS_REPO = ROOT / "site"
 
 GROUP_ZH = {
     "entry": "总入口",
@@ -21,7 +22,6 @@ GROUP_ZH = {
     "storage": "存储、对象与维护",
     "durability": "持久化与刷盘",
     "server": "复制与实例",
-    "patrol": "综合巡检",
 }
 
 MODE_LABELS = {
@@ -457,7 +457,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--manifest", type=Path, default=DEFAULT_MANIFEST)
     parser.add_argument("--readme", type=Path, default=DEFAULT_README)
-    parser.add_argument("--docs-repo", type=Path, default=None)
+    parser.add_argument("--docs-repo", type=Path, default=DEFAULT_DOCS_REPO)
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--write", action="store_true", help="Write generated blocks/files")
     mode.add_argument("--check", action="store_true", help="Verify parity without editing")
@@ -476,7 +476,6 @@ def main() -> int:
 
     if args.docs_repo is not None and not args.check_main:
         docs_root = args.docs_repo
-        targets.append((docs_root / "cli-manifest.json", args.manifest.read_text(encoding="utf-8")))
         targets.append((docs_root / "content" / "docs" / "cli-reference.md", render_cli_reference(manifest, zh=False)))
         targets.append((docs_root / "content" / "docs" / "cli-reference.zh.md", render_cli_reference(manifest, zh=True)))
 

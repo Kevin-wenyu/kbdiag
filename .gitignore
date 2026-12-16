@@ -11,3 +11,8 @@
 e2e/matrix/last-report.md
 __pycache__/
 CLAUDE.local.md
+
+/site/public/
+/site/resources/
+/site/.hugo_cache/
+/site/.hugo_build.lock

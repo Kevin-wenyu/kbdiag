@@ -36,6 +36,10 @@ SENSITIVE_PREFIXES = (
 GRANULARITY_EXCLUDE_PREFIXES = (
     "internal/scenario/testdata/",
     "cmd/kbdiag/testdata/cli-manifest.json",
+    "site/content/docs/cli-reference.md",
+    "site/content/docs/cli-reference.zh.md",
+    "site/content/docs/command-matrix.md",
+    "site/content/docs/command-matrix.zh.md",
 )
 MAX_FILES_WARN = 20
 MAX_LINES_WARN = 800
@@ -111,15 +115,6 @@ def evaluate_pr(
     impact = sections.get("影响清单", "")
     if impact and not re.search(r"\[[xX]\]", impact):
         errors.append("PR section '## 影响清单' must check at least one [x] item")
-
-    if re.search(r"(?im)^-\s*\[[xX]\]\s*双仓", impact):
-        if "kbdiag-docs" not in (body or "") or not re.search(
-            r"(?:kbdiag-docs[`']?(?:/pull/|/commit/|#|\s+[`']?v\d|\s+[0-9a-f]{7,40})|https://github\.com/[^/\s]+/kbdiag-docs/)",
-            body or "",
-        ):
-            errors.append(
-                "Dual-repo ('双仓') is checked in '## 影响清单', but no kbdiag-docs PR/commit reference was found in PR body"
-            )
 
     # 2. Conventional Commit PR title
     ctype = pr_title_type(title)

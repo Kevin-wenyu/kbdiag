@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Export MECE command-matrix cases (e2e/matrix/cases.json) to bilingual Hugo docs in kbdiag-docs."""
+"""Export MECE command-matrix cases (e2e/matrix/cases.json) to bilingual Hugo docs in site/."""
 
 import argparse
 import difflib
@@ -10,7 +10,31 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 CASES_PATH = ROOT / "e2e" / "matrix" / "cases.json"
-DEFAULT_DOCS_DIR = ROOT.parent / "kbdiag-docs" / "content" / "docs"
+DEFAULT_DOCS_DIR = ROOT / "site" / "content" / "docs"
+
+CANONICAL_DOC_STEM = {
+    "profile": "status",
+    "progress": "session",
+    "sessions": "session",
+    "waits": "session",
+    "locks": "lock",
+    "trx": "txn",
+    "top": "sql",
+    "obj": "object",
+    "table": "object",
+    "top-objects": "object",
+    "seq": "object",
+    "vacuum": "maint",
+    "freeze": "maint",
+    "archive": "wal",
+    "checkpoint": "wal",
+    "repl": "ha",
+    "slots": "ha",
+    "cluster": "ha",
+    "inst": "server",
+    "params": "server",
+    "license": "server",
+}
 
 SECTIONS = [
     (
@@ -65,6 +89,7 @@ def format_doc_link(case, zh=False):
     ref = case.get("doc_ref", "")
     if ref.startswith("reference/") and ref.endswith(".md"):
         stem = ref[len("reference/") : -len(".md")]
+        stem = CANONICAL_DOC_STEM.get(stem, stem)
         return f'[{stem}]({{{{< relref "/docs/reference/{stem}" >}}}})'
     label = "手册总览" if zh else "Reference"
     return f'[{label}]({{{{< relref "/docs/reference" >}}}})'

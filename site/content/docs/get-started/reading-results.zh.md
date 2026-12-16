@@ -1,0 +1,53 @@
+---
+title: "读懂证据"
+description: "终端输出结构、判定等级、覆盖标记、作用域边界与 JSON 字段。"
+weight: 10
+---
+
+## 输出结构
+
+每条命令均以包含命令（或 operation ID）、结论、目标身份与采集时间的首行头部开头，按需展示未采探针 `COVERAGE`（`skipped`/`error`）、权限遮蔽 `REDACTED`、各命令专有明细区块（`TITLE` + `----` 下划线、冒号对齐的 `key : value` 键值组与无边框 `---` 表格）、告警汇总 `FINDINGS` 以及可执行后续命令 `NEXT`。
+
+```text
+<command>  <VERDICT>  (<version>, <role>, <user>@<host>, endpoint=<target>, <collected_at>)
+COVERAGE
+--------
+  <probe_id> : skipped|error (<reason>)
+
+REDACTED
+--------
+  <probe_id>.<field> : <reason>
+
+<SECTION>
+---------
+  <冒号对齐键值或无边框表格>
+
+FINDINGS
+--------
+  [<LEVEL>] <finding_id>  <symptom>
+
+NEXT
+----
+  <建议执行的后续命令或人工处置动作>
+```
+
+窄终端下长上下文头部会自动换行对齐 80 列。脚本集成请读取 `--json` 输出的稳定字段（`command`、`verdict`、`context`、`findings`、`data`、`redacted`），不要直接解析终端文案；旧版 operation ID（如 `server` 的 `inst.summary`）在 JSON 中保持兼容。
+
+## 结论、作用域与缺失证据
+
+解读表格和指标前，先核对目标实例、采集时间与覆盖缺口：
+
+- **`point`** 为瞬时快照；**`counter`** 为统计重置后累计值；**`delta`** 为差值；**`estimate`** 基于系统目录统计（`relpages`）低锁估算。
+- 当前库作用域（`object`、`vacuum`、`freeze` 表明细与锁表名解析）不能外推实例内其他数据库。
+- `redacted` / `REDACTED` 记录权限遮蔽（如缺少 `sys_monitor`、`sys_read_all_settings`）；`skipped`、`error` 表示未采成功；`not_applicable` 表示当前角色或环境不适用，不计为失败。
+- `?` 不代表零，`-` 不代表健康；已触发的 `FAIL` 或 `WARN` 绝不掩盖探测缺失。
+
+## 示例口径说明
+
+各命令手册展示 KES V9 实测输出样例，按命令特征体现正常、告警或受限权限分支。凡以 `...` 省略常规行或通过调低阈值参数复现告警的示例，均在示例标题中明确标注。
+
+## JSON 与下一步动作
+
+运行 `kbdiag check --json` 或 `kbdiag session <pid> --json` 获取结构化结果，顶层字段为 `command`、`verdict`、`context`、`findings`、`data`（按 `probe_id` 索引的 map）与 `redacted`。后续建议包含只读复核命令（`kbdiag ...`），以及需人工干预时的 SQL 或运维操作提示；所有建议处置动作仅作展示供审阅，**`kbdiag` 绝不会自动执行**。
+
+[返回快速入门]({{< relref "/docs/get-started" >}})

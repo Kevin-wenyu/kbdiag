@@ -54,7 +54,7 @@ def gh_get_paginated_key(url: str, key: str, token: str) -> list[dict]:
 
 
 def check_chronicle_entry(chronicle_dir: Path, tag: str, accepted_shas: list[str]) -> list[str]:
-    """Verify chronicle/*.md contains an entry mentioning tag and one of the accepted commit SHAs."""
+    """Verify docs/chronicle/*.md contains an entry mentioning tag and one of the accepted commit SHAs."""
     if not chronicle_dir.is_dir():
         return [f"Missing chronicle directory: {chronicle_dir}"]
     short_shas = [s[:7] for s in accepted_shas if s]
@@ -64,22 +64,15 @@ def check_chronicle_entry(chronicle_dir: Path, tag: str, accepted_shas: list[str
         if tag in text and any(sh_short in text for sh_short in short_shas):
             return []
     return [
-        f"chronicle/*.md missing release handoff referencing tag {tag!r} and any commit SHA {short_shas}"
+        f"docs/chronicle/*.md missing release handoff referencing tag {tag!r} and any commit SHA {short_shas}"
     ]
 
 
-def check_docs_manifest_parity(kbdiag_dir: Path, docs_dir: Path) -> list[str]:
-    """Verify docs repo cli-manifest.json is byte-identical to kbdiag cli-manifest.json."""
+def check_manifest_exists(kbdiag_dir: Path) -> list[str]:
+    """Verify the single-source cli-manifest.json exists."""
     kb_manifest = kbdiag_dir / "cmd" / "kbdiag" / "testdata" / "cli-manifest.json"
-    docs_manifest = docs_dir / "cli-manifest.json"
     if not kb_manifest.is_file():
         return [f"Missing main cli-manifest.json: {kb_manifest}"]
-    if not docs_manifest.is_file():
-        return [f"Missing docs cli-manifest.json: {docs_manifest}"]
-    if kb_manifest.read_bytes() != docs_manifest.read_bytes():
-        return [
-            f"Docs manifest mismatch: {docs_manifest} differs from {kb_manifest}; run scripts/sync-cli-docs.py --write --docs-repo"
-        ]
     return []
 
 
@@ -128,7 +121,6 @@ def build_release_notes(
     repo_dir: Path,
     tag: str,
     peeled_sha: str,
-    docs_sha: str,
     prev_tag: str | None = None,
 ) -> str:
     if prev_tag is None:
@@ -162,8 +154,7 @@ def build_release_notes(
             other_items.append(entry)
 
     out = [f"# kbdiag {tag}", ""]
-    out.append(f"- Source commit: `{peeled_sha}`")
-    out.append(f"- Verified docs (`kbdiag-docs` `main`): `{docs_sha}`")
+    out.append(f"- Source commit (code + `site/` docs): `{peeled_sha}`")
     if prev_tag:
         out.append(f"- Changes since `{prev_tag}`")
     out.append("")
@@ -199,21 +190,18 @@ def main() -> int:
     vg = sub.add_parser("verify-gates")
     vg.add_argument("--tag", required=True)
     vg.add_argument("--repo", required=True)
-    vg.add_argument("--docs-repo", default="Kevin-wenyu/kbdiag-docs")
     vg.add_argument("--kbdiag-dir", type=Path, default=Path("."))
-    vg.add_argument("--docs-dir", type=Path, default=Path("../kbdiag-docs"))
 
     rn = sub.add_parser("release-notes")
     rn.add_argument("--tag", required=True)
     rn.add_argument("--peeled-sha", required=True)
-    rn.add_argument("--docs-sha", required=True)
     rn.add_argument("--kbdiag-dir", type=Path, default=Path("."))
     rn.add_argument("--out", type=Path, required=True)
 
     args = parser.parse_args()
 
     if args.cmd == "release-notes":
-        notes = build_release_notes(args.kbdiag_dir, args.tag, args.peeled_sha, args.docs_sha)
+        notes = build_release_notes(args.kbdiag_dir, args.tag, args.peeled_sha)
         args.out.write_text(notes, encoding="utf-8")
         return 0
 
@@ -230,25 +218,22 @@ def main() -> int:
     except RuntimeError:
         pass
 
-    docs_sha = sh(["git", "rev-parse", "HEAD"], cwd=args.docs_dir)
-
-    errors = check_chronicle_entry(args.kbdiag_dir / "chronicle", args.tag, [peeled_sha, parent_sha])
-    errors.extend(check_docs_manifest_parity(args.kbdiag_dir, args.docs_dir))
+    errors = check_chronicle_entry(args.kbdiag_dir / "docs" / "chronicle", args.tag, [peeled_sha, parent_sha])
+    errors.extend(check_manifest_exists(args.kbdiag_dir))
     if errors:
         for e in errors:
             print(e, file=sys.stderr)
         return 1
 
     verify_ci_success(args.repo, peeled_sha, "CI", "Vet, test, doc hygiene", token, event="push", branch="main")
-    verify_ci_success(args.docs_repo, docs_sha, "Deploy to GitHub Pages", "Build Pages artifact", token, event="push", branch="main")
+    verify_ci_success(args.repo, peeled_sha, "Deploy to GitHub Pages", "Build Pages artifact", token, event="push", branch="main")
 
     # Write GitHub Actions outputs if running in Actions
     gh_out = os.environ.get("GITHUB_OUTPUT")
     if gh_out:
         with open(gh_out, "a", encoding="utf-8") as f:
             f.write(f"peeled_sha={peeled_sha}\n")
-            f.write(f"docs_sha={docs_sha}\n")
-    print(f"Release gates PASSED: tag={args.tag} sha={peeled_sha} docs_sha={docs_sha}")
+    print(f"Release gates PASSED: tag={args.tag} sha={peeled_sha}")
     return 0
 
 

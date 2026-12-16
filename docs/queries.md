@@ -84,7 +84,7 @@ JSON 的 `Report.Command`、probe_id、finding.id 与 evidence 契约保持兼�
 1. **KES 语义适配**：`sys_` 视图优先、Oracle 模式下空串/`||`/`greatest`/`least` 用 `CASE`、interval 用 `extract(epoch ...)`、时间用 `now()`、xid 用 `::text` 兼容 4/8 字节；`LIKE` 模式转义字面量下划线（`escape '\'`）。
 2. **能力存在性核对**：按目标 KES 构建实际视图列、函数签名与参数存在性选 SQL 变体，不凭 PG 版本号猜测。
 3. **双环境实跑**：在 `barn` 的 `kes8-node1/2` 和 `kes9-node1/2` 通过可注入生产场景与三档权限矩阵，不可注入分支诚实标 `L1/L2_only`。
-4. **单一源与透明输出**：SQL 只维护在代码常量/嵌入资产中，运行时由 `--debug` 输出 `probe_id + variant + SQL hash`（绝不打绑定参数或密码）；命令与参数树以 `cmd/kbdiag/testdata/cli-manifest.json` 为单一权威，并与 `kbdiag-docs/cli-manifest.json` 双向校验。
+4. **单一源与透明输出**：SQL 只维护在代码常量/嵌入资产中，运行时由 `--debug` 输出 `probe_id + variant + SQL hash`（绝不打绑定参数或密码）；命令与参数树以 `cmd/kbdiag/testdata/cli-manifest.json` 为单一权威，由 `site/scripts/check-site.py` 与 `scripts/sync-cli-docs.py` 直接校验。
 
 ## 4. `v2.1.x` 新增/完善 probe 证据注册（权威合并表，与 `docs/PRD.md §5.2` 一致）
 

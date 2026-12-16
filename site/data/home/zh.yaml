@@ -1,0 +1,193 @@
+{
+  "sections": [
+    "hero",
+    "code-plate",
+    "cards",
+    "capabilities",
+    "faq",
+    "cta"
+  ],
+  "hero": {
+    "align": "center",
+    "eyebrow": "KINGBASEES · 命令行诊断",
+    "title_lines": [
+      {
+        "words": [
+          {
+            "text": "kbdiag"
+          }
+        ]
+      },
+      {
+        "words": [
+          {
+            "text": "给结论、给证据、给下一步"
+          }
+        ]
+      }
+    ],
+    "lead": "面向 KES V8R6 + V9 的只读诊断工具。单个静态二进制，12 个规范命令；给结论、给证据、给下一步。",
+    "actions": [
+      {
+        "label": "开始第一次检查",
+        "url": "docs/get-started/",
+        "style": "primary",
+        "icon": "fa-solid fa-terminal"
+      },
+      {
+        "label": "了解全部功能",
+        "url": "docs/features/",
+        "style": "ghost"
+      },
+      {
+        "label": "GitHub",
+        "url": "https://github.com/Kevin-wenyu/kbdiag",
+        "style": "ghost"
+      }
+    ]
+  },
+  "code-plate": {
+    "eyebrow": "从一个问题开始",
+    "title": "这是个什么实例？有没有卡住的？",
+    "desc": "以下是命令使用示例，不是现场执行结果。先编译二进制并拷到数据库主机。",
+    "lang": "bash",
+    "code": "kbdiag status\nkbdiag check --html ./patrol.html\nkbdiag lock --tree\nkbdiag session <pid>\nkbdiag sql top"
+  },
+  "cards": {
+    "eyebrow": "按问题找到入口",
+    "title": "12 个命令，6 组入口",
+    "columns": 3,
+    "items": [
+      {
+        "title": "总入口",
+        "desc": "status, check",
+        "url": "docs/reference/#group-0",
+        "icon": "fa-solid fa-terminal"
+      },
+      {
+        "title": "运行与并发",
+        "desc": "session, lock, txn",
+        "url": "docs/reference/#group-1",
+        "icon": "fa-solid fa-terminal"
+      },
+      {
+        "title": "工作负载",
+        "desc": "sql",
+        "url": "docs/reference/#group-2",
+        "icon": "fa-solid fa-terminal"
+      },
+      {
+        "title": "存储、对象与维护",
+        "desc": "space, object, maint",
+        "url": "docs/reference/#group-3",
+        "icon": "fa-solid fa-terminal"
+      },
+      {
+        "title": "持久化与刷盘",
+        "desc": "wal",
+        "url": "docs/reference/#group-4",
+        "icon": "fa-solid fa-terminal"
+      },
+      {
+        "title": "复制与实例",
+        "desc": "ha, server",
+        "url": "docs/reference/#group-5",
+        "icon": "fa-solid fa-terminal"
+      }
+    ]
+  },
+  "capabilities": {
+    "eyebrow": "看 · 查 · 顺藤摸瓜",
+    "title": "每条 finding 都告诉你下一步看哪里",
+    "items": [
+      {
+        "ref": "01 / 看",
+        "title": "先拿到事实",
+        "bullets": [
+          "实例连得上吗？是什么角色？连接快满了吗？",
+          "退出码就是结论：0 OK，1 WARN，2 FAIL，3 UNKNOWN。"
+        ],
+        "url": "docs/get-started/",
+        "visual": {
+          "type": "code",
+          "title": "kbdiag",
+          "lines": [
+            {
+              "text": "~/kbdiag status"
+            },
+            {
+              "text": "echo $?"
+            }
+          ]
+        }
+      },
+      {
+        "ref": "02 / 查",
+        "title": "单个维度深查",
+        "bullets": [
+          "按作用域选择命令：实例、当前库或 esrep 元数据库。",
+          "缺失、遮蔽与不适用分别展示。"
+        ],
+        "url": "docs/features/",
+        "visual": {
+          "type": "code",
+          "title": "kbdiag",
+          "lines": [
+            {
+              "text": "kbdiag session waits"
+            },
+            {
+              "text": "kbdiag lock --tree"
+            },
+            {
+              "text": "kbdiag sql show --id=-123"
+            }
+          ]
+        }
+      },
+      {
+        "ref": "03 / 顺藤摸瓜",
+        "title": "按提示继续排查",
+        "bullets": [
+          "每条 finding 都会给出复核命令或建议处置动作，供人工确认。",
+          "建议的处理语句只打印，不执行。"
+        ],
+        "url": "docs/scenarios/",
+        "visual": {
+          "type": "code",
+          "title": "kbdiag",
+          "lines": [
+            {
+              "text": "kbdiag session 435308"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "faq": {
+    "title": "开始之前",
+    "style": "flat",
+    "items": [
+      {
+        "question": "数据库主机上要装什么？",
+        "answer": "只要这一个二进制。它自己实现线协议，不需要 ksql 或任何运行时；以 kingbase OS 用户走本地 socket 连接即可。"
+      },
+      {
+        "question": "它会改我的数据库吗？",
+        "answer": "不会。每个连接都是只读事务并设了 lock_timeout。ROLLBACK PREPARED 之类的处理语句只打印出来让你判断，从不执行。"
+      },
+      {
+        "question": "支持哪些版本？",
+        "answer": "支持 KES V8R6 + V9，按能力选择适配 SQL；repmgr 拓扑由 cluster 单独检查。"
+      }
+    ]
+  },
+  "cta": {
+    "title": "开始第一次检查",
+    "text": "复制二进制到 KES V8R6 或 V9 主机，先运行 status，再用 check --html 保存离线报告。",
+    "label": "打开快速开始",
+    "url": "docs/get-started/",
+    "style": "primary"
+  }
+}

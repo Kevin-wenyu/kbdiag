@@ -65,7 +65,7 @@ Check layers in order before guessing:
 3. **Rule Purity & Verdicts (`internal/rule`)**:
    - Ensure `skipped`/`error` are never upgraded to `OK`, `not_applicable` is excluded from verdict, and missing partials do not mask confirmed `FAIL`/`WARN`.
 4. **CI / Gate Scripts (`scripts/`, `.github/workflows/`)**:
-   - `pr_gate.py`: requires 6 Chinese headings, checked impact boxes, dual-repo link when `kbdiag-docs` checked, Conventional Commit title, `fix`/`security` on sensitive paths, golden rationale.
+   - `pr_gate.py`: requires 6 Chinese headings, checked impact boxes, Conventional Commit title, `fix`/`security` on sensitive paths, golden rationale.
    - `ci.yml`: checks `Doc hygiene` (strictly 4 `.md` files in `docs/`) and `sync-cli-docs.py --check-main`.
 
 ### Step 3: Safe Regression Bisection

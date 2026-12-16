@@ -46,7 +46,7 @@
 1. **单事实源 + 跨域复用**：每个 `probe_id` 与规则只有唯一注册归属；同一执行内复用不重采；跨域因果在 `scenario` 关联，不靠挪菜单掩盖耦合。
 2. **身份、时态、作用域、覆盖同现**：逐 probe 标明实际目标、覆盖范围（当前库正常绝不外推全实例）、证据时态（瞬时 `point` / 累计 `counter` / 增量 `delta` / 估算 `estimate`）与缺失/遮蔽；`FAIL` 不掩盖 `UNKNOWN/missing`。
 3. **Output-First 防机械开发**：任何新命令或待深化的 L2 实体钻取，**写代码前先出 1 屏 4 态输出样本（健康 / 异常 / 权限遮蔽 / 超时部分）+ 数据源可行性核对**，用户拍板后再由 Codex 实现 + 单测 + V8/V9 实测。
-4. **双仓单一 Manifest CI 护栏（Release Gate）**：从 Cobra 路由注册自动生成权威 [`cmd/kbdiag/testdata/cli-manifest.json`](../cmd/kbdiag/testdata/cli-manifest.json)（可见规范树、隐藏别名、flags、operation IDs），与 `kbdiag-docs` 的 `cli-manifest.json` 共同由 `consistency_test.go`、`matrix_coverage_test.go` 和 `kbdiag-docs/scripts/check-site.py` 校验；**门面与双语文档站未通过护栏前，绝不打发布 Tag**。
+4. **单仓单一 Manifest CI 护栏（Release Gate）**：从 Cobra 路由注册自动生成权威 [`cmd/kbdiag/testdata/cli-manifest.json`](../cmd/kbdiag/testdata/cli-manifest.json)（可见规范树、隐藏别名、flags、operation IDs），由 `consistency_test.go`、`matrix_coverage_test.go` 和 `site/scripts/check-site.py` 共同校验；**门面与双语文档站未通过护栏前，绝不打发布 Tag**。
 
 ---
 

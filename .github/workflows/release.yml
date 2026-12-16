@@ -25,46 +25,34 @@ jobs:
       actions: read
     outputs:
       peeled_sha: ${{ steps.gates.outputs.peeled_sha || steps.dispatch_refs.outputs.peeled_sha }}
-      docs_sha: ${{ steps.gates.outputs.docs_sha || steps.dispatch_refs.outputs.docs_sha }}
     steps:
       - uses: actions/checkout@v4
         with:
-          path: kbdiag
           fetch-depth: 0
-      - uses: actions/checkout@v4
-        with:
-          repository: Kevin-wenyu/kbdiag-docs
-          ref: main
-          path: kbdiag-docs
       - uses: actions/setup-go@v5
         with:
-          go-version-file: kbdiag/go.mod
-      - name: Cross-repo CLI & matrix parity check
-        working-directory: kbdiag
+          go-version-file: go.mod
+      - name: CLI & matrix docs parity check
         run: |
-          python3 scripts/sync-cli-docs.py --check --docs-repo ../kbdiag-docs
+          python3 scripts/sync-cli-docs.py --check
           python3 e2e/matrix/export_docs.py --check
       - name: Resolve refs (workflow_dispatch dry-run)
         id: dispatch_refs
         if: github.event_name == 'workflow_dispatch'
-        working-directory: kbdiag
         run: |
           {
             echo "peeled_sha=$(git rev-parse HEAD)"
-            echo "docs_sha=$(git -C ../kbdiag-docs rev-parse HEAD)"
           } >> "${GITHUB_OUTPUT}"
-      - name: Verify CI success, docs build, and chronicle handoff
+      - name: Verify CI success, Pages build, and chronicle handoff
         id: gates
         if: github.event_name == 'push'
-        working-directory: kbdiag
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           python3 scripts/release_check.py verify-gates \
             --tag "${GITHUB_REF_NAME}" \
             --repo "${GITHUB_REPOSITORY}" \
-            --kbdiag-dir . \
-            --docs-dir ../kbdiag-docs
+            --kbdiag-dir .
 
   build-draft-release:
     name: Build static binaries & Draft Release
@@ -96,7 +84,6 @@ jobs:
           {
             echo "tag=${TAG}"
             echo "peeled_sha=${{ needs.verify-gates.outputs.peeled_sha }}"
-            echo "docs_main_sha=${{ needs.verify-gates.outputs.docs_sha }}"
             echo "go_version=$(go version)"
             cat "${DIST_DIR}/SHA256SUMS.txt"
           } > "${DIST_DIR}/provenance_${TAG}.txt"
@@ -107,7 +94,6 @@ jobs:
           python3 scripts/release_check.py release-notes \
             --tag "${TAG}" \
             --peeled-sha "${{ needs.verify-gates.outputs.peeled_sha }}" \
-            --docs-sha "${{ needs.verify-gates.outputs.docs_sha }}" \
             --out "${DIST_DIR}/RELEASE_NOTES.md"
       - name: Upload dry-run workflow artifacts
         if: github.event_name == 'workflow_dispatch'
