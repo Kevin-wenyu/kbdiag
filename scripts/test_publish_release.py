@@ -186,6 +186,15 @@ class DraftBindingTests(unittest.TestCase):
                 redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
             return publish_release.main()
 
+    def test_single_release_owner(self):
+        import fcntl
+        with open(publish_release.__file__, "rb") as owner:
+            fcntl.flock(owner, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            self.assertNotEqual(self.publish(), 0)
+            self.assertFalse(self.downloaded)
+            self.assertEqual(self.actions, [])
+        self.assertEqual(self.publish(), 0)
+
     def test_contradictory_metadata(self):
         for text in (self.text + "## Target Summary\n", self.text + f"- Git revision: `{'f'*40}`\n",
                      self.text + f"- Remote binary (`linux/arm64` SHA-256): `{SHA64}`\n",

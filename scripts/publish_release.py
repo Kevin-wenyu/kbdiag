@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""Fail-closed publisher: verifies barn verification report against Draft Release before publishing."""
+"""One release owner must route all edits through this checkout until publication.
+Freeze UI/API edits first. The local lock cannot serialize other GitHub clients.
+"""
 
 from __future__ import annotations
 
@@ -74,7 +76,13 @@ def main() -> int:
     args = parser.parse_args()
 
     try:
-        with tempfile.TemporaryDirectory() as td:
+        with tempfile.TemporaryDirectory() as td, open(__file__, "rb") as owner:
+            if not args.dry_run:
+                import fcntl
+                try:
+                    fcntl.flock(owner, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                except BlockingIOError:
+                    raise RuntimeError("Another publisher owns this checkout") from None
             publish(args, Path(td))
     except (OSError, ValueError, RuntimeError, KeyError, TypeError, subprocess.CalledProcessError) as exc:
         print(f"FAIL: {exc}", file=sys.stderr)
@@ -280,10 +288,12 @@ def publish(args, directory: Path) -> None:
         return
 
     def confirm_draft(expected_body: str) -> None:
+        if remote_commit(repo, tag) != sha:
+            raise ValueError("Remote tag changed before publication")
         refreshed = json.loads(run_gh(view))
         if (refreshed["body"].replace("\r\n", "\n").rstrip() != expected_body
                 or refreshed["isDraft"] is not True or refreshed["tagName"] != tag
-                or asset_identity(refreshed) != assets_before or remote_commit(repo, tag) != sha):
+                or asset_identity(refreshed) != assets_before):
             raise ValueError("Draft, assets or tag changed before publication")
 
     updated = body.replace(pending, verified)
