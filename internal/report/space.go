@@ -79,6 +79,11 @@ func (v *spaceView) writeDisk(w io.Writer) error {
 		if m.Path != "" {
 			what += " " + escapeControl(m.Path)
 		}
+		if m.MountPoint != "" {
+			what += " (mount " + escapeControl(m.MountPoint) + ")"
+		} else {
+			what += " (mount unknown)"
+		}
 		f.holds = append(f.holds, what)
 	}
 	fmt.Fprintln(w, "\ndisk")

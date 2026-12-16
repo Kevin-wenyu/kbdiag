@@ -136,6 +136,13 @@ func SpaceDiskContext(ctx context.Context, i facts.InstInfo, t facts.SpaceTables
 		}
 		out = append(out, facts.Mount{Kind: p[0], Path: p[1], Disk: d})
 	}
+	if points, err := runLocalIO(ctx, func() ([]string, error) { return localMounts(out) }); err == nil {
+		for i, m := range points {
+			out[i].MountPoint = m
+		}
+	} else if isContextErr(err) {
+		recordErr(err)
+	}
 	if len(hardBad) > 0 {
 		all := append(hardBad, skipBad...)
 		return facts.SpaceDisk{Status: facts.StatusError, Reason: strings.Join(all, "; "), Rows: out}

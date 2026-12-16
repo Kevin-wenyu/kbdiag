@@ -4,8 +4,8 @@ DISK
 ----
   filesystems : 1
   row 1
-    holds : data_directory /home/kingbase/cluster/install/kingbase/data, wal
-            /home/kingbase/cluster/install/kingbase/data/sys_wal
+    holds : data_directory /home/kingbase/cluster/install/kingbase/data (mount unknown), wal
+            /home/kingbase/cluster/install/kingbase/data/sys_wal (mount unknown)
     used  : 14 GB
     size  : 199 GB
     free  : 185 GB

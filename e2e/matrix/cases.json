@@ -691,6 +691,33 @@
     "doc_ref": "reference/lock.md"
   },
   {
+    "id": "A-lock-tree-root",
+    "domain": "A",
+    "command_path": "kbdiag lock",
+    "flags_covered": [
+      "--tree"
+    ],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "kbdiag_lab_shop",
+    "args": [
+      "--tree"
+    ],
+    "expected_exits": [
+      1
+    ],
+    "assert_contains": [
+      "BLOCKING TREE",
+      "[root holder]",
+      "[DDL queue predecessor]",
+      "public.orders",
+      "waits :"
+    ],
+    "purpose": "Require a real holder, queued DDL and waiters.",
+    "purpose_zh": "验证真实持锁者、DDL 队列及下游等待者。",
+    "doc_ref": "reference/lock.md"
+  },
+  {
     "id": "A-lock-table-filter",
     "domain": "A",
     "command_path": "kbdiag lock",
