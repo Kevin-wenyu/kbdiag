@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """One release owner must route all edits through this checkout until publication.
-Freeze UI/API edits first. The local lock cannot serialize other GitHub clients.
+Freeze tag changes and UI/API edits first. The local lock cannot serialize other GitHub clients.
 """
 
 from __future__ import annotations
@@ -303,6 +303,9 @@ def publish(args, directory: Path) -> None:
         confirm_draft(body)
         run_gh(["release", "edit", tag, "--repo", repo, "--notes-file", str(notes)])
     confirm_draft(updated)
+    # The tag name in the Draft does not pin its target during the read.
+    if remote_commit(repo, tag) != sha:
+        raise ValueError("Remote tag changed during final Draft read")
     run_gh(["release", "edit", tag, "--repo", repo, "--draft=false"])
     print(f"Published release {tag} with verified report {args.report.name}")
 

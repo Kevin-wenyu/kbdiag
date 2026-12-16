@@ -156,6 +156,8 @@ class DraftBindingTests(unittest.TestCase):
             return json.dumps({"object": {"type": "commit", "sha": self.remote}})
         if args[1] == "view":
             changed = bool(self.actions)
+            if changed and self.change == "tag":
+                self.remote = "f" * 40
             body = self.body if not changed or self.change != "notes" else "stale"
             if self.downloaded and self.change == "concurrent":
                 body += "New release information"
@@ -213,6 +215,11 @@ class DraftBindingTests(unittest.TestCase):
         self.assertIn("DBA notes", self.body)
         self.assertNotIn("Verification: pending", self.body)
         self.assertIn(f"Verified: 226/226 matrix PASS on KES V8R6 + V9 (linux/arm64 SHA-256 {hashlib.sha256(b'arm64').hexdigest()})", self.body)
+
+    def test_tag_moves_during_final_draft_read(self):
+        self.change = "tag"
+        self.assertNotEqual(self.publish(), 0)
+        self.assertEqual(self.actions, ["notes"])
 
     def test_concurrent_notes_change_before_edit(self):
         self.change = "concurrent"
