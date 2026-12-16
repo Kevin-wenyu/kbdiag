@@ -15,31 +15,69 @@ import publish_release
 SHA40 = "a" * 40
 SHA64 = "b" * 64
 
-VALID_REPORT = f"""# kbdiag MECE Full Regression Report (80.0s)
+def build_cases_and_report(cases_list: list[dict], *, sha: str = SHA40, arm64_sha: str = SHA64) -> tuple[bytes, str]:
+    cases_bytes = json.dumps(cases_list).encode()
+    cases_sha = hashlib.sha256(cases_bytes).hexdigest()
+    host_cases = [c for c in cases_list if c["target_role"] == "host"]
+    prim_cases = [c for c in cases_list if c["target_role"] == "primary"]
+    stby_cases = [c for c in cases_list if c["target_role"] == "standby"]
+    per_ver = len(prim_cases) + len(stby_cases)
+    total = len(host_cases) + 2 * per_ver
 
-- Generated at (UTC): `2026-12-06T22:00:00Z`
-- Git revision: `{SHA40}`
-- Remote binary (`linux/arm64` SHA-256): `{SHA64}`
-- Cases fingerprint (`cases.json` SHA-256): `{'c'*64}`
-- Total executions: **226** (host=22, v8=102, v9=102)
-- Passed: **226**
-- Failed: **0**
-- Missing expected pairs: **0** | Duplicates: **0** | Unexpected: **0**
+    detail_rows = []
+    for c in host_cases:
+        exits = c.get("expected_exits", [0])
+        detail_rows.append(f"| `host` | `{c['id']}` | `{c.get('command_path', 'kbdiag')} --help` | `{exits}` | `{exits[0]}` | PASS |")
+    for label in ("v8", "v9"):
+        for role_label, sub in ((f"{label}-primary", prim_cases), (f"{label}-standby", stby_cases)):
+            for c in sub:
+                exits = c.get("expected_exits", [0])
+                detail_rows.append(
+                    f"| `{role_label}` | `{c['id']}` | `{c.get('command_path', 'kbdiag check')}` | `{exits}` | `{exits[0]}` | PASS |"
+                )
 
-## Target Summary
+    report = "\n".join([
+        "# kbdiag MECE Full Regression Report (80.0s)",
+        "",
+        "- Generated at (UTC): `2026-12-06T22:00:00Z`",
+        f"- Git revision: `{sha}`",
+        f"- Remote binary (`linux/arm64` SHA-256): `{arm64_sha}`",
+        f"- Cases fingerprint (`cases.json` SHA-256): `{cases_sha}`",
+        f"- Total executions: **{total}** (host={len(host_cases)}, v8={per_ver}, v9={per_ver})",
+        f"- Passed: **{total}**",
+        "- Failed: **0**",
+        "- Missing expected pairs: **0** | Duplicates: **0** | Unexpected: **0**",
+        "",
+        "## Target Summary",
+        "",
+        "| Target | Passed | Failed |",
+        "|---|---|---|",
+        f"| `host` | {len(host_cases)} | 0 |",
+        f"| `v8-primary` | {len(prim_cases)} | 0 |",
+        f"| `v8-standby` | {len(stby_cases)} | 0 |",
+        f"| `v9-primary` | {len(prim_cases)} | 0 |",
+        f"| `v9-standby` | {len(stby_cases)} | 0 |",
+        "",
+        "## Case Execution Detail",
+        "",
+        "| Target | Case ID | Command | Expected Exits | Actual Exit | Status |",
+        "|---|---|---|---|---|---|",
+        *detail_rows,
+        "",
+        "## NOT RUN",
+        "",
+        "- `linux/amd64` runtime execution",
+        "",
+    ])
+    return cases_bytes, report
 
-| Target | Passed | Failed |
-|---|---|---|
-| `host` | 22 | 0 |
-| `v8-primary` | 86 | 0 |
-| `v8-standby` | 16 | 0 |
-| `v9-primary` | 86 | 0 |
-| `v9-standby` | 16 | 0 |
 
-## NOT RUN
-
-- `linux/amd64` runtime execution
-"""
+SAMPLE_CASES_LIST = [
+    {"id": f"{role}-{i}", "target_role": role, "command_path": "kbdiag check", "expected_exits": [0]}
+    for role, n in [("host", 22), ("primary", 86), ("standby", 16)]
+    for i in range(n)
+]
+SAMPLE_CASES_BYTES, VALID_REPORT = build_cases_and_report(SAMPLE_CASES_LIST)
 
 
 class PublishReleaseTests(unittest.TestCase):
@@ -90,10 +128,8 @@ class DraftBindingTests(unittest.TestCase):
         sums = "".join(f"{hashlib.sha256(data).hexdigest()}  {name}\n" for name, data in self.assets.items())
         self.assets["SHA256SUMS.txt"] = sums.encode()
         self.assets[self.prov] = f"tag={self.tag}\npeeled_sha={SHA40}\ngo_version=go version go1.26 linux/amd64\n{sums}".encode()
-        self.cases = json.dumps([{"target_role": role} for role, n in
-                                 [("host", 22), ("primary", 86), ("standby", 16)] for _ in range(n)]).encode()
-        self.text = VALID_REPORT.replace(SHA64, hashlib.sha256(b"arm64").hexdigest()).replace(
-            "c" * 64, hashlib.sha256(self.cases).hexdigest())
+        self.cases = SAMPLE_CASES_BYTES
+        self.text = VALID_REPORT.replace(SHA64, hashlib.sha256(b"arm64").hexdigest())
         self.report.write_text(self.text)
         self.remote = SHA40
         self.actions = []
@@ -192,6 +228,76 @@ class DraftBindingTests(unittest.TestCase):
                 self.report.write_text(self.text.replace(value, "0" * len(value)))
                 self.assertNotEqual(self.publish(), 0)
         self.assertEqual(self.actions, [])
+
+    def test_detail_row_tampered_to_fail_rejected(self):
+        for bad_status in ("FAIL", "SKIP", "WARN", ""):
+            with self.subTest(bad_status=bad_status):
+                tampered = self.text.replace("| PASS |", f"| {bad_status} |", 1)
+                self.report.write_text(tampered)
+                self.assertNotEqual(self.publish(), 0)
+        self.assertEqual(self.actions, [])
+
+    def test_empty_or_missing_detail_table_rejected(self):
+        before, rest = self.text.split("## Case Execution Detail\n", 1)
+        _, after = rest.split("## NOT RUN\n", 1)
+        empty_table = (
+            before
+            + "## Case Execution Detail\n\n"
+            + "| Target | Case ID | Command | Expected Exits | Actual Exit | Status |\n"
+            + "|---|---|---|---|---|---|\n\n"
+            + "## NOT RUN\n"
+            + after
+        )
+        missing_section = before + "## NOT RUN\n" + after
+        for variant in (empty_table, missing_section, self.text + "\n## Case Execution Detail\n"):
+            with self.subTest(variant=len(variant)):
+                self.report.write_text(variant)
+                self.assertNotEqual(self.publish(), 0)
+        self.assertEqual(self.actions, [])
+
+    def test_duplicate_missing_or_unknown_detail_rows_rejected(self):
+        lines = self.text.splitlines()
+        first_row_idx = next(i for i, ln in enumerate(lines) if ln.startswith("| `host` | `host-0` |"))
+        first_row = lines[first_row_idx]
+
+        # 1. Missing 1 row
+        missing_row = "\n".join(lines[:first_row_idx] + lines[first_row_idx + 1:]) + "\n"
+        # 2. Duplicate 1 row (extra line)
+        dup_extra = "\n".join(lines[:first_row_idx + 1] + [first_row] + lines[first_row_idx + 1:]) + "\n"
+        # 3. Duplicate replacing another row (same total count)
+        dup_same_count = "\n".join(lines[:first_row_idx + 1] + [first_row] + lines[first_row_idx + 2:]) + "\n"
+        # 4. Unknown case_id replacing a valid row
+        unknown_case = self.text.replace("`host-0`", "`unknown-case-999`", 1)
+        # 5. Unknown target replacing a valid row
+        unknown_target = self.text.replace("| `host` | `host-0` |", "| `v7-primary` | `host-0` |", 1)
+
+        for name, variant in (
+            ("missing_row", missing_row),
+            ("dup_extra", dup_extra),
+            ("dup_same_count", dup_same_count),
+            ("unknown_case", unknown_case),
+            ("unknown_target", unknown_target),
+        ):
+            with self.subTest(case=name):
+                self.report.write_text(variant)
+                self.assertNotEqual(self.publish(), 0)
+        self.assertEqual(self.actions, [])
+
+    def test_full_320_real_cases_report_passes(self):
+        real_cases_path = Path(__file__).resolve().parents[1] / "e2e" / "matrix" / "cases.json"
+        real_cases_bytes = real_cases_path.read_bytes()
+        real_cases_list = json.loads(real_cases_bytes)
+        arm_sha = hashlib.sha256(b"arm64").hexdigest()
+        _, full_report = build_cases_and_report(real_cases_list, sha=SHA40, arm64_sha=arm_sha)
+        # Ensure real cases.json SHA-256 matches the raw file bytes
+        full_report = full_report.replace(
+            hashlib.sha256(json.dumps(real_cases_list).encode()).hexdigest(),
+            hashlib.sha256(real_cases_bytes).hexdigest(),
+        )
+        self.assertEqual(len(publish_release.expected_matrix_pairs(real_cases_list)), 320)
+        self.assertEqual(publish_release.validate_report_for_release(full_report, SHA40, arm_sha), [])
+        with patch.object(subprocess, "check_output", return_value=real_cases_bytes):
+            publish_release.check_matrix(full_report, SHA40)
 
 
 if __name__ == "__main__":

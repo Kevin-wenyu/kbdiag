@@ -92,11 +92,91 @@ def remote_commit(repo: str, tag: str) -> str:
     return obj["sha"]
 
 
+DETAIL_HEADER = "| Target | Case ID | Command | Expected Exits | Actual Exit | Status |"
+DETAIL_SEP = "|---|---|---|---|---|---|"
+DETAIL_ROW_RE = re.compile(
+    r"^\| `(?P<target>[^`|]+)` \| `(?P<case_id>[^`|]+)` \| .+ \| `\[[0-9,\s]+\]` \| `-?\d+` \| (?P<status>[^|]+) \|$"
+)
+
+
+def expected_matrix_pairs(cases_list: list[dict]) -> set[tuple[str, str]]:
+    expected: set[tuple[str, str]] = set()
+    for c in cases_list:
+        role = c.get("target_role")
+        cid = c.get("id")
+        if not isinstance(cid, str) or not cid:
+            raise ValueError("Malformed case entry in cases.json: missing id")
+        if role == "host":
+            pairs = [("host", cid)]
+        elif role == "primary":
+            pairs = [("v8-primary", cid), ("v9-primary", cid)]
+        elif role == "standby":
+            pairs = [("v8-standby", cid), ("v9-standby", cid)]
+        else:
+            raise ValueError(f"Unknown target_role in cases.json: {role!r}")
+        for pair in pairs:
+            if pair in expected:
+                raise ValueError(f"Duplicate expected matrix pair in cases.json: {pair}")
+            expected.add(pair)
+    if not expected:
+        raise ValueError("Tagged cases.json produced zero expected matrix pairs")
+    return expected
+
+
+def check_case_execution_detail(
+    text: str,
+    expected_pairs: set[tuple[str, str]],
+    summary_passed: dict[str, int],
+) -> None:
+    detail_sections = re.split(r"(?m)^## Case Execution Detail\s*$", text)
+    if len(detail_sections) != 2:
+        raise ValueError("Expected exactly one '## Case Execution Detail' section")
+    section_body = re.split(r"(?m)^## ", detail_sections[1], maxsplit=1)[0]
+    non_empty = [line.strip() for line in section_body.splitlines() if line.strip()]
+    if len(non_empty) < 3 or non_empty[0] != DETAIL_HEADER or non_empty[1] != DETAIL_SEP:
+        raise ValueError("Missing, empty, or malformed Case Execution Detail table")
+
+    row_lines = non_empty[2:]
+    seen: set[tuple[str, str]] = set()
+    passed_by_target: Counter[str] = Counter()
+    for line in row_lines:
+        m = DETAIL_ROW_RE.match(line)
+        if not m:
+            raise ValueError(f"Malformed Case Execution Detail row: {line!r}")
+        target = m.group("target")
+        case_id = m.group("case_id")
+        status = m.group("status").strip()
+        if status != "PASS":
+            raise ValueError(f"Non-PASS status in Case Execution Detail for ({target}, {case_id}): {status!r}")
+        pair = (target, case_id)
+        if pair in seen:
+            raise ValueError(f"Duplicate Case Execution Detail row: {pair}")
+        seen.add(pair)
+        passed_by_target[target] += 1
+
+    missing = sorted(expected_pairs - seen)
+    unexpected = sorted(seen - expected_pairs)
+    if missing:
+        raise ValueError(f"Missing Case Execution Detail rows ({len(missing)}): {missing[:3]}")
+    if unexpected:
+        raise ValueError(f"Unexpected Case Execution Detail rows ({len(unexpected)}): {unexpected[:3]}")
+    if len(row_lines) != len(expected_pairs):
+        raise ValueError(f"Case Execution Detail row count mismatch: got {len(row_lines)}, expected {len(expected_pairs)}")
+    if dict(passed_by_target) != summary_passed:
+        raise ValueError(
+            f"Case Execution Detail per-target pass counts {dict(passed_by_target)} differ from Target Summary {summary_passed}"
+        )
+
+
 def check_matrix(text: str, sha: str) -> None:
     cases = subprocess.check_output(["git", "show", f"{sha}:e2e/matrix/cases.json"])
-    counts = Counter(c["target_role"] for c in json.loads(cases))
+    cases_list = json.loads(cases)
+    expected_pairs = expected_matrix_pairs(cases_list)
+    counts = Counter(c["target_role"] for c in cases_list)
     per_version = counts["primary"] + counts["standby"]
     total = counts["host"] + 2 * per_version
+    if total != len(expected_pairs):
+        raise ValueError(f"Expected pair count mismatch: {len(expected_pairs)} vs {total}")
     lines = text.splitlines()
     for prefix, value in (
         ("- Cases fingerprint", f"- Cases fingerprint (`cases.json` SHA-256): `{hashlib.sha256(cases).hexdigest()}`"),
@@ -110,10 +190,12 @@ def check_matrix(text: str, sha: str) -> None:
     if len(summary) != 2:
         raise ValueError("Expected exactly one Target Summary")
     rows = [line for line in summary[1].split("\n## ", 1)[0].splitlines() if line.startswith("| `")]
-    expected = [f"| `{name}` | {counts[name.split('-')[-1]]} | 0 |"
-                for name in ("host", "v8-primary", "v8-standby", "v9-primary", "v9-standby")]
+    targets = ("host", "v8-primary", "v8-standby", "v9-primary", "v9-standby")
+    summary_passed = {name: counts[name.split("-")[-1]] for name in targets}
+    expected = [f"| `{name}` | {summary_passed[name]} | 0 |" for name in targets]
     if sorted(rows) != sorted(expected):
         raise ValueError("Target Summary differs from tagged cases.json")
+    check_case_execution_detail(text, expected_pairs, summary_passed)
 
 
 def publish(args, directory: Path) -> None:
