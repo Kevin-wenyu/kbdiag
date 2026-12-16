@@ -283,6 +283,27 @@ class DraftBindingTests(unittest.TestCase):
                 self.assertNotEqual(self.publish(), 0)
         self.assertEqual(self.actions, [])
 
+    def test_exit_code_mismatch_with_pass_status_rejected(self):
+        # Status remains PASS and summary is untouched, but actual_exit or expected_exits contradicts cases.json
+        bad_actual = self.text.replace("| `[0]` | `0` | PASS |", "| `[0]` | `2` | PASS |", 1)
+        bad_expected = self.text.replace("| `[0]` | `0` | PASS |", "| `[64]` | `64` | PASS |", 1)
+        for name, variant in (("bad_actual_exit", bad_actual), ("bad_expected_exits", bad_expected)):
+            with self.subTest(case=name):
+                self.report.write_text(variant)
+                self.assertNotEqual(self.publish(), 0)
+        self.assertEqual(self.actions, [])
+
+    def test_interior_blank_line_or_extra_pipe_column_rejected(self):
+        lines = self.text.splitlines()
+        sep_idx = lines.index("|---|---|---|---|---|---|")
+        interior_blank = "\n".join(lines[:sep_idx + 1] + [""] + lines[sep_idx + 1:]) + "\n"
+        extra_pipe = self.text.replace("| `kbdiag check --help` |", "| `kbdiag check` | `extra` |", 1)
+        for name, variant in (("interior_blank", interior_blank), ("extra_pipe", extra_pipe)):
+            with self.subTest(case=name):
+                self.report.write_text(variant)
+                self.assertNotEqual(self.publish(), 0)
+        self.assertEqual(self.actions, [])
+
     def test_full_320_real_cases_report_passes(self):
         real_cases_path = Path(__file__).resolve().parents[1] / "e2e" / "matrix" / "cases.json"
         real_cases_bytes = real_cases_path.read_bytes()
