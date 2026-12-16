@@ -2,6 +2,7 @@ package rule
 
 import (
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/Kevin-wenyu/kbdiag/internal/facts"
@@ -27,6 +28,11 @@ func Archive(s facts.ArchiveStatus, role string) Result {
 	// "last" forever (and an empty command is not judged, plan B.4)
 	if a.Command == nil || *a.Command == "" {
 		return Result{Verdict: VerdictOK}
+	}
+	cmd := strings.Join(strings.Fields(strings.TrimSuffix(strings.TrimSpace(*a.Command), ";")), " ")
+	switch cmd {
+	case "exit 0", "true", ":", "/bin/true", "/usr/bin/true":
+		return Result{Verdict: VerdictWARN, Findings: []Finding{{ID: "archive.noop", Level: LevelWARN, Symptom: "archive_command is a no-op; successful exits do not prove WAL was saved", Evidence: []Evidence{{ProbeID: facts.ArchiveStatusID, Fields: map[string]any{"archive_mode": a.Mode}}}}}}
 	}
 	failing := a.LastFailedTime != nil && (a.LastArchivedTime == nil || a.LastFailedTime.After(*a.LastArchivedTime))
 	if !failing {

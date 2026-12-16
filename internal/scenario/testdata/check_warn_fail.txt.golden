@@ -4,7 +4,8 @@ check  FAIL  (KingbaseES V008R006C009B0014, primary, system@local,
 SUMMARY
 -------
   findings : 1 FAIL, 1 WARN
-  coverage : 9/9 covered, 0 missing
+  recovery : unverified (coverage measures evidence only)
+  coverage : 10/10 covered, 0 missing
 
 DOMAIN MATRIX
 -------------
@@ -62,6 +63,12 @@ DOMAIN MATRIX
     VERDICT   : OK
     SUMMARY   : within collected thresholds
     DRILLDOWN : kbdiag txn
+  row 10
+    DOMAIN    : indexes
+    STATUS    : ok
+    VERDICT   : OK
+    SUMMARY   : within collected thresholds
+    DRILLDOWN : kbdiag object index --invalid --all-schemas
 
 FINDINGS
 --------

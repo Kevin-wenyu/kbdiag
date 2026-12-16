@@ -36,6 +36,7 @@ func (v *clusterView) write(r *Report, w io.Writer) error {
 	}
 	if v.n.Status != facts.StatusOK {
 		writeNotOKAs(w, "nodes", v.n.Status, v.n.Reason)
+		fmt.Fprintln(w, "  Topology unavailable; node reachability is unknown.")
 	} else if err := v.writeNodes(r, w, names); err != nil {
 		return err
 	}

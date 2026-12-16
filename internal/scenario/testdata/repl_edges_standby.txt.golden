@@ -11,7 +11,7 @@ REPLAY
 ------
   received                  : 0/C0000000
   replayed                  : 0/10000000  (3072 MB received, not replayed yet)
-  last replayed transaction : 10m 0s ago
+  last replayed transaction : 10m 0s ago (age, not transport lag)
   paused                    : yes
 
 DOWNSTREAMS

@@ -11,7 +11,7 @@ REPLAY
 ------
   received                  : 0/A43590F8
   replayed                  : 0/A43590F8  (caught up with what was received)
-  last replayed transaction : 7h 23m ago
+  last replayed transaction : 7h 23m ago (age, not transport lag)
   paused                    : no
 
 DOWNSTREAMS

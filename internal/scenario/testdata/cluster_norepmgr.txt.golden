@@ -8,6 +8,7 @@ NODES
 -----
   not_applicable  (no repmgr schema in database test: not a repmgr cluster, or its metadata is in another database (use
     -d))
+  Topology unavailable; node reachability is unknown.
 
 EVENTS
 ------

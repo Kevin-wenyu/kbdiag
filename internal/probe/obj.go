@@ -411,12 +411,7 @@ func ObjIndexes(ctx context.Context, x *pgx.Conn, o facts.ObjIndexesOptions) fac
 	}
 
 	st, reason, rows := collectArgsMeta(ctx, x, facts.ObjIndexesID, variant, sql, args,
-		func(r pgx.CollectableRow) (facts.ObjIndex, error) {
-			var v facts.ObjIndex
-			err := r.Scan(&v.Schema, &v.Name, &v.TableSchema, &v.TableName, &v.OID, &v.EstimatedBytes,
-				&v.IdxScan, &v.IsPrimary, &v.IsUnique, &v.IsValid, &v.IsReady, &v.IsLive, &v.PartitionRole)
-			return v, err
-		})
+		scanObjIndex)
 	out := facts.ObjIndexes{Status: st, Reason: reason, Rows: rows, Standby: standby, Exact: o.Exact, ExactBudget: objBudget(o.ExactBudget)}
 	if st != facts.StatusOK {
 		return out
@@ -552,4 +547,18 @@ func ObjIndexDetailByOID(ctx context.Context, x *pgx.Conn, oid uint32, exact boo
 		}
 	}
 	return out
+}
+
+// CheckInvalidIndex needs just one witness. The predicate covers all schemas before LIMIT.
+func CheckInvalidIndex(ctx context.Context, x *pgx.Conn) facts.ObjIndexes {
+	q := fmt.Sprintf(objIndexesSQL, "where (not i.indisvalid or not i.indisready)") + " limit 1"
+	st, reason, rows := collectMeta(ctx, x, facts.ObjIndexesID, "invalid-witness", q, scanObjIndex)
+	return facts.ObjIndexes{Status: st, Reason: reason, Rows: rows}
+}
+
+func scanObjIndex(r pgx.CollectableRow) (facts.ObjIndex, error) {
+	var v facts.ObjIndex
+	err := r.Scan(&v.Schema, &v.Name, &v.TableSchema, &v.TableName, &v.OID, &v.EstimatedBytes,
+		&v.IdxScan, &v.IsPrimary, &v.IsUnique, &v.IsValid, &v.IsReady, &v.IsLive, &v.PartitionRole)
+	return v, err
 }

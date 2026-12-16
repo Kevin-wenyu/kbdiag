@@ -18,6 +18,7 @@ NODES
 -----
   skipped  (insufficient_privilege 42501: permission denied for schema repmgr (grant USAGE on schema repmgr and SELECT
     on its tables))
+  Topology unavailable; node reachability is unknown.
 
 EVENTS
 ------

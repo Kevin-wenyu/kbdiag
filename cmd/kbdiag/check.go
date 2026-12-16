@@ -52,6 +52,7 @@ func newCheck(g *globalFlags, stdout io.Writer) *cobra.Command {
 					Limits:      func(c context.Context) facts.FreezeLimits { return probe.FreezeLimits(c, x) },
 					Locks:       func(c context.Context) facts.LockList { return probe.LockList(c, x, info) },
 					Activity:    func(c context.Context) facts.SessionActivity { return probe.SessionActivity(c, x, info) },
+					Indexes:     func(c context.Context) facts.ObjIndexes { return probe.CheckInvalidIndex(c, x) },
 					Prepared:    func(c context.Context) facts.TxnPrepared { return probe.TxnPrepared(c, x, info) },
 				})
 				rep := scenario.Check(info, data, rule.Defaults)

@@ -21,7 +21,7 @@ func (v *slotsView) write(w io.Writer) error {
 		return nil
 	}
 	if len(v.list.Rows) == 0 {
-		fmt.Fprintln(w, "\nNo replication slots observed")
+		fmt.Fprintln(w, "\nNo replication slots observed on this node")
 		return nil
 	}
 	fmt.Fprintln(w, "\nslots")

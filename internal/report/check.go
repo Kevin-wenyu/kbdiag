@@ -39,7 +39,8 @@ func (r *Report) writeCheck(w io.Writer) error {
 	}
 	summaryItems := []kvItem{
 		{Key: "findings", Value: fmt.Sprintf("%d FAIL, %d WARN", fails, warns)},
-		{Key: "coverage", Value: fmt.Sprintf("%d/9 covered, %d missing", covered, len(missing))},
+		{Key: "recovery", Value: "unverified (coverage measures evidence only)"},
+		{Key: "coverage", Value: fmt.Sprintf("%d/%d covered, %d missing", covered, len(r.Data[CheckDomainsID].Rows), len(missing))},
 	}
 	if len(missing) > 0 {
 		summaryItems = append(summaryItems, kvItem{Key: "missing", Value: strings.Join(missing, ", ")})

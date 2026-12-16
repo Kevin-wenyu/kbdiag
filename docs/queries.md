@@ -107,3 +107,6 @@ JSON 的 `Report.Command`、probe_id、finding.id 与 evidence 契约保持兼�
 |---|---|---|---|---|
 | txn | `txn.feedback` | sys_stat_replication：pid、backend_xmin::text、state::text；排除 sys_backend_pid；全活跃复制连接，无 LIMIT / snapshot 函数；低风险目录只读、单连接串行、受既有 timeout / total-timeout 约束；NULL state 或查询错误诚实降级，不按账号名猜权限。**拓扑限制**：`repmgr` 带槽拓扑下备库反馈记录在物理槽 `xmin`（`slot.list`），`sys_stat_replication.backend_xmin` 为 `NULL`；仅无槽物理备库产生非空 `backend_xmin` | `passed`（带槽 NULL+streaming 三权限实测；临时无槽备库实测非空 `backend_xmin`=`"372628"` 与 `feedback_retainer`） | `partial`（带槽 `repmgr_slot_2` 下 `NULL` + `streaming` 三权限实测；V9 无槽非空 `backend_xmin` 分支**仅单元测试验证**） |
 | txn | `txn.horizon`、`txn.horizon_holders` | 纯函数派生，无 SQL；区分用户表 / catalog 候选及 owner / snapshot_reference / slot_retainer / feedback_retainer（`feedback_retainer` 仅无槽物理备库可触发）；备库子 verdict UNKNOWN、不覆盖普通 txn 顶层 | `passed`（V8 干净/多源/三权限/备库/无槽反馈 + 226 矩阵通过） | `passed`（V9 干净/多源/三权限/备库 + 226 矩阵通过；无槽非空 `backend_xmin` 仅单元测试验证） |
+
+### v2-ready 巡检
+复用 obj.indexes 的 invalid-witness 目录查询，当前库所有 schema 先过滤无效或未就绪索引，最多取一个告警样本，非清单。超时降级 UNKNOWN。无关系大小调用。

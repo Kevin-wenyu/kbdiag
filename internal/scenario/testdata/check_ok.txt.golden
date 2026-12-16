@@ -4,12 +4,13 @@ check  OK  (KingbaseES V008R006C009B0014, primary, system@local,
 SUMMARY
 -------
   findings : 0 FAIL, 0 WARN
-  coverage : 9/9 covered, 0 missing
+  recovery : unverified (coverage measures evidence only)
+  coverage : 10/10 covered, 0 missing
 
 DOMAIN MATRIX
 -------------
   DOMAIN       STATUS  VERDICT  SUMMARY                      DRILLDOWN
-  -----------  ------  -------  ---------------------------  ---------------------
+  -----------  ------  -------  ---------------------------  -------------------------------------------
   connections  ok      OK       within collected thresholds  kbdiag session
   license      ok      OK       within collected thresholds  kbdiag server license
   disk         ok      OK       within collected thresholds  kbdiag space
@@ -19,3 +20,4 @@ DOMAIN MATRIX
   freeze       ok      OK       within collected thresholds  kbdiag freeze
   locks        ok      OK       within collected thresholds  kbdiag lock
   txn          ok      OK       within collected thresholds  kbdiag txn
+  indexes      ok      OK       within collected thresholds  kbdiag object index --invalid --all-schemas
