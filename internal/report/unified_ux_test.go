@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"io"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -169,5 +170,79 @@ func TestClientActivity(t *testing.T) {
 	a.add(&lw, 1)
 	if a != (clientActivity{1, 2, 4}) {
 		t.Fatal(a)
+	}
+}
+
+func TestReviewActions(t *testing.T) {
+	t.Setenv("COLUMNS", "80")
+	c := facts.Context{Host: "kingbase-primary.internal", Endpoint: "kingbase-primary.internal:54321", Port: 54321, User: "monitor", Database: "sales_reporting", SSLMode: "require"}
+	r := New("cluster", c, rule.Result{Verdict: rule.VerdictWARN})
+	r.layout = func(*Report, io.Writer) error { return nil }
+	r.Findings = []Finding{{ID: "inactive", Next: []Next{{Command: "kbdiag status", Note: "inactive"}}}, {ID: "detached", Next: []Next{{Command: "kbdiag status", Note: "detached"}, {Command: "kbdiag slots"}}}}
+	var b bytes.Buffer
+	if err := r.WriteText(&b); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Count(b.String(), " status") != 1 || !strings.Contains(b.String(), " slots") {
+		t.Error(b.String())
+	}
+	b.Reset()
+	r = New("space", c, rule.Result{Verdict: rule.VerdictOK})
+	r.SetSpace(facts.SpaceDisk{Status: facts.StatusOK})
+	if err := r.WriteText(&b); err != nil {
+		t.Fatal(err)
+	}
+	_, next, _ := strings.Cut(b.String(), "NEXT\n")
+	if !strings.Contains(next, "\\\n") || !strings.Contains(next, "object table") || !strings.Contains(next, "sales_reporting") {
+		t.Error(b.String())
+	}
+}
+func TestReviewNamedSettings(t *testing.T) {
+	t.Setenv("COLUMNS", "80")
+	v := "%m  [%p]  "
+	p := facts.ParamsChanged{Status: facts.StatusOK, Named: true, Restricted: true, Rows: []facts.Param{{Name: "log_line_prefix", Setting: &v, Source: "default"}}}
+	if rule.Params(p).Verdict != rule.VerdictOK {
+		t.Error("unrelated settings hid a readable value")
+	}
+	p.Named = false
+	if rule.Params(p).Verdict != rule.VerdictUNKNOWN {
+		t.Error("inventory must be incomplete")
+	}
+	p.Named = true
+	p.Rows[0].Source = "configuration file"
+	if rule.Params(p).Verdict != rule.VerdictUNKNOWN {
+		t.Error("missing file")
+	}
+	r := New("params", facts.Context{}, rule.Params(p))
+	r.SetParams(p)
+	r.AddProbe(facts.ParamsChangedID, p.Status, "", facts.ParamColumns, [][]any{p.Rows[0].Row()}, 0)
+	var b, j bytes.Buffer
+	if err := r.WriteText(&b); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.WriteJSON(&j); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(b.String(), v) || !strings.Contains(j.String(), v) {
+		t.Error(b.String())
+	}
+}
+
+func TestReviewSettingRoundTrip(t *testing.T) {
+	if namedSetting(nil, 80) != "-" {
+		t.Fatal("missing setting")
+	}
+	for _, v := range []string{"", "-", strings.Repeat("  中文  \\ \"\t\n", 30) + "  "} {
+		var got string
+		for _, line := range strings.Split(namedSetting(&v, 80), "\n") {
+			piece, err := strconv.Unquote(strings.TrimSpace(line))
+			if err != nil || len(line) > 80 {
+				t.Fatalf("%q: %v", line, err)
+			}
+			got += piece
+		}
+		if got != v {
+			t.Fatalf("round trip %q != %q", got, v)
+		}
 	}
 }

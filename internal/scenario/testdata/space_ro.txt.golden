@@ -15,7 +15,6 @@ DISK
 CAPACITY SCOPE
 --------------
   Databases and tablespaces overlap. Do not add these totals.
-  Current database: kbdiag object table
 
 WAL
 ---
@@ -41,3 +40,7 @@ TABLESPACES
   sys_default  (in data_directory)  411 MB
   sys_global   (in data_directory)       -
   sysaudit     (in data_directory)       -
+
+NEXT
+----
+  kbdiag object table  # inspect tables in the current database

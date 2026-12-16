@@ -38,6 +38,7 @@ select current_setting('is_superuser') = 'on'
 func ParamsChanged(ctx context.Context, x *pgx.Conn) facts.ParamsChanged {
 	return ParamsNamed(ctx, x, "")
 }
+
 func ParamsNamed(ctx context.Context, x *pgx.Conn, name string) facts.ParamsChanged {
 	q, variant := paramsChangedSQL, "default"
 	var args []any
@@ -52,8 +53,12 @@ func ParamsNamed(ctx context.Context, x *pgx.Conn, name string) facts.ParamsChan
 	if st != facts.StatusOK {
 		return facts.ParamsChanged{Status: st, Reason: reason}
 	}
-	if name != "" && len(out) == 0 {
-		return facts.ParamsChanged{Status: facts.StatusSkipped, Reason: "parameter unknown or not visible to this role"}
+	if name != "" {
+		if len(out) == 0 {
+			return facts.ParamsChanged{Status: facts.StatusSkipped, Reason: "parameter unknown or not visible to this role"}
+		}
+		// Only the inventory needs to establish visibility of other settings.
+		return facts.RedactParams(facts.ParamsChanged{Status: facts.StatusOK, Rows: out, Named: true})
 	}
 	vst, vreason, vis := collectMeta(ctx, x, facts.ParamsChangedID, "visibility", paramsCanReadAllSQL, pgx.RowTo[bool])
 	if vst != facts.StatusOK || len(vis) != 1 {
@@ -62,5 +67,5 @@ func ParamsNamed(ctx context.Context, x *pgx.Conn, name string) facts.ParamsChan
 		}
 		return facts.ParamsChanged{Status: vst, Reason: vreason}
 	}
-	return facts.RedactParams(facts.ParamsChanged{Status: facts.StatusOK, Rows: out, Named: name != "", Restricted: !vis[0]})
+	return facts.RedactParams(facts.ParamsChanged{Status: facts.StatusOK, Rows: out, Restricted: !vis[0]})
 }

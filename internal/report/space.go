@@ -24,9 +24,6 @@ func (v *spaceView) write(r *Report, w io.Writer) error {
 		return err
 	}
 	fmt.Fprintln(w, "\ncapacity scope\n  Databases and tablespaces overlap. Do not add these totals.")
-	if cmd, ok := r.formatNextCommand("kbdiag object table"); ok {
-		fmt.Fprintln(w, "  Current database:", cmd)
-	}
 	for _, id := range []string{facts.SpaceWALID, facts.InstDatabasesID, facts.SpaceTablespacesID} {
 		p := r.Data[id]
 		if p.Status != facts.StatusOK {

@@ -156,3 +156,39 @@ func TestNextFollowsInvalidIndexBeyondLimit(t *testing.T) {
 		t.Fatal(b.String())
 	}
 }
+
+func TestReviewIndexScope(t *testing.T) {
+	for _, o := range []ObjIndexesOptions{{AllSchemas: true}, {Schemas: []string{"sys_catalog"}}} {
+		r := ObjIndexes(objContext(), facts.ObjIndexes{Status: facts.StatusOK, Rows: []facts.ObjIndex{{Schema: "sys_catalog", Name: "bad", TableSchema: "sys_catalog", TableName: "owner"}}}, o)
+		var b bytes.Buffer
+		if err := r.WriteText(&b); err != nil {
+			t.Fatal(err)
+		}
+		_, next, _ := strings.Cut(b.String(), "NEXT\n")
+		want := "--all-schemas"
+		if !o.AllSchemas {
+			want = "--schema 'sys_catalog'"
+		}
+		if !strings.Contains(next, want) {
+			t.Fatal(next)
+		}
+	}
+}
+func TestReviewSQLIdentity(t *testing.T) {
+	id := int64(7)
+	db := "销售 库"
+	user := "审'计"
+	for _, unsafe := range []bool{false, true} {
+		if unsafe {
+			user = "审\n计"
+		}
+		r := Top(objContext(), facts.SQLTop{Status: facts.StatusOK, Rows: []facts.Statement{{QueryID: &id, Datname: &db, Username: &user}}}, TopOptions{By: "time"})
+		var b bytes.Buffer
+		if err := r.WriteText(&b); err != nil {
+			t.Fatal(err)
+		}
+		if unsafe && strings.Contains(b.String(), "sql show") || !unsafe && (!strings.Contains(b.String(), "--sql-db='销售 库'") || !strings.Contains(b.String(), "--sql-user='审'\\''计'")) {
+			t.Fatal(b.String())
+		}
+	}
+}

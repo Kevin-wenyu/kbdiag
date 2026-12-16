@@ -27,6 +27,11 @@ func (r *Report) SetTopScope(t facts.SQLTop, by string, limit int, sqlDB, sqlUse
 	r.layout = func(r *Report, w io.Writer) error { return v.write(r, w) }
 }
 
+// SQL filters are shell arguments, not identifiers in an ASCII table.
+func safeSQLFilter(s *string) bool {
+	return s != nil && *s != "" && escapeControl(*s) == *s
+}
+
 func (v *topView) write(r *Report, w io.Writer) error {
 	h := newDiagnosticWriter(w)
 	h.section("STATEMENTS", fmt.Sprintf("%d profiles, by %s; cumulative since last reset (time unknown); read/temp in blocks", len(v.t.Rows), v.by))
@@ -77,7 +82,7 @@ func (v *topView) write(r *Report, w io.Writer) error {
 	for _, statement := range shown {
 		if statement.QueryID != nil {
 			cmd := fmt.Sprintf("kbdiag sql show --id=%d", *statement.QueryID)
-			if statement.Datname == nil || statement.Username == nil || !nextIdentifier(*statement.Datname) || !nextIdentifier(*statement.Username) {
+			if !safeSQLFilter(statement.Datname) || !safeSQLFilter(statement.Username) {
 				continue
 			}
 			cmd += " --sql-db=" + shellQuote(*statement.Datname) + " --sql-user=" + shellQuote(*statement.Username)

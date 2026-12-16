@@ -12,7 +12,6 @@ DISK
 CAPACITY SCOPE
 --------------
   Databases and tablespaces overlap. Do not add these totals.
-  Current database: kbdiag object table
 
 WAL
 ---
@@ -26,3 +25,7 @@ DATABASES
 TABLESPACES
 -----------
   count : 0
+
+NEXT
+----
+  kbdiag object table  # inspect tables in the current database

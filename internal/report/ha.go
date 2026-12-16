@@ -109,9 +109,7 @@ func renderDomainBody(r *Report, w io.Writer) error {
 			}
 		}
 	}
-	seen := map[string]bool{}
 	var nextEntries []nextEntry
-	maxNext := 2 - inlineActions
 	for _, f := range r.Findings {
 		actions := f.Next
 		if f.ID == "params.pending_restart" && len(actions) > 1 {
@@ -122,21 +120,16 @@ func renderDomainBody(r *Report, w io.Writer) error {
 			}
 		}
 		for _, n := range actions {
-			action := n.Command
-			if action == "" {
-				action = n.SQL
-			}
-			s := action + "\x00" + n.Note
-			if action != "" && !seen[s] && len(seen) < maxNext {
+			if n.Command != "" || n.SQL != "" {
 				nextEntries = append(nextEntries, nextEntry{Command: n.Command, SQL: n.SQL, Note: n.Note})
-				seen[s] = true
 			}
 		}
 	}
+	if r.Command == "space" {
+		nextEntries = append(nextEntries, nextEntry{Command: "kbdiag object table", Note: "inspect tables in the current database"})
+	}
 	if len(nextEntries) > 0 {
-		if err := writeNextSection(w, p, r, nextEntries, width); err != nil {
-			return err
-		}
+		return writeNextBudget(w, p, r, nextEntries, width, 2-inlineActions)
 	}
 	var drilldowns []string
 	switch r.Command {
@@ -154,7 +147,7 @@ func renderDomainBody(r *Report, w io.Writer) error {
 		}
 		drilldowns = []string{"kbdiag server params", "kbdiag server license"}
 	}
-	if len(drilldowns) > 0 && len(seen) == 0 && inlineActions == 0 {
+	if len(drilldowns) > 0 && inlineActions == 0 {
 		var entries []nextEntry
 		for _, cmd := range drilldowns {
 			entries = append(entries, nextEntry{Command: cmd, Note: "inspect full domain evidence"})

@@ -279,10 +279,14 @@ type resolvedNext struct {
 }
 
 func writeNextSection(w io.Writer, pal palette, r *Report, entries []nextEntry, width int) error {
+	return writeNextBudget(w, pal, r, entries, width, 2)
+}
+
+func writeNextBudget(w io.Writer, pal palette, r *Report, entries []nextEntry, width, budget int) error {
 	seen := map[string]bool{}
 	var resolved []resolvedNext
 	for _, e := range entries {
-		if len(resolved) == 2 {
+		if len(resolved) >= budget {
 			break
 		}
 		if e.Command != "" {
