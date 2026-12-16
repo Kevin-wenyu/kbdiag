@@ -9,7 +9,7 @@
   ],
   "hero": {
     "align": "center",
-    "eyebrow": "KINGBASEES · 命令行诊断",
+    "eyebrow": "KINGBASEES V8R6 + V9 · 单静态二进制",
     "title_lines": [
       {
         "words": [
@@ -26,17 +26,17 @@
         ]
       }
     ],
-    "lead": "面向 KES V8R6 + V9 的只读诊断工具。单个静态二进制，12 个规范命令；给结论、给证据、给下一步。",
+    "lead": "面向 KES V8R6 + V9 的单静态二进制只读诊断工具。12 个规范命令、6 组正交入口，出事沿证据链速查，平时无锁摸底。",
     "actions": [
       {
-        "label": "开始第一次检查",
+        "label": "快速开始",
         "url": "docs/get-started/",
         "style": "primary",
         "icon": "fa-solid fa-terminal"
       },
       {
-        "label": "了解全部功能",
-        "url": "docs/features/",
+        "label": "命令手册",
+        "url": "docs/reference/",
         "style": "ghost"
       },
       {
@@ -47,14 +47,14 @@
     ]
   },
   "code-plate": {
-    "eyebrow": "从一个问题开始",
-    "title": "这是个什么实例？有没有卡住的？",
-    "desc": "以下是命令使用示例，不是现场执行结果。先编译二进制并拷到数据库主机。",
-    "lang": "bash",
-    "code": "kbdiag status\nkbdiag check --html ./patrol.html\nkbdiag lock --tree\nkbdiag session <pid>\nkbdiag sql top"
+    "eyebrow": "真实诊断输出",
+    "title": "先给结论，再列结构化证据与可执行下一步",
+    "desc": "KES V9 纯目录无锁复合分区钻取——零关系锁、三层严格分账（root / branch / leaf）与按 schema 叶容量分布。",
+    "lang": "text",
+    "code": "$ kbdiag object partition -d shop app.trade --tree --bounds --group-by schema\nobject partition  OK  (primary, system@local, db=shop)\n\nPARTITION SUMMARY\n-----------------\n  roots=1  branches=2  leaves=5  scope=non-system  descendants=all schemas\n  app.trade [root] RANGE (trade_day)  depth=2  branches=2  leaves=5  default=true\n\nPARTITION TREE\n--------------\n  app.trade [root] RANGE (trade_day) direct=3 level2=4 branches=2 leaves=5\n    app.trade_jan [branch] HASH (account_id)  FOR VALUES FROM (20260101) TO (20260201)\n      app.trade_h0 [leaf] 16 kB  FOR VALUES WITH (modulus 2, remainder 0)\n      archive.trade_h1 [leaf] 32 kB  FOR VALUES WITH (modulus 2, remainder 1)\n    archive.trade_default [leaf] 24 kB  DEFAULT\n\nCAPACITY BY LEAF SCHEMA\n-----------------------\n  app      leaves=2  heap=24 kB\n  archive  leaves=3  heap=64 kB"
   },
   "cards": {
-    "eyebrow": "按问题找到入口",
+    "eyebrow": "6 组正交入口",
     "title": "12 个命令，6 组入口",
     "columns": 3,
     "items": [
@@ -62,103 +62,106 @@
         "title": "总入口",
         "desc": "status, check",
         "url": "docs/reference/#group-0",
-        "icon": "fa-solid fa-terminal"
+        "icon": "fa-solid fa-gauge-high"
       },
       {
         "title": "运行与并发",
         "desc": "session, lock, txn",
         "url": "docs/reference/#group-1",
-        "icon": "fa-solid fa-terminal"
+        "icon": "fa-solid fa-wave-square"
       },
       {
         "title": "工作负载",
         "desc": "sql",
         "url": "docs/reference/#group-2",
-        "icon": "fa-solid fa-terminal"
+        "icon": "fa-solid fa-bolt"
       },
       {
         "title": "存储、对象与维护",
         "desc": "space, object, maint",
         "url": "docs/reference/#group-3",
-        "icon": "fa-solid fa-terminal"
+        "icon": "fa-solid fa-hard-drive"
       },
       {
         "title": "持久化与刷盘",
         "desc": "wal",
         "url": "docs/reference/#group-4",
-        "icon": "fa-solid fa-terminal"
+        "icon": "fa-solid fa-database"
       },
       {
         "title": "复制与实例",
         "desc": "ha, server",
         "url": "docs/reference/#group-5",
-        "icon": "fa-solid fa-terminal"
+        "icon": "fa-solid fa-server"
       }
     ]
   },
   "capabilities": {
-    "eyebrow": "看 · 查 · 顺藤摸瓜",
-    "title": "每条 finding 都告诉你下一步看哪里",
+    "eyebrow": "面向生产级 KES 运维",
+    "title": "高锁争用下依然安全，盲区从不伪装 OK",
     "items": [
       {
-        "ref": "01 / 看",
-        "title": "先拿到事实",
+        "ref": "01 / 只读无锁防线",
+        "title": "DDL 持锁场景下的零侵入诊断",
         "bullets": [
-          "实例连得上吗？是什么角色？连接快满了吗？",
-          "退出码就是结论：0 OK，1 WARN，2 FAIL，3 UNKNOWN。"
+          "强制只读事务、500ms lock_timeout 与单连接串行，绝不执行写操作或 EXPLAIN ANALYZE。",
+          "表被独占锁时用 --catalog-only 秒级返回，分区摸底默认全走纯目录无锁查询。"
         ],
-        "url": "docs/get-started/",
+        "url": "docs/reference/object/",
         "visual": {
           "type": "code",
-          "title": "kbdiag",
+          "title": "低锁逃生阀",
           "lines": [
             {
-              "text": "~/kbdiag status"
+              "text": "kbdiag object table app.orders --catalog-only"
             },
             {
-              "text": "echo $?"
+              "text": "kbdiag object partition --by=size"
             }
           ]
         }
       },
       {
-        "ref": "02 / 查",
-        "title": "单个维度深查",
+        "ref": "02 / 深度证据链",
+        "title": "复合分区树、锁等待链与事务地平线深钻",
         "bullets": [
-          "按作用域选择命令：实例、当前库或 esrep 元数据库。",
-          "缺失、遮蔽与不适用分别展示。"
+          "多级 RANGE/HASH/LIST 分区零重复计容，跨 schema 缺失叶子强制标缺口并降级 UNKNOWN。",
+          "沿 lock --tree 锁定源头持锁会话，用 txn 拆解 2PC、复制槽与备库反馈 xmin 持有者。"
         ],
-        "url": "docs/features/",
+        "url": "docs/scenarios/lock-waits/",
         "visual": {
           "type": "code",
-          "title": "kbdiag",
+          "title": "排障深钻",
           "lines": [
-            {
-              "text": "kbdiag session waits"
-            },
             {
               "text": "kbdiag lock --tree"
             },
             {
-              "text": "kbdiag sql show --id=-123"
+              "text": "kbdiag txn"
+            },
+            {
+              "text": "kbdiag object partition app.trade --tree --bounds"
             }
           ]
         }
       },
       {
-        "ref": "03 / 顺藤摸瓜",
-        "title": "按提示继续排查",
+        "ref": "03 / 离线巡检与自动化",
+        "title": "零 JS 离线 HTML 报告与标准退出码",
         "bullets": [
-          "每条 finding 都会给出复核命令或建议处置动作，供人工确认。",
-          "建议的处理语句只打印，不执行。"
+          "一条命令完成有界九域健康巡检，原子落盘 0600 权限、带 CSP 头的离线 HTML 报告。",
+          "稳定 JSON 契约与 Nagios 退出码（0 OK / 1 WARN / 2 FAIL / 3 UNKNOWN）直接对接监控脚本。"
         ],
-        "url": "docs/scenarios/",
+        "url": "docs/reference/check/",
         "visual": {
           "type": "code",
-          "title": "kbdiag",
+          "title": "巡检与自动化",
           "lines": [
             {
-              "text": "kbdiag session 435308"
+              "text": "kbdiag check --html ./patrol.html"
+            },
+            {
+              "text": "kbdiag status --json"
             }
           ]
         }
@@ -166,26 +169,26 @@
     ]
   },
   "faq": {
-    "title": "开始之前",
+    "title": "常见问题",
     "style": "flat",
     "items": [
       {
-        "question": "数据库主机上要装什么？",
-        "answer": "只要这一个二进制。它自己实现线协议，不需要 ksql 或任何运行时；以 kingbase OS 用户走本地 socket 连接即可。"
+        "question": "数据库主机需要预装什么环境？",
+        "answer": "只需拷入单个 kbdiag 静态二进制。它直连 KingbaseES 线协议，不依赖 ksql、Python 或任何外部运行库。"
       },
       {
-        "question": "它会改我的数据库吗？",
-        "answer": "不会。每个连接都是只读事务并设了 lock_timeout。ROLLBACK PREPARED 之类的处理语句只打印出来让你判断，从不执行。"
+        "question": "会阻塞线上业务或修改数据库状态吗？",
+        "answer": "不会。每次连接强制开启只读事务与 500ms lock_timeout，绝不执行杀会话或写操作；持独占锁场景还提供 --catalog-only 与纯目录 object partition 无锁路径。"
       },
       {
-        "question": "支持哪些版本？",
-        "answer": "支持 KES V8R6 + V9，按能力选择适配 SQL；repmgr 拓扑由 cluster 单独检查。"
+        "question": "支持哪些 KingbaseES 版本与部署形态？",
+        "answer": "同时支持 KES V8R6 与 V9 的单机和 repmgr 主备集群。通过能力探测自动适配 32/64 位 XID 及主备视图差异。"
       }
     ]
   },
   "cta": {
-    "title": "开始第一次检查",
-    "text": "复制二进制到 KES V8R6 或 V9 主机，先运行 status，再用 check --html 保存离线报告。",
+    "title": "30 秒完成第一次 KingbaseES 现场体检",
+    "text": "拷入单个静态二进制，运行 status 看首屏，再用 check --html 导出离线巡检报告。",
     "label": "打开快速开始",
     "url": "docs/get-started/",
     "style": "primary"

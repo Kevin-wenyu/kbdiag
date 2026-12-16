@@ -127,15 +127,21 @@ func TestDocsListTheRealCommands(t *testing.T) {
 	if len(want) != 12 {
 		t.Fatalf("canonical count = %d, want 12", len(want))
 	}
-	data, err := os.ReadFile("../../README.md")
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, heading := range []string{"Commands", "命令"} {
-		marker := "\n## " + heading + "\n"
+	for _, tc := range []struct {
+		file    string
+		heading string
+	}{
+		{"../../README.md", "Commands"},
+		{"../../README.zh-CN.md", "命令"},
+	} {
+		data, err := os.ReadFile(tc.file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		marker := "\n## " + tc.heading + "\n"
 		_, section, ok := strings.Cut(string(data), marker)
 		if !ok {
-			t.Fatalf("missing %s", heading)
+			t.Fatalf("%s: missing %s", tc.file, tc.heading)
 		}
 		section, _, _ = strings.Cut(section, "\n## ")
 		var got []string
@@ -144,7 +150,7 @@ func TestDocsListTheRealCommands(t *testing.T) {
 		}
 		sort.Strings(got)
 		if !slices.Equal(got, want) {
-			t.Errorf("README %s commands %v, want %v", heading, got, want)
+			t.Errorf("%s %s commands %v, want %v", tc.file, tc.heading, got, want)
 		}
 	}
 }

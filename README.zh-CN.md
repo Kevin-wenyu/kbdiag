@@ -1,0 +1,96 @@
+# kbdiag
+
+面向 **KingbaseES（KES V8R6 + V9）** 的只读命令行诊断与基线摸底工具——单个静态二进制，12 个规范命令：给结论、给证据、给下一步。
+
+[English](README.md) | **简体中文**
+
+[![CI](https://github.com/Kevin-wenyu/kbdiag/actions/workflows/ci.yml/badge.svg)](https://github.com/Kevin-wenyu/kbdiag/actions/workflows/ci.yml)
+[![Docs](https://github.com/Kevin-wenyu/kbdiag/actions/workflows/github-pages.yaml/badge.svg)](https://kevin-wenyu.github.io/kbdiag/zh/)
+[![Go](https://img.shields.io/badge/Go-1.24%2B-00ADD8?logo=go&logoColor=white)](go.mod)
+[![License](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
+[![KingbaseES](https://img.shields.io/badge/KingbaseES-V8R6%20%7C%20V9-1f6feb)](docs/queries.md)
+
+> **完整在线文档与 DBA 实战卡**：**[https://kevin-wenyu.github.io/kbdiag/zh/](https://kevin-wenyu.github.io/kbdiag/zh/)**
+
+## 为什么选择 kbdiag
+
+- **单静态二进制，零主机依赖**：直连 KingbaseES 线协议，无需 `ksql`、Python 或任何运行时，拷到数据库主机即可直接运行。
+- **100% 只读与严格防锁护栏**：强制 `default_transaction_read_only = on`、`lock_timeout = 500ms`、单连接串行；提供纯目录无锁分区拓扑（`object partition`）与 `--catalog-only` 低锁逃生阀，表被 DDL 持独占锁时仍秒级返回。
+- **KES V8R6 / V9 自适应**：按能力探测选 SQL 变体而非猜版本，统一兼容 4/8 字节 XID、单机与 `repmgr` 主备集群，权限不足或采集缺口诚实标 `redacted`/`UNKNOWN`。
+
+## 安装与快速上手
+
+从 [GitHub Releases](https://github.com/Kevin-wenyu/kbdiag/releases) 下载预编译 Linux 静态二进制（`linux/amd64` 或 `linux/arm64`），或一行源码编译：
+
+```bash
+CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o kbdiag ./cmd/kbdiag
+```
+
+将二进制拷至数据库主机，以 `kingbase` 系统用户直接运行（默认走本机 `/tmp/.s.KINGBASE.54321` socket）：
+
+```bash
+./kbdiag status                                                       # 登机第一眼：角色、连接、延迟、本机磁盘
+./kbdiag lock --tree                                                  # 阻塞等待链与源头持锁者
+./kbdiag object partition -d app sales.trade --tree --bounds          # 无锁复合分区树与分区边界
+./kbdiag wal retention                                                # 复制槽、归档积压与 WAL 保留原因
+./kbdiag check --html ./patrol.html                                   # 有界九域健康巡检 + 零 JS 离线 HTML 报告
+```
+
+**退出码（Nagios 约定）**：`0` OK · `1` WARN · `2` FAIL · `3` UNKNOWN · `64` 参数错误 · `69` 连接失败
+
+## 真机输出预览
+
+KES V9 实测输出（`kbdiag object partition -d kbdiag_lab_shop xpart_p.audit24_trade --tree --bounds --group-by schema`）：
+
+```text
+object partition  OK  (primary, system@local, endpoint=/tmp/.s.KINGBASE.54321,
+    db=kbdiag_lab_shop, 2026-12-16T04:49:32Z)
+
+PARTITION SUMMARY
+-----------------
+  roots=1  branches=2  leaves=5  scope=non-system  descendants=all schemas
+  Leaf heap estimates only (relpages). Parent/branch pages, indexes and TOAST excluded.
+  xpart_p.audit24_trade [root] RANGE (trade_day)
+  depth=2 direct=3 level2=4 branches=2 leaves=5 default=true cross_schema=true
+  tree=0 bytes  in_scope=0 bytes
+
+PARTITION TREE
+--------------
+  xpart_p.audit24_trade [root] RANGE (trade_day) direct=3 level2=4 branches=2 leaves=5
+    xpart_c.audit24_default [leaf] 0 bytes  DEFAULT
+    xpart_c.audit24_feb [branch] LIST (region) direct=2 level2=0 branches=0 leaves=2  FOR VALUES FROM (20260201) TO (20260301)
+      xpart_c.audit24_east [leaf] 0 bytes  FOR VALUES IN (1, 2)
+      xpart_p.audit24_other [leaf] 0 bytes  DEFAULT
+    xpart_p.audit24_jan [branch] HASH (account_id) direct=2 level2=0 branches=0 leaves=2  FOR VALUES FROM (20260101) TO (20260201)
+      xpart_c.audit24_h1 [leaf] 0 bytes  FOR VALUES WITH (modulus 2, remainder 1)
+      xpart_p.audit24_h0 [leaf] 0 bytes  FOR VALUES WITH (modulus 2, remainder 0)
+
+CAPACITY BY LEAF SCHEMA
+-----------------------
+  xpart_c  leaves=3  heap=0 bytes
+  xpart_p  leaves=2  heap=0 bytes
+```
+
+## 命令
+
+<!-- GENERATED:CLI-COMMANDS-ZH:START -->
+共 **12** 个规范顶层命令（6 组，与 `kbdiag --help` 一致）：
+
+| 命令 | 子命令与定位 | 实战卡 |
+|---|---|---|
+| `status` | `sample` · 两者兼有 | [查看文档](https://kevin-wenyu.github.io/kbdiag/zh/docs/reference/status/) |
+| `check` | 两者兼有 | [查看文档](https://kevin-wenyu.github.io/kbdiag/zh/docs/reference/check/) |
+| `session` | `[pid]`, `waits`, `progress` · 排障 | [查看文档](https://kevin-wenyu.github.io/kbdiag/zh/docs/reference/session/) |
+| `lock` | `[pid]` · 排障 | [查看文档](https://kevin-wenyu.github.io/kbdiag/zh/docs/reference/lock/) |
+| `txn` | 排障 | [查看文档](https://kevin-wenyu.github.io/kbdiag/zh/docs/reference/txn/) |
+| `sql` | `top`, `show [signed-int64]` · 两者兼有 | [查看文档](https://kevin-wenyu.github.io/kbdiag/zh/docs/reference/sql/) |
+| `space` | `db [name]`, `tablespace [name]` · 两者兼有 | [查看文档](https://kevin-wenyu.github.io/kbdiag/zh/docs/reference/space/) |
+| `object` | `summary`, `table [name]`, `partition [name]`, `index [name]`, `seq [name]` · 两者兼有 | [查看文档](https://kevin-wenyu.github.io/kbdiag/zh/docs/reference/object/) |
+| `maint` | `summary`, `vacuum`, `freeze` · 两者兼有 | [查看文档](https://kevin-wenyu.github.io/kbdiag/zh/docs/reference/maint/) |
+| `wal` | `archive`, `checkpoint`, `retention` · 排障 | [查看文档](https://kevin-wenyu.github.io/kbdiag/zh/docs/reference/wal/) |
+| `ha` | `summary`, `repl`, `slots [name]`, `cluster` · 两者兼有 | [查看文档](https://kevin-wenyu.github.io/kbdiag/zh/docs/reference/ha/) |
+| `server` | `params`, `license` · 盘点 | [查看文档](https://kevin-wenyu.github.io/kbdiag/zh/docs/reference/server/) |
+<!-- GENERATED:CLI-COMMANDS-ZH:END -->
+
+- **全量参数、连接配置与兼容别名**：[命令与参数速查](https://kevin-wenyu.github.io/kbdiag/zh/docs/cli-reference/) · [命令组合矩阵](https://kevin-wenyu.github.io/kbdiag/zh/docs/command-matrix/)
+- **查询清单、只读安全红线与安全策略**：[docs/queries.md](docs/queries.md) · [SECURITY.md](SECURITY.md) · [Apache-2.0 协议](LICENSE)
