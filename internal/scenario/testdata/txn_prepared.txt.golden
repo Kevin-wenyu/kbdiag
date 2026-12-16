@@ -38,5 +38,3 @@ FINDINGS
 NEXT
 ----
   kbdiag txn --json  # check 2PC coordinator before commit/rollback
-  kbdiag txn --json
-    # check the 2PC coordinator in database test for the intended outcome before COMMIT PREPARED or ROLLBACK PREPARED

@@ -35,8 +35,3 @@ HOLDS (3)
   public.t (tuple)  ExclusiveLock
   transactionid     ExclusiveLock
   virtualxid        ExclusiveLock
-
-NEXT
-----
-  kbdiag lock --tree  # global blocking picture
-  kbdiag txn  # transaction horizon and prepared transactions

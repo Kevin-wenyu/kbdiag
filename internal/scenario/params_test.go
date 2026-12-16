@@ -86,8 +86,8 @@ func TestParamsTwoFindingsLongValueRestrictedAnd80Cols(t *testing.T) {
 	if !strings.Contains(joined, "plugin_epsilon_tail_marker") {
 		t.Errorf("long value tail clipped in:\n%s", out)
 	}
-	if !strings.Contains(joined, "ALTER SYSTEM SET shared_preload_libraries") || !strings.Contains(joined, "ALTER SYSTEM SET max_connections") {
-		t.Errorf("missing remediation for second pending parameter in:\n%s", out)
+	if !strings.Contains(joined, "where name = 'shared_preload_libraries'") || !strings.Contains(joined, "where name = 'max_connections'") {
+		t.Errorf("missing verification for second pending parameter in:\n%s", out)
 	}
 	for _, line := range strings.Split(strings.TrimSuffix(out, "\n"), "\n") {
 		if len(line) > 80 {

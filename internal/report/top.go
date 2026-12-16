@@ -77,12 +77,10 @@ func (v *topView) write(r *Report, w io.Writer) error {
 	for _, statement := range shown {
 		if statement.QueryID != nil {
 			cmd := fmt.Sprintf("kbdiag sql show --id=%d", *statement.QueryID)
-			if v.sqlDB != "" {
-				cmd += " --sql-db=" + shellQuote(v.sqlDB)
+			if statement.Datname == nil || statement.Username == nil || !nextIdentifier(*statement.Datname) || !nextIdentifier(*statement.Username) {
+				continue
 			}
-			if v.sqlUser != "" {
-				cmd += " --sql-user=" + shellQuote(v.sqlUser)
-			}
+			cmd += " --sql-db=" + shellQuote(*statement.Datname) + " --sql-user=" + shellQuote(*statement.Username)
 			next = append(next, nextEntry{Command: cmd, Note: "inspect statement profile"})
 			break
 		}

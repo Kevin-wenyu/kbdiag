@@ -18,5 +18,5 @@ FINDINGS
 
 NEXT
 ----
-  kbdiag object table '"public"."orders"'  # inspect the owning table
-  kbdiag object summary  # review the database object scope
+  kbdiag object index '"public"."orders_bad_idx"'  # inspect invalid or unready index
+  kbdiag object table '"public"."orders"'  # inspect the affected table

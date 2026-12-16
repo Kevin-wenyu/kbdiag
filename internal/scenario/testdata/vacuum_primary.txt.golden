@@ -49,4 +49,3 @@ NEXT
     with ALTER TABLE ... RESET (autovacuum_enabled) unless it was turned off on purpose
   kbdiag txn
     # if dead tuples remain after VACUUM: inspect observed horizon candidates; dead tuples alone do not prove retention
-  kbdiag slots  # or a replication slot's xmin

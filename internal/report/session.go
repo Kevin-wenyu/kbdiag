@@ -276,11 +276,12 @@ func (v *sessionView) writeNext(r *Report, w io.Writer) {
 	}
 	seenBlocker := map[int32]bool{}
 	emittedBlockers := 0
-	has2PC := false
+	waiting, has2PC := false, false
 	for _, l := range v.locks.Rows {
 		if v.locks.Status != facts.StatusOK || !v.mine(l) || l.Granted {
 			continue
 		}
+		waiting = true
 		for _, pid := range l.Blockers() {
 			if pid == facts.PreparedBlocker {
 				has2PC = true
@@ -296,11 +297,11 @@ func (v *sessionView) writeNext(r *Report, w io.Writer) {
 			}
 		}
 	}
-	entries = append(entries, nextEntry{Command: "kbdiag lock --tree", Note: "global blocking picture"})
 	if has2PC {
-		entries = append(entries, nextEntry{Command: "kbdiag txn", Note: "inspect blocking prepared transaction (2PC) and horizon"})
-	} else {
-		entries = append(entries, nextEntry{Command: "kbdiag txn", Note: "transaction horizon and prepared transactions"})
+		entries = append(entries, nextEntry{Command: "kbdiag txn", Note: "inspect prepared blocker (2PC)"})
+	}
+	if waiting {
+		entries = append(entries, nextEntry{Command: "kbdiag lock --tree", Note: "global blocking picture"})
 	}
 	contested := map[string]bool{}
 	for _, l := range v.locks.Rows {

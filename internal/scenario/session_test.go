@@ -34,7 +34,7 @@ func TestSessionReusesPeerActivity(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := out.String()
-	for _, s := range []string{"SESSION 7\n---------", "SQL\n---", "WAITING FOR (1)\n---------------", "BLOCKING (1)\n------------", "HOLDS (1)\n---------", "NEXT\n----", "[2001:db8::7]:54321", "backend     : 1h", "queryid     : 9223372036854775808", "blocked-app", "blocking-app", "reader/db", "  select 1;\n  select 2;", "kbdiag session 9", "kbdiag lock --tree", "kbdiag lock --table 'public.t'"} {
+	for _, s := range []string{"SESSION 7\n---------", "SQL\n---", "WAITING FOR (1)\n---------------", "BLOCKING (1)\n------------", "HOLDS (1)\n---------", "NEXT\n----", "[2001:db8::7]:54321", "backend     : 1h", "queryid     : 9223372036854775808", "blocked-app", "blocking-app", "reader/db", "  select 1;\n  select 2;", "kbdiag session 9", "kbdiag lock --tree"} {
 		if !strings.Contains(text, s) {
 			t.Errorf("missing %q in:\n%s", s, text)
 		}

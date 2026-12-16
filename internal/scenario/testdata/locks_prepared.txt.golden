@@ -23,4 +23,3 @@ NEXT
 ----
   kbdiag txn  # inspect prepared blocker (2PC)
   kbdiag lock --tree  # inspect full blocking chain
-  kbdiag txn  # the blocker is an uncommitted two-phase transaction: its gid and how long it has been pending

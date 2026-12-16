@@ -40,8 +40,4 @@ FINDINGS
 NEXT
 ----
   kbdiag session 100  # inspect blocker (3 waiters)
-  kbdiag session 101  # inspect blocker (2 waiters)
   kbdiag txn  # inspect prepared blocker (2PC)
-  kbdiag lock --tree  # inspect full blocking chain
-  kbdiag session 100  # what the blocking session is doing
-  kbdiag session 101  # what the blocking session is doing

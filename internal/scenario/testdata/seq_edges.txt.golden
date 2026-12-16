@@ -25,4 +25,3 @@ NEXT
     kbdiag object seq --json; it stops at its MAXVALUE, short of what its type allows
   ALTER SEQUENCE public.orders_id_seq AS bigint # the column it feeds must become bigint first (ALTER TABLE ... ALTER
     COLUMN ... TYPE bigint rewrites the table)
-  ALTER SEQUENCE public.down MINVALUE <lower>  # it stops at its MINVALUE, short of what its type allows

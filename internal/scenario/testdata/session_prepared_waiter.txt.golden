@@ -26,5 +26,5 @@ WAITING FOR (1)
 
 NEXT
 ----
+  kbdiag txn  # inspect prepared blocker (2PC)
   kbdiag lock --tree  # global blocking picture
-  kbdiag txn  # inspect blocking prepared transaction (2PC) and horizon

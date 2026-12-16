@@ -509,10 +509,10 @@ node2（备库），同一次采集。`inst.upstream` 没有 repmgr 节点名，
     {
       "id": "slot.inactive",
       "level": "WARN",
-      "symptom": "replication slot repmgr_slot_2 is inactive, retaining 48 MB WAL, xmin 5859 holding back the vacuum horizon",
+      "symptom": "replication slot repmgr_slot_2 is inactive, retaining 48 MB WAL, xmin 5859 holding back the vacuum horizon. Check the downstream subscriber/consumer on its own host; downstream address unknown.",
       "evidence": [{"probe_id": "slot.list", "fields": {"slot_name": "repmgr_slot_2", "active": false, "xmin": 5859, "catalog_xmin": null, "retained_wal_bytes": 50331648}}],
       "cause": null,
-      "next": [{"kind": "verify", "command": "kbdiag status", "note": "run on this slot's downstream node (usually a standby): if it cannot connect, the node is down; inst.upstream warns when it has no receiver, the receiver is not streaming, or nothing has come for longer than wal_receiver_timeout"}]
+      "next": []
     }
   ],
   "redacted": []

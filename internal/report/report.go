@@ -107,6 +107,10 @@ func New(command string, c facts.Context, r rule.Result) *Report {
 			out.Evidence = append(out.Evidence, Evidence{ProbeID: e.ProbeID, Fields: e.Fields})
 		}
 		for _, n := range f.Next {
+			if f.ID == "slot.inactive" && n.Command == "kbdiag status" {
+				out.Symptom += ". Check the downstream subscriber/consumer on its own host; downstream address unknown."
+				continue
+			}
 			n.Command = withConnectionTarget(n.Command, c)
 			out.Next = append(out.Next, Next(n))
 		}

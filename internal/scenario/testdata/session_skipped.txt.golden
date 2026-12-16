@@ -29,6 +29,4 @@ HOLDS (2)
 
 NEXT
 ----
-  kbdiag lock --tree  # global blocking picture
-  kbdiag txn  # transaction horizon and prepared transactions
   kbdiag lock --table 'public.t'  # held relation locks

@@ -282,6 +282,9 @@ func writeNextSection(w io.Writer, pal palette, r *Report, entries []nextEntry, 
 	seen := map[string]bool{}
 	var resolved []resolvedNext
 	for _, e := range entries {
+		if len(resolved) == 2 {
+			break
+		}
 		if e.Command != "" {
 			fullCmd, ok := r.formatNextCommand(e.Command)
 			if !ok {
@@ -292,7 +295,7 @@ func writeNextSection(w io.Writer, pal palette, r *Report, entries []nextEntry, 
 				resolved = append(resolved, resolvedNext{badDB: true})
 				continue
 			}
-			key := "cmd\x00" + fullCmd + "\x00" + e.Note
+			key := "cmd\x00" + fullCmd
 			if seen[key] {
 				continue
 			}
@@ -303,7 +306,7 @@ func writeNextSection(w io.Writer, pal palette, r *Report, entries []nextEntry, 
 		if e.SQL == "" {
 			continue
 		}
-		key := "sql\x00" + e.SQL + "\x00" + e.Note
+		key := "sql\x00" + e.SQL
 		if seen[key] {
 			continue
 		}

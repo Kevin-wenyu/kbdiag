@@ -44,6 +44,3 @@ NEXT
   kbdiag vacuum --json
     # the table name has control characters and the text shows it escaped: take the raw name from the JSON before
     # running VACUUM
-  kbdiag txn
-    # if dead tuples remain after VACUUM: inspect observed horizon candidates; dead tuples alone do not prove retention
-  kbdiag slots  # or a replication slot's xmin

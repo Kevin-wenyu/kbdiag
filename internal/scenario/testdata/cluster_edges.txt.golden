@@ -38,4 +38,3 @@ FINDINGS
 NEXT
 ----
   kbdiag status  # run on each of them: which one is out of recovery
-  kbdiag status  # run on node\x1b[2J3: is it up, and in which role

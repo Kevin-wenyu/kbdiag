@@ -67,4 +67,3 @@ NEXT
 ----
   kbdiag vacuum  # inspect full domain evidence
   kbdiag freeze  # inspect full domain evidence
-  kbdiag checkpoint  # inspect full domain evidence

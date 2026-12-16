@@ -66,6 +66,8 @@ The canonical CLI has 18 visible diagnostic top-level commands in 7 help section
 | `cluster` | --events-limit | Replication & Server | Triage |
 | `server` | params; license | Replication & Server | Inventory |
 | `check` | --html; --html-raw-sql | Health Check | Both |
+
+NEXT offers up to two diagnostic actions. SQL drilldowns keep the selected database and user.
 <!-- GENERATED:CLI-COMMANDS-EN:END -->
 
 Object, vacuum and freeze scopes accept repeatable `--schema`, mutually exclusive with `--all-schemas`. Qualified targets must match the selected schemas. Sizes use low-lock estimates by default; explicit `--exact` measures within a bounded budget.
@@ -221,6 +223,8 @@ echo $?                  # 0 OK，1 WARN，2 FAIL，3 UNKNOWN
 | `cluster` | --events-limit | 复制与实例 | 排障 |
 | `server` | params; license | 复制与实例 | 盘点 |
 | `check` | --html; --html-raw-sql | 综合巡检 | 两者兼有 |
+
+NEXT 最多给出两条诊断建议。SQL 钻取保留所选行的库和用户。
 <!-- GENERATED:CLI-COMMANDS-ZH:END -->
 
 对象、vacuum 和 freeze 支持可重复的 `--schema`；与 `--all-schemas` 互斥。带 schema 的目标必须在所选范围内。默认低锁估算；显式 `--exact` 才在预算内测量大小。

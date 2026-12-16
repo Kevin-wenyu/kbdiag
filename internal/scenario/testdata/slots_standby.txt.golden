@@ -9,11 +9,5 @@ SLOTS
 
 FINDINGS
 --------
-  [WARN] slot.inactive  replication slot kbdiag_inj_slot is inactive, retaining 45 kB WAL
-
-NEXT
-----
-  kbdiag status
-    # run on this slot's downstream node (usually a standby): if it cannot connect, the node is down; inst.upstream
-    # warns when it has no receiver, the receiver is not streaming, or nothing has come for longer than
-    # wal_receiver_timeout
+  [WARN] slot.inactive replication slot kbdiag_inj_slot is inactive, retaining 45 kB WAL. Check the downstream
+    subscriber/consumer on its own host; downstream address unknown.

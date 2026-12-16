@@ -64,20 +64,13 @@ SLOTS
 FINDINGS
 --------
   [WARN] slot.inactive replication slot b_logical is inactive, retaining 3072 MB WAL, catalog_xmin 90 holding back the
-    system catalogs' horizon
-  [WARN] slot.inactive  replication slot d_ahead is inactive, retaining 0 bytes WAL
-  [WARN] slot.inactive  replication slot c_never_used is inactive, retaining no WAL
+    system catalogs' horizon. Check the downstream subscriber/consumer on its own host; downstream address unknown.
+  [WARN] slot.inactive replication slot d_ahead is inactive, retaining 0 bytes WAL. Check the downstream
+    subscriber/consumer on its own host; downstream address unknown.
+  [WARN] slot.inactive replication slot c_never_used is inactive, retaining no WAL. Check the downstream
+    subscriber/consumer on its own host; downstream address unknown.
   [WARN] slot.inactive replication slot
     \u5907\u5e93\u69fd\u5907\u5e93\u69fd\u5907\u5e93\u69fd\u5907\u5e93\u69fd\u5907\u5e93\u69fd\u5907\u5e93\u69fd\u5907\u
     5e93\u69fd\u5907\u5e93\u69fd\u5907\u5e93\u69fd\u5907\u5e93\u69fd\u5907\u5e93\u69fd\u5907\u5e93\u69fd\u5907\u5e93\u69
-    fd\u5907\u5e93\u69fd\u5907\u5e93\u69fd is inactive, retaining 20 MB WAL
-
-NEXT
-----
-  kbdiag status
-    # verify the downstream logical replication subscriber/consumer is running; on a physical standby, kbdiag status
-    # checks inst.upstream
-  kbdiag status
-    # run on this slot's downstream node (usually a standby): if it cannot connect, the node is down; inst.upstream
-    # warns when it has no receiver, the receiver is not streaming, or nothing has come for longer than
-    # wal_receiver_timeout
+    fd\u5907\u5e93\u69fd\u5907\u5e93\u69fd is inactive, retaining 20 MB WAL. Check the downstream subscriber/consumer on
+    its own host; downstream address unknown.

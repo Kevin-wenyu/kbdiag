@@ -32,7 +32,7 @@ func TestAdversarialConcreteNextAndEmptyTargets(t *testing.T) {
 			if !empty {
 				tables.Rows = []facts.ObjTable{{Schema: "KbAdv-Mix", Name: "Ord-Item 1"}}
 				indexes.Rows = []facts.ObjIndex{{TableSchema: "KbAdv-Mix", TableName: "Ord-Item 1", IsValid: true, IsReady: true}}
-				top.Rows = []facts.Statement{{QueryID: i64(-42)}}
+				top.Rows = []facts.Statement{{QueryID: i64(-42), Username: str("system"), Datname: str("test")}}
 				show.Active = []facts.SQLActive{{PID: 123, QueryID: -42}}
 			}
 			c.Caps.HasActivityQueryID = true
@@ -42,7 +42,7 @@ func TestAdversarialConcreteNextAndEmptyTargets(t *testing.T) {
 			}{
 				{ObjTables(c, tables, ObjTablesOptions{}), `kbdiag object table '"KbAdv-Mix"."Ord-Item 1"'`},
 				{ObjIndexes(c, indexes, ObjIndexesOptions{}), `kbdiag object table '"KbAdv-Mix"."Ord-Item 1"'`},
-				{Top(c, top, TopOptions{By: "time"}), "kbdiag sql show --id=-42"},
+				{Top(c, top, TopOptions{By: "time"}), "kbdiag sql show --id=-42 --sql-db='test' --sql-user='system'"},
 				{SQLShow(c, show, SQLShowOptions{QueryID: -42}), "kbdiag session 123"},
 			} {
 				text := adversarialText(t, tc.r)
@@ -150,7 +150,10 @@ func TestAdversarialSchemaScopedNext(t *testing.T) {
 	r = report.New("table", c, rule.Result{Verdict: rule.VerdictOK})
 	r.SetTableDiagnostics(facts.TableInfos{Status: facts.StatusOK, Rows: []facts.TableInfo{{Schemaname: "KbAdv-Mix", Relname: "Ord-Item 1"}}}, facts.TableSizes{}, facts.TableStats{}, facts.TableIndexes{}, facts.FreezeLimits{}, true)
 	text = adversarialText(t, r)
-	for _, cmd := range []string{"kbdiag object table --schema 'KbAdv-Mix'", "kbdiag vacuum --schema 'KbAdv-Mix'"} {
+	if strings.Contains(text, "inspect partition leaves") {
+		t.Fatal(text)
+	}
+	for _, cmd := range []string{"kbdiag vacuum --schema 'KbAdv-Mix'"} {
 		if !strings.Contains(text, cmd) {
 			t.Fatal(text)
 		}

@@ -75,8 +75,5 @@ DOMAIN MATRIX
     VERDICT   : OK
     SUMMARY   : within collected thresholds
     DRILLDOWN : kbdiag object index --invalid --all-schemas
-
-NEXT
-----
-  kbdiag space  # disk: inspect findings or restore coverage
-  kbdiag lock  # locks: inspect findings or restore coverage
+  Access: ask the DBA to verify sys_monitor membership and permissions for the probes listed under COVERAGE / REDACTED
+    before retrying.

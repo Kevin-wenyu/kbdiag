@@ -173,6 +173,8 @@ def render_readme_table(manifest: dict, zh: bool) -> str:
             mode = MODE_LABELS[cmd["mode"]][int(zh)]
             lines.append(f"| `{name}` | {routes} | {gtitle} | {mode} |")
 
+    lines.extend(["", "NEXT 最多给出两条诊断建议。SQL 钻取保留所选行的库和用户。" if zh else
+                  "NEXT offers up to two diagnostic actions. SQL drilldowns keep the selected database and user."])
     return "\n".join(lines)
 
 

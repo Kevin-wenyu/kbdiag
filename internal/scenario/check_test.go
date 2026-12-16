@@ -482,3 +482,16 @@ func TestCheckRecoveryAndIndex(t *testing.T) {
 		}
 	}
 }
+
+func TestCheckAccessHint(t *testing.T) {
+	d := healthyCheck()
+	d.WAL = facts.SpaceWAL{Status: facts.StatusSkipped, Reason: "insufficient_privilege 42501: sys_ls_waldir"}
+	r := Check(facts.Context{Role: "primary"}, d, rule.Defaults)
+	var b bytes.Buffer
+	if err := r.WriteText(&b); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(b.String(), "sys_monitor") || strings.Contains(b.String(), "NEXT\n") {
+		t.Fatal(b.String())
+	}
+}

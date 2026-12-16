@@ -21,8 +21,3 @@ LAST SQL
 FINDINGS
 --------
   [WARN] session.idle_in_txn  session 801150 has been idle in transaction for 16s
-
-NEXT
-----
-  kbdiag lock --tree  # global blocking picture
-  kbdiag txn  # transaction horizon and prepared transactions

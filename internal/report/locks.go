@@ -354,7 +354,7 @@ func (v *locksView) writeNext(r *Report, w io.Writer, pal palette, waiting []fac
 	var entries []nextEntry
 	shown := 0
 	for _, pid := range ordered {
-		if shown >= 3 {
+		if shown >= 1 && !v.opts.Tree || shown >= 2 {
 			break
 		}
 		entries = append(entries, nextEntry{

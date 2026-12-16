@@ -141,3 +141,18 @@ func TestExactSelectionAtDisplay(t *testing.T) {
 		t.Fatal("exact measurements bypassed display filters")
 	}
 }
+
+func TestNextFollowsInvalidIndexBeyondLimit(t *testing.T) {
+	r := ObjIndexes(objContext(), facts.ObjIndexes{Status: facts.StatusOK, Rows: []facts.ObjIndex{
+		{Name: "large", Schema: "public", TableSchema: "public", TableName: "wrong", IsValid: true, IsReady: true, EstimatedBytes: 9999},
+		{Name: "bad", Schema: "public", TableSchema: "public", TableName: "owner"},
+	}}, ObjIndexesOptions{Limit: 1})
+	var b bytes.Buffer
+	if err := r.WriteText(&b); err != nil {
+		t.Fatal(err)
+	}
+	_, next, _ := strings.Cut(b.String(), "NEXT\n")
+	if !strings.Contains(next, `"bad"`) || !strings.Contains(next, `"owner"`) || strings.Contains(next, "wrong") || strings.Count(next, "kbdiag ") != 2 {
+		t.Fatal(b.String())
+	}
+}

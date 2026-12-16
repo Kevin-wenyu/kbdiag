@@ -22,4 +22,3 @@ NEXT
 ----
   kbdiag session 803881  # inspect blocker (1 waiter)
   kbdiag lock --tree  # inspect full blocking chain
-  kbdiag session 803881  # what the blocking session is doing

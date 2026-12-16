@@ -372,6 +372,18 @@ func writeObjIndexes(w io.Writer, r *Report, i facts.ObjIndexes, o facts.ObjInde
 		return err
 	}
 	var next []nextEntry
+	for _, idx := range i.Rows {
+		if idx.IsValid && idx.IsReady {
+			continue
+		}
+		if target := tableTarget(idx.Schema, idx.Name); target != "" {
+			next = append(next, nextEntry{Command: "kbdiag object index" + dbArg + " " + target, Note: "inspect invalid or unready index"})
+		}
+		if target := tableTarget(idx.TableSchema, idx.TableName); target != "" {
+			next = append(next, nextEntry{Command: "kbdiag object table" + dbArg + " " + target, Note: "inspect the affected table"})
+		}
+		return writeNextSection(w, pal, r, next, width)
+	}
 	for _, index := range shown {
 		if target := tableTarget(index.TableSchema, index.TableName); target != "" {
 			next = append(next, nextEntry{Command: "kbdiag object table" + dbArg + " " + target, Note: "inspect the owning table"})

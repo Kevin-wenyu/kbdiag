@@ -63,4 +63,3 @@ NEXT
 ----
   kbdiag status  # run on node2: is it up, is it receiving WAL
   kbdiag slots  # whether its slot here is inactive
-  kbdiag repl  # which standbys stream and what synchronous_standby_names says

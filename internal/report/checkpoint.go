@@ -130,9 +130,7 @@ func (v *checkpointView) write(r *Report, w io.Writer) error {
 			{"checkpoint_warning", duration(float64(s.WarningS))},
 			{"log_checkpoints", escapeControl(s.LogCheckpoints)},
 		})
-		if s.LogCheckpoints != "on" {
-			nextLines = append(nextLines, "SHOW log_checkpoints  # consider enabling log_checkpoints = on for timing and write/sync logs")
-		}
+
 	}
 	if len(nextLines) > 0 {
 		emit := func(prefix, raw string) {

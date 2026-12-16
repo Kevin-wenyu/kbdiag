@@ -415,7 +415,7 @@ func TestLocksAuditEnhancements(t *testing.T) {
 			t.Fatalf("root holder not prioritized ahead of waiting blocker:\n%s", text)
 		}
 		next := strings.Split(text, "NEXT\n----")[1]
-		requireBatch2(t, next, "kbdiag session 90", "kbdiag session 95", "kbdiag lock --tree")
+		requireBatch2(t, next, "kbdiag session 90", "kbdiag lock --tree")
 
 		_, focused := batch2Locks(t, l, LocksOptions{FilterTable: "public.kb_lock_very_long_table_name_for_width"})
 		fNext := strings.Join(strings.Fields(strings.Split(focused, "NEXT\n----")[1]), " ")
