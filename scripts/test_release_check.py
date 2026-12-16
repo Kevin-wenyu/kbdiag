@@ -56,15 +56,35 @@ class ReleaseCheckTests(unittest.TestCase):
             (repo / "cmd.go").write_text("package main\n")
             git("add", "cmd.go")
             git("commit", "-m", "feat(cli): add profile command")
+            git("commit", "--allow-empty", "-m", "docs: internal notes")
+            git("commit", "--allow-empty", "-m", "fix(release): internal publisher")
             head_sha = release_check.sh(["git", "rev-parse", "HEAD"], cwd=repo)
             git("tag", "v2.2.0")
 
-            notes = release_check.build_release_notes(repo, "v2.2.0", head_sha)
+            sums = "a" * 64 + "  kbdiag_v2.2.0_linux_amd64\n" + "b" * 64 + "  kbdiag_v2.2.0_linux_arm64\n"
+            notes = release_check.build_release_notes(repo, "v2.2.0", head_sha, "go version go1.26 linux/amd64", sums)
+            self.assertIn("## Highlights", notes)
+            self.assertNotIn("internal notes", notes)
+            self.assertNotIn("internal publisher", notes)
+            self.assertIn("Full Changelog: https://github.com/Kevin-wenyu/kbdiag/compare/v2.1.1...v2.2.0", notes)
+            self.assertIn(f"peeled_sha={head_sha}", notes)
+            self.assertIn(sums, notes)
+            self.assertIn("Verification: pending", notes)
+            self.assertTrue(notes.rstrip().endswith("</details>"))
             self.assertNotIn("signed `barn`", notes)
             self.assertIn("## Security & Read-Only Fixes", notes)
-            self.assertIn("fix(conn): strip PGOPTIONS at startup", notes)
+            self.assertIn("strip PGOPTIONS at startup", notes)
             self.assertIn("## Features", notes)
-            self.assertIn("feat(cli): add profile command", notes)
+            self.assertIn("add profile command", notes)
+
+    def test_release_assets_and_notes_inputs(self):
+        workflow = (Path(__file__).resolve().parents[1] / ".github/workflows/release.yml").read_text()
+        self.assertNotIn("provenance_", workflow)
+        self.assertIn("--go-version", workflow)
+        self.assertIn("--sums", workflow)
+        create = workflow.split("gh release create", 1)[1]
+        self.assertEqual(create.count('${DIST_DIR}/kbdiag_'), 2)
+        self.assertEqual(create.count("SHA256SUMS.txt"), 1)
 
     def test_manifest_exists_check(self):
         with tempfile.TemporaryDirectory() as td:

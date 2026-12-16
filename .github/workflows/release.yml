@@ -89,18 +89,14 @@ jobs:
               ./cmd/kbdiag
           done
           (cd "${DIST_DIR}" && sha256sum "kbdiag_${TAG}_linux_amd64" "kbdiag_${TAG}_linux_arm64" > SHA256SUMS.txt)
-          {
-            echo "tag=${TAG}"
-            echo "peeled_sha=${{ needs.verify-gates.outputs.peeled_sha }}"
-            echo "go_version=$(go version)"
-            cat "${DIST_DIR}/SHA256SUMS.txt"
-          } > "${DIST_DIR}/provenance_${TAG}.txt"
       - name: Generate categorized Release Notes
         run: |
           DIST_DIR="${{ runner.temp }}/dist"
           python3 scripts/release_check.py release-notes \
             --tag="${TAG}" \
             --peeled-sha "${{ needs.verify-gates.outputs.peeled_sha }}" \
+            --go-version "$(go version)" \
+            --sums "${DIST_DIR}/SHA256SUMS.txt" \
             --out "${DIST_DIR}/RELEASE_NOTES.md"
       - name: Upload dry-run workflow artifacts
         if: github.event_name == 'workflow_dispatch'
@@ -121,5 +117,4 @@ jobs:
             --notes-file "${DIST_DIR}/RELEASE_NOTES.md" \
             "${DIST_DIR}/kbdiag_${TAG}_linux_amd64" \
             "${DIST_DIR}/kbdiag_${TAG}_linux_arm64" \
-            "${DIST_DIR}/SHA256SUMS.txt" \
-            "${DIST_DIR}/provenance_${TAG}.txt"
+            "${DIST_DIR}/SHA256SUMS.txt"

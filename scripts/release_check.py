@@ -121,6 +121,8 @@ def build_release_notes(
     repo_dir: Path,
     tag: str,
     peeled_sha: str,
+    go_version: str,
+    sums: str,
     prev_tag: str | None = None,
 ) -> str:
     if prev_tag is None:
@@ -128,59 +130,72 @@ def build_release_notes(
         tags = [t.strip() for t in tags_raw.splitlines() if t.strip() and t.strip() != tag]
         prev_tag = tags[0] if tags else ""
 
-    rev_range = f"{prev_tag}..{peeled_sha}" if prev_tag else peeled_sha
-    log_raw = sh(["git", "log", "--no-merges", "--format=%H\x1f%s", rev_range], cwd=repo_dir)
+    if tag == "v2.4.0":
+        notes = """## Highlights
 
-    sec_items: list[str] = []
-    feat_items: list[str] = []
-    fix_items: list[str] = []
-    other_items: list[str] = []
+- Start with `kbdiag status`, then follow the suggested commands. The CLI now groups 12 top-level commands into six sections. Existing command paths still work.
+- Inspect partition trees with `kbdiag object partition --tree --bounds`. Capacity estimates count each leaf once, even across schemas.
 
-    for line in log_raw.splitlines():
-        if "\x1f" not in line:
-            continue
-        sha, subj = line.split("\x1f", 1)
-        changed = sh(["git", "diff-tree", "--no-commit-id", "--name-only", "-r", sha], cwd=repo_dir).splitlines()
-        touches_sec = any(p.startswith(SENSITIVE_PREFIXES) for p in changed)
-        entry = f"- {subj} (`{sha[:7]}`)"
-        low = subj.lower()
-        if low.startswith("security") or (low.startswith("fix") and touches_sec):
-            sec_items.append(entry)
-        elif low.startswith("feat"):
-            feat_items.append(entry)
-        elif low.startswith("fix"):
-            fix_items.append(entry)
-        else:
-            other_items.append(entry)
+## Security & Read-Only Fixes
 
-    out = [f"# kbdiag {tag}", ""]
-    out.append(f"- Source commit (code + `site/` docs): `{peeled_sha}`")
+- Use `kbdiag object table <name> --catalog-only` during DDL to skip size and index-definition calls that lock the target.
+- Explicit zero or negative `--exact-budget` values now return exit code 64 before connecting.
+
+## Features
+
+- Use `status sample` to compare activity over time and distinguish client sessions from background workers.
+- Rank databases and tablespaces with `space db` and `space tablespace`. Check replication slots and archive backlog with `wal retention`.
+- Review maintenance and replication with `maint` and `ha`. Follow the [command guides](https://kevin-wenyu.github.io/kbdiag/docs/reference/) in English or Chinese.
+
+## Bug Fixes
+
+- Incomplete table and cluster checks now return `UNKNOWN` unless a confirmed warning or failure takes precedence.
+- Ordinary inheritance no longer counts as partitioning. Parent table pages no longer inflate local heap estimates.
+- Follow-up commands preserve the selected database and catalog-only mode when inspecting child tables."""
+    else:
+        notes = categorized_changes(repo_dir, prev_tag, peeled_sha)
+
     if prev_tag:
-        out.append(f"- Changes since `{prev_tag}`")
-    out.append("")
+        notes += f"\n\nFull Changelog: https://github.com/Kevin-wenyu/kbdiag/compare/{prev_tag}...{tag}"
+    return notes + f"""
 
-    out.append("## Security & Read-Only Fixes")
-    out.extend(sec_items if sec_items else ["- None in this release."])
-    out.append("")
-    if feat_items:
-        out.append("## Features")
-        out.extend(feat_items)
-        out.append("")
-    if fix_items:
-        out.append("## Bug Fixes")
-        out.extend(fix_items)
-        out.append("")
-    if other_items:
-        out.append("## Docs, Tests & Maintenance")
-        out.extend(other_items)
-        out.append("")
+<details><summary>Build & Verification Details</summary>
 
-    out.append("## Verification Notice")
-    out.append(
-        "This release is initially created as a Draft until the `barn` V8R6/V9 arm64 verification report "
-        "matching `SHA256SUMS.txt` is uploaded via `scripts/publish_release.py`."
-    )
-    return "\n".join(out) + "\n"
+```text
+tag={tag}
+Source commit: peeled_sha={peeled_sha}
+Go version: go_version={go_version}
+SHA256SUMS
+{sums.rstrip()}
+```
+
+Verification: pending
+
+</details>
+"""
+
+
+def categorized_changes(repo_dir: Path, prev_tag: str, peeled_sha: str) -> str:
+    rev_range = f"{prev_tag}..{peeled_sha}" if prev_tag else peeled_sha
+    log = sh(["git", "log", "--no-merges", "--format=%H%x1f%s", rev_range], cwd=repo_dir)
+    sections = {"security": [], "feat": [], "fix": []}
+    for line in log.splitlines():
+        sha, _, subject = line.partition("\x1f")
+        match = re.fullmatch(r"(security|feat|fix)(?:\(([^)]+)\))?!?: (.+)", subject)
+        if not match or match[2] in {"ci", "docs", "test", "release", "chore"}:
+            continue
+        kind, _, description = match.groups()
+        if kind == "fix":
+            paths = sh(["git", "diff-tree", "--no-commit-id", "--name-only", "-r", sha], cwd=repo_dir)
+            if any(path.startswith(SENSITIVE_PREFIXES) for path in paths.splitlines()):
+                kind = "security"
+        sections[kind].append("- " + description)
+    highlights = (sections["security"] + sections["feat"] + sections["fix"])[:2]
+    blocks = []
+    for title, items in (("Highlights", highlights), ("Security & Read-Only Fixes", sections["security"]),
+                         ("Features", sections["feat"]), ("Bug Fixes", sections["fix"])):
+        blocks.append(f"## {title}\n\n" + ("\n".join(items) or "No changes in this category."))
+    return "\n\n".join(blocks)
 
 
 def main() -> int:
@@ -196,12 +211,15 @@ def main() -> int:
     rn.add_argument("--tag", required=True)
     rn.add_argument("--peeled-sha", required=True)
     rn.add_argument("--kbdiag-dir", type=Path, default=Path("."))
+    rn.add_argument("--go-version", required=True)
+    rn.add_argument("--sums", type=Path, required=True)
     rn.add_argument("--out", type=Path, required=True)
 
     args = parser.parse_args()
 
     if args.cmd == "release-notes":
-        notes = build_release_notes(args.kbdiag_dir, args.tag, args.peeled_sha)
+        notes = build_release_notes(args.kbdiag_dir, args.tag, args.peeled_sha, args.go_version,
+                                    args.sums.read_text(encoding="utf-8"))
         args.out.write_text(notes, encoding="utf-8")
         return 0
 
