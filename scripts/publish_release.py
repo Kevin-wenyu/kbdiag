@@ -92,11 +92,117 @@ def remote_commit(repo: str, tag: str) -> str:
     return obj["sha"]
 
 
+DETAIL_HEADER = "| Target | Case ID | Command | Expected Exits | Actual Exit | Status |"
+DETAIL_SEP = "|---|---|---|---|---|---|"
+DETAIL_ROW_RE = re.compile(
+    r"^\| `(?P<target>[^`|]+)` \| `(?P<case_id>[^`|]+)` \| `[^`|]+` \| `(?P<expected_exits>\[[0-9,\s]+\])` \| `(?P<actual_exit>-?\d+)` \| (?P<status>[^|]+) \|$"
+)
+
+
+def expected_matrix_exits(cases_list: list[dict]) -> dict[tuple[str, str], list[int]]:
+    expected: dict[tuple[str, str], list[int]] = {}
+    for c in cases_list:
+        role = c.get("target_role")
+        cid = c.get("id")
+        exits = c.get("expected_exits")
+        if not isinstance(cid, str) or not cid:
+            raise ValueError("Malformed case entry in cases.json: missing id")
+        if not isinstance(exits, list) or not exits or not all(isinstance(x, int) and not isinstance(x, bool) for x in exits):
+            raise ValueError(f"Malformed expected_exits in cases.json for {cid!r}")
+        if role == "host":
+            pairs = [("host", cid)]
+        elif role == "primary":
+            pairs = [("v8-primary", cid), ("v9-primary", cid)]
+        elif role == "standby":
+            pairs = [("v8-standby", cid), ("v9-standby", cid)]
+        else:
+            raise ValueError(f"Unknown target_role in cases.json: {role!r}")
+        for pair in pairs:
+            if pair in expected:
+                raise ValueError(f"Duplicate expected matrix pair in cases.json: {pair}")
+            expected[pair] = list(exits)
+    if not expected:
+        raise ValueError("Tagged cases.json produced zero expected matrix pairs")
+    return expected
+
+
+def expected_matrix_pairs(cases_list: list[dict]) -> set[tuple[str, str]]:
+    return set(expected_matrix_exits(cases_list))
+
+
+def check_case_execution_detail(
+    text: str,
+    expected_exits_map: dict[tuple[str, str], list[int]],
+    summary_passed: dict[str, int],
+) -> None:
+    detail_sections = re.split(r"(?m)^## Case Execution Detail\s*$", text)
+    if len(detail_sections) != 2:
+        raise ValueError("Expected exactly one '## Case Execution Detail' section")
+    section_body = re.split(r"(?m)^## ", detail_sections[1], maxsplit=1)[0]
+    raw_lines = [line.strip() for line in section_body.splitlines()]
+    while raw_lines and not raw_lines[0]:
+        raw_lines.pop(0)
+    while raw_lines and not raw_lines[-1]:
+        raw_lines.pop()
+    if any(not line for line in raw_lines):
+        raise ValueError("Interior blank line inside Case Execution Detail table")
+    if len(raw_lines) < 3 or raw_lines[0] != DETAIL_HEADER or raw_lines[1] != DETAIL_SEP:
+        raise ValueError("Missing, empty, or malformed Case Execution Detail table")
+
+    row_lines = raw_lines[2:]
+    seen: set[tuple[str, str]] = set()
+    passed_by_target: Counter[str] = Counter()
+    for line in row_lines:
+        m = DETAIL_ROW_RE.match(line)
+        if not m:
+            raise ValueError(f"Malformed Case Execution Detail row: {line!r}")
+        target = m.group("target")
+        case_id = m.group("case_id")
+        reported_exits = json.loads(m.group("expected_exits"))
+        actual_exit = int(m.group("actual_exit"))
+        status = m.group("status").strip()
+        if status != "PASS":
+            raise ValueError(f"Non-PASS status in Case Execution Detail for ({target}, {case_id}): {status!r}")
+        pair = (target, case_id)
+        if pair in seen:
+            raise ValueError(f"Duplicate Case Execution Detail row: {pair}")
+        expected_exits = expected_exits_map.get(pair)
+        if expected_exits is not None:
+            if reported_exits != expected_exits:
+                raise ValueError(
+                    f"Expected exits mismatch for {pair}: report has {reported_exits}, cases.json has {expected_exits}"
+                )
+            if actual_exit not in expected_exits:
+                raise ValueError(
+                    f"Actual exit {actual_exit} not in expected exits {expected_exits} for {pair}"
+                )
+        seen.add(pair)
+        passed_by_target[target] += 1
+
+    expected_pairs = set(expected_exits_map)
+    missing = sorted(expected_pairs - seen)
+    unexpected = sorted(seen - expected_pairs)
+    if missing:
+        raise ValueError(f"Missing Case Execution Detail rows ({len(missing)}): {missing[:3]}")
+    if unexpected:
+        raise ValueError(f"Unexpected Case Execution Detail rows ({len(unexpected)}): {unexpected[:3]}")
+    if len(row_lines) != len(expected_pairs):
+        raise ValueError(f"Case Execution Detail row count mismatch: got {len(row_lines)}, expected {len(expected_pairs)}")
+    if dict(passed_by_target) != summary_passed:
+        raise ValueError(
+            f"Case Execution Detail per-target pass counts {dict(passed_by_target)} differ from Target Summary {summary_passed}"
+        )
+
+
 def check_matrix(text: str, sha: str) -> None:
     cases = subprocess.check_output(["git", "show", f"{sha}:e2e/matrix/cases.json"])
-    counts = Counter(c["target_role"] for c in json.loads(cases))
+    cases_list = json.loads(cases)
+    expected_exits_map = expected_matrix_exits(cases_list)
+    counts = Counter(c["target_role"] for c in cases_list)
     per_version = counts["primary"] + counts["standby"]
     total = counts["host"] + 2 * per_version
+    if total != len(expected_exits_map):
+        raise ValueError(f"Expected pair count mismatch: {len(expected_exits_map)} vs {total}")
     lines = text.splitlines()
     for prefix, value in (
         ("- Cases fingerprint", f"- Cases fingerprint (`cases.json` SHA-256): `{hashlib.sha256(cases).hexdigest()}`"),
@@ -110,10 +216,12 @@ def check_matrix(text: str, sha: str) -> None:
     if len(summary) != 2:
         raise ValueError("Expected exactly one Target Summary")
     rows = [line for line in summary[1].split("\n## ", 1)[0].splitlines() if line.startswith("| `")]
-    expected = [f"| `{name}` | {counts[name.split('-')[-1]]} | 0 |"
-                for name in ("host", "v8-primary", "v8-standby", "v9-primary", "v9-standby")]
+    targets = ("host", "v8-primary", "v8-standby", "v9-primary", "v9-standby")
+    summary_passed = {name: counts[name.split("-")[-1]] for name in targets}
+    expected = [f"| `{name}` | {summary_passed[name]} | 0 |" for name in targets]
     if sorted(rows) != sorted(expected):
         raise ValueError("Target Summary differs from tagged cases.json")
+    check_case_execution_detail(text, expected_exits_map, summary_passed)
 
 
 def publish(args, directory: Path) -> None:
