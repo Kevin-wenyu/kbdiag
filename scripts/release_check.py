@@ -177,7 +177,7 @@ def build_release_notes(
 
     out.append("## Verification Notice")
     out.append(
-        "This release is initially created as a Draft until the signed `barn` V8R6/V9 arm64 verification report "
+        "This release is initially created as a Draft until the `barn` V8R6/V9 arm64 verification report "
         "matching `SHA256SUMS.txt` is uploaded via `scripts/publish_release.py`."
     )
     return "\n".join(out) + "\n"

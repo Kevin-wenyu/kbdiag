@@ -2663,8 +2663,8 @@
       3
     ],
     "assert_contains": [],
-    "purpose": "Backwards-compatibility smoke test for hidden alias 'kbdiag session progress'.",
-    "purpose_zh": "隐藏兼容路由 'kbdiag session progress' 的向后兼容冒烟验证。",
+    "purpose": "Smoke test for the visible command 'kbdiag session progress'.",
+    "purpose_zh": "可见命令 'kbdiag session progress' 的冒烟验证。",
     "doc_ref": "README.md"
   },
   {
@@ -2793,8 +2793,8 @@
       3
     ],
     "assert_contains": [],
-    "purpose": "Backwards-compatibility smoke test for hidden alias 'kbdiag maint vacuum'.",
-    "purpose_zh": "隐藏兼容路由 'kbdiag maint vacuum' 的向后兼容冒烟验证。",
+    "purpose": "Smoke test for the visible command 'kbdiag maint vacuum'.",
+    "purpose_zh": "可见命令 'kbdiag maint vacuum' 的冒烟验证。",
     "doc_ref": "README.md"
   },
   {
@@ -2815,8 +2815,8 @@
       3
     ],
     "assert_contains": [],
-    "purpose": "Backwards-compatibility smoke test for hidden alias 'kbdiag maint freeze'.",
-    "purpose_zh": "隐藏兼容路由 'kbdiag maint freeze' 的向后兼容冒烟验证。",
+    "purpose": "Smoke test for the visible command 'kbdiag maint freeze'.",
+    "purpose_zh": "可见命令 'kbdiag maint freeze' 的冒烟验证。",
     "doc_ref": "README.md"
   },
   {
@@ -2835,8 +2835,8 @@
       3
     ],
     "assert_contains": [],
-    "purpose": "Backwards-compatibility smoke test for hidden alias 'kbdiag wal checkpoint'.",
-    "purpose_zh": "隐藏兼容路由 'kbdiag wal checkpoint' 的向后兼容冒烟验证。",
+    "purpose": "Smoke test for the visible command 'kbdiag wal checkpoint'.",
+    "purpose_zh": "可见命令 'kbdiag wal checkpoint' 的冒烟验证。",
     "doc_ref": "README.md"
   },
   {
@@ -2875,8 +2875,8 @@
       3
     ],
     "assert_contains": [],
-    "purpose": "Backwards-compatibility smoke test for hidden alias 'kbdiag ha repl'.",
-    "purpose_zh": "隐藏兼容路由 'kbdiag ha repl' 的向后兼容冒烟验证。",
+    "purpose": "Smoke test for the visible command 'kbdiag ha repl'.",
+    "purpose_zh": "可见命令 'kbdiag ha repl' 的冒烟验证。",
     "doc_ref": "README.md"
   },
   {

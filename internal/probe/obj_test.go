@@ -87,7 +87,7 @@ func TestObjScopeAllSchemasAndBudget(t *testing.T) {
 			t.Errorf("%s SQL missing %q:\n%s", sqlTmpl.name, sqlTmpl.want, built)
 		}
 	}
-	if objBudget(0) != 20 || objBudget(-1) != 20 || objBudget(7) != 7 {
+	if objBudget(0) != 0 || objBudget(-1) != 0 || objBudget(7) != 7 {
 		t.Errorf("unexpected objBudget results")
 	}
 	defPred, defArgs := objScope(nil, false)
@@ -519,6 +519,23 @@ func TestChildTargetBeforeLimit(t *testing.T) {
 	for _, name := range []string{"ns.nspname", "d.relname"} {
 		if !ok || !strings.Contains(query, name+`::text collate "C" ~ '^[ -~]+$'`) {
 			t.Fatalf("child selection must skip unsafe %s before LIMIT", name)
+		}
+	}
+}
+
+func TestObjSummaryExcludesOrdinaryInheritance(t *testing.T) {
+	if !strings.Contains(objSummarySQL, "case when c.relispartition") {
+		t.Error("summary must restrict parent lookup to declarative partitions")
+	}
+}
+
+func TestTopObjectsIgnoreParentPages(t *testing.T) {
+	for _, tc := range []struct {
+		sql  string
+		uses int
+	}{{objectTablesEstSQL, 2}, {objectTablesExactSQL, 1}} {
+		if strings.Count(tc.sql, "case when c.relkind = 'p' then 0 else c.relpages::bigint end") != tc.uses {
+			t.Errorf("partition parent pages must be zero in heap and candidate ordering: %s", tc.sql)
 		}
 	}
 }

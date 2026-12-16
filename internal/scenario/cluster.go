@@ -9,7 +9,8 @@ import (
 // Cluster reads repmgr's metadata and checks it against this node's own
 // view (its role, and on a primary its walsenders).
 func Cluster(c facts.Context, n facts.ClusterNodes, e facts.ClusterEvents, d facts.InstDownstreams, s facts.ClusterSyncs) *report.Report {
-	rep := report.New("cluster", c, rule.Cluster(n, d, s, c.Role))
+	r := rule.Merge(rule.Cluster(n, d, s, c.Role), rule.Display(false, n.Status, e.Status, d.Status, s.Status))
+	rep := report.New("cluster", c, r)
 	rep.AddProbe(facts.ClusterNodesID, n.Status, n.Reason, facts.ClusterNodeColumns, rows(n.Rows), 0)
 	rep.AddProbe(facts.ClusterEventsID, e.Status, e.Reason, facts.ClusterEventColumns, rows(e.Rows), 0)
 	rep.AddProbe(facts.InstDownstreamsID, d.Status, d.Reason, facts.DownstreamsColumns, rows(d.Rows), 0)

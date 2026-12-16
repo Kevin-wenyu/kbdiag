@@ -12,6 +12,18 @@ spec.loader.exec_module(sync_cli_docs)
 
 
 class CommandModeTests(unittest.TestCase):
+    def test_visible_matrix_commands_are_not_hidden_aliases(self):
+        root = Path(__file__).resolve().parents[1]
+        for suffix in ("", ".zh"):
+            doc = (root / f"site/content/docs/command-matrix{suffix}.md").read_text()
+            self.assertNotIn("## Hidden Compatibility Aliases", doc)
+            self.assertNotIn("## 隐藏兼容路由", doc)
+        visible = {e["path"] for e in json.loads(sync_cli_docs.DEFAULT_MANIFEST.read_text()) if not e["hidden"]}
+        for case in json.loads((root / "e2e/matrix/cases.json").read_text()):
+            if case["command_path"] in visible:
+                self.assertNotIn("hidden alias", case["purpose"])
+                self.assertNotIn("隐藏兼容", case["purpose_zh"])
+
     def test_manifest_rejects_missing_unknown_and_duplicate_modes(self):
         entries = json.loads(sync_cli_docs.DEFAULT_MANIFEST.read_text(encoding="utf-8"))
         top = next(e for e in entries if e["path"] == "kbdiag status")

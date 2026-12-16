@@ -5,7 +5,7 @@ description: "基于 MECE 原则的 kbdiag 全量命令与参数组合基线，�
 weight: 50
 ---
 
-本页由 `e2e/matrix/cases.json` 自动生成，覆盖 **42 个可见命令路径**（100% 参数标志位与 0 重复，通过 `TestMECECommandMatrixCoverage` 机械校验）以及 **46 条隐藏兼容路由冒烟样本**，共 **175 条用例**。
+本页由 `e2e/matrix/cases.json` 自动生成，覆盖 **42 个可见命令路径**（100% 参数标志位与 0 重复，通过 `TestMECECommandMatrixCoverage` 机械校验）以及 **46 条兼容性与命令冒烟用例**，共 **175 条用例**。
 
 - 查看核心排查入口：[命令手册]({{< relref "/docs/reference" >}})
 - 查看输出约定与判定等级：[读懂证据]({{< relref "/docs/get-started/reading-results" >}})
@@ -154,7 +154,7 @@ weight: 50
 | `V24-object-table-catalog-only` | `kbdiag object table xpart_c.orders_xpart_p2 --catalog-only` | `主库` / `system` (`kbdiag_lab_shop`) | `0, 1` | 以 --catalog-only 低锁模式诊断单表，跳过 AccessShareLock 大小与索引定义探针。 | [object]({{< relref "/docs/reference/object" >}}) |
 | `V24-object-table-catalog-only-list-reject` | `kbdiag object table --catalog-only` | `本机` | `64` | 列表模式下拒绝 --catalog-only 参数（exit 64）。 | [object]({{< relref "/docs/reference/object" >}}) |
 
-## 隐藏兼容路由（向后兼容冒烟）
+## 兼容性与命令冒烟测试
 
 | 用例 ID | 命令与参数组合 | 目标角色 / 用户 | 预期退出码 | 覆盖目的 | 参考卡片 |
 |---|---|---|---|---|---|
@@ -176,17 +176,17 @@ weight: 50
 | `C-compat-01-sessions` | `kbdiag sessions` | `主库` / `system` (`kbdiag_lab_shop`) | `0, 1, 2, 3` | 隐藏兼容路由 'kbdiag sessions' 的向后兼容冒烟验证。 | [手册总览]({{< relref "/docs/reference" >}}) |
 | `C-compat-02-locks` | `kbdiag locks --limit=5` | `主库` / `system` (`kbdiag_lab_shop`) | `0, 1, 2, 3` | 隐藏兼容路由 'kbdiag locks' 的向后兼容冒烟验证。 | [手册总览]({{< relref "/docs/reference" >}}) |
 | `C-compat-03-waits` | `kbdiag waits` | `主库` / `system` (`test`) | `0, 1, 2, 3` | 隐藏兼容路由 'kbdiag waits' 的向后兼容冒烟验证。 | [手册总览]({{< relref "/docs/reference" >}}) |
-| `C-compat-04-progress` | `kbdiag session progress` | `主库` / `system` (`test`) | `0, 1, 2, 3` | 隐藏兼容路由 'kbdiag session progress' 的向后兼容冒烟验证。 | [手册总览]({{< relref "/docs/reference" >}}) |
+| `C-compat-04-progress` | `kbdiag session progress` | `主库` / `system` (`test`) | `0, 1, 2, 3` | 可见命令 'kbdiag session progress' 的冒烟验证。 | [手册总览]({{< relref "/docs/reference" >}}) |
 | `C-compat-05-top` | `kbdiag top --limit=3` | `主库` / `system` (`test`) | `0, 1, 2, 3` | 隐藏兼容路由 'kbdiag top' 的向后兼容冒烟验证。 | [手册总览]({{< relref "/docs/reference" >}}) |
 | `C-compat-06-top-objects` | `kbdiag top-objects --limit=3` | `主库` / `system` (`kbdiag_lab_shop`) | `0, 1, 2, 3` | 隐藏兼容路由 'kbdiag top-objects' 的向后兼容冒烟验证。 | [手册总览]({{< relref "/docs/reference" >}}) |
 | `C-compat-07-obj` | `kbdiag obj` | `主库` / `system` (`kbdiag_lab_shop`) | `0, 1, 2, 3` | 隐藏兼容路由 'kbdiag obj' 的向后兼容冒烟验证。 | [手册总览]({{< relref "/docs/reference" >}}) |
 | `C-compat-08-table` | `kbdiag table kbdiag_lab_s1.item_ref` | `主库` / `system` (`kbdiag_lab_shop`) | `0, 1, 2, 3` | 隐藏兼容路由 'kbdiag table' 的向后兼容冒烟验证。 | [手册总览]({{< relref "/docs/reference" >}}) |
 | `C-compat-09-seq` | `kbdiag seq --limit=3` | `主库` / `system` (`kbdiag_lab_shop`) | `0, 1, 2, 3` | 隐藏兼容路由 'kbdiag seq' 的向后兼容冒烟验证。 | [手册总览]({{< relref "/docs/reference" >}}) |
-| `C-compat-10-vacuum` | `kbdiag maint vacuum --limit=3` | `主库` / `system` (`kbdiag_lab_shop`) | `0, 1, 2, 3` | 隐藏兼容路由 'kbdiag maint vacuum' 的向后兼容冒烟验证。 | [手册总览]({{< relref "/docs/reference" >}}) |
-| `C-compat-11-freeze` | `kbdiag maint freeze --limit=3` | `主库` / `system` (`kbdiag_lab_shop`) | `0, 1, 2, 3` | 隐藏兼容路由 'kbdiag maint freeze' 的向后兼容冒烟验证。 | [手册总览]({{< relref "/docs/reference" >}}) |
-| `C-compat-12-checkpoint` | `kbdiag wal checkpoint` | `主库` / `system` (`test`) | `0, 1, 2, 3` | 隐藏兼容路由 'kbdiag wal checkpoint' 的向后兼容冒烟验证。 | [手册总览]({{< relref "/docs/reference" >}}) |
+| `C-compat-10-vacuum` | `kbdiag maint vacuum --limit=3` | `主库` / `system` (`kbdiag_lab_shop`) | `0, 1, 2, 3` | 可见命令 'kbdiag maint vacuum' 的冒烟验证。 | [手册总览]({{< relref "/docs/reference" >}}) |
+| `C-compat-11-freeze` | `kbdiag maint freeze --limit=3` | `主库` / `system` (`kbdiag_lab_shop`) | `0, 1, 2, 3` | 可见命令 'kbdiag maint freeze' 的冒烟验证。 | [手册总览]({{< relref "/docs/reference" >}}) |
+| `C-compat-12-checkpoint` | `kbdiag wal checkpoint` | `主库` / `system` (`test`) | `0, 1, 2, 3` | 可见命令 'kbdiag wal checkpoint' 的冒烟验证。 | [手册总览]({{< relref "/docs/reference" >}}) |
 | `C-compat-13-archive` | `kbdiag archive` | `主库` / `system` (`test`) | `0, 1, 2, 3` | 隐藏兼容路由 'kbdiag archive' 的向后兼容冒烟验证。 | [手册总览]({{< relref "/docs/reference" >}}) |
-| `C-compat-14-repl` | `kbdiag ha repl` | `主库` / `system` (`test`) | `0, 1, 2, 3` | 隐藏兼容路由 'kbdiag ha repl' 的向后兼容冒烟验证。 | [手册总览]({{< relref "/docs/reference" >}}) |
+| `C-compat-14-repl` | `kbdiag ha repl` | `主库` / `system` (`test`) | `0, 1, 2, 3` | 可见命令 'kbdiag ha repl' 的冒烟验证。 | [手册总览]({{< relref "/docs/reference" >}}) |
 | `C-compat-15-license` | `kbdiag inst license` | `主库` / `system` (`test`) | `0, 1, 2, 3` | 隐藏兼容路由 'kbdiag inst license' 的向后兼容冒烟验证。 | [手册总览]({{< relref "/docs/reference" >}}) |
 | `C-compat-16-params` | `kbdiag params` | `主库` / `system` (`test`) | `0, 1, 2, 3` | 隐藏兼容路由 'kbdiag params' 的向后兼容冒烟验证。 | [手册总览]({{< relref "/docs/reference" >}}) |
 | `C-compat-17-license` | `kbdiag license` | `主库` / `system` (`test`) | `0, 1, 2, 3` | 隐藏兼容路由 'kbdiag license' 的向后兼容冒烟验证。 | [手册总览]({{< relref "/docs/reference" >}}) |

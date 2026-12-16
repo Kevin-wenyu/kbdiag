@@ -5,7 +5,7 @@ description: "MECE-enumerated CLI command and flag matrix for kbdiag, synced wit
 weight: 50
 ---
 
-Generated directly from `e2e/matrix/cases.json`, covering **42 visible command paths** (100% flag coverage, zero duplicates, enforced by `TestMECECommandMatrixCoverage`) plus **46 sampled hidden compatibility routes** (**175 cases total**).
+Generated directly from `e2e/matrix/cases.json`, covering **42 visible command paths** (100% flag coverage, zero duplicates, enforced by `TestMECECommandMatrixCoverage`) plus **46 compatibility and command smoke tests** (**175 cases total**).
 
 - Command cards: [Command reference]({{< relref "/docs/reference" >}})
 - Output conventions & verdicts: [Read results]({{< relref "/docs/get-started/reading-results" >}})
@@ -154,7 +154,7 @@ Generated directly from `e2e/matrix/cases.json`, covering **42 visible command p
 | `V24-object-table-catalog-only` | `kbdiag object table xpart_c.orders_xpart_p2 --catalog-only` | `primary` / `system` (`kbdiag_lab_shop`) | `0, 1` | Inspect a single table in --catalog-only mode without taking AccessShareLock size/indexdef probes. | [object]({{< relref "/docs/reference/object" >}}) |
 | `V24-object-table-catalog-only-list-reject` | `kbdiag object table --catalog-only` | `host` | `64` | Reject --catalog-only on table list mode before connecting. | [object]({{< relref "/docs/reference/object" >}}) |
 
-## Hidden Compatibility Aliases (Smoke)
+## Compatibility and Command Smoke Tests
 
 | Case ID | Command & Arguments | Target / User | Expected Exit | Purpose | Reference |
 |---|---|---|---|---|---|
@@ -176,17 +176,17 @@ Generated directly from `e2e/matrix/cases.json`, covering **42 visible command p
 | `C-compat-01-sessions` | `kbdiag sessions` | `primary` / `system` (`kbdiag_lab_shop`) | `0, 1, 2, 3` | Backwards-compatibility smoke test for hidden alias 'kbdiag sessions'. | [Reference]({{< relref "/docs/reference" >}}) |
 | `C-compat-02-locks` | `kbdiag locks --limit=5` | `primary` / `system` (`kbdiag_lab_shop`) | `0, 1, 2, 3` | Backwards-compatibility smoke test for hidden alias 'kbdiag locks'. | [Reference]({{< relref "/docs/reference" >}}) |
 | `C-compat-03-waits` | `kbdiag waits` | `primary` / `system` (`test`) | `0, 1, 2, 3` | Backwards-compatibility smoke test for hidden alias 'kbdiag waits'. | [Reference]({{< relref "/docs/reference" >}}) |
-| `C-compat-04-progress` | `kbdiag session progress` | `primary` / `system` (`test`) | `0, 1, 2, 3` | Backwards-compatibility smoke test for hidden alias 'kbdiag session progress'. | [Reference]({{< relref "/docs/reference" >}}) |
+| `C-compat-04-progress` | `kbdiag session progress` | `primary` / `system` (`test`) | `0, 1, 2, 3` | Smoke test for the visible command 'kbdiag session progress'. | [Reference]({{< relref "/docs/reference" >}}) |
 | `C-compat-05-top` | `kbdiag top --limit=3` | `primary` / `system` (`test`) | `0, 1, 2, 3` | Backwards-compatibility smoke test for hidden alias 'kbdiag top'. | [Reference]({{< relref "/docs/reference" >}}) |
 | `C-compat-06-top-objects` | `kbdiag top-objects --limit=3` | `primary` / `system` (`kbdiag_lab_shop`) | `0, 1, 2, 3` | Backwards-compatibility smoke test for hidden alias 'kbdiag top-objects'. | [Reference]({{< relref "/docs/reference" >}}) |
 | `C-compat-07-obj` | `kbdiag obj` | `primary` / `system` (`kbdiag_lab_shop`) | `0, 1, 2, 3` | Backwards-compatibility smoke test for hidden alias 'kbdiag obj'. | [Reference]({{< relref "/docs/reference" >}}) |
 | `C-compat-08-table` | `kbdiag table kbdiag_lab_s1.item_ref` | `primary` / `system` (`kbdiag_lab_shop`) | `0, 1, 2, 3` | Backwards-compatibility smoke test for hidden alias 'kbdiag table'. | [Reference]({{< relref "/docs/reference" >}}) |
 | `C-compat-09-seq` | `kbdiag seq --limit=3` | `primary` / `system` (`kbdiag_lab_shop`) | `0, 1, 2, 3` | Backwards-compatibility smoke test for hidden alias 'kbdiag seq'. | [Reference]({{< relref "/docs/reference" >}}) |
-| `C-compat-10-vacuum` | `kbdiag maint vacuum --limit=3` | `primary` / `system` (`kbdiag_lab_shop`) | `0, 1, 2, 3` | Backwards-compatibility smoke test for hidden alias 'kbdiag maint vacuum'. | [Reference]({{< relref "/docs/reference" >}}) |
-| `C-compat-11-freeze` | `kbdiag maint freeze --limit=3` | `primary` / `system` (`kbdiag_lab_shop`) | `0, 1, 2, 3` | Backwards-compatibility smoke test for hidden alias 'kbdiag maint freeze'. | [Reference]({{< relref "/docs/reference" >}}) |
-| `C-compat-12-checkpoint` | `kbdiag wal checkpoint` | `primary` / `system` (`test`) | `0, 1, 2, 3` | Backwards-compatibility smoke test for hidden alias 'kbdiag wal checkpoint'. | [Reference]({{< relref "/docs/reference" >}}) |
+| `C-compat-10-vacuum` | `kbdiag maint vacuum --limit=3` | `primary` / `system` (`kbdiag_lab_shop`) | `0, 1, 2, 3` | Smoke test for the visible command 'kbdiag maint vacuum'. | [Reference]({{< relref "/docs/reference" >}}) |
+| `C-compat-11-freeze` | `kbdiag maint freeze --limit=3` | `primary` / `system` (`kbdiag_lab_shop`) | `0, 1, 2, 3` | Smoke test for the visible command 'kbdiag maint freeze'. | [Reference]({{< relref "/docs/reference" >}}) |
+| `C-compat-12-checkpoint` | `kbdiag wal checkpoint` | `primary` / `system` (`test`) | `0, 1, 2, 3` | Smoke test for the visible command 'kbdiag wal checkpoint'. | [Reference]({{< relref "/docs/reference" >}}) |
 | `C-compat-13-archive` | `kbdiag archive` | `primary` / `system` (`test`) | `0, 1, 2, 3` | Backwards-compatibility smoke test for hidden alias 'kbdiag archive'. | [Reference]({{< relref "/docs/reference" >}}) |
-| `C-compat-14-repl` | `kbdiag ha repl` | `primary` / `system` (`test`) | `0, 1, 2, 3` | Backwards-compatibility smoke test for hidden alias 'kbdiag ha repl'. | [Reference]({{< relref "/docs/reference" >}}) |
+| `C-compat-14-repl` | `kbdiag ha repl` | `primary` / `system` (`test`) | `0, 1, 2, 3` | Smoke test for the visible command 'kbdiag ha repl'. | [Reference]({{< relref "/docs/reference" >}}) |
 | `C-compat-15-license` | `kbdiag inst license` | `primary` / `system` (`test`) | `0, 1, 2, 3` | Backwards-compatibility smoke test for hidden alias 'kbdiag inst license'. | [Reference]({{< relref "/docs/reference" >}}) |
 | `C-compat-16-params` | `kbdiag params` | `primary` / `system` (`test`) | `0, 1, 2, 3` | Backwards-compatibility smoke test for hidden alias 'kbdiag params'. | [Reference]({{< relref "/docs/reference" >}}) |
 | `C-compat-17-license` | `kbdiag license` | `primary` / `system` (`test`) | `0, 1, 2, 3` | Backwards-compatibility smoke test for hidden alias 'kbdiag license'. | [Reference]({{< relref "/docs/reference" >}}) |

@@ -37,7 +37,7 @@ func TableWithOptions(c facts.Context, i facts.TableInfos, z facts.TableSizes, s
 	found := i.Status != facts.StatusOK || (len(i.Rows) == 1 && TableKinds[i.Rows[0].Relkind])
 	r := rule.Result{Verdict: rule.VerdictUNKNOWN}
 	if found {
-		r = rule.Merge(rule.TableWithCaps(i, s, l, v, c.Role, c.Database, c.Caps.Is64BitXID()), rule.Display(false, z.Status, x.Status))
+		r = rule.Merge(rule.TableWithCaps(i, s, l, v, c.Role, c.Database, c.Caps.Is64BitXID()), rule.Display(false, i.Status, z.Status, s.Status, x.Status, l.Status, v.Status))
 	}
 	rep := report.New("table", c, r)
 	rep.AddProbe(facts.TableInfoID, i.Status, i.Reason, facts.TableInfoColumns, rows(i.Rows), 0)

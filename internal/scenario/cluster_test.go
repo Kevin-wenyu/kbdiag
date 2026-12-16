@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/Kevin-wenyu/kbdiag/internal/facts"
+	"github.com/Kevin-wenyu/kbdiag/internal/report"
 	"github.com/Kevin-wenyu/kbdiag/internal/rule"
 )
 
@@ -232,5 +233,24 @@ func TestClusterNarrow80ColsAndNextHints(t *testing.T) {
 	}
 	if !strings.Contains(buf.String(), "NEXT\n----\n  kbdiag ha cluster -U system  # or grant USAGE/SELECT on schema repmgr") {
 		t.Errorf("missing ro next hint in:\n%s", buf.String())
+	}
+}
+
+func TestClusterProbeCoverage(t *testing.T) {
+	c := esrep("standby", "system", "local")
+	n, _ := clusterFacts(t, "node2")
+	e := facts.ClusterEvents{Status: facts.StatusError}
+	d := facts.InstDownstreams{Status: facts.StatusNotApplicable}
+	r := Cluster(c, n, e, d, syncStandby)
+	if r.Verdict != rule.VerdictUNKNOWN || report.ExitCode(r.Verdict) != 3 {
+		t.Errorf("events error: %s", r.Verdict)
+	}
+	n.Rows[0].Active = false
+	if r := Cluster(c, n, e, d, syncStandby); r.Verdict != rule.VerdictWARN || report.ExitCode(r.Verdict) != 1 {
+		t.Errorf("inactive node: %s", r.Verdict)
+	}
+	r = Cluster(v02Context("primary", "system", "local"), facts.ClusterNodes{Status: facts.StatusNotApplicable}, facts.ClusterEvents{Status: facts.StatusNotApplicable}, facts.InstDownstreams{Status: facts.StatusSkipped}, facts.ClusterSyncs{Status: facts.StatusNotApplicable})
+	if r.Verdict != rule.VerdictUNKNOWN || report.ExitCode(r.Verdict) != 3 {
+		t.Errorf("downstreams skipped without repmgr: %s", r.Verdict)
 	}
 }

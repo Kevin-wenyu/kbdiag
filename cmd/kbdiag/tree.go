@@ -322,6 +322,9 @@ func validateCommandFlags(cmd *cobra.Command, args []string, g *globalFlags) err
 	for _, name := range []string{"limit", "sql-len", "events-limit", "exact-budget"} {
 		if f := cmd.Flags().Lookup(name); f != nil {
 			n, _ := cmd.Flags().GetInt(name)
+			if name == "exact-budget" && n <= 0 {
+				return fmt.Errorf("--exact-budget must be positive")
+			}
 			if n < 0 && (name != "sql-len" || f.Changed) {
 				return fmt.Errorf("--%s must be non-negative", name)
 			}
