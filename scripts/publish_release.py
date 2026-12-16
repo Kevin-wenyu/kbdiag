@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""Fail-closed publisher: verifies barn verification report against Draft Release before publishing."""
+"""One release owner must route all edits through this checkout until publication.
+Freeze tag changes and UI/API edits first. The local lock cannot serialize other GitHub clients.
+"""
 
 from __future__ import annotations
 
@@ -74,7 +76,13 @@ def main() -> int:
     args = parser.parse_args()
 
     try:
-        with tempfile.TemporaryDirectory() as td:
+        with tempfile.TemporaryDirectory() as td, open(__file__, "rb") as owner:
+            if not args.dry_run:
+                import fcntl
+                try:
+                    fcntl.flock(owner, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                except BlockingIOError:
+                    raise RuntimeError("Another publisher owns this checkout") from None
             publish(args, Path(td))
     except (OSError, ValueError, RuntimeError, KeyError, TypeError, subprocess.CalledProcessError) as exc:
         print(f"FAIL: {exc}", file=sys.stderr)
@@ -194,7 +202,7 @@ def check_case_execution_detail(
         )
 
 
-def check_matrix(text: str, sha: str) -> None:
+def check_matrix(text: str, sha: str) -> int:
     cases = subprocess.check_output(["git", "show", f"{sha}:e2e/matrix/cases.json"])
     cases_list = json.loads(cases)
     expected_exits_map = expected_matrix_exits(cases_list)
@@ -222,49 +230,82 @@ def check_matrix(text: str, sha: str) -> None:
     if sorted(rows) != sorted(expected):
         raise ValueError("Target Summary differs from tagged cases.json")
     check_case_execution_detail(text, expected_exits_map, summary_passed)
+    return total
+
+
+def asset_identity(meta: dict) -> list:
+    # Download counts can change during verification. Replacing an asset changes its ID.
+    return sorted((a["name"], a["id"]) for a in meta["assets"])
 
 
 def publish(args, directory: Path) -> None:
     tag, repo = args.tag, args.repo
     if not re.fullmatch(r"v2\.[A-Za-z0-9._-]{1,61}", tag):
         raise ValueError("Invalid release tag")
-    # Verify and upload the same bytes even if the caller replaces the report.
-    reports = directory / "reports"
-    reports.mkdir()
-    report = reports / args.report.name
-    report.write_bytes(args.report.read_bytes())
-    text = report.read_text(encoding="utf-8")
+    text = args.report.read_text(encoding="utf-8")
     sha = remote_commit(repo, tag)
-    meta = json.loads(run_gh(["release", "view", tag, "--repo", repo, "--json", "isDraft,tagName,assets"]))
+    view = ["release", "view", tag, "--repo", repo, "--json", "isDraft,tagName,assets,body"]
+    meta = json.loads(run_gh(view))
     if meta["isDraft"] is not True or meta["tagName"] != tag:
         raise ValueError("Expected matching Draft Release")
     amd, arm = (f"kbdiag_{tag}_linux_{arch}" for arch in ("amd64", "arm64"))
-    provenance = f"provenance_{tag}.txt"
-    required = [amd, arm, "SHA256SUMS.txt", provenance]
-    if sorted(a["name"] for a in meta["assets"]) != sorted(required):
+    required = [amd, arm, "SHA256SUMS.txt"]
+    assets_before = asset_identity(meta)
+    if [name for name, _ in assets_before] != sorted(required):
         raise ValueError(f"Expected exactly these Draft assets: {required}")
-    if report.name in required:
-        raise ValueError("Report name collides with a Draft asset")
     assets = directory / "assets"
     assets.mkdir()
     run_gh(["release", "download", tag, "--repo", repo, "--dir", str(assets)])
-    sums = parse_sha256sums((assets / "SHA256SUMS.txt").read_text())
+    sums_text = (assets / "SHA256SUMS.txt").read_text(encoding="utf-8")
+    sums = parse_sha256sums(sums_text)
     actual = {name: hashlib.sha256((assets / name).read_bytes()).hexdigest() for name in (amd, arm)}
     if sums != actual:
         raise ValueError("Draft binary SHA-256 mismatch")
-    lines = (assets / provenance).read_text().splitlines()
-    if (len(lines) != 5 or lines[:2] != [f"tag={tag}", f"peeled_sha={sha}"]
-            or not lines[2].startswith("go_version=go version go")
-            or parse_sha256sums("\n".join(lines[3:])) != actual):
-        raise ValueError("Draft provenance mismatch")
+    body = meta["body"].replace("\r\n", "\n").rstrip()
+    marker = "<details><summary>Build & Verification Details</summary>"
+    if body.count("<details>") != 1 or body.count("</details>") != 1 or marker not in body:
+        raise ValueError("Expected exactly one Build & Verification Details block")
+    details = re.fullmatch(
+        rf"\n\n```text\ntag={re.escape(tag)}\nSource commit: peeled_sha={sha}\n"
+        r"Go version: go_version=go version go[0-9][^\n]+\nSHA256SUMS\n"
+        r"([^\n]+\n[^\n]+)\n```\n\n([^\n]+)\n\n</details>",
+        body.split(marker)[1],
+    )
+    if not details or details[1].splitlines() != sums_text.splitlines():
+        raise ValueError("Draft build details mismatch")
     errors = validate_report_for_release(text, sha, actual[arm])
     if errors:
         raise ValueError("; ".join(errors))
-    check_matrix(text, sha)
+    total = check_matrix(text, sha)
+    if tag == "v2.4.0" and total != 320:
+        raise ValueError("v2.4.0 requires the full 320-execution matrix")
+    pending = "Verification: pending"
+    verified = f"Verified: {total}/{total} matrix PASS on KES V8R6 + V9 (linux/arm64 SHA-256 {actual[arm]})"
+    if details[2] not in (pending, verified) or body.count(pending) + body.count("Verified:") != 1:
+        raise ValueError("Missing or conflicting verification status")
     if args.dry_run:
         print(f"DRY-RUN OK: {tag} ({sha[:7]}) validated against {args.report}")
         return
-    run_gh(["release", "upload", tag, str(report), "--repo", repo])
+
+    def confirm_draft(expected_body: str) -> None:
+        if remote_commit(repo, tag) != sha:
+            raise ValueError("Remote tag changed before publication")
+        refreshed = json.loads(run_gh(view))
+        if (refreshed["body"].replace("\r\n", "\n").rstrip() != expected_body
+                or refreshed["isDraft"] is not True or refreshed["tagName"] != tag
+                or asset_identity(refreshed) != assets_before):
+            raise ValueError("Draft, assets or tag changed before publication")
+
+    updated = body.replace(pending, verified)
+    if updated != body:
+        notes = directory / "notes.md"
+        notes.write_text(updated, encoding="utf-8")
+        confirm_draft(body)
+        run_gh(["release", "edit", tag, "--repo", repo, "--notes-file", str(notes)])
+    confirm_draft(updated)
+    # The tag name in the Draft does not pin its target during the read.
+    if remote_commit(repo, tag) != sha:
+        raise ValueError("Remote tag changed during final Draft read")
     run_gh(["release", "edit", tag, "--repo", repo, "--draft=false"])
     print(f"Published release {tag} with verified report {args.report.name}")
 

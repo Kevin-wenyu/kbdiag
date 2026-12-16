@@ -10,6 +10,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import publish_release
+import release_check
 
 
 SHA40 = "a" * 40
@@ -114,20 +115,27 @@ class PublishReleaseTests(unittest.TestCase):
 
 
 class DraftBindingTests(unittest.TestCase):
-    tag = "v2.4.0"
+    tag = "v2.3.0"
 
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         root = Path(temp.name)
         self.report = root / "report.md"
+        self.prepare_draft()
+
+    def prepare_draft(self):
         self.amd = f"kbdiag_{self.tag}_linux_amd64"
         self.arm = f"kbdiag_{self.tag}_linux_arm64"
-        self.prov = f"provenance_{self.tag}.txt"
         self.assets = {self.amd: b"amd64", self.arm: b"arm64"}
         sums = "".join(f"{hashlib.sha256(data).hexdigest()}  {name}\n" for name, data in self.assets.items())
         self.assets["SHA256SUMS.txt"] = sums.encode()
-        self.assets[self.prov] = f"tag={self.tag}\npeeled_sha={SHA40}\ngo_version=go version go1.26 linux/amd64\n{sums}".encode()
+        self.body = (
+            "## Highlights\n\nDBA notes\n\n<details><summary>Build & Verification Details</summary>\n\n"
+            f"```text\ntag={self.tag}\nSource commit: peeled_sha={SHA40}\n"
+            f"Go version: go_version=go version go1.26 linux/amd64\nSHA256SUMS\n{sums}```\n\n"
+            "Verification: pending\n\n</details>\n"
+        )
         self.cases = SAMPLE_CASES_BYTES
         self.text = VALID_REPORT.replace(SHA64, hashlib.sha256(b"arm64").hexdigest())
         self.report.write_text(self.text)
@@ -135,6 +143,8 @@ class DraftBindingTests(unittest.TestCase):
         self.actions = []
         self.annotated = True
         self.draft = True
+        self.change = ""
+        self.downloaded = False
 
     def gh(self, args):
         if args[0] == "api":
@@ -145,14 +155,27 @@ class DraftBindingTests(unittest.TestCase):
             self.assertTrue(args[1].endswith("/git/tags/" + "e" * 40))
             return json.dumps({"object": {"type": "commit", "sha": self.remote}})
         if args[1] == "view":
-            return json.dumps({"isDraft": self.draft, "tagName": self.tag, "assets": [{"name": n} for n in self.assets]})
+            changed = bool(self.actions)
+            if changed and self.change == "tag":
+                self.remote = "f" * 40
+            body = self.body if not changed or self.change != "notes" else "stale"
+            if self.downloaded and self.change == "concurrent":
+                body += "New release information"
+            assets = [{"name": n, "id": n + ("new" if changed and self.change == "asset" else ""),
+                       "downloadCount": int(changed)} for n in self.assets]
+            return json.dumps({"body": body, "isDraft": self.draft, "tagName": self.tag, "assets": assets})
         if args[1] == "download":
+            self.downloaded = True
             self.assertFalse((Path(args[args.index("--dir") + 1]) / self.report.name).exists())
             for name, data in self.assets.items():
                 (Path(args[args.index("--dir") + 1]) / name).write_bytes(data)
             return ""
-        if args[1] == "upload":
-            self.assertEqual(Path(args[3]).read_bytes(), self.report.read_bytes())
+        if "--notes-file" in args:
+            self.body = Path(args[args.index("--notes-file") + 1]).read_text()
+            self.assertNotIn("--draft=false", args)
+            self.actions.append("notes")
+            return ""
+        self.assertIn("--draft=false", args)
         self.actions.append(args[1])
         return ""
 
@@ -164,6 +187,15 @@ class DraftBindingTests(unittest.TestCase):
                 patch.object(subprocess, "check_output", return_value=self.cases), \
                 redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
             return publish_release.main()
+
+    def test_single_release_owner(self):
+        import fcntl
+        with open(publish_release.__file__, "rb") as owner:
+            fcntl.flock(owner, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            self.assertNotEqual(self.publish(), 0)
+            self.assertFalse(self.downloaded)
+            self.assertEqual(self.actions, [])
+        self.assertEqual(self.publish(), 0)
 
     def test_contradictory_metadata(self):
         for text in (self.text + "## Target Summary\n", self.text + f"- Git revision: `{'f'*40}`\n",
@@ -179,7 +211,29 @@ class DraftBindingTests(unittest.TestCase):
         self.assertEqual(self.actions, [])
         self.annotated = False
         self.assertEqual(self.publish(), 0)
-        self.assertEqual(self.actions, ["upload", "edit"])
+        self.assertEqual(self.actions, ["notes", "edit"])
+        self.assertIn("DBA notes", self.body)
+        self.assertNotIn("Verification: pending", self.body)
+        self.assertIn(f"Verified: 226/226 matrix PASS on KES V8R6 + V9 (linux/arm64 SHA-256 {hashlib.sha256(b'arm64').hexdigest()})", self.body)
+
+    def test_tag_moves_during_final_draft_read(self):
+        self.change = "tag"
+        self.assertNotEqual(self.publish(), 0)
+        self.assertEqual(self.actions, ["notes"])
+
+    def test_concurrent_notes_change_before_edit(self):
+        self.change = "concurrent"
+        self.assertNotEqual(self.publish(), 0)
+        self.assertEqual(self.actions, [])
+
+    def test_recheck_before_publication(self):
+        original = self.body
+        for change in ("asset", "notes"):
+            self.actions.clear()
+            self.change = change
+            self.body = original
+            self.assertNotEqual(self.publish(), 0)
+            self.assertEqual(self.actions, ["notes"])
 
     def test_published_or_extra_assets_rejected(self):
         self.draft = False
@@ -206,9 +260,15 @@ class DraftBindingTests(unittest.TestCase):
         self.remote = "f" * 40
         self.assertNotEqual(self.publish(), 0)
         self.remote = SHA40
-        original = self.assets[self.prov]
-        for token in (self.tag, SHA40, "go_version=", hashlib.sha256(b"arm64").hexdigest()):
-            self.assets[self.prov] = original.replace(token.encode(), b"wrong")
+        original = self.body
+        for token in (self.tag, SHA40, "go_version=", "Verification: pending", "</details>", hashlib.sha256(b"arm64").hexdigest()):
+            self.body = original.replace(token, "wrong")
+            self.assertNotEqual(self.publish(), 0)
+        self.assertEqual(self.actions, [])
+
+    def test_duplicate_or_missing_details(self):
+        for body in (self.body * 2, "", "Verification: pending\n" + self.body):
+            self.body = body
             self.assertNotEqual(self.publish(), 0)
         self.assertEqual(self.actions, [])
 
@@ -319,6 +379,19 @@ class DraftBindingTests(unittest.TestCase):
         self.assertEqual(publish_release.validate_report_for_release(full_report, SHA40, arm_sha), [])
         with patch.object(subprocess, "check_output", return_value=real_cases_bytes):
             publish_release.check_matrix(full_report, SHA40)
+        self.tag = "v2.4.0"
+        self.prepare_draft()
+        self.assertNotEqual(self.publish(True), 0)  # An internally consistent 226-row matrix is too small.
+        self.body = release_check.build_release_notes(Path("."), self.tag, SHA40,
+                                                       "go version go1.27.1 linux/amd64",
+                                                       self.assets["SHA256SUMS.txt"].decode(), prev_tag="v2.3.0")
+        self.assertIn("object partition", self.body)
+        self.assertIn("## Bug Fixes", self.body)
+        self.assertNotIn("fix(release)", self.body)
+        self.cases = real_cases_bytes
+        self.report.write_text(full_report)
+        self.assertEqual(self.publish(), 0)
+        self.assertIn("Verified: 320/320 matrix PASS", self.body)
 
 
 if __name__ == "__main__":
