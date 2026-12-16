@@ -39,35 +39,28 @@
 
 ## 4. 命令模型
 
-### 当前 2.2.x CLI（7 个帮助分组，18 个可见规范命令）
+### 当前 2.4.x CLI（6 个帮助分组，12 个可见规范命令）
 
-当前规范 CLI 有 18 个可见诊断顶层命令，分为七组：
+当前规范 CLI 有 12 个可见诊断顶层命令，分为 6 组：
 
 | 命令 | 入口与选项 | 帮助分组 |
 |---|---|---|
-| `status` | `—` | Entry（总入口） |
-| `session` | `[pid]; waits; alias sessions` | Runtime & Concurrency（运行与并发） |
+| `status` | `sample; --duration` | Entry（总入口） |
+| `check` | `--html <file>; --html-raw-sql` | Entry（总入口） |
+| `session` | `[pid]; waits; progress; alias sessions` | Runtime & Concurrency（运行与并发） |
 | `lock` | `[pid]; --tree; --table; alias locks` | Runtime & Concurrency（运行与并发） |
 | `txn` | `--xid=<id>; --gid=<gid>; --limit` | Runtime & Concurrency（运行与并发） |
-| `progress` | `—` | Runtime & Concurrency（运行与并发） |
-| `sql` | `top; show --id=<signed-int64>; --by; --limit; --sql-db; --sql-user` | Workload（工作负载） |
-| `profile` | `--duration` | Workload（工作负载） |
-| `space` | `—` | Storage & Objects（存储与对象） |
-| `object` | `summary; table [name]; index [name]; seq [name]; --schema; --all-schemas; --by; --limit; --exact; --exact-budget; --partitioned; --unused; --invalid` | Storage & Objects（存储与对象） |
-| `vacuum` | `--schema; --all-schemas` | Storage & Objects（存储与对象） |
-| `freeze` | `--schema; --all-schemas` | Storage & Objects（存储与对象） |
-| `wal` | `archive` | Durability & Flush（持久化与刷盘） |
-| `checkpoint` | `—` | Durability & Flush（持久化与刷盘） |
-| `repl` | `—` | Replication & Server（复制与实例） |
-| `slots` | `[name]` | Replication & Server（复制与实例） |
-| `cluster` | `default database: esrep` | Replication & Server（复制与实例） |
+| `sql` | `top; show [signed-int64] / --id=<signed-int64>; --by; --limit; --sql-db; --sql-user` | Workload（工作负载） |
+| `space` | `db [name]; tablespace [name]` | Storage, Objects & Maintenance（存储、对象与维护） |
+| `object` | `summary; table [name] (--catalog-only); partition [name] (--tree/--bounds/--group-by); index [name]; seq [name]; --schema; --all-schemas; --by; --limit; --exact; --exact-budget; --partitioned; --unused; --invalid` | Storage, Objects & Maintenance（存储、对象与维护） |
+| `maint` | `summary; vacuum; freeze; --schema; --all-schemas` | Storage, Objects & Maintenance（存储、对象与维护） |
+| `wal` | `archive; checkpoint; retention` | Durability & Flush（持久化与刷盘） |
+| `ha` | `summary; repl; slots [name]; cluster (default database: esrep)` | Replication & Server（复制与实例） |
 | `server` | `params; license` | Replication & Server（复制与实例） |
-| `check` | `--html <file>; --html-raw-sql` | Health Check（综合巡检） |
 
-对象、vacuum 和 freeze 支持可重复的 `--schema`；与 `--all-schemas` 互斥。带 schema 的目标必须在所选范围内。默认低锁估算；显式 `--exact` 才在预算内测量大小。
+对象与维护（`object`、`maint vacuum`/`maint freeze`）支持可重复的 `--schema`；与 `--all-schemas` 互斥。带 schema 的目标必须在所选范围内。默认低锁目录估算；`object partition` 与 `object table --catalog-only` 保持纯目录无锁，显式 `--exact` 才在预算内测量精确大小。
 
-兼容：`obj`（object 别名）、`maint vacuum/freeze`、`ha repl/slots/cluster`、`inst params/license` 保留。
-旧 `wal checkpoint`、`session progress` 和扁平入口 `top`、`top-objects`、`archive`、`params`、`license`、`waits`、`table`、`seq` 继续可用，兼容命令不显示在帮助中。
+兼容：`obj`（`object` 别名）、`inst params/license`、`profile`（`status sample`）、`progress`、`vacuum`、`freeze`、`checkpoint`、`repl`、`slots`、`cluster` 以及历史扁平入口 `sessions`、`locks`、`top`、`top-objects`、`archive`、`params`、`license`、`waits`、`table`、`seq` 继续可用，兼容命令不显示在帮助中。
 JSON 的 `Report.Command`、probe_id、finding.id 与 evidence 契约保持兼容。
 
 `object` 的 `--schema` 和 `--all-schemas` 不能同时使用；对带 schema 的单对象目标，若目标 schema 不在 `--schema` 范围内，则在连接数据库前以用法错误拒绝。隐藏兼容命令 `top-objects --exact` 每个列表最多对 50 个按目录页数估算出的候选执行精确大小函数；默认估算不逐对象加锁。
@@ -652,7 +645,7 @@ v0.2 的命令不再逐条写 JSON 示例（形状和 5.1 相同），这里登�
 - 不做常驻进程/监控/历史存储（只做"此刻"的快照；趋势靠外部监控或 `watch`）
 - 不做 TUI/GUI，不开交互式 SQL 会话
 - 不做自动修复（包括不提供 `kill` 写操作，仅给处置 SQL 由人确认执行）
-- 保留内部兼容路由：18 个可见规范命令以外的 v2.0 旧路径（`maint`/`inst`/`obj`/`ha` 等）保留为隐藏兼容别名以维持兼容性，JSON `Report.Command` 与字段保持稳定
+- 保留内部兼容路由：12 个可见规范命令以外的历史旧路径（`profile`/`progress`/`vacuum`/`freeze`/`checkpoint`/`repl`/`slots`/`cluster`/`obj`/`inst` 及扁平别名等）保留为隐藏兼容别名以维持兼容性，JSON `Report.Command` 与字段保持稳定
 - 不支持 Windows 目标机
 
 ## 9. 开放问题
