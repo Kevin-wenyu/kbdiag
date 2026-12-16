@@ -5,9 +5,7 @@
 .omc/
 .omx/
 .omx-state-locks*
-.claude/.headroom_*
-.claude/settings.local.json
-.claude/settings.json
+/.claude/
 e2e/matrix/last-report.md
 __pycache__/
 CLAUDE.local.md

@@ -60,7 +60,7 @@
 
 ## 5. 项目技能路由与职责边界
 
-- 本仓库维护 4 项精简本地技能（位于 `.agents/skills/kbdiag-*`，`.claude/skills/kbdiag-*` 为其相对软链，来源与裁剪清单见 `.agents/skill-bundle/UPSTREAM.lock.md`）：
+- 本仓库维护 4 项精简本地技能（位于 `.agents/skills/kbdiag-*`，来源与裁剪清单见 `.agents/skill-bundle/UPSTREAM.lock.md`）：
   - 需求澄清、规格与计划：`kbdiag-spec-plan`（仅写 `docs/PRD.md`、`docs/PLAN.md`，严禁新建 `docs/adr/`、`docs/decisions/`、`docs/agents/`、`SPEC.md` 或 `tasks/`）
   - 测试驱动开发：`kbdiag-tdd`（对齐 `docs/engineering.md` L1–L6 分层；既有 L1–L5 边界无需重复审批；真实 KES SQL 核验合法且不可用 mock 驱动替代）
   - 只读代码审查与高风险红队：`kbdiag-review`（默认严格只读，禁止共享工作树改源码突变测试；跨模型复审仅经已授权编排通道，未执行标 `NOT RUN`）

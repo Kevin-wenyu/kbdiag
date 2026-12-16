@@ -90,6 +90,19 @@ func Partition(c facts.Context, catalog facts.Partitions, o facts.PartitionOptio
 		r.AddProbe(facts.PartitionNodesID, st, reason, cols, nodes, o.Limit)
 		if o.Bounds && st == facts.StatusOK {
 			r.AddProbe(facts.PartitionBoundsID, b.Status, b.Reason, []string{"oid", "bound"}, bounds, 0)
+			if b.Status != facts.StatusOK && len(bounds) > 0 {
+				recovered := make([]map[string]any, 0, len(bounds))
+				for _, br := range bounds {
+					recovered = append(recovered, map[string]any{
+						"oid":   br[0],
+						"bound": br[1],
+					})
+				}
+				r.SetProbeMeta(facts.PartitionBoundsID, map[string]any{
+					"partial":        true,
+					"recovered_rows": recovered,
+				})
+			}
 		}
 	}
 	if o.Target != "" || o.GroupBy == "schema" {
