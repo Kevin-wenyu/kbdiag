@@ -158,7 +158,7 @@ func TestNextFollowsInvalidIndexBeyondLimit(t *testing.T) {
 }
 
 func TestReviewIndexScope(t *testing.T) {
-	for _, o := range []ObjIndexesOptions{{AllSchemas: true}, {Schemas: []string{"sys_catalog"}}} {
+	for _, o := range []ObjIndexesOptions{{AllSchemas: true}, {Schemas: []string{"sys_catalog"}}, {Schemas: []string{"sys_catalog", "销售"}}} {
 		r := ObjIndexes(objContext(), facts.ObjIndexes{Status: facts.StatusOK, Rows: []facts.ObjIndex{{Schema: "sys_catalog", Name: "bad", TableSchema: "sys_catalog", TableName: "owner"}}}, o)
 		var b bytes.Buffer
 		if err := r.WriteText(&b); err != nil {
@@ -174,6 +174,7 @@ func TestReviewIndexScope(t *testing.T) {
 		}
 	}
 }
+
 func TestReviewSQLIdentity(t *testing.T) {
 	id := int64(7)
 	db := "销售 库"

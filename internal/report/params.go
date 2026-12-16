@@ -99,7 +99,7 @@ func namedSetting(value *string, width int) string {
 	if *value == "" {
 		return `""`
 	}
-	const indent = "                  "
+	indent := strings.Repeat(" ", len("  pending_restart : "))
 	limit := max(10, width-len(indent)-2)
 	if len(*value) <= limit && isSimpleIdentifier(*value) && *value != "-" {
 		return *value

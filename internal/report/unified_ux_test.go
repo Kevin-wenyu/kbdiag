@@ -246,3 +246,30 @@ func TestReviewSettingRoundTrip(t *testing.T) {
 		}
 	}
 }
+
+func TestReviewNamedSettingAtTerminalWidth(t *testing.T) {
+	t.Setenv("COLUMNS", "60")
+	value := "reporting, tenant_data, public, staging"
+	r := New("params", facts.Context{}, rule.Result{Verdict: rule.VerdictOK})
+	r.SetParams(facts.ParamsChanged{Status: facts.StatusOK, Named: true, Rows: []facts.Param{{Name: "search_path", Setting: &value, Source: "default"}}})
+	var b bytes.Buffer
+	if err := r.WriteText(&b); err != nil {
+		t.Fatal(err)
+	}
+	var got string
+	for _, line := range strings.Split(b.String(), "\n") {
+		if strings.Contains(line, "\"") {
+			if len(line) > 60 || len(line) < 20 {
+				t.Fatal(line)
+			}
+			s, err := strconv.Unquote(line[20:])
+			if err != nil {
+				t.Fatal(line)
+			}
+			got += s
+		}
+	}
+	if got != value {
+		t.Fatal(b.String())
+	}
+}

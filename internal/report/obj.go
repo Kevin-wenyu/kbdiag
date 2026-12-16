@@ -376,8 +376,13 @@ func writeObjIndexes(w io.Writer, r *Report, i facts.ObjIndexes, o facts.ObjInde
 		if idx.IsValid && idx.IsReady {
 			continue
 		}
-		scope, safe := objScopeArgs(o.Schemas, o.AllSchemas)
-		if target := tableTarget(idx.Schema, idx.Name); safe && target != "" {
+		if target := tableTarget(idx.Schema, idx.Name); target != "" {
+			scope := ""
+			if o.AllSchemas {
+				scope = " --all-schemas"
+			} else if len(o.Schemas) > 0 {
+				scope = " --schema " + shellQuote(idx.Schema)
+			}
 			next = append(next, nextEntry{Command: "kbdiag object index" + dbArg + scope + " " + target, Note: "inspect invalid or unready index"})
 		}
 		if target := tableTarget(idx.TableSchema, idx.TableName); target != "" {
