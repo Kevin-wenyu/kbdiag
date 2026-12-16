@@ -53,15 +53,22 @@ func TableWithOptions(c facts.Context, i facts.TableInfos, z facts.TableSizes, s
 			bs = 8192
 		}
 		var est any
-		if t.Relpages >= 0 {
+		if t.Relkind == "p" {
+			est = int64(0)
+		} else if t.Relpages >= 0 {
 			est = int64(t.Relpages) * bs
 		}
-		rep.SetProbeMeta(facts.TableSizeID, map[string]any{
+		meta := map[string]any{
 			"mode":                 "catalog-only",
 			"estimated_heap_bytes": est,
 			"relpages":             t.Relpages,
 			"block_size":           bs,
-		})
+		}
+		if t.Relkind == "p" {
+			meta["partition_parent"] = true
+			meta["note"] = "partition parent has no local heap; storage lives in leaf partitions (use kbdiag object partition)"
+		}
+		rep.SetProbeMeta(facts.TableSizeID, meta)
 		rep.SetProbeMeta(facts.TableIndexesID, map[string]any{
 			"mode":        "catalog-only",
 			"size_method": "relpages x block_size",

@@ -65,7 +65,7 @@
    - **Stage 0 → 1**：Codex 对 `v2.1.0` 规格与本节门禁明确给出 **`AGREE`**；主控完成 `docs/PRD.md` 与并行开发合入 `main`。
    - **Stage 1 → 2**：各工位通过 `go vet ./internal/...`、`go test -race -count=1 ./internal/...`；主控导出权威 [`cmd/kbdiag/testdata/cli-manifest.json`](../cmd/kbdiag/testdata/cli-manifest.json) 并全量跑通 `go vet ./...`、`go test -race -count=1 ./...`、`TestMECECommandMatrixCoverage` 与跨仓 `export_docs.py --check`。
    - **Stage 2 → 3**：交叉 Review（含 `v2.1.1` Codex 红队 68 项复核）无未闭环阻塞项后，在 `barn` 4 节点执行全量真机矩阵（校验远端 `linux/arm64` SHA-256）。
-   - **Stage 3 → 4**：下表 4 条跨域链路 L4/L5 全绿且独立 SQL 校验无残留后，诚实更新 `docs/queries.md` 与 `kbdiag-docs`，完成独立只读终审 `PASS` 后呈交用户做 L6 验收。
+   - **Stage 3 → 4**：下表 4 条跨域链路 L4/L5 全绿且独立 SQL 校验无残留后，诚实更新 `docs/queries.md` 与单仓文档站 `site/`，完成独立只读终审 `PASS` 后呈交用户做 L6 验收。
 2. **全局契约约束**：
    - 保持 `FAIL > WARN > OK > UNKNOWN` 优先级与 `docs/PRD.md §5` 现有 Finding Level 枚举（`OK | WARN | FAIL`，信息性 UNKNOWN 说明使用 `LevelOK` + `verdictOf(fs, true)`）；局部缺失/部分测量（如 `--exact` 失败、V8 无 `wal_status` 列、`EdgesPartial`、`BlockedBy == nil`、备库 `txn.prepared` `not_applicable`）不得掩盖同报告已确认的 `WARN`/`FAIL`。
    - 源/明细探针在目标未找到或命名歧义时保留 `Status="ok"` + `Rows=[]` + `Verdict=UNKNOWN`（退出码 `3`）；派生定位探针 `txn.target` 为唯一例外，始终保留 1 行摘要（未命中时 `match_kind="none"`）；非法/互斥参数组合统一返回退出码 `64`。
@@ -98,7 +98,7 @@
 
 基线：`main @ 9176d14`。本节承接既有扩展位，不替换前述红线。
 用户已指定三包交付方向；以下新增输出契约与安全边界仍待 §3 的 Output-First 拍板。
-暂不修改 `kbdiag-docs`、不打正式发布 tag，不提前做 v3.0 命令收缩。
+暂不修改 `site/` 文档站、不打正式发布 tag，不提前做 v3.0 命令收缩。
 
 ### 5.1 能力与依赖
 

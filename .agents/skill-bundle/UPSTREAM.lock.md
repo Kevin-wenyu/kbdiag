@@ -28,7 +28,7 @@ Do **not** install upstream plugins directly into this repository or auto-track 
 |---|---|---|---|
 | **Antigravity** | `.agents/skills/<name>/SKILL.md` | Documented (`NOT RUN` in clean session) | Per built-in `agy-customizations/SKILL.md`, Antigravity discovers `.agents/skills/*/SKILL.md` hierarchically up to `.git`. Runtime loading in a fresh session has not yet been tested after merge. |
 | **Codex** | `.agents/skills/<name>/SKILL.md` | Primary path (`NOT RUN` in clean session) | Uses `.agents/skills/` as canonical repository skills directory. |
-| **Claude Code** | `.claude/skills/<name>` -> `../../.agents/skills/<name>` | Symlinked (`NOT RUN` in clean session) | Per-skill relative symlinks; `CLAUDE.md` kept untouched (`@AGENTS.md`). |
+| **Claude Code** | `.agents/skills/<name>/SKILL.md` | Shared canonical path | Root `.claude/` symlinks removed to keep repository root clean; `CLAUDE.md` kept untouched (`@AGENTS.md`). |
 
 ## Residual Risk Note
 - If upstream plugins (`mattpocock-skills`, `agent-skills`) or global skills (`~/.agents/skills/`, `~/.claude/skills/`) are enabled at the user/machine scope, those skills may still appear alongside `kbdiag-*` skills. Use the `kbdiag-*` prefix and follow `AGENTS.md §5` routing rules inside this repository.

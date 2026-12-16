@@ -161,15 +161,19 @@ func (r *Report) SetTableDiagnostics(i facts.TableInfos, z facts.TableSizes, s f
 		h.section("1 SIZE / STORAGE", "")
 		catalogOnly := r.Data[facts.TableSizeID].Meta["mode"] == "catalog-only"
 		if catalogOnly {
-			bs := t.BlockSize
-			if bs <= 0 {
-				bs = 8192
+			if t.Relkind == "p" {
+				h.line("+- ", "catalog-only: partition parent has no local heap (sys_class.relpages ignored; storage lives in leaf partitions; use kbdiag object partition)")
+			} else {
+				bs := t.BlockSize
+				if bs <= 0 {
+					bs = 8192
+				}
+				est := "unknown"
+				if t.Relpages >= 0 {
+					est = size(float64(int64(t.Relpages) * bs))
+				}
+				h.line("+- ", fmt.Sprintf("catalog-only (estimated): heap=%s (sys_class.relpages=%d); exact total/indexes/TOAST skipped to avoid AccessShareLock", est, t.Relpages))
 			}
-			est := "unknown"
-			if t.Relpages >= 0 {
-				est = size(float64(int64(t.Relpages) * bs))
-			}
-			h.line("+- ", fmt.Sprintf("catalog-only (estimated): heap=%s (sys_class.relpages=%d); exact total/indexes/TOAST skipped to avoid AccessShareLock", est, t.Relpages))
 		} else if z.Status == facts.StatusOK && len(z.Rows) > 0 {
 			v := z.Rows[0]
 			h.line("+- ", fmt.Sprintf("total=%s heap=%s indexes=%s TOAST=%s", size(float64(v.TotalBytes)), size(float64(v.TableBytes)), size(float64(v.IndexBytes)), sizeOf(v.ToastBytes)))
@@ -192,7 +196,11 @@ func (r *Report) SetTableDiagnostics(i facts.TableInfos, z facts.TableSizes, s f
 				target = tableTarget(*t.ChildSchema, *t.ChildName)
 			}
 			if target != "" {
-				writeNextLine(w, h.pal, r, "  ", "kbdiag object table"+dbArg+" "+target, "inspect one direct partition", h.width)
+				modeArg := ""
+				if catalogOnly {
+					modeArg = " --catalog-only"
+				}
+				writeNextLine(w, h.pal, r, "  ", "kbdiag object table"+dbArg+modeArg+" "+target, "inspect one direct partition", h.width)
 			} else {
 				h.line("", "No directly addressable partition; check schema access and partition names.")
 			}

@@ -149,6 +149,41 @@ func TestPartitionPartialBoundsDegradePerRow(t *testing.T) {
 	if !strings.Contains(text, "FOR VALUES FROM (20260101) TO (20260201)") || !strings.Contains(text, "bound=unknown") {
 		t.Fatalf("expected preserved bound + per-row bound=unknown:\n%s", buf.String())
 	}
+
+	// Verify JSON keeps PRD §5 empty rows on skipped probe while preserving recovered bounds in meta.
+	var jbuf bytes.Buffer
+	if err := rep.WriteJSON(&jbuf); err != nil {
+		t.Fatal(err)
+	}
+	var decoded struct {
+		Verdict string `json:"verdict"`
+		Data    map[string]struct {
+			Status string         `json:"status"`
+			Rows   []any          `json:"rows"`
+			Meta   map[string]any `json:"meta"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(jbuf.Bytes(), &decoded); err != nil {
+		t.Fatal(err)
+	}
+	if decoded.Verdict != "UNKNOWN" {
+		t.Fatalf("json verdict = %q, want UNKNOWN", decoded.Verdict)
+	}
+	bp := decoded.Data[facts.PartitionBoundsID]
+	if bp.Status != string(facts.StatusSkipped) || len(bp.Rows) != 0 {
+		t.Fatalf("expected skipped probe with empty rows, got status=%q rows=%d", bp.Status, len(bp.Rows))
+	}
+	if bp.Meta["partial"] != true {
+		t.Fatalf("expected partial=true in bounds meta, got %+v", bp.Meta)
+	}
+	rec, ok := bp.Meta["recovered_rows"].([]any)
+	if !ok || len(rec) != 1 {
+		t.Fatalf("expected 1 recovered_row in bounds meta, got %+v", bp.Meta["recovered_rows"])
+	}
+	first, _ := rec[0].(map[string]any)
+	if first["oid"] != float64(101) || first["bound"] != "FOR VALUES FROM (20260101) TO (20260201)" {
+		t.Fatalf("unexpected recovered bound row: %+v", first)
+	}
 }
 
 func TestTableCatalogOnlyMode(t *testing.T) {
@@ -182,6 +217,44 @@ func TestTableCatalogOnlyMode(t *testing.T) {
 		"(catalog-only)",
 	} {
 		if !strings.Contains(text, want) {
+			t.Errorf("missing %q in:\n%s", want, text)
+		}
+	}
+}
+
+func TestTableCatalogOnlyPartitionParentZeroesHeapAndPreservesFlag(t *testing.T) {
+	childSchema, childName := "xpart_c", "audit24_jan"
+	i := facts.TableInfos{Status: facts.StatusOK, Rows: []facts.TableInfo{{
+		OID: 100, Schemaname: "xpart_p", Relname: "audit24_trade", Relkind: "p", Relpersistence: "p",
+		Reltuples: 50000, Relpages: 1024, BlockSize: 8192,
+		ChildSchema: &childSchema, ChildName: &childName,
+	}}}
+	z := facts.TableSizes{Status: facts.StatusNotApplicable, Reason: "catalog-only: skipped AccessShareLock size probes; see sys_class.relpages estimate"}
+	s := facts.TableStats{Status: facts.StatusOK, Rows: []facts.TableStat{{}}}
+	x := facts.TableIndexes{Status: facts.StatusOK}
+	rep, found := TableWithOptions(facts.Context{Role: "primary", Database: "kbdiag_lab_shop"}, i, z, s, x, freezeLimitsLab(), vacuumSettingsLab(), TableOptions{CatalogOnly: true})
+	if !found || rep.Verdict != rule.VerdictOK {
+		t.Fatalf("expected found=true and VerdictOK, got found=%v verdict=%s", found, rep.Verdict)
+	}
+	meta := rep.Data[facts.TableSizeID].Meta
+	if meta["estimated_heap_bytes"] != int64(0) || meta["partition_parent"] != true {
+		t.Fatalf("expected estimated_heap_bytes=0 and partition_parent=true for relkind=p, got %+v", meta)
+	}
+	var buf bytes.Buffer
+	if err := rep.WriteText(&buf); err != nil {
+		t.Fatal(err)
+	}
+	text := buf.String()
+	joined := strings.NewReplacer("\n    ", " ", "\n  ", " ").Replace(text)
+	if strings.Contains(text, "heap=8 MiB") || strings.Contains(text, "heap=8.0 MiB") {
+		t.Fatalf("partition parent must not report relpages as local heap:\n%s", text)
+	}
+	for _, want := range []string{
+		"partition parent has no local heap",
+		"kbdiag object partition -d kbdiag_lab_shop --tree --bounds",
+		"kbdiag object table -d kbdiag_lab_shop --catalog-only",
+	} {
+		if !strings.Contains(joined, want) {
 			t.Errorf("missing %q in:\n%s", want, text)
 		}
 	}
