@@ -1,40 +1,33 @@
 # kbdiag 2.0 查询与验证状态总表
 
-状态: active | 最后核对: 2026-12-06（同步 `v2.2.0` 发布与 `v2.1.1` MECE 矩阵 / 红队收口验证结果）
+状态: active | 最后核对: 2026-12-16（同步 12 顶层命令 / 6 组规范体系、`object partition` 与 `--catalog-only`、及四节点 320/320 Matrix 实测结果）
 
 **职责**：统一记录所有命令的 `probe_id`、依赖开关、采集策略与风险级别、以及在 `barn` 双版本集群（`kes8`: `V008R006C009B0014`；`kes9`: `V009R002C016`）上的真实证据状态。
 
 > 状态口径：`passed`（在真实 V8/V9 集群注入或 MECE 实测通过并有证据） / `smoke_ok`（仅主库或备库常规运行通过） / `L1/L2_only`（2c4g 无法安全造出，仅靠单测/golden 覆盖） / `not_run`（尚未实测） / `not_applicable`（该角色或版本不适用）。
 
-## 0. 当前 CLI 路由（7 个帮助分组，与 `README.md` / `cli-manifest.json` 同步）
+## 0. 当前 CLI 路由（6 个帮助分组，与 `README.md` / `cli-manifest.json` 同步）
 
-当前规范 CLI 有 18 个可见诊断顶层命令，分为七组：
+当前规范 CLI 有 12 个可见诊断顶层命令，分为 6 组：
 
 | 命令 | 入口与选项 | 帮助分组 |
 |---|---|---|
-| `status` | `—` | 总入口 |
-| `session` | `[pid]; waits; alias sessions` | 运行与并发 |
+| `status` | `sample; --duration` | 总入口 |
+| `check` | `--html <file>; --html-raw-sql` | 总入口 |
+| `session` | `[pid]; waits; progress; alias sessions` | 运行与并发 |
 | `lock` | `[pid]; --tree; --table; alias locks` | 运行与并发 |
 | `txn` | `--xid=<id>; --gid=<gid>; --limit` | 运行与并发 |
-| `progress` | `—` | 运行与并发 |
-| `sql` | `top; show --id=<signed-int64>; --by; --limit; --sql-db; --sql-user` | 工作负载 |
-| `profile` | `--duration` | 工作负载 |
-| `space` | `—` | 存储与对象 |
-| `object` | `summary; table [name]; index [name]; seq [name]; --schema; --all-schemas; --by; --limit; --exact; --exact-budget; --partitioned; --unused; --invalid` | 存储与对象 |
-| `vacuum` | `--schema; --all-schemas` | 存储与对象 |
-| `freeze` | `--schema; --all-schemas` | 存储与对象 |
-| `wal` | `archive` | 持久化与刷盘 |
-| `checkpoint` | `—` | 持久化与刷盘 |
-| `repl` | `—` | 复制与实例 |
-| `slots` | `[name]` | 复制与实例 |
-| `cluster` | `default database: esrep` | 复制与实例 |
+| `sql` | `top; show [signed-int64] / --id=<signed-int64>; --by; --limit; --sql-db; --sql-user` | 工作负载 |
+| `space` | `db [name]; tablespace [name]` | 存储、对象与维护 |
+| `object` | `summary; table [name] (--catalog-only); partition [name] (--tree/--bounds/--group-by); index [name]; seq [name]; --schema; --all-schemas; --by; --limit; --exact; --exact-budget; --partitioned; --unused; --invalid` | 存储、对象与维护 |
+| `maint` | `summary; vacuum; freeze; --schema; --all-schemas` | 存储、对象与维护 |
+| `wal` | `archive; checkpoint; retention` | 持久化与刷盘 |
+| `ha` | `summary; repl; slots [name]; cluster (default database: esrep)` | 复制与实例 |
 | `server` | `params; license` | 复制与实例 |
-| `check` | `--html <file>; --html-raw-sql` | 综合巡检 |
 
-对象、vacuum 和 freeze 支持可重复的 `--schema`；与 `--all-schemas` 互斥。带 schema 的目标必须在所选范围内。默认低锁估算；显式 `--exact` 才在预算内测量大小。
+对象与维护（`object`、`maint vacuum`/`maint freeze`）支持可重复的 `--schema`；与 `--all-schemas` 互斥。带 schema 的目标必须在所选范围内。默认低锁目录估算；`object partition` 与 `object table --catalog-only` 保持纯目录无锁，显式 `--exact` 才在预算内测量精确大小。
 
-兼容：`obj`（object 别名）、`maint vacuum/freeze`、`ha repl/slots/cluster`、`inst params/license` 保留。
-旧 `wal checkpoint`、`session progress` 和扁平入口 `top`、`top-objects`、`archive`、`params`、`license`、`waits`、`table`、`seq` 继续可用，兼容命令不显示在帮助中。
+兼容：`obj`（`object` 别名）、`inst params/license`、`profile`（`status sample`）、`progress`、`vacuum`、`freeze`、`checkpoint`、`repl`、`slots`、`cluster` 以及历史扁平入口 `sessions`、`locks`、`top`、`top-objects`、`archive`、`params`、`license`、`waits`、`table`、`seq` 继续可用，兼容命令不显示在帮助中。
 JSON 的 `Report.Command`、probe_id、finding.id 与 evidence 契约保持兼容。
 
 ---

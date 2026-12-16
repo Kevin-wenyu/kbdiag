@@ -1,4 +1,4 @@
-# Minimal English + Chinese profile. Copy this file to ../hugo.yaml to use it.
+# kbdiag bilingual documentation site (English + Simplified Chinese), built with Hugo + OINK.
 title: &siteTitle kbdiag
 baseURL: https://kevin-wenyu.github.io/kbdiag/
 defaultContentLanguage: en
