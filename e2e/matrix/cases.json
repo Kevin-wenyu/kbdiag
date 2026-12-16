@@ -2488,6 +2488,34 @@
     "doc_ref": "reference/server.md"
   },
   {
+    "id": "C-server-params-name",
+    "domain": "C",
+    "command_path": "kbdiag server params",
+    "flags_covered": [
+      "--name"
+    ],
+    "target_role": "primary",
+    "db_user": "system",
+    "db_name": "test",
+    "args": [
+      "--name",
+      "max_connections"
+    ],
+    "expected_exits": [
+      0,
+      1
+    ],
+    "assert_contains": [
+      "max_connections",
+      "pending_restart",
+      "source",
+      "unit"
+    ],
+    "purpose": "Inspect one effective parameter including defaults.",
+    "purpose_zh": "按名称核对生效值、单位、来源和待重启状态。",
+    "doc_ref": "reference/server.md"
+  },
+  {
     "id": "C-server-params-nonmonitor",
     "domain": "C",
     "command_path": "kbdiag server params",

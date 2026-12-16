@@ -12,6 +12,11 @@ DISK
 ----
   not_applicable  (remote connection)
 
+CAPACITY SCOPE
+--------------
+  Databases and tablespaces overlap. Do not add these totals.
+  Current database: kbdiag object table
+
 WAL
 ---
   skipped  (insufficient_privilege 42501: permission denied for function sys_ls_waldir)

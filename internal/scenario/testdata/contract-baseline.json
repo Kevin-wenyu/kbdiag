@@ -668,7 +668,8 @@
       "last_vacuum_age_s",
       "last_autovacuum_age_s",
       "vacuum_count",
-      "autovacuum_count"
+      "autovacuum_count",
+      "last_analysis_age_s"
     ],
     "wait.summary": [
       "wait_event_type",

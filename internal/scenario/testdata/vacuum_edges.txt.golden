@@ -26,10 +26,12 @@ RUNNING
 TABLES IN TEST
 --------------
   2, most dead tuples first
-  table                 dead        live  threshold  due  autovacuum  last autovacuum  last vacuum
-  ---------------  ---------  ----------  ---------  ---  ----------  ---------------  -----------
-  public.big       700000000  3000000000  600000060  yes  off               1d 1h ago        never
-  public.x\x1b[2J         60           0         50  yes  off                   never       5s ago
+  Live is an estimate. Zero does not prove an empty table. Analysis age includes autoanalyze (never = no record).
+  Table-level autovacuum disabled: 1 (entire selection)
+  table                 dead        live  threshold  due  autovacuum  last autovacuum  last vacuum  analysis age
+  ---------------  ---------  ----------  ---------  ---  ----------  ---------------  -----------  ------------
+  public.big       700000000  3000000000  600000060  yes  off               1d 1h ago        never         never
+  public.x\x1b[2J         60           0         50  yes  off                   never       5s ago         never
 
 FINDINGS
 --------

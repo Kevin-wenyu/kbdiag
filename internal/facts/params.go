@@ -27,6 +27,7 @@ func (p Param) Row() []any {
 }
 
 type ParamsChanged struct {
+	Named      bool
 	Status     Status
 	Reason     string
 	Rows       []Param

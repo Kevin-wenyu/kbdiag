@@ -145,3 +145,17 @@ func TestParameterByteUnits(t *testing.T) {
 		}
 	}
 }
+
+func TestNamedParameter(t *testing.T) {
+	value, unit := "123", "ms"
+	v := paramsView{p: facts.ParamsChanged{Named: true, Status: facts.StatusOK, Rows: []facts.Param{{Name: "lock_timeout", Setting: &value, Unit: &unit, Source: "default", PendingRestart: true}}}}
+	var buf bytes.Buffer
+	if err := v.write(&buf); err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range []string{"lock_timeout", "123", "ms", "default", "pending_restart", "true"} {
+		if !strings.Contains(buf.String(), s) {
+			t.Fatal(buf.String())
+		}
+	}
+}

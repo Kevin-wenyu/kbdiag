@@ -25,6 +25,12 @@ func (v *paramsView) write(w io.Writer) error {
 		writeNotOKAs(w, "changed", v.p.Status, v.p.Reason)
 		return nil
 	}
+	if v.p.Named && len(v.p.Rows) == 1 {
+		x := v.p.Rows[0]
+		fmt.Fprintln(w, "\nparameter (diagnostic session)")
+		writeKV(w, 0, [][2]string{{"name", escapeControl(x.Name)}, {"setting", cell(x.Setting)}, {"unit", cell(x.Unit)}, {"source", escapeControl(x.Source)}, {"file", paramFile(x)}, {"pending_restart", strconv.FormatBool(x.PendingRestart)}})
+		return nil
+	}
 	var pending [][]string
 	for _, x := range v.p.Rows {
 		if x.PendingRestart {

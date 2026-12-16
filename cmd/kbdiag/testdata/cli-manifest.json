@@ -1239,12 +1239,19 @@
       "help",
       "host",
       "json",
+      "name",
       "password",
       "port",
       "sslmode",
       "timeout",
       "total-timeout",
       "user"
+    ],
+    "local_flags": [
+      {
+        "name": "name",
+        "usage": "Exact parameter name, including defaults (effective in this diagnostic session)"
+      }
     ]
   },
   {
@@ -1648,12 +1655,19 @@
       "help",
       "host",
       "json",
+      "name",
       "password",
       "port",
       "sslmode",
       "timeout",
       "total-timeout",
       "user"
+    ],
+    "local_flags": [
+      {
+        "name": "name",
+        "usage": "Exact parameter name, including defaults (effective in this diagnostic session)"
+      }
     ]
   },
   {
@@ -1696,12 +1710,19 @@
       "help",
       "host",
       "json",
+      "name",
       "password",
       "port",
       "sslmode",
       "timeout",
       "total-timeout",
       "user"
+    ],
+    "local_flags": [
+      {
+        "name": "name",
+        "usage": "Exact parameter name, including defaults (effective in this diagnostic session)"
+      }
     ]
   },
   {

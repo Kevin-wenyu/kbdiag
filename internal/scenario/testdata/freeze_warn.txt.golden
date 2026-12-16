@@ -14,10 +14,10 @@ LIMITS
 DATABASES
 ---------
   count : 2
-  name     xid age  of freeze max  mxid age   xids left
-  -----  ---------  -------------  --------  ----------
-  test   210000000           105%         0  1936483647
-  esrep       5364             0%         0  2146478283
+  name     xid age  of freeze max  to freeze max  mxid age  to XID stop
+  -----  ---------  -------------  -------------  --------  -----------
+  test   210000000           105%              0         0   1936483647
+  esrep       5364             0%      199994636         0   2146478283
 
 TABLES IN TEST
 --------------

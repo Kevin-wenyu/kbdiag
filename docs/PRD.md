@@ -537,7 +537,7 @@ v0.2 的命令不再逐条写 JSON 示例（形状和 5.1 相同），这里登�
 | `freeze.databases` | freeze | `datname`、`datfrozenxid`、`xid_age`、`datminmxid`、`mxid_age`、`datallowconn` |
 | `freeze.tables` | freeze | `relation`（schema 限定）、`relkind`、`relfrozenxid`、`xid_age`、`relminmxid`、`mxid_age`、`heap_bytes_est`（relpages × block_size） |
 | `freeze.limits` | freeze | `autovacuum_freeze_max_age`、`autovacuum_multixact_freeze_max_age`、`vacuum_freeze_table_age` |
-| `vacuum.tables` | vacuum | `schemaname`、`relname`、`n_live_tup`、`n_dead_tup`、`reltuples`（float4）、`reloptions`（原样的 `name=value` 数组，没有时为 `[]`）、`last_vacuum_age_s`、`last_autovacuum_age_s`（NULL 表示从没做过）、`vacuum_count`、`autovacuum_count` |
+| `vacuum.tables` | vacuum | `schemaname`、`relname`、`n_live_tup`、`n_dead_tup`、`reltuples`（float4）、`reloptions`（原样的 `name=value` 数组，没有时为 `[]`）、`last_vacuum_age_s`、`last_autovacuum_age_s`（NULL 表示从没做过）、`vacuum_count`、`autovacuum_count`、`last_analysis_age_s`（手动与自动分析中最近一次，NULL 表示无记录） |
 | `vacuum.progress` | vacuum | `pid`、`datname`、`relation`（当前库是名字，别的库是 oid）、`phase`（看不到时 NULL，记 `redacted[]`）、`heap_blks_total`、`heap_blks_scanned`、`is_autovacuum`、`xact_age_s` |
 | `vacuum.settings` | vacuum | `autovacuum`、`track_counts`、`autovacuum_vacuum_threshold`、`autovacuum_vacuum_scale_factor`、`autovacuum_naptime_s`、`autovacuum_max_workers` |
 | `archive.status` | archive | `archive_mode`、`archive_command`、`archive_timeout_s`、`archived_count`、`last_archived_wal`、`last_archived_time`、`last_archived_age_s`、`failed_count`、`last_failed_wal`、`last_failed_time`、`last_failed_age_s`、`stats_reset` |

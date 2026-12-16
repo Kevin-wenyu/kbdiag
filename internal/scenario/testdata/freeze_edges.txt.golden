@@ -17,10 +17,10 @@ LIMITS
 DATABASES
 ---------
   count : 2
-  name            xid age  of freeze max    mxid age  xids left
-  -----------  ----------  -------------  ----------  ---------
-  bad\x1b[31m  2147483647              -  2147483647          0
-  template0    2146483652              -           0          0
+  name            xid age  of freeze max  to freeze max    mxid age  to XID stop
+  -----------  ----------  -------------  -------------  ----------  -----------
+  bad\x1b[31m  2147483647              -              ?  2147483647            0
+  template0    2146483652              -              ?           0            0
 
 TABLES
 ------

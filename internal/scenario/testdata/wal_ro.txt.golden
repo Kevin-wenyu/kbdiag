@@ -16,5 +16,6 @@ SYS_WAL
 
 WHAT KEEPS WAL HERE
 -------------------
+  Slot ranges and pending archives can overlap. Do not sum them or add them to disk usage.
   slots     : none
   archiving : ? (skipped)

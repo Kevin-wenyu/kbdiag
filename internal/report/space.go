@@ -23,6 +23,10 @@ func (v *spaceView) write(r *Report, w io.Writer) error {
 	if err := v.writeDisk(w); err != nil {
 		return err
 	}
+	fmt.Fprintln(w, "\ncapacity scope\n  Databases and tablespaces overlap. Do not add these totals.")
+	if cmd, ok := r.formatNextCommand("kbdiag object table"); ok {
+		fmt.Fprintln(w, "  Current database:", cmd)
+	}
 	for _, id := range []string{facts.SpaceWALID, facts.InstDatabasesID, facts.SpaceTablespacesID} {
 		p := r.Data[id]
 		if p.Status != facts.StatusOK {
@@ -72,8 +76,8 @@ func (v *spaceView) writeDisk(w io.Writer) error {
 			order = append(order, id)
 		}
 		what := m.Kind
-		if m.Kind == "tablespace" {
-			what = "tablespace " + escapeControl(m.Path)
+		if m.Path != "" {
+			what += " " + escapeControl(m.Path)
 		}
 		f.holds = append(f.holds, what)
 	}

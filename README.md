@@ -64,7 +64,7 @@ The canonical CLI has 18 visible diagnostic top-level commands in 7 help section
 | `repl` | — | Replication & Server | Triage |
 | `slots` | [name] | Replication & Server | Triage |
 | `cluster` | --events-limit | Replication & Server | Triage |
-| `server` | params; license | Replication & Server | Inventory |
+| `server` | params; license; --name | Replication & Server | Inventory |
 | `check` | --html; --html-raw-sql | Health Check | Both |
 
 NEXT offers up to two diagnostic actions. SQL drilldowns keep the selected database and user.
@@ -221,7 +221,7 @@ echo $?                  # 0 OK，1 WARN，2 FAIL，3 UNKNOWN
 | `repl` | — | 复制与实例 | 排障 |
 | `slots` | [name] | 复制与实例 | 排障 |
 | `cluster` | --events-limit | 复制与实例 | 排障 |
-| `server` | params; license | 复制与实例 | 盘点 |
+| `server` | params; license; --name | 复制与实例 | 盘点 |
 | `check` | --html; --html-raw-sql | 综合巡检 | 两者兼有 |
 
 NEXT 最多给出两条诊断建议。SQL 钻取保留所选行的库和用户。

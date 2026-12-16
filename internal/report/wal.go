@@ -81,7 +81,7 @@ func (v *walView) write(r *Report, w io.Writer) error {
 	} else {
 		kv = append(kv, [2]string{"archiving", "? (" + string(v.a.Status) + ")"})
 	}
-	fmt.Fprintln(w, "\nwhat keeps WAL here")
+	fmt.Fprintln(w, "\nwhat keeps WAL here\n  Slot ranges and pending archives can overlap. Do not sum them or add them to disk usage.")
 	writeKV(w, 0, kv)
 	if hasSlots {
 		fmt.Fprintf(w, "  slots (%d):\n", len(v.s.Rows))
@@ -94,7 +94,7 @@ func (v *walView) write(r *Report, w io.Writer) error {
 			if !s.Active {
 				state = "inactive"
 			}
-			fmt.Fprintf(w, "    %s: %s (%s)\n", escapeControl(s.Name), kept, state)
+			fmt.Fprintf(w, "    %s: %s (%s), restart LSN %s\n", escapeControl(s.Name), kept, state, cell(s.RestartLSN))
 		}
 	}
 	var nextLines [][2]string

@@ -62,6 +62,16 @@ func (v *vacuumView) write(r *Report, w io.Writer) error {
 		return nil
 	}
 	fmt.Fprintf(w, "\n%s: %d, most dead tuples first\n", title, len(v.tables.Rows))
+	fmt.Fprintln(w, "  Live is an estimate. Zero does not prove an empty table. Analysis age includes autoanalyze (never = no record).")
+	disabled := 0
+	for _, t := range v.tables.Rows {
+		if _, on := rule.VacuumThreshold(t, v.set); !on {
+			disabled++
+		}
+	}
+	if disabled > 0 {
+		fmt.Fprintf(w, "  Table-level autovacuum disabled: %d (entire selection)\n", disabled)
+	}
 	shown := v.tables.Rows
 	if v.limit > 0 && len(shown) > v.limit {
 		shown = shown[:v.limit]
@@ -83,7 +93,7 @@ func (v *vacuumView) write(r *Report, w io.Writer) error {
 			}
 		}
 		rows = append(rows, []string{fitWidth(escapeControl(x.Schemaname+"."+x.Relname), 2*maxName), fmt.Sprint(x.NDeadTup), fmt.Sprint(x.NLiveTup),
-			threshold, due, auto, ago(x.LastAutovacuumAgeS), ago(x.LastVacuumAgeS)})
+			threshold, due, auto, ago(x.LastAutovacuumAgeS), ago(x.LastVacuumAgeS), ago(x.LastAnalyzeAgeS)})
 	}
 	cols := []TableCol{
 		{Title: "table", Align: AlignLeft},
@@ -93,7 +103,7 @@ func (v *vacuumView) write(r *Report, w io.Writer) error {
 		{Title: "due", Align: AlignLeft},
 		{Title: "autovacuum", Align: AlignLeft},
 		{Title: "last autovacuum", Align: AlignRight},
-		{Title: "last vacuum", Align: AlignRight},
+		{Title: "last vacuum", Align: AlignRight}, {Title: "analysis age", Align: AlignRight},
 	}
 	if err := writeAlignedTable(w, "  ", cols, rows, layoutWidth(w)); err != nil {
 		return err
