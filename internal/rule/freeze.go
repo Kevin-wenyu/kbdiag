@@ -93,14 +93,14 @@ func ageFinding(id, what string, xidAge, mxidAge int64, lim facts.FreezeLimit, l
 
 func freezeNext(db string, allowConn bool, role string, stopped bool) []Next {
 	next := []Next{{Kind: "verify", Command: "kbdiag txn", Note: "if freezing cannot advance: inspect observed horizon candidates on the primary"},
-		{Kind: "verify", Command: "kbdiag slots", Note: "a replication slot's xmin holds it back too"}}
+		{Kind: "verify", Command: "kbdiag ha slots", Note: "a replication slot's xmin holds it back too"}}
 	if !allowConn { // template0: autovacuum freezes it; nobody can connect to
 		return next
 	}
 	where := "connected to database " + db
 	if hasControl(db) {
 		// the text shows the name escaped: a pasted -d would not match
-		next = append(next, Next{Kind: "verify", Command: "kbdiag freeze --json", Note: "the database name has control characters and the text shows it escaped: take the raw name from the JSON, then run kbdiag -d <name> freeze"})
+		next = append(next, Next{Kind: "verify", Command: "kbdiag maint freeze --json", Note: "the database name has control characters and the text shows it escaped: take the raw name from the JSON, then run kbdiag -d <name> freeze"})
 		where = "connected to that database"
 	} else {
 		next = append(next, Next{Kind: "verify", Command: fmt.Sprintf("kbdiag -d %s freeze", shellWord(db)), Note: "its oldest tables"})

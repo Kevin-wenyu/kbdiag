@@ -36,6 +36,4 @@ FINDINGS
 
 NEXT
 ----
-  kbdiag lock --tree  # global blocking picture
-  kbdiag txn  # transaction horizon and prepared transactions
   kbdiag lock --table 'public.kbdiag_inj_lock'  # held relation locks

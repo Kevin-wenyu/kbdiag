@@ -3,11 +3,15 @@ space  FAIL  (primary, system@local, 2026-09-27T21:20:09+08:00)
 DISK
 ----
   filesystems : 3
-  holds                                         used     size     free   use
-  -----------------------------------------  -------  -------  -------  ----
-  data_directory, tablespace /ts/\x1b[2Jone  3071 GB  3072 GB  1024 MB  100%
-  wal                                          99 GB   100 GB  0 bytes  100%
-  tablespace /ts/two                         0 bytes  0 bytes  0 bytes     -
+  holds                                                                               used     size     free   use
+  -------------------------------------------------------------------------------  -------  -------  -------  ----
+  data_directory /data (mount unknown), tablespace /ts/\x1b[2Jone (mount unknown)  3071 GB  3072 GB  1024 MB  100%
+  wal /data/sys_wal (mount unknown)                                                  99 GB   100 GB  0 bytes  100%
+  tablespace /ts/two (mount unknown)                                               0 bytes  0 bytes  0 bytes     -
+
+CAPACITY SCOPE
+--------------
+  Databases and tablespaces overlap. Do not add these totals.
 
 WAL
 ---
@@ -15,7 +19,7 @@ WAL
   total_size   : 5120 MB
   max_wal_size : 1024 MB
   wal_keep     : 0 bytes  (0 x 16 MB)
-  note: exceeds max_wal_size + wal_keep; check kbdiag slots or kbdiag wal archive
+  note: exceeds max_wal_size + wal_keep; check kbdiag ha slots or kbdiag wal archive
 
 DATABASES
 ---------

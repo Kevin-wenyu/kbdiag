@@ -9,6 +9,10 @@ DISK
 ----
   error  (statfs /data: input/output error)
 
+CAPACITY SCOPE
+--------------
+  Databases and tablespaces overlap. Do not add these totals.
+
 WAL
 ---
   files      : 1 file
@@ -21,3 +25,7 @@ DATABASES
 TABLESPACES
 -----------
   count : 0
+
+NEXT
+----
+  kbdiag object table  # inspect tables in the current database

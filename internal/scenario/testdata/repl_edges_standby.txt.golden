@@ -1,4 +1,4 @@
-repl  WARN  (standby, system@local, 2026-09-27T21:20:09+08:00)
+ha repl  WARN  (standby, system@local, 2026-09-27T21:20:09+08:00)
 
 UPSTREAM
 --------
@@ -11,7 +11,7 @@ REPLAY
 ------
   received                  : 0/C0000000
   replayed                  : 0/10000000  (3072 MB received, not replayed yet)
-  last replayed transaction : 10m 0s ago
+  last replayed transaction : 10m 0s ago (age, not transport lag)
   paused                    : yes
 
 DOWNSTREAMS
@@ -31,5 +31,5 @@ FINDINGS
 
 NEXT
 ----
-  kbdiag slots  # run on the primary: is this standby's slot inactive?
+  kbdiag ha slots  # run on the primary: is this standby's slot inactive?
   SELECT sys_wal_replay_resume()  # unless replay was paused on purpose

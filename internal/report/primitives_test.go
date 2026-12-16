@@ -103,7 +103,7 @@ func TestDisplayCommandLabelPreservesOperationIDs(t *testing.T) {
 		"ha.summary":    "ha",
 		"maint.summary": "maint",
 		"inst.summary":  "server",
-		"profile":       "profile",
+		"profile":       "status sample",
 	}
 	for op, want := range cases {
 		if got := displayCommandLabel(op); got != want {
@@ -114,12 +114,12 @@ func TestDisplayCommandLabelPreservesOperationIDs(t *testing.T) {
 
 func TestWriteCompactFindingsAndNextSection(t *testing.T) {
 	rep := New("locks", facts.Context{
-		Database:   "kbdiag_lab_shop",
-		Endpoint:   "/tmp/.s.KINGBASE.54321",
-		Host:       "/tmp",
-		Port:       54321,
-		User:       "system",
-		Location:   "local",
+		Database: "kbdiag_lab_shop",
+		Endpoint: "/tmp/.s.KINGBASE.54321",
+		Host:     "/tmp",
+		Port:     54321,
+		User:     "system",
+		Location: "local",
 	}, rule.Result{
 		Verdict: rule.VerdictWARN,
 		Findings: []rule.Finding{
@@ -180,8 +180,8 @@ func TestWithConnectionTargetIdempotentAndNextDeduplicatesTargetedCommands(t *te
 	if strings.Count(got, "inspect blocker (1 waiter)") != 1 {
 		t.Fatalf("expected identical targeted and untargeted NEXT entries to collapse into one:\n%s", got)
 	}
-	if strings.Count(got, "session 123") != 2 {
-		t.Fatalf("expected distinct-note NEXT entries to both survive:\n%s", got)
+	if strings.Count(got, "session 123") != 1 {
+		t.Fatalf("expected one action even when notes differ:\n%s", got)
 	}
 	if strings.Contains(got, "-h '/tmp' -p 54321 -h") {
 		t.Fatalf("found duplicated host/port flags in rendered NEXT:\n%s", got)

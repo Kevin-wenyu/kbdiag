@@ -47,6 +47,7 @@ func renderDomainBody(r *Report, w io.Writer) error {
 		return err
 	}
 	inNext := false
+	inlineActions := 0
 	for _, s := range strings.Split(strings.TrimSpace(body.String()), "\n") {
 		if s == "" {
 			inNext = false
@@ -73,7 +74,10 @@ func renderDomainBody(r *Report, w io.Writer) error {
 				trimmed := strings.TrimSpace(rest)
 				if inNext {
 					cmdPart, notePart, _ := strings.Cut(trimmed, "  # ")
-					writeRawShellNext(w, p, "  ", cmdPart, notePart, width)
+					if inlineActions < 2 {
+						writeRawShellNext(w, p, "  ", cmdPart, notePart, width)
+						inlineActions++
+					}
 				} else if err := line("  " + trimmed); err != nil {
 					return err
 				}
@@ -81,7 +85,10 @@ func renderDomainBody(r *Report, w io.Writer) error {
 		} else if inNext {
 			trimmed := strings.TrimSpace(s)
 			cmdPart, notePart, _ := strings.Cut(trimmed, "  # ")
-			writeRawShellNext(w, p, "  ", cmdPart, notePart, width)
+			if inlineActions < 2 {
+				writeRawShellNext(w, p, "  ", cmdPart, notePart, width)
+				inlineActions++
+			}
 		} else if err := line(s); err != nil {
 			return err
 		}
@@ -102,44 +109,45 @@ func renderDomainBody(r *Report, w io.Writer) error {
 			}
 		}
 	}
-	seen := map[string]bool{}
 	var nextEntries []nextEntry
-	maxNext := 0
-	if strings.HasSuffix(r.Command, ".summary") {
-		maxNext = 8
-	}
 	for _, f := range r.Findings {
-		for _, n := range f.Next {
-			action := n.Command
-			if action == "" {
-				action = n.SQL
-			}
-			s := action + "\x00" + n.Note
-			if action != "" && !seen[s] && (maxNext == 0 || len(seen) < maxNext) {
-				nextEntries = append(nextEntries, nextEntry{Command: n.Command, SQL: n.SQL, Note: n.Note})
-				seen[s] = true
+		actions := f.Next
+		if f.ID == "params.pending_restart" && len(actions) > 1 {
+			if actions[1].Kind == "verify" {
+				actions = actions[1:]
+			} else {
+				actions = actions[:1]
 			}
 		}
+		for _, n := range actions {
+			if n.Command != "" || n.SQL != "" {
+				nextEntries = append(nextEntries, nextEntry{Command: n.Command, SQL: n.SQL, Note: n.Note})
+			}
+		}
+	}
+	if r.Command == "space" {
+		nextEntries = append(nextEntries, nextEntry{Command: "kbdiag object table", Note: "inspect tables in the current database"})
 	}
 	if len(nextEntries) > 0 {
-		if err := writeNextSection(w, p, r, nextEntries, width); err != nil {
-			return err
-		}
+		return writeNextBudget(w, p, r, nextEntries, width, 2-inlineActions)
 	}
 	var drilldowns []string
 	switch r.Command {
 	case "ha.summary":
-		drilldowns = []string{"kbdiag cluster", "kbdiag repl", "kbdiag slots", "kbdiag wal", "kbdiag wal archive"}
+		drilldowns = []string{"kbdiag ha cluster", "kbdiag ha repl", "kbdiag ha slots", "kbdiag wal", "kbdiag wal archive"}
 		if p, ok := r.Data[facts.ClusterNodesID]; ok && r.Context.Database != "esrep" &&
 			p.Status != facts.StatusOK && p.Reason != nil && strings.Contains(*p.Reason, "no repmgr schema") {
-			drilldowns[0] = "kbdiag cluster -d esrep"
+			drilldowns[0] = "kbdiag ha cluster -d esrep"
 		}
 	case "maint.summary":
-		drilldowns = []string{"kbdiag vacuum", "kbdiag freeze", "kbdiag checkpoint"}
+		drilldowns = []string{"kbdiag maint vacuum", "kbdiag maint freeze", "kbdiag wal checkpoint"}
 	case "inst.summary":
+		if r.Verdict == "OK" {
+			return nil
+		}
 		drilldowns = []string{"kbdiag server params", "kbdiag server license"}
 	}
-	if len(drilldowns) > 0 && len(seen) == 0 {
+	if len(drilldowns) > 0 && inlineActions == 0 {
 		var entries []nextEntry
 		for _, cmd := range drilldowns {
 			entries = append(entries, nextEntry{Command: cmd, Note: "inspect full domain evidence"})

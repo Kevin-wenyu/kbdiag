@@ -3,6 +3,7 @@ session  OK  (primary, system@local, 2026-09-26T19:43:26+08:00)
 OVERVIEW
 --------
   connected   : 97 client sessions (not counting kbdiag), 1 walsender, 7 background
+  active clients: 0 running (no wait), 0 lock waits, 0 non-lock waits
   states      : idle=97
 
 ALL SESSIONS (105)

@@ -1,5 +1,5 @@
-freeze  OK  (KingbaseES V008R006C009B0014, primary, system@local, db=test,
-    2026-09-27T21:20:09+08:00)
+maint freeze  OK  (KingbaseES V008R006C009B0014, primary, system@local,
+    db=test, 2026-09-27T21:20:09+08:00)
 
 SCOPE
 -----
@@ -14,15 +14,15 @@ LIMITS
 DATABASES
 ---------
   count : 7
-  name       xid age  of freeze max  mxid age   xids left
-  ---------  -------  -------------  --------  ----------
-  esrep         5364             0%         0  2146478283
-  kingbase      5364             0%         0  2146478283
-  mydb          5364             0%         0  2146478283
-  security      5364             0%         0  2146478283
-  template0     5364             0%         0  2146478283
-  template1     5364             0%         0  2146478283
-  test          5364             0%         0  2146478283
+  name       xid age  of freeze max  to freeze max  mxid age  to XID stop
+  ---------  -------  -------------  -------------  --------  -----------
+  esrep         5364             0%      199994636         0   2146478283
+  kingbase      5364             0%      199994636         0   2146478283
+  mydb          5364             0%      199994636         0   2146478283
+  security      5364             0%      199994636         0   2146478283
+  template0     5364             0%      199994636         0   2146478283
+  template1     5364             0%      199994636         0   2146478283
+  test          5364             0%      199994636         0   2146478283
 
 TABLES IN TEST
 --------------

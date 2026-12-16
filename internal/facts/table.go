@@ -32,6 +32,11 @@ type TableInfo struct {
 	Reloptions     []string
 	XIDAge         *int64 // NULL: no frozen xid (relfrozenxid 0, or a partitioned table)
 	MXIDAge        *int64
+
+	// One direct partition for a qualified NEXT target.
+	ChildSchema *string
+	ChildName   *string
+	BlockSize   int64
 }
 
 func (t TableInfo) Row() []any {

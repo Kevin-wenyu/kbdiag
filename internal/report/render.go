@@ -32,7 +32,7 @@ func (r *Report) WriteTextAt(w io.Writer, endpoint string) error {
 		return err
 	}
 	switch r.Command {
-	case "repl", "slots", "cluster", "wal", "archive", "checkpoint", "vacuum", "freeze", "params", "license", "status", "space", "progress", "seq", "ha.summary", "maint.summary", "inst.summary":
+	case "wal.retention", "space.db", "space.tablespace", "repl", "slots", "cluster", "wal", "archive", "checkpoint", "vacuum", "freeze", "params", "license", "status", "space", "progress", "seq", "ha.summary", "maint.summary", "inst.summary":
 		statusReady := r.Command == "status"
 		if statusReady || r.layout != nil || r.slots != nil || strings.HasSuffix(r.Command, ".summary") {
 			text := *r

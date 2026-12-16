@@ -36,7 +36,7 @@ func TableWithCaps(i facts.TableInfos, s facts.TableStats, l facts.FreezeLimits,
 		if ok {
 			f.Evidence = []Evidence{{ProbeID: facts.TableInfoID, Fields: map[string]any{"schemaname": t.Schemaname, "relname": t.Relname, "xid_age": *t.XIDAge, "mxid_age": t.MXIDAge}}}
 			f.Next = []Next{{Kind: "verify", Command: "kbdiag txn", Note: "the oldest transaction or 2PC holding back freezing"},
-				{Kind: "verify", Command: "kbdiag slots", Note: "a replication slot's xmin holds it back too"},
+				{Kind: "verify", Command: "kbdiag ha slots", Note: "a replication slot's xmin holds it back too"},
 				tableFix("VACUUM (FREEZE, VERBOSE)", t, "on the primary, connected to database "+db)}
 			fs = append(fs, f)
 		}
@@ -77,11 +77,11 @@ type TableClue struct{ Title, Detail, Next string }
 // These hints do not alter table's established JSON verdict/findings contract.
 func TableClues(i facts.TableInfos, s facts.TableStats, x facts.TableIndexes, l facts.FreezeLimits) []TableClue {
 	cs := []TableClue{
-		{"2 VACUUM / ANALYZE", "unavailable: table statistics were not collected or have no row", "Review kbdiag vacuum and table statistics on the primary; check collection and last maintenance times"},
+		{"2 VACUUM / ANALYZE", "unavailable: table statistics were not collected or have no row", "Review kbdiag maint vacuum and table statistics on the primary; check collection and last maintenance times"},
 		{"3 INDEX HEALTH", "unavailable: index metadata was not collected", "Inspect validity and constraints; zero scans alone never justify removal; verify reset window and standby role"},
 		{"4 HOT UPDATES", "unavailable: no collected update counters", "Review indexed columns and page free space/fillfactor against the actual update workload"},
 		{"5 SEQUENTIAL SCANS", "unavailable: no collected scan counters", "Review kbdiag sql top and workload selectivity; sequential scans can be appropriate for bulk reads"},
-		{"6 FREEZE / XMIN HORIZON", "unavailable: no frozen XID age", "kbdiag freeze; kbdiag txn  # inspect old transactions, prepared transactions and slot xmin before remediation"},
+		{"6 FREEZE / XMIN HORIZON", "unavailable: no frozen XID age", "Review transaction and slot horizons when freeze age is high"},
 	}
 	if x.Status == facts.StatusOK {
 		var details []string

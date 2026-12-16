@@ -23,14 +23,15 @@ type Report struct {
 	Redacted           []Redacted       `json:"redacted"`
 
 	// text layouts that need more than Data; not part of JSON
-	connTarget facts.Context
-	sessions   *sessionsView
-	locks      *locksView
-	session    *sessionView
-	txn        *txnView
-	waits      *waitsView
-	slots      *slotsView
-	layout     func(*Report, io.Writer) error // the v0.2 commands' text layouts
+	connTarget     facts.Context
+	sessions       *sessionsView
+	locks          *locksView
+	session        *sessionView
+	txn            *txnView
+	waits          *waitsView
+	slots          *slotsView
+	statusActivity []facts.Wait
+	layout         func(*Report, io.Writer) error // the v0.2 commands' text layouts
 }
 
 type Context struct {
@@ -107,6 +108,10 @@ func New(command string, c facts.Context, r rule.Result) *Report {
 			out.Evidence = append(out.Evidence, Evidence{ProbeID: e.ProbeID, Fields: e.Fields})
 		}
 		for _, n := range f.Next {
+			if f.ID == "slot.inactive" && n.Command == "kbdiag status" {
+				out.Symptom += ". Check the downstream subscriber/consumer on its own host; downstream address unknown."
+				continue
+			}
 			n.Command = withConnectionTarget(n.Command, c)
 			out.Next = append(out.Next, Next(n))
 		}

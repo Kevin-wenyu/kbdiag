@@ -73,22 +73,25 @@ func (v *freezeView) write(r *Report, w io.Writer) error {
 		for _, row := range dbs {
 			age, _ := number(row["xid_age"])
 			of := "-"
+			margin := "?"
 			if maxAge > 0 {
+				margin = fmt.Sprint(max(0, int64(maxAge)-int64(age)))
 				of = fmt.Sprintf("%.0f%%", math.Floor(age*100/maxAge))
 			}
 			left := fmt.Sprint(max(0, int64(facts.XIDStopAge)-int64(age)))
 			if is64Bit {
 				left = "-"
 			}
-			rows = append(rows, []string{name(row["datname"]), cell(row["xid_age"]), of, cell(row["mxid_age"]), left})
+			rows = append(rows, []string{name(row["datname"]), cell(row["xid_age"]), of, margin, cell(row["mxid_age"]), left})
 		}
 		if len(rows) > 0 {
 			cols := []TableCol{
 				{Title: "name", Align: AlignLeft},
 				{Title: "xid age", Align: AlignRight},
 				{Title: "of freeze max", Align: AlignRight},
+				{Title: "to freeze max", Align: AlignRight},
 				{Title: "mxid age", Align: AlignRight},
-				{Title: "xids left", Align: AlignRight},
+				{Title: "to XID stop", Align: AlignRight},
 			}
 			if err := writeAlignedTable(w, "  ", cols, rows, layoutWidth(w)); err != nil {
 				return err

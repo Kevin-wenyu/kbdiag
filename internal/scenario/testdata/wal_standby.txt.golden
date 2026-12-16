@@ -10,13 +10,14 @@ SYS_WAL
 
 WHAT KEEPS WAL HERE
 -------------------
+  Slot ranges and pending archives can overlap. Do not sum them or add them to disk usage.
   max_wal_size      : 1024 MB
   wal_keep_segments : 8192 MB  (512 x 16 MB)
   archiving         : 1 .ready file waiting
   slots (1):
-    cascade: 3072 MB (inactive)
+    cascade: 3072 MB (inactive), restart LSN -
 
 NEXT
 ----
-  kbdiag slots  # inspect inactive replication slot retaining WAL
+  kbdiag ha slots  # inspect inactive replication slot retaining WAL
   kbdiag wal archive  # inspect pending .ready WAL archive files

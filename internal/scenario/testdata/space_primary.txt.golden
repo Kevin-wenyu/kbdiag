@@ -3,9 +3,17 @@ space  OK  (primary, system@local, 2026-09-27T21:20:09+08:00)
 DISK
 ----
   filesystems : 1
-  holds                 used    size    free  use
-  -------------------  -----  ------  ------  ---
-  data_directory, wal  14 GB  199 GB  185 GB   7%
+  row 1
+    holds : data_directory /home/kingbase/cluster/install/kingbase/data (mount unknown), wal
+            /home/kingbase/cluster/install/kingbase/data/sys_wal (mount unknown)
+    used  : 14 GB
+    size  : 199 GB
+    free  : 185 GB
+    use   : 7%
+
+CAPACITY SCOPE
+--------------
+  Databases and tablespaces overlap. Do not add these totals.
 
 WAL
 ---
@@ -34,3 +42,7 @@ TABLESPACES
   sys_default  (in data_directory)  411 MB
   sys_global   (in data_directory)  735 kB
   sysaudit     (in data_directory)   24 kB
+
+NEXT
+----
+  kbdiag object table  # inspect tables in the current database

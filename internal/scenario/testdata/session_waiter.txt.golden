@@ -31,6 +31,4 @@ FINDINGS
 NEXT
 ----
   kbdiag session 803881  # what the blocking session is doing
-  kbdiag session 803881  # inspect upstream blocker
   kbdiag lock --tree  # global blocking picture
-  kbdiag txn  # transaction horizon and prepared transactions

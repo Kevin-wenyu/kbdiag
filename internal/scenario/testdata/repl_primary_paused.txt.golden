@@ -1,4 +1,4 @@
-repl  WARN  (primary, system@local, 2026-09-27T21:25:40+08:00)
+ha repl  WARN  (primary, system@local, 2026-09-27T21:25:40+08:00)
 
 SYNC
 ----
@@ -19,5 +19,5 @@ FINDINGS
 
 NEXT
 ----
-  kbdiag slots  # whether the missing standby's slot is inactive
+  kbdiag ha slots  # whether the missing standby's slot is inactive
   kbdiag status  # run on the missing standby: is it receiving WAL

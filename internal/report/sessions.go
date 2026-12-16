@@ -119,6 +119,7 @@ const maxSummaryGroups = 5
 
 func (v *sessionsView) writeOverview(w io.Writer, pal palette, blockingCounts map[int32]int, waitersByBlocker map[int32][]int32, pcBlocked int) {
 	var n [4]int
+	var active clientActivity
 	stateCounts := map[string]int{}
 	waitCounts := map[string]int{}
 
@@ -135,6 +136,9 @@ func (v *sessionsView) writeOverview(w io.Writer, pal palette, blockingCounts ma
 				stateCounts["other"]++
 			case *s.State == "active":
 				stateCounts["active"]++
+				if k == kindClient {
+					active.add(s.WaitEventType, 1)
+				}
 			case *s.State == "idle":
 				stateCounts["idle"]++
 			case *s.State == "idle in transaction":
@@ -166,6 +170,9 @@ func (v *sessionsView) writeOverview(w io.Writer, pal palette, blockingCounts ma
 
 	_ = writeSection(w, pal, "OVERVIEW")
 	fmt.Fprintf(w, "  connected   : %s\n", strings.Join(parts, ", "))
+	if n[kindClient] > 0 {
+		fmt.Fprintf(w, "  active clients: %s\n", active)
+	}
 
 	if n[kindClient]+n[kindHidden] > 0 {
 		order := []string{"active", "idle-in-txn", "aborted", "idle", "other", "untracked", "hidden"}

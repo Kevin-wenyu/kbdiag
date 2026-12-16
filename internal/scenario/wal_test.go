@@ -70,17 +70,29 @@ func TestWALNarrow80ColsLongSlotAndNext(t *testing.T) {
 		t.Fatal(err)
 	}
 	out := buf.String()
-	for _, want := range []string{"max_wal_size", "1024 MB", "slots (2):", "very_long_logical_replication_slot_name_exceeding_45_chars:", "NEXT\n----", "kbdiag slots", "kbdiag wal archive"} {
+	for _, want := range []string{"max_wal_size", "1024 MB", "slots (2):", "very_long_logical_replication_slot_name_exceeding_45_chars:", "NEXT\n----", "kbdiag ha slots", "kbdiag wal archive"} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("missing %q in narrow WAL output:\n%s", want, out)
 		}
 	}
-	if strings.Count(out, "kbdiag slots") != 1 {
-		t.Fatalf("expected deduplicated kbdiag slots in [NEXT]:\n%s", out)
+	if strings.Count(out, "kbdiag ha slots") != 1 {
+		t.Fatalf("expected deduplicated kbdiag ha slots in [NEXT]:\n%s", out)
 	}
 	for _, line := range strings.Split(strings.TrimSuffix(out, "\n"), "\n") {
 		if len(line) > 80 {
 			t.Fatalf("line exceeds 80 columns (%d): %q", len(line), line)
 		}
+	}
+}
+
+func TestSpaceListScopeBeforeLimit(t *testing.T) {
+	n := int64(8)
+	d := facts.InstDatabases{Status: facts.StatusOK, Rows: []facts.Database{{Datname: "hidden"}, {Datname: "visible", SizeBytes: &n}}}
+	r := SpaceDatabases(facts.Context{}, d, "", 1)
+	if r.Verdict != rule.VerdictUNKNOWN || r.Data[facts.InstDatabasesID].Rows[0][0] != "visible" || r.Data[facts.InstDatabasesID].Truncated != 1 {
+		t.Fatal(r)
+	}
+	if SpaceDatabases(facts.Context{}, d, "visible", 1).Verdict != rule.VerdictOK || SpaceDatabases(facts.Context{}, d, "missing", 1).Verdict != rule.VerdictUNKNOWN {
+		t.Fatal("target scope")
 	}
 }

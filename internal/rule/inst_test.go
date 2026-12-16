@@ -176,7 +176,7 @@ func TestStatusUpstream(t *testing.T) {
 			if st, ok := ev.Fields["status"]; ev.ProbeID != facts.InstUpstreamID || !ok || st != c.status {
 				t.Errorf("evidence = %+v", ev)
 			}
-			if len(f.Next) != 1 || f.Next[0].Kind != "verify" || f.Next[0].Command != "kbdiag slots" || !strings.Contains(f.Next[0].Note, "primary") {
+			if len(f.Next) != 1 || f.Next[0].Kind != "verify" || f.Next[0].Command != "kbdiag ha slots" || !strings.Contains(f.Next[0].Note, "primary") {
 				t.Errorf("next = %+v", f.Next)
 			}
 		})

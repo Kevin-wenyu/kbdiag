@@ -7,8 +7,27 @@ import (
 	"sort"
 	"time"
 
+	"github.com/Kevin-wenyu/kbdiag/internal/facts"
 	"github.com/Kevin-wenyu/kbdiag/internal/units"
 )
+
+func (r *Report) SetStatusActivity(groups []facts.Wait) { r.statusActivity = groups }
+
+type clientActivity struct{ running, locks, other int }
+
+func (a *clientActivity) add(event *string, n int) {
+	switch {
+	case event == nil:
+		a.running += n
+	case *event == "Lock":
+		a.locks += n
+	default:
+		a.other += n
+	}
+}
+func (a clientActivity) String() string {
+	return fmt.Sprintf("%d running (no wait), %d lock waits, %d non-lock waits", a.running, a.locks, a.other)
+}
 
 // writeStatus keeps the summary bounded; full database lists belong in space.
 func (r *Report) writeStatus(w io.Writer) error {
@@ -24,7 +43,7 @@ func (r *Report) writeStatus(w io.Writer) error {
 			writeKV(w, 11, [][2]string{
 				{"uptime", duration(up) + "  (since " + start + ")"},
 				{"data_dir", cell(row["data_directory"]) + "  (port " + cell(row["port"]) + ")"},
-				{"connections", fmt.Sprintf("%s / %s  (max %s, reserved %s)", cell(row["connections"]), cell(row["usable_connections"]), cell(row["max_connections"]), cell(row["superuser_reserved_connections"]))},
+				{"connections", fmt.Sprintf("%s / %s  (max %s, reserved %s, includes collector)", cell(row["connections"]), cell(row["usable_connections"]), cell(row["max_connections"]), cell(row["superuser_reserved_connections"]))},
 			})
 		}
 	} else {
@@ -32,23 +51,20 @@ func (r *Report) writeStatus(w io.Writer) error {
 	}
 	activity := statusUnavailable(r.Data["wait.summary"])
 	if p := r.Data["wait.summary"]; p.Status == "ok" {
-		active, waiting, idle := 0, 0, 0
-		for _, row := range p.rows() {
-			if cell(row["wait_event_type"]) == "Activity" {
-				continue
-			}
-			n, _ := number(row["sessions"])
-			switch cell(row["state"]) {
+		var active clientActivity
+		clients, others, hidden, idle := 0, 0, 0, 0
+		for _, g := range r.statusActivity {
+			clients += g.Clients
+			others += g.OtherBackends
+			hidden += g.Sessions - g.Clients - g.OtherBackends
+			switch deref(g.State) {
 			case "active":
-				active += int(n)
-				if !isNil(row["wait_event_type"]) {
-					waiting += int(n)
-				}
+				active.add(g.WaitEventType, g.Clients)
 			case "idle in transaction", "idle in transaction (aborted)":
-				idle += int(n)
+				idle += g.Clients
 			}
 		}
-		activity = fmt.Sprintf("%d active, %d waiting, %d idle-in-txn", active, waiting, idle)
+		activity = fmt.Sprintf("%d clients, %d background/workers, %d unclassified (collector excluded)\n  clients     : %s, %d idle-in-txn", clients, others, hidden, active, idle)
 		for _, red := range r.Redacted {
 			if red.ProbeID == "wait.summary" {
 				activity += "  (masked/redacted; visible sessions only)"

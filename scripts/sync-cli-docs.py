@@ -13,15 +13,26 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_MANIFEST = ROOT / "cmd" / "kbdiag" / "testdata" / "cli-manifest.json"
 DEFAULT_README = ROOT / "README.md"
+DEFAULT_README_ZH = ROOT / "README.zh-CN.md"
+DEFAULT_DOCS_REPO = ROOT / "site"
+DOCS_BASE_URL = "https://kevin-wenyu.github.io/kbdiag"
 
 GROUP_ZH = {
     "entry": "总入口",
     "runtime": "运行与并发",
     "workload": "工作负载",
-    "storage": "存储与对象",
+    "storage": "存储、对象与维护",
     "durability": "持久化与刷盘",
     "server": "复制与实例",
-    "patrol": "综合巡检",
+}
+
+GROUP_ICONS = {
+    "entry": "fa-solid fa-gauge-high",
+    "runtime": "fa-solid fa-wave-square",
+    "workload": "fa-solid fa-bolt",
+    "storage": "fa-solid fa-hard-drive",
+    "durability": "fa-solid fa-database",
+    "server": "fa-solid fa-server",
 }
 
 MODE_LABELS = {
@@ -146,32 +157,49 @@ def command_routes_and_flags(entry: dict, subcommands: list[dict]) -> str:
     return "; ".join(tokens) if tokens else "—"
 
 
+def command_subroutes_summary(entry: dict, subcommands: list[dict], zh: bool) -> str:
+    tokens: list[str] = []
+    use = entry.get("use") or command_name(entry)
+    use_parts = use.split()[1:]
+    if use_parts:
+        tokens.append(f"`{' '.join(use_parts)}`")
+    for sub in subcommands:
+        sub_use = sub.get("use") or sub["path"].split()[-1]
+        sub_rel = " ".join(sub["path"].split()[2:-1] + [sub_use])
+        tokens.append(f"`{sub_rel}`")
+    mode = MODE_LABELS[entry["mode"]][int(zh)]
+    if tokens:
+        return f"{', '.join(tokens)} · {mode}"
+    return mode
+
+
 def render_readme_table(manifest: dict, zh: bool) -> str:
     total = len(manifest["top_order"])
     group_count = len(manifest["groups"])
+    lang_prefix = "/zh" if zh else ""
     if zh:
         lines = [
-            f"当前规范 CLI 有 {total} 个可见诊断顶层命令，分为 {group_count} 组：",
+            f"共 **{total}** 个规范顶层命令（{group_count} 组，与 `kbdiag --help` 一致）：",
             "",
-            "| 命令 | 子命令、别名与本地参数 | 帮助分组 | 模式 |",
-            "|---|---|---|---|",
+            "| 命令 | 子命令与定位 | 实战卡 |",
+            "|---|---|---|",
         ]
     else:
         lines = [
-            f"The canonical CLI has {total} visible diagnostic top-level commands in {group_count} help sections:",
+            f"**{total}** canonical top-level commands across {group_count} groups (matching `kbdiag --help`):",
             "",
-            "| Command | Subcommands, aliases, and local flags | Help section | Mode |",
-            "|---|---|---|---|",
+            "| Command | Subcommands & Scope | Docs |",
+            "|---|---|---|",
         ]
 
     for g in manifest["groups"]:
-        gtitle = g["title_zh"] if zh else g["title_en"]
         for cmd in g["commands"]:
             name = command_name(cmd)
             subs = manifest["sub_cmds"].get(name, [])
-            routes = command_routes_and_flags(cmd, subs)
-            mode = MODE_LABELS[cmd["mode"]][int(zh)]
-            lines.append(f"| `{name}` | {routes} | {gtitle} | {mode} |")
+            summary = command_subroutes_summary(cmd, subs, zh)
+            doc_url = f"{DOCS_BASE_URL}{lang_prefix}/docs/reference/{name}/"
+            doc_label = "查看文档" if zh else "Guide"
+            lines.append(f"| `{name}` | {summary} | [{doc_label}]({doc_url}) |")
 
     return "\n".join(lines)
 
@@ -386,12 +414,12 @@ def render_home_yaml(existing_text: str, manifest: dict, zh: bool) -> str:
     group_count = len(manifest["groups"])
     if zh:
         data["hero"]["lead"] = (
-            f"面向 KES V8R6 + V9 的只读诊断工具。单个静态二进制，{total} 个规范命令；给结论、给证据、给下一步。"
+            f"面向 KES V8R6 + V9 的单静态二进制只读诊断工具。{total} 个规范命令、{group_count} 组正交入口，出事沿证据链速查，平时无锁摸底。"
         )
         data["cards"]["title"] = f"{total} 个命令，{group_count} 组入口"
     else:
         data["hero"]["lead"] = (
-            f"Read-only diagnostics for KES V8R6 + V9. One static binary, {total} canonical commands: a verdict, the evidence and the next step."
+            f"One static binary for KES V8R6 + V9. {total} canonical commands across {group_count} orthogonal groups: a verdict, the evidence, and the next step."
         )
         data["cards"]["title"] = f"{total} commands, {group_count} groups"
 
@@ -402,7 +430,7 @@ def render_home_yaml(existing_text: str, manifest: dict, zh: bool) -> str:
                 "title": g["title_zh"] if zh else g["title_en"],
                 "desc": ", ".join(command_name(c) for c in g["commands"]),
                 "url": f"docs/reference/#group-{g['index']}",
-                "icon": "fa-solid fa-terminal",
+                "icon": GROUP_ICONS.get(g["id"], "fa-solid fa-terminal"),
             }
         )
     data["cards"]["items"] = items
@@ -455,7 +483,8 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--manifest", type=Path, default=DEFAULT_MANIFEST)
     parser.add_argument("--readme", type=Path, default=DEFAULT_README)
-    parser.add_argument("--docs-repo", type=Path, default=None)
+    parser.add_argument("--readme-zh", type=Path, default=DEFAULT_README_ZH)
+    parser.add_argument("--docs-repo", type=Path, default=DEFAULT_DOCS_REPO)
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--write", action="store_true", help="Write generated blocks/files")
     mode.add_argument("--check", action="store_true", help="Verify parity without editing")
@@ -466,15 +495,17 @@ def main() -> int:
 
     readme_text = args.readme.read_text(encoding="utf-8")
     readme_text = replace_marker_block(readme_text, "CLI-COMMANDS-EN", render_readme_table(manifest, zh=False), args.readme)
-    readme_text = replace_marker_block(readme_text, "CLI-COMMANDS-ZH", render_readme_table(manifest, zh=True), args.readme)
-    readme_text = replace_marker_block(readme_text, "CLI-CONN-EN", render_readme_connection_table(manifest, zh=False), args.readme)
-    readme_text = replace_marker_block(readme_text, "CLI-CONN-ZH", render_readme_connection_table(manifest, zh=True), args.readme)
 
-    targets: list[tuple[Path, str]] = [(args.readme, readme_text)]
+    readme_zh_text = args.readme_zh.read_text(encoding="utf-8")
+    readme_zh_text = replace_marker_block(readme_zh_text, "CLI-COMMANDS-ZH", render_readme_table(manifest, zh=True), args.readme_zh)
+
+    targets: list[tuple[Path, str]] = [
+        (args.readme, readme_text),
+        (args.readme_zh, readme_zh_text),
+    ]
 
     if args.docs_repo is not None and not args.check_main:
         docs_root = args.docs_repo
-        targets.append((docs_root / "cli-manifest.json", args.manifest.read_text(encoding="utf-8")))
         targets.append((docs_root / "content" / "docs" / "cli-reference.md", render_cli_reference(manifest, zh=False)))
         targets.append((docs_root / "content" / "docs" / "cli-reference.zh.md", render_cli_reference(manifest, zh=True)))
 

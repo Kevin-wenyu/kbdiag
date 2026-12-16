@@ -63,8 +63,9 @@ type SpaceWAL struct {
 
 // Mount is one directory kbdiag checked and the filesystem it lives on.
 type Mount struct {
-	Kind string // data_directory | wal | tablespace
-	Path string
+	MountPoint string // optional Linux display metadata
+	Kind       string // data_directory | wal | tablespace
+	Path       string
 	Disk
 }
 

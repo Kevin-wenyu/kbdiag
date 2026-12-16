@@ -1,0 +1,335 @@
+import importlib.util
+import contextlib
+import io
+import json
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+spec = importlib.util.spec_from_file_location('check_site', Path(__file__).with_name('check-site.py'))
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+
+class ValidationTests(unittest.TestCase):
+    def check(self, html, files=None, required=None):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root/'index.html').write_text(html)
+            for name, text in (files or {}).items():
+                path=root/name; path.parent.mkdir(parents=True,exist_ok=True); path.write_text(text)
+            return module.validate(root,'https://example.com/site/',{} if required is None else required)[0]
+
+    def test_valid_anchor(self):
+        self.assertEqual(self.check('<a href="#ok">link</a><h1 id="ok">Hi</h1>'), [])
+
+    def test_missing_file(self):
+        self.assertTrue(any('missing target' in e for e in self.check('<a href="absent/">link</a>')))
+
+    def test_missing_anchor(self):
+        self.assertTrue(any('missing anchor' in e for e in self.check('<a href="#absent">link</a>')))
+
+    def test_outside_base(self):
+        self.assertTrue(any('outside baseURL' in e for e in self.check('<a href="/docs/">link</a>')))
+
+    def test_missing_translation(self):
+        errors=self.check('hello',{'docs/index.html':'hello'}, {'docs/':()})
+        self.assertIn('Missing required page: zh/docs/',errors)
+
+    def test_evidence_marker(self):
+        errors=self.check('hello',{'docs/index.html':'hello','zh/docs/index.html':'hello'}, {'docs/':('LSN',)})
+        self.assertTrue(any('missing evidence marker' in e for e in errors))
+
+    def test_missing_search_target(self):
+        errors=self.check('<div data-td-index-src="search.json"></div>',{'search.json':'[{"ref":"https://example.com/site/absent/"}]'})
+        self.assertTrue(any('Search index' in e for e in errors))
+
+    def test_external_links_are_not_local_failures(self):
+        self.assertEqual(self.check('<a href="https://elsewhere.example/absent/">external</a>'), [])
+
+    def test_encoded_fragment(self):
+        self.assertEqual(self.check('<a href="#%E4%B8%AD%E6%96%87">jump</a><h2 id="中文">title</h2>'), [])
+
+    def test_root_without_html_fails(self):
+        with tempfile.TemporaryDirectory() as directory:
+            errors, _, _ = module.validate(Path(directory), 'https://example.com/site/', {})
+            self.assertIn('No HTML files: run Hugo first', errors)
+
+    def test_placeholder_tag_in_html_rejected_while_table_allowed(self):
+        self.assertEqual(self.check('<table><tr><td>ok</td></tr></table>'), [])
+        errors = self.check('<p>run kbdiag session <pid></p>')
+        self.assertTrue(any('<pid>' in e for e in errors))
+
+
+class SourceTests(unittest.TestCase):
+    def fixture(self, root):
+        for zh in (False, True):
+            suffix = '.zh.md' if zh else '.md'
+            for command in sorted(module.COMMANDS):
+                path = root/'docs/reference'/(command+suffix)
+                path.parent.mkdir(parents=True, exist_ok=True)
+                aliases = [f'/docs/reference/{old}/' for old in module.LEGACY.get(command, ())]
+                text = '---\ntitle: '+command+'\nlinkTitle: '+json.dumps(command)+'\naliases: '+json.dumps(aliases)+'\n---\n\nUsage example.\n'
+                path.write_text(text)
+            (root/'docs/reference'/('_index'+suffix)).write_text('---\ntitle: Reference\n---\n')
+
+    def inspect(self, mutate=None):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.fixture(root)
+            if mutate:
+                mutate(root)
+            return module.validate_sources(root)
+
+    def test_explicit_locked_tree_is_twelve(self):
+        self.assertEqual(len(module.COMMANDS), 12)
+        self.assertIn('maint', module.COMMANDS)
+        self.assertIn('ha', module.COMMANDS)
+        self.assertIn('server', module.COMMANDS)
+        self.assertEqual(self.inspect(), ([], 13, 13))
+
+    def test_missing_translation_anywhere(self):
+        def mutate(root):
+            (root/'extra.md').write_text('Untranslated page')
+        self.assertIn('Missing ZH translation: extra.md', self.inspect(mutate)[0])
+
+    def test_chinese_only_page(self):
+        self.assertIn('Missing EN translation: orphan.md', self.inspect(lambda root: (root/'orphan.zh.md').write_text('孤页'))[0])
+
+    def test_extra_legacy_card_rejected_even_if_bilingual(self):
+        def mutate(root):
+            for suffix in ('.md', '.zh.md'):
+                (root/'docs/reference'/('locks'+suffix)).write_text('Legacy duplicate')
+        self.assertTrue(any('extra=' in e and 'locks' in e for e in self.inspect(mutate)[0]))
+
+    def test_missing_canonical_pair(self):
+        def mutate(root):
+            for suffix in ('.md', '.zh.md'):
+                (root/'docs/reference'/('server'+suffix)).unlink()
+        self.assertTrue(any('missing=' in e and 'server' in e for e in self.inspect(mutate)[0]))
+
+    def test_duplicate_card_in_subdirectory(self):
+        def mutate(root):
+            nested = root/'docs/reference/nested'
+            nested.mkdir()
+            (nested/'lock.md').write_text('Duplicate canonical basename')
+            (nested/'lock.zh.md').write_text('重复页')
+        self.assertTrue(any('nested/lock' in e for e in self.inspect(mutate)[0]))
+
+    def test_missing_alias(self):
+        def mutate(root):
+            path = root/'docs/reference/object.zh.md'
+            path.write_text(path.read_text().replace('/docs/reference/table/', '/wrong/'))
+        self.assertTrue(any('missing legacy alias table' in e for e in self.inspect(mutate)[0]))
+
+    def test_relref_to_removed_page_rejected_even_with_alias(self):
+        def mutate(root):
+            with (root/'docs/reference/lock.md').open('a') as f:
+                f.write('\n[old]({{< relref "/docs/reference/locks" >}})')
+        self.assertTrue(any('broken relref' in e for e in self.inspect(mutate)[0]))
+
+    def test_relref_page_section_and_fragment(self):
+        def mutate(root):
+            with (root/'docs/reference/lock.md').open('a') as f:
+                f.write('\n[x]({{< relref "/docs/reference/txn#scope" >}})')
+                f.write('\n[x]({{< relref "/docs/reference" >}})')
+                f.write('\n[x]({{< relref "session" >}})')
+                f.write('\n[x]({{< relref "../reference/session" >}})')
+        self.assertEqual(self.inspect(mutate)[0], [])
+
+    def test_content_requires_no_historical_commit_marker(self):
+        # The fixture has no evidence commit hash or fixed PID; source validation is structural.
+        self.assertEqual(self.inspect()[0], [])
+
+    def test_missing_or_wrong_link_title_rejected(self):
+        def mutate(root):
+            path = root/'docs/reference/status.zh.md'
+            path.write_text(path.read_text().replace('linkTitle: "status"', 'linkTitle: "status：错误"'))
+        self.assertTrue(any('linkTitle status' in e for e in self.inspect(mutate)[0]))
+
+    def test_unescaped_placeholder_rejected_outside_backticks(self):
+        def ok_mutate(root):
+            with (root/'docs/reference/session.md').open('a') as f:
+                f.write('\nUse `session <pid>` or `` `lock --table <table>` ``.\n```bash\nkbdiag session <pid>\n```\n')
+        self.assertEqual(self.inspect(ok_mutate)[0], [])
+
+        def bad_mutate(root):
+            with (root/'docs/reference/session.md').open('a') as f:
+                f.write('\nRun session <pid> or --table <table> directly.\n')
+        errors = self.inspect(bad_mutate)[0]
+        self.assertTrue(any('<pid>' in e for e in errors))
+        self.assertTrue(any('<table>' in e for e in errors))
+
+    def test_manifest_drift_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            mpath = Path(directory) / 'cli-manifest.json'
+            mpath.write_text(json.dumps([{'path': 'kbdiag status', 'hidden': False}]))
+            errors = module.validate_manifest(mpath)
+            self.assertTrue(any('Manifest command drift' in e for e in errors))
+
+
+class BuildTests(unittest.TestCase):
+    def test_default_validation_requires_successful_clean_hugo_build(self):
+        with patch.object(module, 'validate_sources', return_value=([], 30, 30)), \
+             patch.object(module, 'validate_reconciliation', return_value=[]), \
+             patch.object(module, 'validate_examples_and_format', return_value=[]), \
+             patch.object(module.subprocess, 'run') as run, \
+             patch.object(module, 'validate', return_value=([], 101, 5403)), \
+             patch('sys.argv', ['check-site.py']), contextlib.redirect_stdout(io.StringIO()):
+            run.return_value.returncode = 0
+            self.assertFalse(module.main())
+            command = run.call_args.args[0]
+            self.assertIn('--minify', command)
+            self.assertIn('--cleanDestinationDir', command)
+            self.assertIn('--panicOnWarning', command)
+
+    def test_build_failure_rejects_stale_public_output(self):
+        with patch.object(module, 'validate_sources', return_value=([], 30, 30)), \
+             patch.object(module, 'validate_reconciliation', return_value=[]), \
+             patch.object(module, 'validate_examples_and_format', return_value=[]), \
+             patch.object(module.subprocess, 'run') as run, \
+             patch.object(module, 'validate') as validate, \
+             patch('sys.argv', ['check-site.py']), contextlib.redirect_stdout(io.StringIO()):
+            run.return_value.returncode = 1
+            self.assertTrue(module.main())
+            validate.assert_not_called()
+
+
+class ReconciliationTests(unittest.TestCase):
+    REPO_ROOT = Path(__file__).resolve().parent.parent
+    MANIFEST_PATH = module.MANIFEST_PATH
+
+    def copy_reconciled_files(self, dst):
+        rels = [
+            'data/home/en.yaml',
+            'data/home/zh.yaml',
+            'content/docs/_index.md',
+            'content/docs/_index.zh.md',
+            'content/docs/get-started/_index.md',
+            'content/docs/get-started/_index.zh.md',
+            'content/docs/cli-reference.md',
+            'content/docs/cli-reference.zh.md',
+            'content/docs/reference/_index.md',
+            'content/docs/reference/_index.zh.md',
+            'content/docs/features/_index.md',
+            'content/docs/features/_index.zh.md',
+        ]
+        for rel in rels:
+            src = self.REPO_ROOT / rel
+            target = dst / rel
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(src.read_text())
+        (dst / 'cli-manifest.json').write_text(self.MANIFEST_PATH.read_text())
+
+    def test_repo_reconciles_cleanly(self):
+        self.assertEqual(module.validate_reconciliation(self.REPO_ROOT, self.MANIFEST_PATH), [])
+
+    def test_home_18_commands_drift_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.copy_reconciled_files(root)
+            home = root / 'data/home/en.yaml'
+            data = json.loads(home.read_text())
+            data['hero']['lead'] = '18 canonical commands'
+            data['cards']['items'] = data['cards']['items'][:5]
+            home.write_text(json.dumps(data))
+            errors = module.validate_reconciliation(root, root / 'cli-manifest.json')
+            self.assertTrue(any('hero.lead' in e for e in errors))
+            self.assertTrue(any('cards.items count' in e for e in errors))
+
+    def test_reference_five_groups_drift_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.copy_reconciled_files(root)
+            ref = root / 'content/docs/reference/_index.md'
+            ref.write_text(ref.read_text().replace('## Replication & Server {#group-5}', '## Other'))
+            errors = module.validate_reconciliation(root, root / 'cli-manifest.json')
+            self.assertTrue(any('group sections' in e for e in errors))
+
+    def test_command_placed_in_wrong_group_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.copy_reconciled_files(root)
+            ref = root / 'content/docs/reference/_index.md'
+            lines = ref.read_text().splitlines()
+            server_line = next(ln for ln in lines if ln.startswith('| [`server`]({{< relref "/docs/reference/server" >}})'))
+            lines = [ln for ln in lines if ln != server_line]
+            idx = next(i for i, ln in enumerate(lines) if ln.startswith('| [`status`]({{< relref "/docs/reference/status" >}})'))
+            lines.insert(idx + 1, server_line)
+            ref.write_text('\n'.join(lines) + '\n')
+            errors = module.validate_reconciliation(root, root / 'cli-manifest.json')
+            self.assertTrue(any('group-0 commands' in e for e in errors))
+            self.assertTrue(any('group-5 commands' in e for e in errors))
+
+    def test_cli_reference_missing_scoped_flag_row_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.copy_reconciled_files(root)
+            cli_ref = root / 'content/docs/cli-reference.md'
+            lines = [ln for ln in cli_ref.read_text().splitlines() if not ln.startswith('| `kbdiag object` | `--all-schemas` |')]
+            cli_ref.write_text('\n'.join(lines) + '\n')
+            errors = module.validate_reconciliation(root, root / 'cli-manifest.json')
+            self.assertTrue(any('`kbdiag object` | `--all-schemas`' in e for e in errors))
+
+    def test_cli_reference_mutated_flag_default_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.copy_reconciled_files(root)
+            cli_ref = root / 'content/docs/cli-reference.md'
+            cli_ref.write_text(cli_ref.read_text().replace('| `kbdiag check` | `--html` | — |', '| `kbdiag check` | `--html` | `leaked.html` |'))
+            errors = module.validate_reconciliation(root, root / 'cli-manifest.json')
+            self.assertTrue(any('`kbdiag check` | `--html` | —' in e for e in errors))
+
+    def test_docs_index_regression_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.copy_reconciled_files(root)
+            docs_idx = root / 'content/docs/_index.md'
+            docs_idx.write_text(docs_idx.read_text().replace('12 canonical top-level commands in six groups', '18 canonical top-level commands in seven groups'))
+            errors = module.validate_reconciliation(root, root / 'cli-manifest.json')
+            self.assertTrue(any('content/docs/_index.md' in e for e in errors))
+
+    def test_repo_examples_and_format_pass(self):
+        self.assertEqual(module.validate_examples_and_format(self.REPO_ROOT, self.MANIFEST_PATH), [])
+
+    def test_invalid_example_flag_and_legacy_verify_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'cli-manifest.json').write_text(self.MANIFEST_PATH.read_text())
+            ref = root / 'content/docs/reference/ha.md'
+            ref.parent.mkdir(parents=True, exist_ok=True)
+            ref.write_text('```text\n[NEXT]\n  verify: kbdiag ha slots --bogus-flag\n```\nRun `kbdiag status --bogus`.\n')
+            errors = module.validate_examples_and_format(root, root / 'cli-manifest.json')
+            self.assertTrue(any('verify: kbdiag' in e for e in errors))
+            self.assertTrue(any('--bogus' in e for e in errors))
+
+    def test_legacy_bracket_sections_and_old_headers_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'cli-manifest.json').write_text(self.MANIFEST_PATH.read_text())
+            ref = root / 'content/docs/reference/server.md'
+            ref.parent.mkdir(parents=True, exist_ok=True)
+            ref.write_text(
+                'Check `[COVERAGE]` and `[NEXT]` while `[WARN]` is allowed.\n'
+                '```text\ninst.summary  OK  (primary)\n[LICENSE]\n  [WARN] ok\n```\n'
+            )
+            errors = module.validate_examples_and_format(root, root / 'cli-manifest.json')
+            self.assertTrue(any('legacy command name' in e for e in errors))
+            self.assertTrue(any('legacy bracket section header' in e and '[LICENSE]' in e for e in errors))
+            self.assertTrue(any('legacy bracket section reference' in e and '[COVERAGE]' in e for e in errors))
+            self.assertFalse(any('[WARN]' in e for e in errors))
+
+    def test_modern_underline_sections_and_indented_findings_allowed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'cli-manifest.json').write_text(self.MANIFEST_PATH.read_text())
+            ref = root / 'content/docs/reference/wal.md'
+            ref.parent.mkdir(parents=True, exist_ok=True)
+            ref.write_text(
+                'Inspect `NEXT` and `[WARN]` badges.\n'
+                '```text\nwal archive  OK  (primary, system@local, endpoint=/tmp/.s.KINGBASE.54321, 2026-12-06T12:00:00Z)\n\n'
+                'FINDINGS\n--------\n  [WARN] archive.sample\n```\n'
+            )
+            self.assertEqual(module.validate_examples_and_format(root, root / 'cli-manifest.json'), [])
+
+if __name__=='__main__':
+    unittest.main()

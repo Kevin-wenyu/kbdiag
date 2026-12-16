@@ -6,6 +6,8 @@ SETTINGS
   archive_command : export TZ=Asia/Shanghai;/home/kingbase/cluster/install/kingbase/bin/sys_rman --config
     /rman/kbbr_repo/sys_rman.conf --stanza=kingbase archive-push %p
   archive_timeout : 0 (off)
+  last reported success: 2026-09-16T13:49:51+08:00
+  Recoverability unverified: verify archived WAL and restore tests.
 
 ARCHIVER  (COUNTING SINCE 2026-09-15T23:12:34+08:00)
 ----------------------------------------------------

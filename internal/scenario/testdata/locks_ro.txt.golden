@@ -6,6 +6,7 @@ REDACTED
 
 OVERVIEW
 --------
+  chains  : ungranted requests (non-lock waits excluded)
   waiting : 1 sessions, 1 lock requests
 
 BLOCKERS

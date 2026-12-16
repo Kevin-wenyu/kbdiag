@@ -30,6 +30,3 @@ NEXT
 ----
   select sourcefile, sourceline, setting, applied, error from sys_file_settings where name = 'max_connections' # the
     value waiting in the file (needs a superuser)
-  ALTER SYSTEM SET max_connections = '100' # if the change was not meant: writes the running value back; after SELECT
-    sys_reload_conf() the flag clears (a reload clears it only when the file's value equals the running one, so ALTER
-    SYSTEM RESET alone leaves it until a restart). Otherwise plan the restart

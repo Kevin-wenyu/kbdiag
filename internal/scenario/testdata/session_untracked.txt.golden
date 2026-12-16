@@ -22,8 +22,3 @@ SESSION 809073
 SQL
 ---
   -
-
-NEXT
-----
-  kbdiag lock --tree  # global blocking picture
-  kbdiag txn  # transaction horizon and prepared transactions

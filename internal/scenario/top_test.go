@@ -91,3 +91,77 @@ func TestTopTextEdges(t *testing.T) {
 		}
 	}
 }
+
+func TestTopTrackNoneScoped(t *testing.T) {
+	c := v02Context("primary", "system", "local")
+	qid := int64(101)
+	shopRow := facts.Statement{
+		QueryID:    &qid,
+		Username:   str("kbdiag_lab_order"),
+		Datname:    str("kbdiag_lab_shop"),
+		Calls:      5,
+		TotalExecS: 0.25,
+		MeanExecS:  0.05,
+		MaxExecS:   0.1,
+		Rows:       10,
+		Query:      str("select 1"),
+	}
+
+	t.Run("track=none empty after pre-filter returns UNKNOWN skipped", func(t *testing.T) {
+		// Simulates cmd/kbdiag/main.go filtering rows to empty after probe.SQLTop saw rows in another DB.
+		rep := Top(c, facts.SQLTop{Status: facts.StatusOK, Track: "none", Rows: nil}, TopOptions{
+			Limit: 20, By: "time", SQLDB: "kbdiag_lab_crm",
+		})
+		if rep.Verdict != rule.VerdictUNKNOWN {
+			t.Fatalf("verdict = %s, want UNKNOWN", rep.Verdict)
+		}
+		p := rep.Data[facts.SQLTopID]
+		if p.Status != facts.StatusSkipped || !strings.Contains(orEmpty(p.Reason), "track=none") {
+			t.Fatalf("probe status=%s reason=%q, want skipped with track=none", p.Status, orEmpty(p.Reason))
+		}
+		var sb strings.Builder
+		if err := rep.WriteText(&sb); err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(sb.String(), "skipped: sys_stat_statements.track=none") {
+			t.Fatalf("text output missing skipped reason:\n%s", sb.String())
+		}
+	})
+
+	t.Run("track=none unfiltered input scoped inside scenario.Top returns UNKNOWN skipped", func(t *testing.T) {
+		rep := Top(c, facts.SQLTop{Status: facts.StatusOK, Track: "none", Rows: []facts.Statement{shopRow}}, TopOptions{
+			Limit: 20, By: "time", SQLDB: "kbdiag_lab_crm",
+		})
+		if rep.Verdict != rule.VerdictUNKNOWN {
+			t.Fatalf("verdict = %s, want UNKNOWN", rep.Verdict)
+		}
+		p := rep.Data[facts.SQLTopID]
+		if p.Status != facts.StatusSkipped || len(p.Rows) != 0 {
+			t.Fatalf("probe status=%s rows=%d, want skipped and 0 rows", p.Status, len(p.Rows))
+		}
+	})
+
+	t.Run("track=none with matching scoped row stays OK", func(t *testing.T) {
+		rep := Top(c, facts.SQLTop{Status: facts.StatusOK, Track: "none", Rows: []facts.Statement{shopRow}}, TopOptions{
+			Limit: 20, By: "time", SQLDB: "kbdiag_lab_shop", SQLUser: "kbdiag_lab_order",
+		})
+		if rep.Verdict != rule.VerdictOK {
+			t.Fatalf("verdict = %s, want OK", rep.Verdict)
+		}
+		if len(rep.Data[facts.SQLTopID].Rows) != 1 {
+			t.Fatalf("rows = %d, want 1", len(rep.Data[facts.SQLTopID].Rows))
+		}
+	})
+
+	t.Run("track=top empty after scope filter stays OK", func(t *testing.T) {
+		rep := Top(c, facts.SQLTop{Status: facts.StatusOK, Track: "top", Rows: []facts.Statement{shopRow}}, TopOptions{
+			Limit: 20, By: "time", SQLDB: "kbdiag_lab_crm",
+		})
+		if rep.Verdict != rule.VerdictOK {
+			t.Fatalf("verdict = %s, want OK", rep.Verdict)
+		}
+		if rep.Data[facts.SQLTopID].Status != facts.StatusOK || len(rep.Data[facts.SQLTopID].Rows) != 0 {
+			t.Fatalf("probe status=%s rows=%d, want ok and 0 rows", rep.Data[facts.SQLTopID].Status, len(rep.Data[facts.SQLTopID].Rows))
+		}
+	})
+}

@@ -296,7 +296,7 @@ func TxnTarget(in TxnTargetInput) Result {
 					Evidence: []Evidence{{ProbeID: facts.SlotListID, Fields: map[string]any{
 						"slot_name": s.Name, "active": s.Active, "xmin": s.Xmin, "catalog_xmin": s.CatalogXmin, "retained_wal_bytes": s.RetainedWALBytes,
 					}}},
-					Next: []Next{{Kind: "verify", Command: fmt.Sprintf("kbdiag slots %s", s.Name), Note: "inspect the inactive slot holding this XID horizon"}},
+					Next: []Next{{Kind: "verify", Command: fmt.Sprintf("kbdiag ha slots %s", s.Name), Note: "inspect the inactive slot holding this XID horizon"}},
 				})
 			}
 		}

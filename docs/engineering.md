@@ -44,7 +44,7 @@ internal/
 | **L3 Probe 契约** | SQL 在真实 KES 上可运行、类型正确 Scan、在已知夹具上取值准确、能力降级正确 | `barn` (`kes8` + `kes9`) |
 | **L4 场景与故障注入** | `e2e/inject/*.sh` 注入真实故障 + 诱饵，以及 `cmd/kbdiag-lab` 真实负载 + `e2e/matrix/run.py`（SHA-256 校验证明远端版本） | `barn` (`kes8` + `kes9`) |
 | **L5 权限与角色矩阵** | 主库 / 备库 / 远程 TCP / 普通账号 / `sys_monitor` / 超级用户 | `barn` (`kes8` + `kes9`) |
-| **L6 用户验收** | 用户按 `kbdiag-docs` 实战卡实操抽验 | 用户 |
+| **L6 用户验收** | 用户按 `site/` 实战卡实操抽验 | 用户 |
 
 不使用 mock 数据库驱动：判定靠 L1，SQL 与 KES 语义靠 L3/L4/L5 真实集群验证。`e2e/matrix/run.py` 默认假设 4 台 VM 已启动、已执行 `kbdiag-lab init`，并会自动校验/同步最新 `linux/arm64` 二进制 SHA-256 后执行全量回归。
 

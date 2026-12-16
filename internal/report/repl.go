@@ -96,7 +96,7 @@ func writeReplay(w io.Writer, p Probe) {
 			paused = "yes"
 		}
 		fmt.Fprintln(w, "\nreplay")
-		writeKV(w, 0, [][2]string{{"received", cell(row["receive_lsn"])}, {"replayed", replayed}, {"last replayed transaction", last}, {"paused", paused}})
+		writeKV(w, 0, [][2]string{{"received", cell(row["receive_lsn"])}, {"replayed", replayed}, {"last replayed transaction", last + " (age, not transport lag)"}, {"paused", paused}})
 	}
 }
 

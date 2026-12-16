@@ -8,7 +8,7 @@ const (
 
 // Column contracts of the vacuum probes (PRD §5.2).
 var (
-	VacuumTableColumns    = []string{"schemaname", "relname", "n_live_tup", "n_dead_tup", "reltuples", "reloptions", "last_vacuum_age_s", "last_autovacuum_age_s", "vacuum_count", "autovacuum_count"}
+	VacuumTableColumns    = []string{"schemaname", "relname", "n_live_tup", "n_dead_tup", "reltuples", "reloptions", "last_vacuum_age_s", "last_autovacuum_age_s", "vacuum_count", "autovacuum_count", "last_analysis_age_s"}
 	VacuumProgressColumns = []string{"pid", "datname", "relation", "phase", "heap_blks_total", "heap_blks_scanned", "is_autovacuum", "xact_age_s"}
 	VacuumSettingColumns  = []string{"autovacuum", "track_counts", "autovacuum_vacuum_threshold", "autovacuum_vacuum_scale_factor", "autovacuum_naptime_s", "autovacuum_max_workers"}
 
@@ -28,6 +28,7 @@ type VacuumTable struct {
 	Reloptions         []string // raw "name=value" entries
 	LastVacuumAgeS     *float64 // NULL: never
 	LastAutovacuumAgeS *float64
+	LastAnalyzeAgeS    *float64
 	VacuumCount        int64
 	AutovacuumCount    int64
 }
@@ -37,7 +38,7 @@ func (t VacuumTable) Row() []any {
 	if opts == nil {
 		opts = []string{}
 	}
-	return []any{t.Schemaname, t.Relname, t.NLiveTup, t.NDeadTup, t.Reltuples, opts, t.LastVacuumAgeS, t.LastAutovacuumAgeS, t.VacuumCount, t.AutovacuumCount}
+	return []any{t.Schemaname, t.Relname, t.NLiveTup, t.NDeadTup, t.Reltuples, opts, t.LastVacuumAgeS, t.LastAutovacuumAgeS, t.VacuumCount, t.AutovacuumCount, t.LastAnalyzeAgeS}
 }
 
 type VacuumTables struct {

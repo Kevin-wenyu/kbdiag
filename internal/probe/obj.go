@@ -22,14 +22,26 @@ left join sys_class c on c.relnamespace = n.oid and c.relkind in ('r','p','i','I
 %s
 order by n.nspname, c.relkind nulls first, c.relname nulls first`
 
+// Both joins use the same partition domain, independent of the schema filter.
+// Ordinary inheritance and foreign storage are not local table partitions.
 const objTablesSQL = `
+with partition_edges as (
+  select h.inhparent, h.inhrelid
+  from sys_inherits h
+  join sys_class parent on parent.oid = h.inhparent and parent.relkind = 'p'
+  join sys_class child on child.oid = h.inhrelid and child.relkind in ('r','p')
+)
 select n.nspname::text, c.relname::text, c.relkind::text, c.oid,
        coalesce(c.relpages::bigint, 0) * current_setting('block_size')::bigint,
        coalesce(c.reltuples::bigint, 0),
        s.n_live_tup, s.n_dead_tup, s.seq_scan,
        s.idx_scan,
-       (select h.inhparent from sys_inherits h where h.inhrelid = c.oid limit 1)
+       edge.inhparent,
+       coalesce(k.children, 0),
+       not coalesce(has_schema_privilege(n.oid, 'USAGE'), false)
 from sys_class c
+left join partition_edges edge on edge.inhrelid = c.oid
+left join (select inhparent, count(*) as children from partition_edges group by inhparent) k on k.inhparent = c.oid
 join pg_catalog.pg_namespace n on n.oid = c.relnamespace
 left join sys_stat_user_tables s on s.relid = c.oid
 %s
@@ -271,6 +283,18 @@ func sortObjSummary(rows []facts.ObjSummaryRow) {
 	})
 }
 
+// Keep parents for display but only charge the budget for physical relations.
+func tableCandidates(t *facts.ObjTables, o facts.ObjTablesOptions) []*facts.ObjTable {
+	t.Rows = o.SelectTables(t.Rows)
+	candidates := make([]*facts.ObjTable, 0, len(t.Rows))
+	for i := range t.Rows {
+		if t.Rows[i].Relkind != "p" {
+			candidates = append(candidates, &t.Rows[i])
+		}
+	}
+	return candidates
+}
+
 func ObjTables(ctx context.Context, x *pgx.Conn, o facts.ObjTablesOptions) facts.ObjTables {
 	predicate, args := objScope(o.Schemas, o.AllSchemas)
 	sql := fmt.Sprintf(objTablesSQL, predicate)
@@ -279,7 +303,7 @@ func ObjTables(ctx context.Context, x *pgx.Conn, o facts.ObjTablesOptions) facts
 			var v facts.ObjTable
 			var parent *uint32
 			err := r.Scan(&v.Schema, &v.Name, &v.Relkind, &v.OID, &v.EstimatedBytes, &v.EstimatedRows,
-				&v.LiveTuples, &v.DeadTuples, &v.SeqScan, &v.IdxScan, &parent)
+				&v.LiveTuples, &v.DeadTuples, &v.SeqScan, &v.IdxScan, &parent, &v.ChildCount, &v.SchemaDenied)
 			v.ParentOID = parent
 			v.SubtreeBytes = v.EstimatedBytes
 			if v.Relkind == "p" {
@@ -299,24 +323,14 @@ func ObjTables(ctx context.Context, x *pgx.Conn, o facts.ObjTablesOptions) facts
 	setObjTableSubtrees(out.Rows)
 
 	if o.Exact {
-		eligible := 0
-		for _, row := range out.Rows {
-			if row.Relkind != "p" {
-				eligible++
-			}
-		}
-		attempted := 0
-		for i := range out.Rows {
-			if out.Rows[i].Relkind == "p" {
-				continue
-			}
-			if out.ExactComputed >= out.ExactBudget {
-				markExactBudgetOverrun(&out.Partial, &out.SkippedCount, &out.SkippedReason, eligible, attempted)
+		candidates := tableCandidates(&out, o)
+		for attempted, row := range candidates {
+			if attempted >= out.ExactBudget {
+				markExactBudgetOverrun(&out.Partial, &out.SkippedCount, &out.SkippedReason, len(candidates), attempted)
 				break
 			}
-			attempted++
 			est, _, exact := collectArgsMeta(ctx, x, facts.ObjTablesID, "exact-budget",
-				"select pg_table_size($1::oid)", []any{out.Rows[i].OID},
+				"select pg_table_size($1::oid)", []any{row.OID},
 				func(r pgx.CollectableRow) (int64, error) {
 					var n int64
 					err := r.Scan(&n)
@@ -325,7 +339,7 @@ func ObjTables(ctx context.Context, x *pgx.Conn, o facts.ObjTablesOptions) facts
 			out.ExactComputed++
 			if est == facts.StatusOK && len(exact) == 1 {
 				n := exact[0]
-				out.Rows[i].ExactBytes = &n
+				row.ExactBytes = &n
 			} else {
 				out.Partial = true
 				out.SkippedCount++
@@ -340,30 +354,36 @@ func ObjTables(ctx context.Context, x *pgx.Conn, o facts.ObjTablesOptions) facts
 // relpages with descendant statistics; counting those pages as local storage
 // and then adding the leaves doubles the estimate (at every partition level).
 func setObjTableSubtrees(rows []facts.ObjTable) {
-	parents := map[uint32][]facts.ObjTable{}
-	self := map[uint32]int64{}
+	children := make(map[uint32][]int)
 	for i := range rows {
-		if rows[i].Relkind == "p" {
-			rows[i].EstimatedBytes = 0
+		v := &rows[i]
+		if v.Relkind == "p" {
+			v.EstimatedBytes = 0
 		}
-		v := rows[i]
-		self[v.OID] = v.EstimatedBytes
-	}
-	for _, v := range rows {
 		if v.ParentOID != nil {
-			parents[*v.ParentOID] = append(parents[*v.ParentOID], v)
+			children[*v.ParentOID] = append(children[*v.ParentOID], i)
 		}
 	}
-	var subtree func(uint32) int64
-	subtree = func(id uint32) int64 {
-		n := self[id]
-		for _, child := range parents[id] {
-			n += subtree(child.OID)
+	// Compare the unscoped catalog count with the selected edges. An omitted
+	// grandchild also makes every ancestor's estimate incomplete.
+	done := make([]bool, len(rows))
+	var visit func(int)
+	visit = func(i int) {
+		if done[i] {
+			return
 		}
-		return n
+		v := &rows[i]
+		done[i] = true
+		v.SubtreeBytes = v.EstimatedBytes
+		v.Incomplete = v.ChildCount > int64(len(children[v.OID]))
+		for _, j := range children[v.OID] {
+			visit(j)
+			v.SubtreeBytes += rows[j].SubtreeBytes
+			v.Incomplete = v.Incomplete || rows[j].Incomplete
+		}
 	}
 	for i := range rows {
-		rows[i].SubtreeBytes = subtree(rows[i].OID)
+		visit(i)
 	}
 }
 
@@ -391,12 +411,7 @@ func ObjIndexes(ctx context.Context, x *pgx.Conn, o facts.ObjIndexesOptions) fac
 	}
 
 	st, reason, rows := collectArgsMeta(ctx, x, facts.ObjIndexesID, variant, sql, args,
-		func(r pgx.CollectableRow) (facts.ObjIndex, error) {
-			var v facts.ObjIndex
-			err := r.Scan(&v.Schema, &v.Name, &v.TableSchema, &v.TableName, &v.OID, &v.EstimatedBytes,
-				&v.IdxScan, &v.IsPrimary, &v.IsUnique, &v.IsValid, &v.IsReady, &v.IsLive, &v.PartitionRole)
-			return v, err
-		})
+		scanObjIndex)
 	out := facts.ObjIndexes{Status: st, Reason: reason, Rows: rows, Standby: standby, Exact: o.Exact, ExactBudget: objBudget(o.ExactBudget)}
 	if st != facts.StatusOK {
 		return out
@@ -411,6 +426,7 @@ func ObjIndexes(ctx context.Context, x *pgx.Conn, o facts.ObjIndexesOptions) fac
 		out.Rows = filtered
 	}
 	if o.Exact {
+		out.Rows = o.SelectIndexes(out.Rows, out.Standby)
 		attempted := 0
 		for i := range out.Rows {
 			if out.ExactComputed >= out.ExactBudget {
@@ -531,4 +547,18 @@ func ObjIndexDetailByOID(ctx context.Context, x *pgx.Conn, oid uint32, exact boo
 		}
 	}
 	return out
+}
+
+// CheckInvalidIndex needs just one witness. The predicate covers all schemas before LIMIT.
+func CheckInvalidIndex(ctx context.Context, x *pgx.Conn) facts.ObjIndexes {
+	q := fmt.Sprintf(objIndexesSQL, "where (not i.indisvalid or not i.indisready)") + " limit 1"
+	st, reason, rows := collectMeta(ctx, x, facts.ObjIndexesID, "invalid-witness", q, scanObjIndex)
+	return facts.ObjIndexes{Status: st, Reason: reason, Rows: rows}
+}
+
+func scanObjIndex(r pgx.CollectableRow) (facts.ObjIndex, error) {
+	var v facts.ObjIndex
+	err := r.Scan(&v.Schema, &v.Name, &v.TableSchema, &v.TableName, &v.OID, &v.EstimatedBytes,
+		&v.IdxScan, &v.IsPrimary, &v.IsUnique, &v.IsValid, &v.IsReady, &v.IsLive, &v.PartitionRole)
+	return v, err
 }

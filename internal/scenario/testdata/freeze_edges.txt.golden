@@ -1,4 +1,4 @@
-freeze  FAIL  (KingbaseES V008R006C009B0014, primary, system@local, db=,
+maint freeze  FAIL  (KingbaseES V008R006C009B0014, primary, system@local, db=,
     2026-09-27T21:20:09+08:00)
 
 COVERAGE
@@ -17,10 +17,10 @@ LIMITS
 DATABASES
 ---------
   count : 2
-  name            xid age  of freeze max    mxid age  xids left
-  -----------  ----------  -------------  ----------  ---------
-  bad\x1b[31m  2147483647              -  2147483647          0
-  template0    2146483652              -           0          0
+  name            xid age  of freeze max  to freeze max    mxid age  to XID stop
+  -----------  ----------  -------------  -------------  ----------  -----------
+  bad\x1b[31m  2147483647              -              ?  2147483647            0
+  template0    2146483652              -              ?           0            0
 
 TABLES
 ------
@@ -38,10 +38,4 @@ FINDINGS
 NEXT
 ----
   kbdiag txn  # if freezing cannot advance: inspect observed horizon candidates on the primary
-  kbdiag slots  # a replication slot's xmin holds it back too
-  kbdiag freeze --json
-    # the database name has control characters and the text shows it escaped: take the raw name from the JSON, then run
-    # kbdiag -d <name> freeze
-  VACUUM (FREEZE, VERBOSE) <table> # connected to that database, oldest tables first; requires table owner or superuser;
-    past the stop limit a PG12 kernel only runs it in single-user mode: follow the KES manual on transaction ID
-    wraparound
+  kbdiag ha slots  # a replication slot's xmin holds it back too

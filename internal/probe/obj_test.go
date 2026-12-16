@@ -221,13 +221,13 @@ func TestObjTargetPredicate(t *testing.T) {
 		t.Fatalf("empty target = (%q, %#v)", pred, args)
 	}
 	for _, tc := range []struct {
-		name       string
-		target     string
-		wantPred   string
-		wantArgs   []string
-		rowSchema  string
-		rowName    string
-		wantMatch  bool
+		name        string
+		target      string
+		wantPred    string
+		wantArgs    []string
+		rowSchema   string
+		rowName     string
+		wantMatch   bool
 		otherSchema string
 		otherName   string
 	}{
@@ -435,5 +435,90 @@ func TestObjIndexesPushesTargetPredicateToSQL(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestPartitionCatalogCoverage(t *testing.T) {
+	if !strings.Contains(objTablesSQL, "count(*)") || !strings.Contains(objTablesSQL, "inhparent") {
+		t.Fatal("catalog does not count children outside selected schemas")
+	}
+}
+
+func TestPartitionCoveragePropagates(t *testing.T) {
+	root, mid := uint32(1), uint32(2)
+	rows := []facts.ObjTable{
+		{OID: root, Relkind: "p", ChildCount: 1},
+		{OID: mid, ParentOID: &root, Relkind: "p", ChildCount: 2},
+		{OID: 3, ParentOID: &mid, Relkind: "r", EstimatedBytes: 8192},
+	}
+	setObjTableSubtrees(rows)
+	if !rows[0].Incomplete || !rows[1].Incomplete || rows[0].SubtreeBytes != 8192 {
+		t.Fatal(rows)
+	}
+	rows = append(rows, facts.ObjTable{OID: 4, ParentOID: &mid, Relkind: "r", EstimatedBytes: 4096})
+	setObjTableSubtrees(rows)
+	if rows[0].Incomplete || rows[1].Incomplete || rows[0].SubtreeBytes != 12288 {
+		t.Fatal(rows)
+	}
+}
+
+func TestPartitionExactCandidates(t *testing.T) {
+	tbl := facts.ObjTables{Rows: []facts.ObjTable{
+		{OID: 1, Relkind: "r", PartitionRole: "none", SubtreeBytes: 999},
+		{OID: 2, Relkind: "r", PartitionRole: "leaf", SubtreeBytes: 32, EstimatedRows: 50},
+		{OID: 3, Relkind: "r", PartitionRole: "leaf", SubtreeBytes: 64, EstimatedRows: 20},
+		{OID: 4, Relkind: "p", PartitionRole: "parent", SubtreeBytes: 96},
+	}}
+	for by, want := range map[string]uint32{"size": 3, "rows": 2} {
+		sample := facts.ObjTables{Rows: slices.Clone(tbl.Rows)}
+		rows := tableCandidates(&sample, facts.ObjTablesOptions{Partitioned: true, Exact: true, ExactBudget: 1, Limit: 1, By: by})
+		if len(rows) != 2 || rows[0].OID != want {
+			t.Fatalf("%s: %v", by, rows)
+		}
+	}
+}
+
+func TestPartitionMissingSizesNotFiltered(t *testing.T) {
+	for _, q := range []string{objectTablesExactSQL, objectIndexesExactSQL} {
+		if !strings.Contains(q, "order by 4 desc nulls last") {
+			t.Fatal("missing sizes must sort last")
+		}
+		if strings.Contains(q, "where total is not null") || strings.Contains(q, "where bytes is not null") {
+			t.Fatal("query silently drops unmeasured candidates")
+		}
+	}
+}
+
+func TestPartitionNullAndZero(t *testing.T) {
+	if got := withoutMissing([]int64{0, 0, 3, 0}, []int{0, 3}); !slices.Equal(got, []int64{0, 3}) {
+		t.Fatal(got)
+	}
+}
+func TestPartitionIndexBudget(t *testing.T) {
+	zero, used := int64(0), int64(42)
+	o := facts.ObjIndexesOptions{Unused: true, Invalid: true, Exact: true, ExactBudget: 1, Limit: 1}
+	rows := []facts.ObjIndex{{OID: 1, IdxScan: &used}, {OID: 2, IdxScan: &zero, IsReady: true, IsValid: true}, {OID: 3, IdxScan: &zero, EstimatedBytes: 1}, {OID: 4, IdxScan: &zero, EstimatedBytes: 99}}
+	if got := o.SelectIndexes(slices.Clone(rows), false); len(got) != 2 || got[0].OID != 4 {
+		t.Fatal(got)
+	}
+	if got := o.SelectIndexes(rows, true); len(got) != 0 {
+		t.Fatal(got)
+	}
+}
+
+func TestPartitionEdgeDomain(t *testing.T) {
+	for _, want := range []string{"parent.relkind = 'p'", "child.relkind in ('r','p')", "from partition_edges group by inhparent", "join partition_edges edge"} {
+		if !strings.Contains(objTablesSQL, want) {
+			t.Errorf("unmatched partition edge domain: %s", want)
+		}
+	}
+}
+
+func TestChildTargetBeforeLimit(t *testing.T) {
+	query, _, ok := strings.Cut(tableInfoCatalog, "limit 1")
+	for _, name := range []string{"ns.nspname", "d.relname"} {
+		if !ok || !strings.Contains(query, name+`::text collate "C" ~ '^[ -~]+$'`) {
+			t.Fatalf("child selection must skip unsafe %s before LIMIT", name)
+		}
 	}
 }

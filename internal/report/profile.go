@@ -207,7 +207,7 @@ func writeProfile(r *Report, w io.Writer, eval rule.ProfileEvaluation) error {
 			next = append(next, nextEntry{Command: n.Command, SQL: n.SQL, Note: n.Note})
 		}
 	}
-	if len(next) == 0 {
+	if len(next) == 0 && len(eval.Waits) > 0 {
 		next = append(next,
 			nextEntry{Command: "kbdiag session", Note: "inspect live sessions"},
 			nextEntry{Command: "kbdiag sql top", Note: "inspect cumulative SQL workload"},

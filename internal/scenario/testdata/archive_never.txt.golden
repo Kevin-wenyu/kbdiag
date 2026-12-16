@@ -5,6 +5,8 @@ SETTINGS
   archive_mode    : on
   archive_command : rm -rf \x1b[2J
   archive_timeout : 60s
+  last reported success: none recorded
+  Recoverability unverified: verify archived WAL and restore tests.
 
 ARCHIVER
 --------

@@ -1,4 +1,5 @@
-vacuum  UNKNOWN  (primary, kbdiag_ro@local, db=test, 2026-09-27T21:20:09+08:00)
+maint vacuum  UNKNOWN  (primary, kbdiag_ro@local, db=test,
+    2026-09-27T21:20:09+08:00)
 
 COVERAGE
 --------
@@ -16,7 +17,9 @@ SETTINGS
 TABLES IN TEST
 --------------
   2, most dead tuples first
-  table            dead        live  threshold  due  autovacuum  last autovacuum  last vacuum
-  ----------  ---------  ----------  ---------  ---  ----------  ---------------  -----------
-  public.big  700000000  3000000000          ?  ?    ?                 1d 1h ago        never
+  Live is an estimate. Zero does not prove an empty table. Analysis age includes autoanalyze (never = no record).
+  Table-level autovacuum disabled: 1 (entire selection)
+  table            dead        live  threshold  due  autovacuum  last autovacuum  last vacuum  analysis age
+  ----------  ---------  ----------  ---------  ---  ----------  ---------------  -----------  ------------
+  public.big  700000000  3000000000          ?  ?    ?                 1d 1h ago        never         never
   ... 1 more not shown (--limit 0 shows all)

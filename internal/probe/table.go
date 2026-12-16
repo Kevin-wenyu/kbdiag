@@ -21,12 +21,30 @@ import (
 // the relation freeze leaves out) gives a NULL age. No size function here:
 // they lock the table, and a table held under AccessExclusiveLock is when
 // someone looks at it. Not run on a VM yet.
-const tableInfoSQL = `
+// Offer one real child, preferring a different schema to avoid a same-schema loop.
+const tableInfoCatalog = `
 select c.oid, n.nspname::text, c.relname::text, c.relkind::text, c.relpersistence::text, c.reltuples, c.relpages,
        c.reloptions::text[],
        case when c.relfrozenxid::text <> '0' then age(c.relfrozenxid)::bigint end,
-       case when c.relminmxid::text <> '0' then mxid_age(c.relminmxid)::bigint end
+       case when c.relminmxid::text <> '0' then mxid_age(c.relminmxid)::bigint end,
+       child.schemaname, child.relname, current_setting('block_size')::bigint
 from sys_class c join pg_catalog.pg_namespace n on n.oid = c.relnamespace
+left join lateral (
+  select ns.nspname::text as schemaname, d.relname::text as relname
+  from sys_inherits h
+  join sys_class d on d.oid = h.inhrelid
+  join pg_catalog.pg_namespace ns on ns.oid = d.relnamespace
+  where c.relkind = 'p' and h.inhparent = c.oid and d.relkind in ('p','r')
+    and has_schema_privilege(ns.oid, 'USAGE')
+    -- Match report.nextIdentifier before picking the first child.
+    and ns.nspname::text collate "C" ~ '^[ -~]+$'
+    and d.relname::text collate "C" ~ '^[ -~]+$'
+  order by (d.relnamespace <> c.relnamespace) desc, d.oid
+  limit 1
+) child on true
+`
+
+const tableInfoSQL = tableInfoCatalog + `
 where c.oid = to_regclass($1::text)`
 
 // tableSizeSQL is table.size: the heap is pg_table_size less TOAST, as in
@@ -72,12 +90,18 @@ left join sys_stat_user_indexes s on s.indexrelid = i.indexrelid
 where i.indrelid = $1::oid
 order by 1`
 
-const tableInfoInSchemasSQL = `
-select c.oid, n.nspname::text, c.relname::text, c.relkind::text, c.relpersistence::text, c.reltuples, c.relpages,
-       c.reloptions::text[],
-       case when c.relfrozenxid::text <> '0' then age(c.relfrozenxid)::bigint end,
-       case when c.relminmxid::text <> '0' then mxid_age(c.relminmxid)::bigint end
-from sys_class c join pg_catalog.pg_namespace n on n.oid = c.relnamespace
+const tableIndexesCatalogOnlySQL = `
+select c.relname::text, '(catalog-only)'::text,
+       case when c.relpages >= 0 then c.relpages::bigint * current_setting('block_size')::bigint end,
+       i.indisunique, i.indisprimary, i.indisvalid,
+       case when not sys_is_in_recovery() then s.idx_scan end
+from sys_index i
+join sys_class c on c.oid = i.indexrelid
+left join sys_stat_user_indexes s on s.indexrelid = i.indexrelid
+where i.indrelid = $1::oid
+order by 1`
+
+const tableInfoInSchemasSQL = tableInfoCatalog + `
 where c.relname = $1::text and n.nspname = any($2::text[])
 order by n.nspname, c.oid`
 
@@ -85,7 +109,7 @@ order by n.nspname, c.oid`
 func TableInfo(ctx context.Context, x *pgx.Conn, name string) facts.TableInfos {
 	st, reason, out := collectArgsMeta(ctx, x, facts.TableInfoID, "catalog", tableInfoSQL, []any{name}, func(r pgx.CollectableRow) (facts.TableInfo, error) {
 		var t facts.TableInfo
-		err := r.Scan(&t.OID, &t.Schemaname, &t.Relname, &t.Relkind, &t.Relpersistence, &t.Reltuples, &t.Relpages, &t.Reloptions, &t.XIDAge, &t.MXIDAge)
+		err := r.Scan(&t.OID, &t.Schemaname, &t.Relname, &t.Relkind, &t.Relpersistence, &t.Reltuples, &t.Relpages, &t.Reloptions, &t.XIDAge, &t.MXIDAge, &t.ChildSchema, &t.ChildName, &t.BlockSize)
 		return t, err
 	})
 	return facts.TableInfos{Status: st, Reason: reason, Rows: out}
@@ -96,7 +120,7 @@ func TableInfo(ctx context.Context, x *pgx.Conn, name string) facts.TableInfos {
 func TableInfoInSchemas(ctx context.Context, x *pgx.Conn, relname string, schemas []string) facts.TableInfos {
 	st, reason, out := collectArgsMeta(ctx, x, facts.TableInfoID, "catalog-schemas", tableInfoInSchemasSQL, []any{relname, schemas}, func(r pgx.CollectableRow) (facts.TableInfo, error) {
 		var t facts.TableInfo
-		err := r.Scan(&t.OID, &t.Schemaname, &t.Relname, &t.Relkind, &t.Relpersistence, &t.Reltuples, &t.Relpages, &t.Reloptions, &t.XIDAge, &t.MXIDAge)
+		err := r.Scan(&t.OID, &t.Schemaname, &t.Relname, &t.Relkind, &t.Relpersistence, &t.Reltuples, &t.Relpages, &t.Reloptions, &t.XIDAge, &t.MXIDAge, &t.ChildSchema, &t.ChildName, &t.BlockSize)
 		return t, err
 	})
 	return facts.TableInfos{Status: st, Reason: reason, Rows: out}
@@ -142,6 +166,17 @@ func TableIndexes(ctx context.Context, x *pgx.Conn, oid uint32, sizes bool) fact
 		size = "pg_relation_size(i.indexrelid)"
 	}
 	st, reason, out := collectArgsMeta(ctx, x, facts.TableIndexesID, "catalog-indexes", fmt.Sprintf(tableIndexesSQL, size), []any{oid}, func(r pgx.CollectableRow) (facts.TableIndex, error) {
+		var i facts.TableIndex
+		err := r.Scan(&i.Name, &i.Definition, &i.Bytes, &i.IsUnique, &i.IsPrimary, &i.IsValid, &i.IdxScan)
+		return i, err
+	})
+	return facts.TableIndexes{Status: st, Reason: reason, Rows: out}
+}
+
+// TableIndexesCatalogOnly lists index metadata and relpages size estimates
+// without calling pg_get_indexdef or pg_relation_size, avoiding AccessShareLock.
+func TableIndexesCatalogOnly(ctx context.Context, x *pgx.Conn, oid uint32) facts.TableIndexes {
+	st, reason, out := collectArgsMeta(ctx, x, facts.TableIndexesID, "catalog-only", tableIndexesCatalogOnlySQL, []any{oid}, func(r pgx.CollectableRow) (facts.TableIndex, error) {
 		var i facts.TableIndex
 		err := r.Scan(&i.Name, &i.Definition, &i.Bytes, &i.IsUnique, &i.IsPrimary, &i.IsValid, &i.IdxScan)
 		return i, err

@@ -66,8 +66,3 @@ NEXT
 ----
   kbdiag session 1  # inspect horizon/transaction
   kbdiag txn --json  # check 2PC coordinator before commit/rollback
-  kbdiag session 1  # what it is running, which locks it holds, whether it blocks anyone
-  kbdiag session 2  # what it is running, which locks it holds, whether it blocks anyone
-  kbdiag txn --json
-    # the gid has control characters and the text shows it escaped: take the raw gid from JSON and check the 2PC
-    # coordinator before commit or rollback

@@ -1,5 +1,5 @@
-freeze  WARN  (KingbaseES V008R006C009B0014, standby, system@local, db=test,
-    2026-09-27T21:20:09+08:00)
+maint freeze  WARN  (KingbaseES V008R006C009B0014, standby, system@local,
+    db=test, 2026-09-27T21:20:09+08:00)
 
 SCOPE
 -----
@@ -14,10 +14,10 @@ LIMITS
 DATABASES
 ---------
   count : 2
-  name     xid age  of freeze max  mxid age   xids left
-  -----  ---------  -------------  --------  ----------
-  test   210000000           105%         0  1936483647
-  esrep       5364             0%         0  2146478283
+  name     xid age  of freeze max  to freeze max  mxid age  to XID stop
+  -----  ---------  -------------  -------------  --------  -----------
+  test   210000000           105%              0         0   1936483647
+  esrep       5364             0%      199994636         0   2146478283
 
 TABLES IN TEST
 --------------
@@ -34,7 +34,4 @@ FINDINGS
 NEXT
 ----
   kbdiag txn  # if freezing cannot advance: inspect observed horizon candidates on the primary
-  kbdiag slots  # a replication slot's xmin holds it back too
-  kbdiag -d test freeze  # its oldest tables
-  VACUUM (FREEZE, VERBOSE) <table> # on the primary, connected to database test, oldest tables first; requires table
-    owner or superuser
+  kbdiag ha slots  # a replication slot's xmin holds it back too

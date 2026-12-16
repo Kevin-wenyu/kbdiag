@@ -25,6 +25,12 @@ func (v *paramsView) write(w io.Writer) error {
 		writeNotOKAs(w, "changed", v.p.Status, v.p.Reason)
 		return nil
 	}
+	if v.p.Named && len(v.p.Rows) == 1 {
+		x := v.p.Rows[0]
+		fmt.Fprintln(w, "\nparameter (diagnostic session)")
+		writeKV(w, 0, [][2]string{{"name", escapeControl(x.Name)}, {"setting", namedSetting(x.Setting, layoutWidth(w))}, {"unit", cell(x.Unit)}, {"source", escapeControl(x.Source)}, {"file", paramFile(x)}, {"pending_restart", strconv.FormatBool(x.PendingRestart)}})
+		return nil
+	}
 	var pending [][]string
 	for _, x := range v.p.Rows {
 		if x.PendingRestart {
@@ -82,6 +88,34 @@ func paramFile(x facts.Param) string {
 		return "?"
 	}
 	return "-"
+}
+
+// Quote each segment before the domain renderer wraps prose, so it
+// cannot trim significant spaces. Adjacent quoted segments concatenate.
+func namedSetting(value *string, width int) string {
+	if value == nil {
+		return "-"
+	}
+	if *value == "" {
+		return `""`
+	}
+	indent := strings.Repeat(" ", len("  pending_restart : "))
+	limit := max(10, width-len(indent)-2)
+	if len(*value) <= limit && isSimpleIdentifier(*value) && *value != "-" {
+		return *value
+	}
+	var lines []string
+	var part strings.Builder
+	for _, r := range *value {
+		q := strconv.QuoteToASCII(string(r))
+		if part.Len() > 0 && part.Len()+len(q)-2 > limit {
+			lines = append(lines, "\""+part.String()+"\"")
+			part.Reset()
+		}
+		part.WriteString(q[1 : len(q)-1])
+	}
+	lines = append(lines, "\""+part.String()+"\"")
+	return strings.Join(lines, "\n"+indent)
 }
 
 // paramValue shows an empty setting as ” so it is not read as a gap,

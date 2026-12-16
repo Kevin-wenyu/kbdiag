@@ -34,26 +34,37 @@ class CommandModeTests(unittest.TestCase):
             with self.subTest(zh=zh):
                 table = sync_cli_docs.render_readme_table(manifest, zh)
                 rows = {line.split("`")[1]: line for line in table.splitlines() if line.startswith("| `")}
-                self.assertEqual(len(rows), 18)
-                self.assertTrue(rows["vacuum"].endswith(f"| {labels[0]} |"))
-                self.assertTrue(rows["server"].endswith(f"| {labels[1]} |"))
-                self.assertTrue(rows["freeze"].endswith(f"| {labels[2]} |"))
-                for label, count in zip(labels, (10, 1, 7)):
-                    self.assertEqual(sum(row.endswith(f"| {label} |") for row in rows.values()), count)
+                self.assertEqual(len(rows), 12)
+                self.assertIn(labels[0], rows["wal"])
+                self.assertIn(labels[1], rows["server"])
+                self.assertIn(labels[2], rows["maint"])
+                for label, count in zip(labels, (4, 1, 7)):
+                    self.assertEqual(sum(label in row.split("|")[2] for row in rows.values()), count)
 
     def test_write_preserves_text_outside_generated_blocks(self):
-        original = (sync_cli_docs.ROOT / "README.md").read_text(encoding="utf-8")
         manifest = sync_cli_docs.load_manifest(sync_cli_docs.DEFAULT_MANIFEST)
-        updated = original
-        for lang, zh in [("EN", False), ("ZH", True)]:
-            updated = sync_cli_docs.replace_marker_block(
-                updated, f"CLI-COMMANDS-{lang}", sync_cli_docs.render_readme_table(manifest, zh), Path("README.md")
-            )
-        # Replacing a generated table must leave the guidance and safety sections intact.
-        for marker in ("**Troubleshooting**", "**Inventory**", "**出问题了（排障）**", "**想摸底（盘点）**",
-                       "## Security & Privacy", "## 安全与隐私", '<a id="english"></a>', '<a id="zh"></a>'):
-            outside = re.sub(r"<!-- GENERATED:.*?:START -->.*?<!-- GENERATED:.*?:END -->", "", updated, flags=re.S)
-            self.assertIn(marker, outside)
-        for lang, guidance in (("EN", "**Inventory**"), ("ZH", "**想摸底（盘点）**")):
-            self.assertLess(updated.index(guidance), updated.index(f"<!-- GENERATED:CLI-COMMANDS-{lang}:START -->"))
-        self.assertEqual(updated, original)
+        cases = [
+            (sync_cli_docs.DEFAULT_README, "CLI-COMMANDS-EN", False, ("## Why kbdiag", "## Install & Quick Start", "## Real Output Preview")),
+            (sync_cli_docs.DEFAULT_README_ZH, "CLI-COMMANDS-ZH", True, ("## 为什么选择 kbdiag", "## 安装与快速上手", "## 真机输出预览")),
+        ]
+        for path, marker, zh, headings in cases:
+            with self.subTest(path=path.name):
+                original = path.read_text(encoding="utf-8")
+                updated = sync_cli_docs.replace_marker_block(
+                    original, marker, sync_cli_docs.render_readme_table(manifest, zh), path
+                )
+                outside = re.sub(r"<!-- GENERATED:.*?:START -->.*?<!-- GENERATED:.*?:END -->", "", updated, flags=re.S)
+                for h in headings:
+                    self.assertIn(h, outside)
+                self.assertEqual(updated, original)
+
+    def test_home_yaml_preserves_six_distinct_group_icons(self):
+        manifest = sync_cli_docs.load_manifest(sync_cli_docs.DEFAULT_MANIFEST)
+        for zh, rel in [(False, "site/data/home/en.yaml"), (True, "site/data/home/zh.yaml")]:
+            with self.subTest(rel=rel):
+                raw = (sync_cli_docs.ROOT / rel).read_text(encoding="utf-8")
+                rendered = json.loads(sync_cli_docs.render_home_yaml(raw, manifest, zh))
+                icons = [item["icon"] for item in rendered["cards"]["items"]]
+                self.assertEqual(len(icons), 6)
+                self.assertEqual(len(set(icons)), 6)
+                self.assertNotIn("fa-solid fa-terminal", icons)

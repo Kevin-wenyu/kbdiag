@@ -24,13 +24,17 @@ jobs:
       - name: python syntax check
         run: python3 -m py_compile e2e/matrix/run.py e2e/matrix/export_docs.py scripts/sync-cli-docs.py scripts/pr_gate.py scripts/release_check.py scripts/publish_release.py
       - name: python unit tests
-        run: python3 -m unittest discover -s scripts -p 'test_*.py'
+        run: |
+          python3 -m unittest discover -s scripts -p 'test_*.py'
+          python3 -m unittest discover -s site/scripts -p 'test_*.py'
       - name: CLI docs parity check
-        run: python3 scripts/sync-cli-docs.py --check-main
-      # Doc hygiene: keep docs/ strictly equal to the 4 live docs in AGENTS.md
+        run: |
+          python3 scripts/sync-cli-docs.py --check
+          python3 e2e/matrix/export_docs.py --check
+      # Doc hygiene: keep docs/ top-level strictly equal to the 4 live docs in AGENTS.md
       - name: Doc hygiene
         run: |
-          actual="$(find docs -maxdepth 2 -name '*.md' | LC_ALL=C sort | tr '\n' ' ' | sed 's/ $//')"
+          actual="$(find docs -maxdepth 1 -name '*.md' | LC_ALL=C sort | tr '\n' ' ' | sed 's/ $//')"
           expected="docs/PLAN.md docs/PRD.md docs/engineering.md docs/queries.md"
           test "$actual" = "$expected"
           test ! -d .omc && test ! -d .omx

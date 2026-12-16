@@ -1,0 +1,196 @@
+{
+  "sections": [
+    "hero",
+    "code-plate",
+    "cards",
+    "capabilities",
+    "faq",
+    "cta"
+  ],
+  "hero": {
+    "align": "center",
+    "eyebrow": "KINGBASEES V8R6 + V9 · SINGLE STATIC BINARY",
+    "title_lines": [
+      {
+        "words": [
+          {
+            "text": "kbdiag"
+          }
+        ]
+      },
+      {
+        "words": [
+          {
+            "text": "Read-only diagnostics, built for incidents"
+          }
+        ]
+      }
+    ],
+    "lead": "One static binary for KES V8R6 + V9. 12 canonical commands across 6 orthogonal groups: a verdict, the evidence, and the next step.",
+    "actions": [
+      {
+        "label": "Quick Start",
+        "url": "docs/get-started/",
+        "style": "primary",
+        "icon": "fa-solid fa-terminal"
+      },
+      {
+        "label": "Command Reference",
+        "url": "docs/reference/",
+        "style": "ghost"
+      },
+      {
+        "label": "GitHub",
+        "url": "https://github.com/Kevin-wenyu/kbdiag",
+        "style": "ghost"
+      }
+    ]
+  },
+  "code-plate": {
+    "eyebrow": "LIVE DIAGNOSTIC OUTPUT",
+    "title": "Verdict first, structured evidence, executable next step",
+    "desc": "Pure-catalog lock-free partition inspection on KES V9 — zero relation locks, three-tier accounting, and leaf schema capacity.",
+    "lang": "text",
+    "code": "$ kbdiag object partition -d shop app.trade --tree --bounds --group-by schema\nobject partition  OK  (primary, system@local, db=shop)\n\nPARTITION SUMMARY\n-----------------\n  roots=1  branches=2  leaves=5  scope=non-system  descendants=all schemas\n  app.trade [root] RANGE (trade_day)  depth=2  branches=2  leaves=5  default=true\n\nPARTITION TREE\n--------------\n  app.trade [root] RANGE (trade_day) direct=3 level2=4 branches=2 leaves=5\n    app.trade_jan [branch] HASH (account_id)  FOR VALUES FROM (20260101) TO (20260201)\n      app.trade_h0 [leaf] 16 kB  FOR VALUES WITH (modulus 2, remainder 0)\n      archive.trade_h1 [leaf] 32 kB  FOR VALUES WITH (modulus 2, remainder 1)\n    archive.trade_default [leaf] 24 kB  DEFAULT\n\nCAPACITY BY LEAF SCHEMA\n-----------------------\n  app      leaves=2  heap=24 kB\n  archive  leaves=3  heap=64 kB"
+  },
+  "cards": {
+    "eyebrow": "SIX ORTHOGONAL GROUPS",
+    "title": "12 commands, 6 groups",
+    "columns": 3,
+    "items": [
+      {
+        "title": "Start here",
+        "desc": "status, check",
+        "url": "docs/reference/#group-0",
+        "icon": "fa-solid fa-gauge-high"
+      },
+      {
+        "title": "Runtime & Concurrency",
+        "desc": "session, lock, txn",
+        "url": "docs/reference/#group-1",
+        "icon": "fa-solid fa-wave-square"
+      },
+      {
+        "title": "Workload",
+        "desc": "sql",
+        "url": "docs/reference/#group-2",
+        "icon": "fa-solid fa-bolt"
+      },
+      {
+        "title": "Storage, objects & maintenance",
+        "desc": "space, object, maint",
+        "url": "docs/reference/#group-3",
+        "icon": "fa-solid fa-hard-drive"
+      },
+      {
+        "title": "Durability & Flush",
+        "desc": "wal",
+        "url": "docs/reference/#group-4",
+        "icon": "fa-solid fa-database"
+      },
+      {
+        "title": "Replication & Server",
+        "desc": "ha, server",
+        "url": "docs/reference/#group-5",
+        "icon": "fa-solid fa-server"
+      }
+    ]
+  },
+  "capabilities": {
+    "eyebrow": "BUILT FOR PRODUCTION KES",
+    "title": "Safe under lock storms, honest about blind spots",
+    "items": [
+      {
+        "ref": "01 / READ-ONLY & LOCK-FREE",
+        "title": "Zero-mutation guardrails under DDL locks",
+        "bullets": [
+          "Forces read-only transactions, 500ms lock_timeout, and a single serial connection.",
+          "Use --catalog-only on locked tables and pure-catalog object partition without AccessShareLock."
+        ],
+        "url": "docs/reference/object/",
+        "visual": {
+          "type": "code",
+          "title": "lock-free escape hatch",
+          "lines": [
+            {
+              "text": "kbdiag object table app.orders --catalog-only"
+            },
+            {
+              "text": "kbdiag object partition --by=size"
+            }
+          ]
+        }
+      },
+      {
+        "ref": "02 / DEEP EVIDENCE CHAINS",
+        "title": "Composite partitions, blocking trees & XID horizons",
+        "bullets": [
+          "Trace multi-level RANGE/HASH/LIST partitions with zero double-counting and cross-schema gap detection.",
+          "Follow lock --tree to blocker PIDs and txn to 2PC, slot, and feedback xmin holders."
+        ],
+        "url": "docs/scenarios/lock-waits/",
+        "visual": {
+          "type": "code",
+          "title": "triage drilldown",
+          "lines": [
+            {
+              "text": "kbdiag lock --tree"
+            },
+            {
+              "text": "kbdiag txn"
+            },
+            {
+              "text": "kbdiag object partition app.trade --tree --bounds"
+            }
+          ]
+        }
+      },
+      {
+        "ref": "03 / PATROL & AUTOMATION",
+        "title": "Zero-JS offline HTML and Nagios exit codes",
+        "bullets": [
+          "One command runs a bounded 9-domain patrol and writes a CSP-hardened 0600 HTML report.",
+          "Stable JSON schemas and Nagios exit codes (0 OK, 1 WARN, 2 FAIL, 3 UNKNOWN) fit any alert pipeline."
+        ],
+        "url": "docs/reference/check/",
+        "visual": {
+          "type": "code",
+          "title": "patrol & automation",
+          "lines": [
+            {
+              "text": "kbdiag check --html ./patrol.html"
+            },
+            {
+              "text": "kbdiag status --json"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "faq": {
+    "title": "Frequently Asked Questions",
+    "style": "flat",
+    "items": [
+      {
+        "question": "What needs to be installed on the database host?",
+        "answer": "Nothing besides the kbdiag binary. It speaks the KingbaseES wire protocol directly with no ksql, Python, or external driver dependency."
+      },
+      {
+        "question": "Can kbdiag block traffic or modify my database?",
+        "answer": "No. Every session sets default_transaction_read_only = on and lock_timeout = 500ms, never runs pg_terminate_backend or EXPLAIN ANALYZE, and offers pure-catalog modes (--catalog-only, object partition) when tables hold exclusive locks."
+      },
+      {
+        "question": "Which KingbaseES versions and topologies are supported?",
+        "answer": "KES V8R6 and V9 (standalone and repmgr primary/standby clusters). Queries adapt by capability probing, including 32-bit vs 64-bit XIDs and standby recovery functions."
+      }
+    ]
+  },
+  "cta": {
+    "title": "Inspect your first KingbaseES instance in 30 seconds",
+    "text": "Drop one static binary onto a KES V8R6 or V9 host, run status, and export a bounded offline HTML patrol.",
+    "label": "Open Quick Start",
+    "url": "docs/get-started/",
+    "style": "primary"
+  }
+}

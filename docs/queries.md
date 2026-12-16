@@ -84,14 +84,15 @@ JSON 的 `Report.Command`、probe_id、finding.id 与 evidence 契约保持兼�
 1. **KES 语义适配**：`sys_` 视图优先、Oracle 模式下空串/`||`/`greatest`/`least` 用 `CASE`、interval 用 `extract(epoch ...)`、时间用 `now()`、xid 用 `::text` 兼容 4/8 字节；`LIKE` 模式转义字面量下划线（`escape '\'`）。
 2. **能力存在性核对**：按目标 KES 构建实际视图列、函数签名与参数存在性选 SQL 变体，不凭 PG 版本号猜测。
 3. **双环境实跑**：在 `barn` 的 `kes8-node1/2` 和 `kes9-node1/2` 通过可注入生产场景与三档权限矩阵，不可注入分支诚实标 `L1/L2_only`。
-4. **单一源与透明输出**：SQL 只维护在代码常量/嵌入资产中，运行时由 `--debug` 输出 `probe_id + variant + SQL hash`（绝不打绑定参数或密码）；命令与参数树以 `cmd/kbdiag/testdata/cli-manifest.json` 为单一权威，并与 `kbdiag-docs/cli-manifest.json` 双向校验。
+4. **单一源与透明输出**：SQL 只维护在代码常量/嵌入资产中，运行时由 `--debug` 输出 `probe_id + variant + SQL hash`（绝不打绑定参数或密码）；命令与参数树以 `cmd/kbdiag/testdata/cli-manifest.json` 为单一权威，由 `site/scripts/check-site.py` 与 `scripts/sync-cli-docs.py` 直接校验。
 
 ## 4. `v2.1.x` 新增/完善 probe 证据注册（权威合并表，与 `docs/PRD.md §5.2` 一致）
 
 | 规范入口 | probe_id | 策略与证据状态 |
 |---|---|---|
 | object summary | obj.summary | 默认目录估算，仅系统目录 `AccessShareLock`；显式 `--exact` 的大小函数触碰用户对象 `AccessShareLock`，受 `lock_timeout=500ms` 与精确预算约束；主备冒烟通过 |
-| object table | obj.tables；table.info；table.size；table.stats；table.indexes | 列表默认目录估算，仅系统目录 `AccessShareLock`；显式 `--exact` / 单表定点的 `pg_*_size` 与 `pg_get_indexdef` 触碰用户对象 `AccessShareLock`，受 `lock_timeout=500ms` 约束；V8+V9 四节点通过（Chain 4） |
+| object table | obj.tables；table.info；table.size；table.stats；table.indexes | 列表默认目录估算，仅系统目录 `AccessShareLock`；显式 `--exact` / 单表定点的 `pg_*_size` 与 `pg_get_indexdef` 触碰用户对象 `AccessShareLock`，受 `lock_timeout=500ms` 约束；`--catalog-only` 跳过 `table.size` 与 `pg_get_indexdef`/`pg_relation_size`，仅走纯目录 `relpages` 估算与 `sys_stat_user_tables`，表被 `AccessExclusiveLock` 持锁时仍可秒级返回；V8+V9 四节点通过 |
+| object partition（别名 `partitions`、`part`） | obj.partition.summary；obj.partition.nodes；obj.partition.schemas；obj.partition.bounds | 纯目录无锁优先（`sys_class`/`sys_inherits`/`sys_partitioned_table`/`sys_attribute`）；三层严格分账（root/branch/leaf），根/中间分区 `relpages` 绝不与叶子重复计容；全拓扑构建后再做 schema 作用域展示，跨 schema 缺失叶子强制标缺口并降级 `UNKNOWN`；`--bounds` 使用无锁 `pg_get_expr(c.relpartbound, 0::oid)`（单条异常降级不拖垮整表）；V8+V9 四节点实测 |
 | object index | obj.indexes；obj.index.detail | 列表默认目录估算，仅系统目录 `AccessShareLock`；显式 `--exact` 才调用 `pg_relation_size`；单索引详情始终查询 `pg_get_indexdef`，触碰用户对象 `AccessShareLock`（受 `lock_timeout=500ms` 约束），不等同列表低锁估算；无 SQL `to_regclass`；备库扫描为 NULL；同名歧义/未找到 UNKNOWN(3)；`--unused`/`--invalid` 互斥(64)；V8+V9 四节点通过（Chain 4） |
 | object seq | seq.list | 按 `--schema`/`--all-schemas`/目标过滤；权限缺失明确报告；主备冒烟通过 |
 | sql show / top | sql.top；sql.show；sql.show.active | `sql top` 默认加全实例作用域提示（保留 `track=none`）；累计画像与活跃关联，不自动 EXPLAIN；V8+V9 四节点通过（Chain 1/4） |
@@ -107,3 +108,6 @@ JSON 的 `Report.Command`、probe_id、finding.id 与 evidence 契约保持兼�
 |---|---|---|---|---|
 | txn | `txn.feedback` | sys_stat_replication：pid、backend_xmin::text、state::text；排除 sys_backend_pid；全活跃复制连接，无 LIMIT / snapshot 函数；低风险目录只读、单连接串行、受既有 timeout / total-timeout 约束；NULL state 或查询错误诚实降级，不按账号名猜权限。**拓扑限制**：`repmgr` 带槽拓扑下备库反馈记录在物理槽 `xmin`（`slot.list`），`sys_stat_replication.backend_xmin` 为 `NULL`；仅无槽物理备库产生非空 `backend_xmin` | `passed`（带槽 NULL+streaming 三权限实测；临时无槽备库实测非空 `backend_xmin`=`"372628"` 与 `feedback_retainer`） | `partial`（带槽 `repmgr_slot_2` 下 `NULL` + `streaming` 三权限实测；V9 无槽非空 `backend_xmin` 分支**仅单元测试验证**） |
 | txn | `txn.horizon`、`txn.horizon_holders` | 纯函数派生，无 SQL；区分用户表 / catalog 候选及 owner / snapshot_reference / slot_retainer / feedback_retainer（`feedback_retainer` 仅无槽物理备库可触发）；备库子 verdict UNKNOWN、不覆盖普通 txn 顶层 | `passed`（V8 干净/多源/三权限/备库/无槽反馈 + 226 矩阵通过） | `passed`（V9 干净/多源/三权限/备库 + 226 矩阵通过；无槽非空 `backend_xmin` 仅单元测试验证） |
+
+### v2-ready 巡检
+复用 obj.indexes 的 invalid-witness 目录查询，当前库所有 schema 先过滤无效或未就绪索引，最多取一个告警样本，非清单。超时降级 UNKNOWN。无关系大小调用。

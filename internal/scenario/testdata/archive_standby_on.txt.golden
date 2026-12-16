@@ -5,6 +5,8 @@ SETTINGS
   archive_mode    : on  (a standby archives only with always)
   archive_command : (empty)
   archive_timeout : 60s
+  last reported success: none recorded
+  Recoverability unverified: verify archived WAL and restore tests.
 
 ARCHIVER
 --------

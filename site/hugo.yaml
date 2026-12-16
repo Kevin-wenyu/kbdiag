@@ -1,0 +1,68 @@
+# Minimal English + Chinese profile. Copy this file to ../hugo.yaml to use it.
+title: &siteTitle kbdiag
+baseURL: https://kevin-wenyu.github.io/kbdiag/
+defaultContentLanguage: en
+disableLanguages: [fr]
+enableGitInfo: true
+enableRobotsTXT: true
+
+languages:
+  en:
+    label: English
+    locale: en-US
+    weight: 1
+    title: *siteTitle
+    params:
+      description: "Read-only CLI diagnostics for KingbaseES V8R6 + V9 across 12 canonical commands and 6 groups: entry, runtime, workload, storage/objects/maintenance, WAL, and replication/server."
+  zh:
+    label: 简体中文
+    locale: zh-CN
+    weight: 2
+    title: *siteTitle
+    hasCJKLanguage: true
+    params:
+      description: 面向 KingbaseES V8R6 + V9 的只读命令行诊断工具，涵盖 6 组 12 个规范命令：总入口、运行与并发、工作负载、存储/对象与维护、持久化与刷盘、复制与实例。
+  # Keep French declared so Hugo recognizes .fr.md as a disabled translation.
+  fr:
+    label: Français
+    locale: fr-FR
+    weight: 3
+    title: *siteTitle
+
+markup:
+  goldmark:
+    renderer:
+      unsafe: true
+    parser:
+      attribute:
+        block: true
+      wrapStandAloneImageWithinParagraph: false
+  highlight:
+    noClasses: false
+
+outputs:
+  home: [HTML, RSS, markdown, LLMS]
+  page: [HTML, markdown]
+  section: [HTML, RSS, print, markdown]
+
+params:
+  github_repo: https://github.com/Kevin-wenyu/kbdiag
+  github_subdir: site
+  github_branch: main
+  offline_search: true
+  copyright:
+    authors: kbdiag contributors
+    from_year: 2026
+  footer_center_info: ''
+  ui:
+    dark_mode: true
+    section_index: cards
+    blog_index: cards
+    sidebar_menu_foldable: true
+
+module:
+  imports:
+    - path: github.com/pgsty/oink
+  hugoVersion:
+    extended: true
+    min: 0.160.1

@@ -37,6 +37,25 @@ type nextEntry struct {
 // into canonical CLI labels for text headers without changing JSON report.command.
 func displayCommandLabel(op string) string {
 	switch op {
+	case "profile":
+		return "status sample"
+	case "progress":
+		return "session progress"
+	case "vacuum":
+		return "maint vacuum"
+	case "freeze":
+		return "maint freeze"
+	case "checkpoint":
+		return "wal checkpoint"
+	case "repl":
+		return "ha repl"
+	case "slots":
+		return "ha slots"
+	case "cluster":
+		return "ha cluster"
+	case "wal.retention", "space.db", "space.tablespace":
+		return strings.ReplaceAll(op, ".", " ")
+
 	case "sessions":
 		return "session"
 	case "locks":
@@ -49,6 +68,8 @@ func displayCommandLabel(op string) string {
 		return "sql show"
 	case "obj.summary":
 		return "object summary"
+	case "obj.partition":
+		return "object partition"
 	case "obj.tables":
 		return "object table"
 	case "obj.indexes":
@@ -279,9 +300,16 @@ type resolvedNext struct {
 }
 
 func writeNextSection(w io.Writer, pal palette, r *Report, entries []nextEntry, width int) error {
+	return writeNextBudget(w, pal, r, entries, width, 2)
+}
+
+func writeNextBudget(w io.Writer, pal palette, r *Report, entries []nextEntry, width, budget int) error {
 	seen := map[string]bool{}
 	var resolved []resolvedNext
 	for _, e := range entries {
+		if len(resolved) >= budget {
+			break
+		}
 		if e.Command != "" {
 			fullCmd, ok := r.formatNextCommand(e.Command)
 			if !ok {
@@ -292,7 +320,7 @@ func writeNextSection(w io.Writer, pal palette, r *Report, entries []nextEntry, 
 				resolved = append(resolved, resolvedNext{badDB: true})
 				continue
 			}
-			key := "cmd\x00" + fullCmd + "\x00" + e.Note
+			key := "cmd\x00" + fullCmd
 			if seen[key] {
 				continue
 			}
@@ -303,7 +331,7 @@ func writeNextSection(w io.Writer, pal palette, r *Report, entries []nextEntry, 
 		if e.SQL == "" {
 			continue
 		}
-		key := "sql\x00" + e.SQL + "\x00" + e.Note
+		key := "sql\x00" + e.SQL
 		if seen[key] {
 			continue
 		}

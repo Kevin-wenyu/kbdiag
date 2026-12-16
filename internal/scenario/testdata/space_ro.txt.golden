@@ -12,6 +12,10 @@ DISK
 ----
   not_applicable  (remote connection)
 
+CAPACITY SCOPE
+--------------
+  Databases and tablespaces overlap. Do not add these totals.
+
 WAL
 ---
   skipped  (insufficient_privilege 42501: permission denied for function sys_ls_waldir)
@@ -36,3 +40,7 @@ TABLESPACES
   sys_default  (in data_directory)  411 MB
   sys_global   (in data_directory)       -
   sysaudit     (in data_directory)       -
+
+NEXT
+----
+  kbdiag object table  # inspect tables in the current database

@@ -39,7 +39,8 @@ func (r *Report) writeCheck(w io.Writer) error {
 	}
 	summaryItems := []kvItem{
 		{Key: "findings", Value: fmt.Sprintf("%d FAIL, %d WARN", fails, warns)},
-		{Key: "coverage", Value: fmt.Sprintf("%d/9 covered, %d missing", covered, len(missing))},
+		{Key: "recovery", Value: "unverified (coverage measures evidence only)"},
+		{Key: "coverage", Value: fmt.Sprintf("%d/%d covered, %d missing", covered, len(r.Data[CheckDomainsID].Rows), len(missing))},
 	}
 	if len(missing) > 0 {
 		summaryItems = append(summaryItems, kvItem{Key: "missing", Value: strings.Join(missing, ", ")})
@@ -73,10 +74,19 @@ func (r *Report) writeCheck(w io.Writer) error {
 	if err := writeCompactFindings(w, pal, r.Findings, width); err != nil {
 		return err
 	}
+	restricted := len(r.Redacted) > 0
+	for _, p := range r.Data {
+		if p.Reason != nil && (strings.Contains(*p.Reason, "42501") || strings.Contains(*p.Reason, "insufficient_privilege")) {
+			restricted = true
+		}
+	}
+	if restricted {
+		writeWrappedLine(w, pal, "  Access: ask the DBA to verify sys_monitor membership and permissions for the probes listed under COVERAGE / REDACTED before retrying.", "    ", "")
+	}
 	seen := map[string]bool{}
 	var nextEntries []nextEntry
 	// Prioritize confirmed FAIL and WARN domains ahead of missing coverage so a
-	// 3-item coverage cap never hides an active incident.
+	// two-action cap never hides an active incident.
 	for tier := 0; tier < 3; tier++ {
 		for _, row := range r.Data[CheckDomainsID].Rows {
 			status, verdict, cmd := fmt.Sprint(row[1]), fmt.Sprint(row[2]), fmt.Sprint(row[4])
@@ -89,7 +99,7 @@ func (r *Report) writeCheck(w io.Writer) error {
 			if !matchesTier || seen[cmd] {
 				continue
 			}
-			if tier == 2 && len(seen) >= 3 {
+			if tier == 2 && restricted {
 				continue
 			}
 			seen[cmd] = true

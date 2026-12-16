@@ -13,6 +13,8 @@ type Wait struct {
 	State         *string
 	Sessions      int
 	PIDs          []int32
+	Clients       int
+	OtherBackends int
 	Masked        int // sessions in this group KES hid from us
 	// Background lists the group's background processes (not client
 	// backends or parallel workers). Not in the JSON: it only tells the

@@ -77,8 +77,5 @@ WAL.POSITION
 
 NEXT
 ----
-  kbdiag cluster  # inspect full domain evidence
-  kbdiag repl  # inspect full domain evidence
-  kbdiag slots  # inspect full domain evidence
-  kbdiag wal  # inspect full domain evidence
-  kbdiag wal archive  # inspect full domain evidence
+  kbdiag ha cluster  # inspect full domain evidence
+  kbdiag ha repl  # inspect full domain evidence

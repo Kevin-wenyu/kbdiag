@@ -159,7 +159,18 @@ func (r *Report) SetTableDiagnostics(i facts.TableInfos, z facts.TableSizes, s f
 		h.line("+- ", t.Schemaname+"."+t.Relname+" ("+relkind(t.Relkind)+", "+persist+")")
 		h.line("|  ", fmt.Sprintf("oid=%d estimated rows=%g pages=%d reloptions=%s", t.OID, t.Reltuples, t.Relpages, strings.Join(t.Reloptions, ",")))
 		h.section("1 SIZE / STORAGE", "")
-		if z.Status == facts.StatusOK && len(z.Rows) > 0 {
+		catalogOnly := r.Data[facts.TableSizeID].Meta["mode"] == "catalog-only"
+		if catalogOnly {
+			bs := t.BlockSize
+			if bs <= 0 {
+				bs = 8192
+			}
+			est := "unknown"
+			if t.Relpages >= 0 {
+				est = size(float64(int64(t.Relpages) * bs))
+			}
+			h.line("+- ", fmt.Sprintf("catalog-only (estimated): heap=%s (sys_class.relpages=%d); exact total/indexes/TOAST skipped to avoid AccessShareLock", est, t.Relpages))
+		} else if z.Status == facts.StatusOK && len(z.Rows) > 0 {
 			v := z.Rows[0]
 			h.line("+- ", fmt.Sprintf("total=%s heap=%s indexes=%s TOAST=%s", size(float64(v.TotalBytes)), size(float64(v.TableBytes)), size(float64(v.IndexBytes)), sizeOf(v.ToastBytes)))
 		} else {
@@ -175,31 +186,41 @@ func (r *Report) SetTableDiagnostics(i facts.TableInfos, z facts.TableSizes, s f
 			dbArg = dbScopeArg(r.Context.Database)
 		}
 		scope, safeScope := objScopeArgs([]string{t.Schemaname}, false)
-		if safeScope {
-			writeNextLine(w, h.pal, r, "  ", "kbdiag object table"+dbArg+scope, "inspect partition leaves separately before summing storage", h.width)
-		} else {
-			h.line("", "Inspect raw schema identifiers with --json before choosing a drilldown")
+		if t.Relkind == "p" {
+			target := ""
+			if t.ChildSchema != nil && t.ChildName != nil {
+				target = tableTarget(*t.ChildSchema, *t.ChildName)
+			}
+			if target != "" {
+				writeNextLine(w, h.pal, r, "  ", "kbdiag object table"+dbArg+" "+target, "inspect one direct partition", h.width)
+			} else {
+				h.line("", "No directly addressable partition; check schema access and partition names.")
+			}
 		}
 		for _, clue := range rule.TableClues(i, s, x, l) {
 			h.section(clue.Title, clue.Detail)
 			next := clue.Next
-			if strings.Contains(next, "kbdiag vacuum") {
+			if strings.Contains(next, "kbdiag maint vacuum") {
 				if safeScope {
-					next = strings.ReplaceAll(next, "kbdiag vacuum", "kbdiag vacuum"+dbArg+scope)
+					next = strings.ReplaceAll(next, "kbdiag maint vacuum", "kbdiag maint vacuum"+dbArg+scope)
 				} else {
 					next = "Inspect raw schema identifiers with --json before reviewing vacuum coverage"
 				}
 			}
-			if dbArg != "" && strings.Contains(next, "kbdiag freeze") {
-				next = strings.ReplaceAll(next, "kbdiag freeze", "kbdiag freeze"+dbArg)
+			if dbArg != "" && strings.Contains(next, "kbdiag maint freeze") {
+				next = strings.ReplaceAll(next, "kbdiag maint freeze", "kbdiag maint freeze"+dbArg)
 			}
 			if strings.HasPrefix(next, "kbdiag ") && r.targetContext().Endpoint != "" {
 				writeNextLine(w, h.pal, r, "  ", next, "", h.width)
 			} else {
-				h.line("", "next: "+next)
+				h.line("", "note: "+next)
 			}
 		}
-		h.section("INDEX DETAILS", "counters are cumulative, node-local; reset time is unknown")
+		idxSubtitle := "counters are cumulative, node-local; reset time is unknown"
+		if r.Data[facts.TableIndexesID].Meta["mode"] == "catalog-only" {
+			idxSubtitle = "catalog-only: sizes estimated from relpages; definitions skipped to avoid AccessShareLock; counters are cumulative, node-local"
+		}
+		h.section("INDEX DETAILS", idxSubtitle)
 		if x.Status != facts.StatusOK {
 			h.line("  ", "unavailable: "+string(x.Status)+" "+x.Reason)
 		} else if len(x.Rows) > 0 {
@@ -232,12 +253,20 @@ func (r *Report) SetTableDiagnostics(i facts.TableInfos, z facts.TableSizes, s f
 			h.err = writeCompactFindings(h.w, h.pal, r.Findings, h.width)
 		}
 		var next []nextEntry
+		if t.Relkind == "p" {
+			if target := tableTarget(t.Schemaname, t.Relname); target != "" {
+				next = append(next, nextEntry{Command: "kbdiag object partition" + dbArg + " --tree --bounds " + target, Note: "inspect partition hierarchy and bounds"})
+			}
+		}
 		for _, f := range r.Findings {
 			for _, n := range f.Next {
 				next = append(next, nextEntry{Command: n.Command, SQL: n.SQL, Note: n.Note})
 			}
 		}
 		if h.err == nil {
+			if t.Relkind == "p" && len(next) > 2 {
+				next = next[:2]
+			}
 			h.err = writeNextSection(h.w, h.pal, r, next, h.width)
 		}
 		return h.err

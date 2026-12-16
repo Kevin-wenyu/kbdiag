@@ -28,6 +28,7 @@ type CheckData struct {
 	Locks       facts.LockList
 	Activity    facts.SessionActivity
 	Prepared    facts.TxnPrepared
+	Indexes     facts.ObjIndexes
 }
 
 // CheckSources supplies one collection function per unique probe, in priority order.
@@ -49,6 +50,7 @@ type CheckSources struct {
 	Locks       func(context.Context) facts.LockList
 	Activity    func(context.Context) facts.SessionActivity
 	Prepared    func(context.Context) facts.TxnPrepared
+	Indexes     func(context.Context) facts.ObjIndexes
 }
 
 func CollectCheck(ctx context.Context, p CheckSources) CheckData {
@@ -118,6 +120,10 @@ func CollectCheck(ctx context.Context, p CheckSources) CheckData {
 	if ctx.Err() == nil && p.Prepared != nil {
 		d.Prepared = p.Prepared(ctx)
 	}
+	d.Indexes = facts.ObjIndexes{Status: facts.StatusSkipped, Reason: reason}
+	if ctx.Err() == nil && p.Indexes != nil {
+		d.Indexes = p.Indexes(ctx)
+	}
 	return d
 }
 
@@ -165,16 +171,18 @@ func Check(c facts.Context, d CheckData, th rule.Thresholds) *report.Report {
 		ids         []string
 		result      rule.Result
 	}
+	rep.AddProbe(facts.ObjIndexesID, d.Indexes.Status, d.Indexes.Reason, facts.ObjIndexColumns, rows(d.Indexes.Rows), 0)
 	domains := []domain{
 		{"connections", "kbdiag session", []string{facts.InstInfoID}, rule.Status(d.Info, facts.InstDatabases{Status: na}, facts.InstDownstreams{Status: na}, facts.InstUpstream{Status: na})},
 		{"license", "kbdiag server license", []string{facts.LicenseInfoID}, rule.License(d.License)},
 		{"disk", "kbdiag space", []string{facts.SpaceDiskID, facts.SpaceWALID}, rule.Space(facts.InstDatabases{Status: na}, facts.SpaceTablespaces{Status: na}, d.WAL, d.Disk)},
-		{"replication", "kbdiag repl", []string{facts.InstDownstreamsID, facts.InstUpstreamID, facts.ReplSyncID, facts.ReplReplayID}, replication},
-		{"slots", "kbdiag slots", []string{facts.SlotListID}, rule.Slots(d.Slots)},
+		{"replication", "kbdiag ha repl", []string{facts.InstDownstreamsID, facts.InstUpstreamID, facts.ReplSyncID, facts.ReplReplayID}, replication},
+		{"slots", "kbdiag ha slots", []string{facts.SlotListID}, rule.Slots(d.Slots)},
 		{"archive", "kbdiag wal archive", []string{facts.ArchiveStatusID, facts.ArchiveReadyID}, rule.Archive(d.Archive, c.Role)},
-		{"freeze", "kbdiag freeze", []string{facts.FreezeDatabasesID, facts.FreezeLimitsID}, rule.FreezeWithCaps(d.Databases, d.Limits, c.Role, c.Caps.Is64BitXID())},
+		{"freeze", "kbdiag maint freeze", []string{facts.FreezeDatabasesID, facts.FreezeLimitsID}, rule.FreezeWithCaps(d.Databases, d.Limits, c.Role, c.Caps.Is64BitXID())},
 		{"locks", "kbdiag lock", []string{facts.LockListID}, rule.Locks(d.Locks, th)},
 		{"txn", "kbdiag txn", []string{facts.SessionActivityID, facts.TxnPreparedID}, rule.Merge(rule.Txn(d.Activity, d.Prepared, th), rule.Sessions(d.Activity, th))},
+		{"indexes", "kbdiag object index --invalid --all-schemas", []string{facts.ObjIndexesID}, rule.ObjIndexes(d.Indexes)},
 	}
 	var results []rule.Result
 	var matrix [][]any

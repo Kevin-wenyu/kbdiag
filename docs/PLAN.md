@@ -1,6 +1,14 @@
+# 当前唯一活跃计划 · CLI v2.4 · 2026-12-16
+
+基线 release/v2-ready 65258cb，PR #22 尚未合入 main。
+1. 固定 12 个可见顶层，保持旧路由与 JSON 身份，归位 NEXT，新增空间与 WAL 视图。清单、双语 README、Matrix 与本地全门禁同步提交。
+2. 在 V8/V9 先测持锁行为，再实现纯目录分区树、跨 schema 叶容量与单表目录模式。实测组合分区、主备一致、四节点二进制校验和全量 Matrix。保留证据在主仓 .audit/cli-v24/。
+
+仅本地交付，双仓文档同步、推送和发布另行审批。
+
 # kbdiag 2.0+ 系统设计规格与执行计划
 
-状态: active | 更新日期: 2026-12-06 | 基线: `v2.2.0` (`55cbb34`, 已发布) | 规格评审: 经 Codex 红队审计与两阶段对抗确认
+状态: 历史规格 | 更新日期: 2026-12-06 | 基线: `v2.2.0` (`55cbb34`, 已发布) | 规格评审: 经 Codex 红队审计与两阶段对抗确认
 
 > **一句话定位**：面向 KingbaseES（V8R6 + V9，单二进制自适应）的**生产级只读诊断协议与命令行工具**——把数据库内核的可观测性翻译成低认知负荷、高证据密度、可组合穿透的运维语言。
 
@@ -38,7 +46,7 @@
 1. **单事实源 + 跨域复用**：每个 `probe_id` 与规则只有唯一注册归属；同一执行内复用不重采；跨域因果在 `scenario` 关联，不靠挪菜单掩盖耦合。
 2. **身份、时态、作用域、覆盖同现**：逐 probe 标明实际目标、覆盖范围（当前库正常绝不外推全实例）、证据时态（瞬时 `point` / 累计 `counter` / 增量 `delta` / 估算 `estimate`）与缺失/遮蔽；`FAIL` 不掩盖 `UNKNOWN/missing`。
 3. **Output-First 防机械开发**：任何新命令或待深化的 L2 实体钻取，**写代码前先出 1 屏 4 态输出样本（健康 / 异常 / 权限遮蔽 / 超时部分）+ 数据源可行性核对**，用户拍板后再由 Codex 实现 + 单测 + V8/V9 实测。
-4. **双仓单一 Manifest CI 护栏（Release Gate）**：从 Cobra 路由注册自动生成权威 [`cmd/kbdiag/testdata/cli-manifest.json`](../cmd/kbdiag/testdata/cli-manifest.json)（可见规范树、隐藏别名、flags、operation IDs），与 `kbdiag-docs` 的 `cli-manifest.json` 共同由 `consistency_test.go`、`matrix_coverage_test.go` 和 `kbdiag-docs/scripts/check-site.py` 校验；**门面与双语文档站未通过护栏前，绝不打发布 Tag**。
+4. **单仓单一 Manifest CI 护栏（Release Gate）**：从 Cobra 路由注册自动生成权威 [`cmd/kbdiag/testdata/cli-manifest.json`](../cmd/kbdiag/testdata/cli-manifest.json)（可见规范树、隐藏别名、flags、operation IDs），由 `consistency_test.go`、`matrix_coverage_test.go` 和 `site/scripts/check-site.py` 共同校验；**门面与双语文档站未通过护栏前，绝不打发布 Tag**。
 
 ---
 

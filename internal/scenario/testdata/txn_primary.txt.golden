@@ -42,5 +42,4 @@ FINDINGS
 NEXT
 ----
   kbdiag session 801150  # inspect horizon/transaction
-  kbdiag session 801150  # what it is running, which locks it holds, whether it blocks anyone
   kbdiag session 801314  # what it is running, which locks it holds, whether it blocks anyone

@@ -124,18 +124,24 @@ func TestDocsListTheRealCommands(t *testing.T) {
 		}
 	}
 	sort.Strings(want)
-	if len(want) != 18 {
-		t.Fatalf("canonical count = %d, want 18", len(want))
+	if len(want) != 12 {
+		t.Fatalf("canonical count = %d, want 12", len(want))
 	}
-	data, err := os.ReadFile("../../README.md")
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, heading := range []string{"Commands", "命令"} {
-		marker := "\n## " + heading + "\n"
+	for _, tc := range []struct {
+		file    string
+		heading string
+	}{
+		{"../../README.md", "Commands"},
+		{"../../README.zh-CN.md", "命令"},
+	} {
+		data, err := os.ReadFile(tc.file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		marker := "\n## " + tc.heading + "\n"
 		_, section, ok := strings.Cut(string(data), marker)
 		if !ok {
-			t.Fatalf("missing %s", heading)
+			t.Fatalf("%s: missing %s", tc.file, tc.heading)
 		}
 		section, _, _ = strings.Cut(section, "\n## ")
 		var got []string
@@ -144,7 +150,7 @@ func TestDocsListTheRealCommands(t *testing.T) {
 		}
 		sort.Strings(got)
 		if !slices.Equal(got, want) {
-			t.Errorf("README %s commands %v, want %v", heading, got, want)
+			t.Errorf("%s %s commands %v, want %v", tc.file, tc.heading, got, want)
 		}
 	}
 }
@@ -153,9 +159,9 @@ func TestCommandModes(t *testing.T) {
 	root, cleanup := newRoot(&bytes.Buffer{}, &bytes.Buffer{})
 	defer cleanup()
 	want := map[string][]string{
-		"triage":    {"session", "lock", "txn", "progress", "profile", "vacuum", "wal", "repl", "slots", "cluster"},
+		"triage":    {"session", "lock", "txn", "wal"},
 		"inventory": {"server"},
-		"both":      {"status", "sql", "space", "object", "freeze", "checkpoint", "check"},
+		"both":      {"status", "sql", "space", "object", "maint", "ha", "check"},
 	}
 	seen := map[string]bool{}
 	counts := map[string]int{}
@@ -184,11 +190,11 @@ func TestCommandModes(t *testing.T) {
 			t.Errorf("%s help lacks mode: %q", name, entry.Short)
 		}
 	}
-	if len(commandModes) != 18 || len(seen) != 18 || counts["triage"] != 10 || counts["inventory"] != 1 || counts["both"] != 7 {
-		t.Fatalf("mode coverage = %d, counts = %v; want 18, triage=10 inventory=1 both=7", len(seen), counts)
+	if len(commandModes) != 12 || len(seen) != 12 || counts["triage"] != 4 || counts["inventory"] != 1 || counts["both"] != 7 {
+		t.Fatalf("mode coverage = %d, counts = %v; want 12, triage=4 inventory=1 both=7", len(seen), counts)
 	}
-	if len(root.Groups()) != 7 {
-		t.Fatalf("help groups = %d, want 7", len(root.Groups()))
+	if len(root.Groups()) != 6 {
+		t.Fatalf("help groups = %d, want 6", len(root.Groups()))
 	}
 }
 
@@ -339,6 +345,13 @@ func TestCLIManifest(t *testing.T) {
 func manifestOperations(c *cobra.Command) []string {
 	path := strings.TrimPrefix(c.CommandPath(), "kbdiag ")
 	switch path {
+	case "status sample":
+		return []string{"profile"}
+	case "space db", "space tablespace", "wal retention", "object partition":
+		if path == "object partition" {
+			return []string{"obj.partition"}
+		}
+		return []string{strings.ReplaceAll(path, " ", ".")}
 	case "object", "object summary":
 		return []string{"obj.summary"}
 	case "object table":

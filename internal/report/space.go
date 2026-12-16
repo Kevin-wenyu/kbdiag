@@ -23,6 +23,7 @@ func (v *spaceView) write(r *Report, w io.Writer) error {
 	if err := v.writeDisk(w); err != nil {
 		return err
 	}
+	fmt.Fprintln(w, "\ncapacity scope\n  Databases and tablespaces overlap. Do not add these totals.")
 	for _, id := range []string{facts.SpaceWALID, facts.InstDatabasesID, facts.SpaceTablespacesID} {
 		p := r.Data[id]
 		if p.Status != facts.StatusOK {
@@ -72,8 +73,13 @@ func (v *spaceView) writeDisk(w io.Writer) error {
 			order = append(order, id)
 		}
 		what := m.Kind
-		if m.Kind == "tablespace" {
-			what = "tablespace " + escapeControl(m.Path)
+		if m.Path != "" {
+			what += " " + escapeControl(m.Path)
+		}
+		if m.MountPoint != "" {
+			what += " (mount " + escapeControl(m.MountPoint) + ")"
+		} else {
+			what += " (mount unknown)"
 		}
 		f.holds = append(f.holds, what)
 	}
@@ -143,7 +149,7 @@ func writeWAL(w io.Writer, p Probe) {
 		}
 		writeKV(w, 0, kv)
 		if hasMax && hasKeep && bytes > limit {
-			fmt.Fprintln(w, "  note: exceeds max_wal_size + wal_keep; check kbdiag slots or kbdiag wal archive")
+			fmt.Fprintln(w, "  note: exceeds max_wal_size + wal_keep; check kbdiag ha slots or kbdiag wal archive")
 		}
 	}
 }
@@ -172,4 +178,22 @@ func writeTablespaces(w io.Writer, p Probe) error {
 		{Title: "size", Align: AlignRight},
 	}
 	return writeAlignedTable(w, "  ", cols, rows, layoutWidth(w))
+}
+
+func (r *Report) SetSpaceList(id string) {
+	r.layout = func(r *Report, w io.Writer) error {
+		p := r.Data[id]
+		if p.Status != facts.StatusOK {
+			writeNotOK(w, id, p)
+			return nil
+		}
+		fmt.Fprintln(w, "\ncapacity scope\n  Databases and tablespaces overlap. Do not add these totals.")
+		if p.Truncated > 0 {
+			fmt.Fprintf(w, "  Shown rows only, %d omitted.\n", p.Truncated)
+		}
+		if id == facts.InstDatabasesID {
+			return writeDatabases(w, p, "databases")
+		}
+		return writeTablespaces(w, p)
+	}
 }

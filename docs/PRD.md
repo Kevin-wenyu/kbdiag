@@ -509,10 +509,10 @@ node2（备库），同一次采集。`inst.upstream` 没有 repmgr 节点名，
     {
       "id": "slot.inactive",
       "level": "WARN",
-      "symptom": "replication slot repmgr_slot_2 is inactive, retaining 48 MB WAL, xmin 5859 holding back the vacuum horizon",
+      "symptom": "replication slot repmgr_slot_2 is inactive, retaining 48 MB WAL, xmin 5859 holding back the vacuum horizon. Check the downstream subscriber/consumer on its own host; downstream address unknown.",
       "evidence": [{"probe_id": "slot.list", "fields": {"slot_name": "repmgr_slot_2", "active": false, "xmin": 5859, "catalog_xmin": null, "retained_wal_bytes": 50331648}}],
       "cause": null,
-      "next": [{"kind": "verify", "command": "kbdiag status", "note": "run on this slot's downstream node (usually a standby): if it cannot connect, the node is down; inst.upstream warns when it has no receiver, the receiver is not streaming, or nothing has come for longer than wal_receiver_timeout"}]
+      "next": []
     }
   ],
   "redacted": []
@@ -537,7 +537,7 @@ v0.2 的命令不再逐条写 JSON 示例（形状和 5.1 相同），这里登�
 | `freeze.databases` | freeze | `datname`、`datfrozenxid`、`xid_age`、`datminmxid`、`mxid_age`、`datallowconn` |
 | `freeze.tables` | freeze | `relation`（schema 限定）、`relkind`、`relfrozenxid`、`xid_age`、`relminmxid`、`mxid_age`、`heap_bytes_est`（relpages × block_size） |
 | `freeze.limits` | freeze | `autovacuum_freeze_max_age`、`autovacuum_multixact_freeze_max_age`、`vacuum_freeze_table_age` |
-| `vacuum.tables` | vacuum | `schemaname`、`relname`、`n_live_tup`、`n_dead_tup`、`reltuples`（float4）、`reloptions`（原样的 `name=value` 数组，没有时为 `[]`）、`last_vacuum_age_s`、`last_autovacuum_age_s`（NULL 表示从没做过）、`vacuum_count`、`autovacuum_count` |
+| `vacuum.tables` | vacuum | `schemaname`、`relname`、`n_live_tup`、`n_dead_tup`、`reltuples`（float4）、`reloptions`（原样的 `name=value` 数组，没有时为 `[]`）、`last_vacuum_age_s`、`last_autovacuum_age_s`（NULL 表示从没做过）、`vacuum_count`、`autovacuum_count`、`last_analysis_age_s`（手动与自动分析中最近一次，NULL 表示无记录） |
 | `vacuum.progress` | vacuum | `pid`、`datname`、`relation`（当前库是名字，别的库是 oid）、`phase`（看不到时 NULL，记 `redacted[]`）、`heap_blks_total`、`heap_blks_scanned`、`is_autovacuum`、`xact_age_s` |
 | `vacuum.settings` | vacuum | `autovacuum`、`track_counts`、`autovacuum_vacuum_threshold`、`autovacuum_vacuum_scale_factor`、`autovacuum_naptime_s`、`autovacuum_max_workers` |
 | `archive.status` | archive | `archive_mode`、`archive_command`、`archive_timeout_s`、`archived_count`、`last_archived_wal`、`last_archived_time`、`last_archived_age_s`、`failed_count`、`last_failed_wal`、`last_failed_time`、`last_failed_age_s`、`stats_reset` |
@@ -552,9 +552,9 @@ v0.2 的命令不再逐条写 JSON 示例（形状和 5.1 相同），这里登�
 | `object.tables` | top-objects | `schemaname`、`relname`、`relkind`、`total_bytes`、`table_bytes`（堆，含 FSM/VM：`pg_table_size` 减 TOAST，三部分加起来等于总大小）、`index_bytes`、`toast_bytes`（没有 TOAST 表时 NULL）、`reltuples`（估算） |
 | `object.indexes` | top-objects | `schemaname`、`relname`、`table_name`、`bytes` |
 | `table.info` | table | `oid`、`schemaname`、`relname`、`relkind`、`relpersistence`、`reltuples`、`relpages`、`reloptions`、`xid_age`、`mxid_age`（没有 frozen xid 时 NULL）；不调大小函数、不加锁；找不到时 0 行 |
-| `table.size` | table | `total_bytes`、`table_bytes`（堆，含 FSM/VM，同 `object.tables`）、`index_bytes`、`toast_bytes`；大小函数加锁，表被独占锁住时 lock_timeout 上 skipped |
+| `table.size` | table | `total_bytes`、`table_bytes`（堆，含 FSM/VM，同 `object.tables`）、`index_bytes`、`toast_bytes`；大小函数加锁，表被独占锁住时 lock_timeout 上 skipped；显式 `--catalog-only` 时跳过大小函数（`not_applicable`，`meta.mode="catalog-only"` 携带 `relpages` 估算） |
 | `table.stats` | table | `n_live_tup`、`n_dead_tup`、`n_mod_since_analyze`、`last_vacuum_age_s`、`last_autovacuum_age_s`、`last_analyze_age_s`、`last_autoanalyze_age_s`、`vacuum_count`、`autovacuum_count`、`analyze_count`、`autoanalyze_count`、`seq_scan`、`seq_tup_read`、`idx_scan`、`idx_tup_fetch`、`n_tup_ins`、`n_tup_upd`、`n_tup_del`、`n_tup_hot_upd`、`heap_blks_read`、`heap_blks_hit`、`idx_blks_read`、`idx_blks_hit` |
-| `table.indexes` | table | `indexrelname`、`definition`、`bytes`（`table.size` 没读到时 NULL：索引被独占锁着）、`is_unique`、`is_primary`、`is_valid`、`idx_scan`（备库上 NULL） |
+| `table.indexes` | table | `indexrelname`、`definition`、`bytes`（`table.size` 没读到时 NULL：索引被独占锁着；`--catalog-only` 时用 `relpages * block_size` 估算并跳过 `pg_get_indexdef`）、`is_unique`、`is_primary`、`is_valid`、`idx_scan`（备库上 NULL） |
 | `sql.top` | top | `queryid`、`username`、`datname`、`calls`、`total_exec_s`、`mean_exec_s`、`max_exec_s`（毫秒换成秒）、`rows`、`shared_blks_hit`、`shared_blks_read`、`temp_blks_written`、`query`（看不到时 `<insufficient privilege>`、queryid 为 NULL，记 `redacted[]`）；行按 `--by` 排 |
 | `progress.list`、`progress.checkpoint` | progress | 两个 probe 同一组列（KES 自己的 checkpoint 视图单独一个，它出错时其余照常）：`pid`、`command`、`datname`、`relation`（当前库是名字，别的库是 oid）、`phase`（看不到时 NULL，记 `redacted[]`）、`done`、`total`、`unit`（blocks、tuples 或 buffers）、`running_s`、`waiting_lockers` |
 | `checkpoint.stats` | checkpoint | `checkpoints_timed`、`checkpoints_req`、`checkpoint_write_s`、`checkpoint_sync_s`（毫秒换成秒）、`buffers_checkpoint`、`buffers_clean`、`maxwritten_clean`、`buffers_backend`、`buffers_backend_fsync`、`buffers_alloc`、`stats_reset`、`stats_reset_age_s` |
@@ -571,6 +571,9 @@ v0.2 的命令不再逐条写 JSON 示例（形状和 5.1 相同），这里登�
 | `txn.target` | txn（v2.1 定点钻取） | `target_kind`、`target_xid`（十进制字符串，保留 64 位精度）、`target_gid`（原始不裁剪）、`match_kind`（`owner`/`horizon_reference`/`none`）、`owner_pids`、`horizon_refs`、`prepared_gid`、`prepared_owner`、`prepared_database`、`prepared_age_s`、`blocking_pids`、`blocked_by_pids`（派生定位摘要探针：无论命中或未命中始终保留 1 行） |
 | `txn.long` | txn（v2.1 定点钻取筛选） | 复用 `session.activity` 列集（按 `--xid`/`--gid` 归属者过滤后的长事务行） |
 | `obj.summary` | object / object summary | `schema`、`object_type`、`partition_role`、`objects`、`estimated_bytes`、`exact_bytes`（文本模式另展示 `total` 与 `empty schemas`；`status="ok"` 时在可选 `meta.empty_schemas` 暴露按字典序排列的零统计关系对象 schema 列表，无则为 `[]`，非 `ok` 省略；该列表仍可能含视图/函数/类型，不代表可安全删除） |
+| `obj.partition.summary`、`obj.partition.nodes` | object partition | `oid`、`parent_oid`、`schema`、`name`、`role`（`root`/`branch`/`leaf`）、`level`、`strategy`、`keys`、`default_oid`、`has_default`、`depth`、`direct`、`second`、`branches`、`leaves`、`out_of_scope_leaves`、`cross_schema`、`estimated_heap_bytes`、`scope_heap_bytes`（纯目录无锁，零重复计容，跨 schema 缺失叶子强制降级 `UNKNOWN`） |
+| `obj.partition.schemas` | object partition | `schema`、`leaves`、`estimated_heap_bytes`、`out_of_scope`（按叶子 schema 分组的容量分布） |
+| `obj.partition.bounds` | object partition（`--bounds`） | `oid`、`bound`（经无锁 `pg_get_expr(c.relpartbound, 0::oid)` 采集，单条异常降级标注） |
 | `obj.tables` | object table | `oid`、`schema`、`name`、`relkind`、`partition_role`、`estimated_bytes`、`subtree_bytes`、`exact_bytes`、`estimated_rows`、`live_tuples`、`dead_tuples`、`seq_scan`、`idx_scan` |
 | `obj.indexes` | object index | `oid`、`schema`、`name`、`table_schema`、`table_name`、`partition_role`、`estimated_bytes`、`exact_bytes`、`idx_scan`、`is_primary`、`is_unique`、`is_valid`、`is_ready`、`is_live` |
 | `obj.index.detail` | object index（v2.1 定点钻取） | `oid`、`schema`、`index_name`、`table_schema`、`table_name`、`table_oid`、`access_method`、`tablespace`、`estimated_bytes`、`exact_bytes`、`estimated_rows`、`idx_scan`、`idx_tup_read`、`idx_tup_fetch`、`table_seq_scan`、`table_idx_scan`、`is_primary`、`is_unique`、`is_valid`、`is_ready`、`is_live`、`stats_reset`、`indexdef`（备库扫描列保留 `NULL`；未找到或同名歧义保留 `Status=ok`、`Rows=[]`、`Verdict=UNKNOWN`） |
@@ -580,6 +583,10 @@ v0.2 的命令不再逐条写 JSON 示例（形状和 5.1 相同），这里登�
 | `profile.db_delta` | profile（v2.2 数据库计数器增量，按 `datid` 配对并核验 `stats_reset`） | `datid`、`datname`、`valid`、`invalid_reason`、`numbackends`、`peak_backends`、`xact_commit`、`xact_rollback`、`blks_hit`、`blks_read`、`hit_ratio`、`tup_returned`、`tup_fetched`、`tup_inserted`、`tup_updated`、`tup_deleted`、`conflicts`、`temp_files`、`temp_bytes`、`deadlocks`、`blk_read_s`、`blk_write_s`（毫秒换算为秒；`track_io_timing=off` 或无效窗口时为 NULL） |
 | `profile.waits` | profile（v2.2 实例级等待采样观测，排除诊断连接自身） | `wait_event_type`、`wait_event`、`state`、`sample_observations`、`peak_sessions`、`max_wait_age_s` |
 | `inst.identity` | server（派生自 Identify） | `full_version`、`server_version_num`、`database_mode`、`role` |
+
+父表 NEXT 优先选择跨 schema 的直接子分区，要求有 schema USAGE 且 schema 和分区名均为可打印 ASCII（32–126）。若仅有中文名等不满足条件的子分区，只提示检查权限和名称，不生成直达命令。
+
+**分区容量与精确候选**：`obj.tables` 的 `subtree_bytes` 为所选 schema 内可连接的本地表分区（p → p/r，不含外部存储、普通继承）目录表页估算（含本体，父表本体按 0；上下级不可累加），不代表整树物理总量。`exact_bytes` 仅测本关系的 `pg_table_size`。先按过滤条件和 `--by` 选择物理候选，失败计入尝试次数，`--limit` 只裁展示。JSON `meta` 增加 `subtree_scope=selected_schemas`、`subtree_basis=catalog_table_pages`、`schemas`、`all_schemas`、全范围 `incomplete_subtrees` 与当前显示行的 `visible_incomplete_oids`。缺子边向祖先传播，标 `obj.subtree.incomplete` 并降级 UNKNOWN。兼容命令 `top-objects --exact` 两榜分别用 `meta.candidates`、`meta.missing` 标识候选数及必需大小为 NULL 的数量，保留已测值，缺测降级 UNKNOWN；无 TOAST 的可空字段不算缺测。表和索引估算缺测同样记录，`meta.exact` 区分测量模式。
 
 | finding.id | 级别 | 命令 | evidence 字段 |
 |---|---|---|---|
@@ -742,3 +749,10 @@ v0.2 的命令不再逐条写 JSON 示例（形状和 5.1 相同），这里登�
 所以 v0.1 只做单次查询；三种模式和案例 1 这类深度分析放到 v0.1 之后。
 
 **待讨论**：更多不同类型的案例，用来检验三种模式的划分；KSH 的开销，以及事前模式要不要建议客户打开它；KWR 到底快照了哪些内容（有没有活动会话和 xmin），这决定事后模式能还原到什么程度。
+
+### v2-ready 巡检
+check 新增 indexes 域，obj.indexes 只作存在性证据。archive.noop 为 WARN，识别已启用的显式空操作，不执行或解释任意 shell。覆盖表示证据可用，不证明备份可恢复。
+
+## v2.4 路由增量（覆盖历史入口表）
+
+README 生成表列出 12 个规范顶层。原扁平入口继续解析，status sample 的操作 ID 为 profile。其他归位路径保留原 ID 和退出码。space.db、space.tablespace 使用 inst.databases 和 space.tablespaces，先选名称后按容量排名，缺值 UNKNOWN。wal.retention 复用 wal 证据，最大槽跨度与归档积压可能重叠，禁止相加。支持 trx、object sequence、ha replication 别名。

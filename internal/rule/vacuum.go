@@ -37,7 +37,7 @@ func Vacuum(t facts.VacuumTables, s facts.VacuumSettings, role, db string) Resul
 			}
 			fix := Next{Kind: "fix", SQL: "VACUUM " + qualified(x.Schemaname, x.Relname), Note: where + "; requires table owner or superuser; turn autovacuum back on with ALTER TABLE ... RESET (autovacuum_enabled) unless it was turned off on purpose"}
 			if hasControl(rel) {
-				fix = Next{Kind: "verify", Command: "kbdiag vacuum --json", Note: "the table name has control characters and the text shows it escaped: take the raw name from the JSON before running VACUUM"}
+				fix = Next{Kind: "verify", Command: "kbdiag maint vacuum --json", Note: "the table name has control characters and the text shows it escaped: take the raw name from the JSON before running VACUUM"}
 			}
 			fs = append(fs, Finding{
 				ID:    "vacuum.table_disabled",
@@ -50,7 +50,7 @@ func Vacuum(t facts.VacuumTables, s facts.VacuumSettings, role, db string) Resul
 				Next: []Next{
 					fix,
 					{Kind: "verify", Command: "kbdiag txn", Note: "if dead tuples remain after VACUUM: inspect observed horizon candidates; dead tuples alone do not prove retention"},
-					{Kind: "verify", Command: "kbdiag slots", Note: "or a replication slot's xmin"},
+					{Kind: "verify", Command: "kbdiag ha slots", Note: "or a replication slot's xmin"},
 				},
 			})
 		}

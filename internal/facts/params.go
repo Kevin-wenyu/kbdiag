@@ -27,6 +27,7 @@ func (p Param) Row() []any {
 }
 
 type ParamsChanged struct {
+	Named      bool
 	Status     Status
 	Reason     string
 	Rows       []Param
@@ -45,7 +46,7 @@ func (p ParamsChanged) Redacted() []Redaction {
 		}
 	}
 	if n == 0 {
-		if p.Restricted {
+		if !p.Named && p.Restricted {
 			return []Redaction{{ProbeID: ParamsChangedID, Field: "superuser_only_parameters", Reason: ReasonInsufficientPrivilege, RowsAffected: 0}}
 		}
 		return nil

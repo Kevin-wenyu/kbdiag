@@ -1,4 +1,4 @@
-checkpoint  UNKNOWN  (standby, system@local, 2026-09-27T22:50:00+08:00)
+wal checkpoint  UNKNOWN  (standby, system@local, 2026-09-27T22:50:00+08:00)
 
 COVERAGE
 --------

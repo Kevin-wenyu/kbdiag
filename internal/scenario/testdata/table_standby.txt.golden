@@ -9,34 +9,33 @@ TABLE
 ----------------
   total=3472 kB heap=2488 kB indexes=976 kB TOAST=8192 bytes
   relation-local storage; partition leaves report their own heap/indexes/TOAST
-  kbdiag object table --schema 'public'  # inspect partition leaves separately before summing storage
 
 2 VACUUM / ANALYZE
 ------------------
   unavailable: table statistics were not collected or have no row
-  next: Review kbdiag vacuum --schema 'public' and table statistics on the primary; check collection and last
+  note: Review kbdiag maint vacuum --schema 'public' and table statistics on the primary; check collection and last
   maintenance times
 
 3 INDEX HEALTH
 --------------
   no invalid/zero-scan clue in collected indexes; this does not establish index health; counts since unknown reset,
   node-local (standby counters are unavailable)
-  next: Inspect validity and constraints; zero scans alone never justify removal; verify reset window and standby role
+  note: Inspect validity and constraints; zero scans alone never justify removal; verify reset window and standby role
 
 4 HOT UPDATES
 -------------
   unavailable: no collected update counters
-  next: Review indexed columns and page free space/fillfactor against the actual update workload
+  note: Review indexed columns and page free space/fillfactor against the actual update workload
 
 5 SEQUENTIAL SCANS
 ------------------
   unavailable: no collected scan counters
-  next: Review kbdiag sql top and workload selectivity; sequential scans can be appropriate for bulk reads
+  note: Review kbdiag sql top and workload selectivity; sequential scans can be appropriate for bulk reads
 
 6 FREEZE / XMIN HORIZON
 -----------------------
   frozen XID age=5; age alone does not identify the xmin holder; autovacuum_freeze_max_age=200000000
-  next: kbdiag freeze; kbdiag txn  # inspect old transactions, prepared transactions and slot xmin before remediation
+  note: Review transaction and slot horizons when freeze age is high
 
 INDEX DETAILS
 -------------

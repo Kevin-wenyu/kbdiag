@@ -628,17 +628,26 @@ func newArchive(g *globalFlags, stdout io.Writer) *cobra.Command {
 }
 
 func newParams(g *globalFlags, stdout io.Writer) *cobra.Command {
-	return &cobra.Command{
+	var name string
+	c := &cobra.Command{
 		Use:   "params",
 		Short: "Which parameters are not at their default and where they are set; flag changes waiting for a restart",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			ctx := cmd.Context()
 			return diagnose(ctx, g, stdout, func(x *pgx.Conn, info facts.Context) *report.Report {
-				return scenario.Params(info, probe.ParamsChanged(ctx, x))
+				return scenario.Params(info, probe.ParamsNamed(ctx, x, name))
 			})
 		},
 	}
+	c.Flags().StringVar(&name, "name", "", "Exact parameter name, including defaults (effective in this diagnostic session)")
+	c.Args = func(cmd *cobra.Command, args []string) error {
+		if cmd.Flags().Changed("name") && strings.TrimSpace(name) == "" {
+			return fmt.Errorf("--name requires a parameter name")
+		}
+		return cobra.NoArgs(cmd, args)
+	}
+	return c
 }
 
 func newRepl(g *globalFlags, stdout io.Writer) *cobra.Command {
@@ -737,14 +746,17 @@ func newTopObjects(g *globalFlags, stdout io.Writer) *cobra.Command {
 }
 
 func newTable(g *globalFlags, stdout, stderr io.Writer) *cobra.Command {
-	return &cobra.Command{
+	var catalogOnly bool
+	c := &cobra.Command{
 		Use:   "table <name>",
 		Short: "One table: size, rows, vacuum and analyze, freeze age, access, indexes (the name follows SQL rules: unquoted folds to lower case)",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return runTableLookup(cmd.Context(), g, stdout, stderr, args[0], nil)
+			return runTableLookup(cmd.Context(), g, stdout, stderr, args[0], nil, catalogOnly)
 		},
 	}
+	c.Flags().BoolVar(&catalogOnly, "catalog-only", false, "skip AccessShareLock size/indexdef probes and use catalog estimates")
+	return c
 }
 
 func newTop(g *globalFlags, stdout io.Writer) *cobra.Command {
@@ -811,7 +823,11 @@ func newWAL(g *globalFlags, stdout io.Writer) *cobra.Command {
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			ctx := cmd.Context()
 			return diagnose(ctx, g, stdout, func(x *pgx.Conn, info facts.Context) *report.Report {
-				return scenario.WAL(info, probe.WALPosition(ctx, x), probe.SpaceWAL(ctx, x), probe.SlotList(ctx, x), probe.ArchiveReady(ctx, x))
+				rep := scenario.WAL(info, probe.WALPosition(ctx, x), probe.SpaceWAL(ctx, x), probe.SlotList(ctx, x), probe.ArchiveReady(ctx, x))
+				if cmd.Name() == "retention" {
+					rep.Command = "wal.retention"
+				}
+				return rep
 			})
 		},
 	}

@@ -49,32 +49,19 @@ class ReleaseCheckTests(unittest.TestCase):
             head_sha = release_check.sh(["git", "rev-parse", "HEAD"], cwd=repo)
             git("tag", "v2.2.0")
 
-            notes = release_check.build_release_notes(repo, "v2.2.0", head_sha, "docs1234567890")
+            notes = release_check.build_release_notes(repo, "v2.2.0", head_sha)
             self.assertIn("## Security & Read-Only Fixes", notes)
             self.assertIn("fix(conn): strip PGOPTIONS at startup", notes)
             self.assertIn("## Features", notes)
             self.assertIn("feat(cli): add profile command", notes)
 
-    def test_docs_manifest_parity_match_mismatch_and_missing(self):
+    def test_manifest_exists_check(self):
         with tempfile.TemporaryDirectory() as td:
-            root = Path(td)
-            kb = root / "kbdiag"
-            docs = root / "kbdiag-docs"
+            kb = Path(td)
+            self.assertEqual(len(release_check.check_manifest_exists(kb)), 1)
             (kb / "cmd" / "kbdiag" / "testdata").mkdir(parents=True)
-            docs.mkdir(parents=True)
-            kb_manifest = kb / "cmd" / "kbdiag" / "testdata" / "cli-manifest.json"
-            docs_manifest = docs / "cli-manifest.json"
-
-            kb_manifest.write_text('[{"path":"kbdiag"}]\n', encoding="utf-8")
-            self.assertEqual(len(release_check.check_docs_manifest_parity(kb, docs)), 1)
-
-            docs_manifest.write_text('[{"path":"kbdiag"}]\n', encoding="utf-8")
-            self.assertEqual(release_check.check_docs_manifest_parity(kb, docs), [])
-
-            docs_manifest.write_text('[{"path":"kbdiag-old"}]\n', encoding="utf-8")
-            errs = release_check.check_docs_manifest_parity(kb, docs)
-            self.assertEqual(len(errs), 1)
-            self.assertIn("mismatch", errs[0])
+            (kb / "cmd" / "kbdiag" / "testdata" / "cli-manifest.json").write_text('[{"path":"kbdiag"}]\n', encoding="utf-8")
+            self.assertEqual(release_check.check_manifest_exists(kb), [])
 
 
 if __name__ == "__main__":

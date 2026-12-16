@@ -1,313 +1,96 @@
 # kbdiag
 
-[English](#english) | [中文](#zh)
+Read-only CLI diagnostics and baseline inventory for **KingbaseES (KES V8R6 + V9)** — one static binary, 12 canonical commands: a verdict, the evidence, and the next step.
 
----
+**English** | [简体中文](README.zh-CN.md)
 
-<a id="english"></a>
+[![CI](https://github.com/Kevin-wenyu/kbdiag/actions/workflows/ci.yml/badge.svg)](https://github.com/Kevin-wenyu/kbdiag/actions/workflows/ci.yml)
+[![Docs](https://github.com/Kevin-wenyu/kbdiag/actions/workflows/github-pages.yaml/badge.svg)](https://kevin-wenyu.github.io/kbdiag/)
+[![Go](https://img.shields.io/badge/Go-1.24%2B-00ADD8?logo=go&logoColor=white)](go.mod)
+[![License](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
+[![KingbaseES](https://img.shields.io/badge/KingbaseES-V8R6%20%7C%20V9-1f6feb)](docs/queries.md)
 
-KingbaseES command-line diagnostics. One static binary that talks the wire protocol directly: no `ksql`, no interactive screens. Each command runs a single read-only look at a live instance and prints a verdict, the evidence, and the next command to run. Works on single nodes and on repmgr primary/standby clusters.
+> **Full Documentation & Field Guides**: **[https://kevin-wenyu.github.io/kbdiag/](https://kevin-wenyu.github.io/kbdiag/)**
 
-kbdiag 2.0 supports KES V8R6 + V9 with capability detection in one Go binary. The shell toolkit (`v1.x`) is frozen; use release [`v1.0.0`](https://github.com/Kevin-wenyu/kbdiag/releases/tag/v1.0.0) if you need it.
+## Why kbdiag
 
-See [command field guides](https://github.com/Kevin-wenyu/kbdiag-docs) for diagnostic workflows.
+- **Single static binary, zero host dependencies**: Speaks the KingbaseES wire protocol directly — no `ksql`, Python, or runtime required. Copy one binary to the DB host and run.
+- **100% read-only with strict lock guardrails**: Enforces `default_transaction_read_only = on`, `lock_timeout = 500ms`, single diagnostic connection, pure-catalog lock-free partition topology (`object partition`), and `--catalog-only` escape hatch when tables hold `AccessExclusiveLock`.
+- **KES V8R6 & V9 adaptive**: Probes server capabilities instead of guessing versions; handles 32-bit/64-bit XIDs, standalone nodes, and `repmgr` primary/standby clusters with honest `UNKNOWN`/`redacted` degradation.
 
-## Install
+## Install & Quick Start
 
-Build a static Linux binary (Go from `go.mod`), then copy it to the database host:
+Download a prebuilt Linux static binary (`linux/amd64` or `linux/arm64`) from [GitHub Releases](https://github.com/Kevin-wenyu/kbdiag/releases), or build from source:
 
 ```bash
-GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=$(git describe --tags --match 'v2*' --always)" -o kbdiag ./cmd/kbdiag
-scp kbdiag kingbase@db-host:~/kbdiag
+CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o kbdiag ./cmd/kbdiag
 ```
 
-Use `GOARCH=arm64` for ARM hosts. The binary has no runtime dependencies.
-
-## Quick start
+Copy `kbdiag` to the database host and run as the `kingbase` OS user (local `/tmp/.s.KINGBASE.54321` socket by default):
 
 ```bash
-sudo -iu kingbase        # run as the database OS user
-~/kbdiag status          # what is this instance
-~/kbdiag session        # who is connected, who is idle in transaction
-~/kbdiag lock --tree           # who waits for a lock, and who blocks them
-~/kbdiag object
-~/kbdiag check --html health.html
-echo $?                  # 0 OK, 1 WARN, 2 FAIL, 3 UNKNOWN
+./kbdiag status                                                       # first look: role, connections, lag, local disk
+./kbdiag lock --tree                                                  # blocking chains and root blockers
+./kbdiag object partition -d app sales.trade --tree --bounds          # lock-free composite partition tree & bounds
+./kbdiag wal retention                                                # slots, archive backlog, and WAL retention
+./kbdiag check --html ./patrol.html                                   # bounded 9-domain patrol + zero-JS offline HTML
+```
+
+**Exit codes (Nagios convention)**: `0` OK · `1` WARN · `2` FAIL · `3` UNKNOWN · `64` Usage error · `69` Unreachable
+
+## Real Output Preview
+
+Captured on KES V9 (`kbdiag object partition -d kbdiag_lab_shop xpart_p.audit24_trade --tree --bounds --group-by schema`):
+
+```text
+object partition  OK  (primary, system@local, endpoint=/tmp/.s.KINGBASE.54321,
+    db=kbdiag_lab_shop, 2026-12-16T04:49:32Z)
+
+PARTITION SUMMARY
+-----------------
+  roots=1  branches=2  leaves=5  scope=non-system  descendants=all schemas
+  Leaf heap estimates only (relpages). Parent/branch pages, indexes and TOAST excluded.
+  xpart_p.audit24_trade [root] RANGE (trade_day)
+  depth=2 direct=3 level2=4 branches=2 leaves=5 default=true cross_schema=true
+  tree=0 bytes  in_scope=0 bytes
+
+PARTITION TREE
+--------------
+  xpart_p.audit24_trade [root] RANGE (trade_day) direct=3 level2=4 branches=2 leaves=5
+    xpart_c.audit24_default [leaf] 0 bytes  DEFAULT
+    xpart_c.audit24_feb [branch] LIST (region) direct=2 level2=0 branches=0 leaves=2  FOR VALUES FROM (20260201) TO (20260301)
+      xpart_c.audit24_east [leaf] 0 bytes  FOR VALUES IN (1, 2)
+      xpart_p.audit24_other [leaf] 0 bytes  DEFAULT
+    xpart_p.audit24_jan [branch] HASH (account_id) direct=2 level2=0 branches=0 leaves=2  FOR VALUES FROM (20260101) TO (20260201)
+      xpart_c.audit24_h1 [leaf] 0 bytes  FOR VALUES WITH (modulus 2, remainder 1)
+      xpart_p.audit24_h0 [leaf] 0 bytes  FOR VALUES WITH (modulus 2, remainder 0)
+
+CAPACITY BY LEAF SCHEMA
+-----------------------
+  xpart_c  leaves=3  heap=0 bytes
+  xpart_p  leaves=2  heap=0 bytes
 ```
 
 ## Commands
 
-**Troubleshooting**: `status` → `session` / `lock --tree` / `txn` / `sql top` / `sql show` / `profile` / `vacuum` → `wal` / `wal archive` / `checkpoint` / `repl` / `slots` / `cluster` → `check --html health.html`.
-
-**Inventory**: `status` → `server params` / `server license` → `space` → `object summary` / `object table` / `object index` / `object seq` → `freeze`.
-
-Choose the relevant commands at each step; `/` separates alternatives. Modes describe intended use: `triage`, `inventory`, or `both`.
-
 <!-- GENERATED:CLI-COMMANDS-EN:START -->
-The canonical CLI has 18 visible diagnostic top-level commands in 7 help sections:
+**12** canonical top-level commands across 6 groups (matching `kbdiag --help`):
 
-| Command | Subcommands, aliases, and local flags | Help section | Mode |
-|---|---|---|---|
-| `status` | — | Entry | Both |
-| `session` | [pid]; waits; alias sessions; --all; --app; --idle-in-txn-warn; --limit; --lock-wait-warn; --min-xact-age; --session-db; --session-user; --sort; --sql-len; --state; --wait-type; --wide | Runtime & Concurrency | Triage |
-| `lock` | [pid]; alias locks; --limit; --lock-wait-warn; --table; --tree | Runtime & Concurrency | Triage |
-| `txn` | --gid; --limit; --prepared-warn; --xact-warn; --xid | Runtime & Concurrency | Triage |
-| `progress` | — | Runtime & Concurrency | Triage |
-| `sql` | top; show [signed-int64]; --by; --id; --limit; --sql-db; --sql-user | Workload | Both |
-| `profile` | --duration | Workload | Triage |
-| `space` | — | Storage & Objects | Both |
-| `object` | summary; table [name] (alias tables); index [name] (alias indexes); seq [name]; alias obj; --all-schemas; --by; --exact; --exact-budget; --invalid; --limit; --partitioned; --schema; --unused | Storage & Objects | Both |
-| `vacuum` | --all-schemas; --limit; --schema | Storage & Objects | Triage |
-| `freeze` | --all-schemas; --limit; --schema | Storage & Objects | Both |
-| `wal` | archive | Durability & Flush | Triage |
-| `checkpoint` | — | Durability & Flush | Both |
-| `repl` | — | Replication & Server | Triage |
-| `slots` | [name] | Replication & Server | Triage |
-| `cluster` | --events-limit | Replication & Server | Triage |
-| `server` | params; license | Replication & Server | Inventory |
-| `check` | --html; --html-raw-sql | Health Check | Both |
+| Command | Subcommands & Scope | Docs |
+|---|---|---|
+| `status` | `sample` · Both | [Guide](https://kevin-wenyu.github.io/kbdiag/docs/reference/status/) |
+| `check` | Both | [Guide](https://kevin-wenyu.github.io/kbdiag/docs/reference/check/) |
+| `session` | `[pid]`, `waits`, `progress` · Triage | [Guide](https://kevin-wenyu.github.io/kbdiag/docs/reference/session/) |
+| `lock` | `[pid]` · Triage | [Guide](https://kevin-wenyu.github.io/kbdiag/docs/reference/lock/) |
+| `txn` | Triage | [Guide](https://kevin-wenyu.github.io/kbdiag/docs/reference/txn/) |
+| `sql` | `top`, `show [signed-int64]` · Both | [Guide](https://kevin-wenyu.github.io/kbdiag/docs/reference/sql/) |
+| `space` | `db [name]`, `tablespace [name]` · Both | [Guide](https://kevin-wenyu.github.io/kbdiag/docs/reference/space/) |
+| `object` | `summary`, `table [name]`, `partition [name]`, `index [name]`, `seq [name]` · Both | [Guide](https://kevin-wenyu.github.io/kbdiag/docs/reference/object/) |
+| `maint` | `summary`, `vacuum`, `freeze` · Both | [Guide](https://kevin-wenyu.github.io/kbdiag/docs/reference/maint/) |
+| `wal` | `archive`, `checkpoint`, `retention` · Triage | [Guide](https://kevin-wenyu.github.io/kbdiag/docs/reference/wal/) |
+| `ha` | `summary`, `repl`, `slots [name]`, `cluster` · Both | [Guide](https://kevin-wenyu.github.io/kbdiag/docs/reference/ha/) |
+| `server` | `params`, `license` · Inventory | [Guide](https://kevin-wenyu.github.io/kbdiag/docs/reference/server/) |
 <!-- GENERATED:CLI-COMMANDS-EN:END -->
 
-Object, vacuum and freeze scopes accept repeatable `--schema`, mutually exclusive with `--all-schemas`. Qualified targets must match the selected schemas. Sizes use low-lock estimates by default; explicit `--exact` measures within a bounded budget.
-
-Compatibility: `obj` (object alias), `maint vacuum/freeze`, `ha repl/slots/cluster`, and `inst params/license` remain supported.
-Old `wal checkpoint`, `session progress`, and flat `top`, `top-objects`, `archive`, `params`, `license`, `waits`, `table`, `seq` routes still work; compatibility commands are hidden from help.
-JSON `Report.Command`, probe_id, finding.id and evidence contracts remain compatible.
-
-Defaults: idle in transaction 300 s, lock wait 10 s, transaction 300 s, prepared transaction 900 s, all WARN. `--limit` only trims what is shown; findings always cover every row.
-
-## Connection
-
-<!-- GENERATED:CLI-CONN-EN:START -->
-| Flag | Default / behavior |
-|---|---|
-| `-h, --host` | socket dir `/tmp` (local `/tmp/.s.KINGBASE.54321`) or TCP host/IP (`KINGBASE_HOST` / `PGHOST`) |
-| `-p, --port` | `54321` (`KINGBASE_PORT` / `PGPORT`) |
-| `-d, --dbname` | `test` (`KINGBASE_DATABASE` / `PGDATABASE`) |
-| `-U, --user` | `system` (`KINGBASE_USER` / `PGUSER`) |
-| `-W, --password` | prompt without echo on TTY (`KINGBASE_PASSWORD` / `PGPASSWORD` / `~/.pgpass`) |
-| `--sslmode` | `prefer` (`PGSSLMODE`, e.g. `disable`, `require`) |
-| `--timeout` | `10s` per query |
-| `--total-timeout` | `30s` overall deadline for the whole command |
-| `--json` | print the report as JSON |
-| `--debug` | log probe SQL templates, timings and row counts to stderr |
-| `-v, --version` | root command only: print build version |
-<!-- GENERATED:CLI-CONN-EN:END -->
-
-Precedence is explicit CLI flag > `KINGBASE_*` > `PG*` > default. Every connection is a read-only transaction (`default_transaction_read_only=on`, ignoring conflicting `PGTARGETSESSIONATTRS=read-write`) with a `lock_timeout`; kbdiag never changes anything. Suggested fixes (such as `ROLLBACK PREPARED`) are printed, never run. If the server requires `scram-sm3` authentication, kbdiag reports guidance to use a local Unix socket or a compatible authentication channel.
-
-## Security & Privacy
-
-Connections enforce read-only mode (`default_transaction_read_only=on`) and `lock_timeout=500ms`. kbdiag performs zero repairs: suggested actions are printed, never executed. Offline HTML redacts SQL by default and uses `0600` file permissions, a restrictive CSP, and zero JavaScript. `--html-raw-sql` explicitly includes raw SQL in HTML; text and JSON output can contain SQL, so review reports before sharing. See the [query inventory and risk levels](docs/queries.md).
-
-## Output
-
-```text
-lock  WARN  (KingbaseES V008R006C009B0014, primary, system@local, endpoint=/tmp/.s.KINGBASE.54321,
-    db=test, 2026-12-06T09:08:05Z)
-
-OVERVIEW
---------
-  waiting : 1 sessions, 1 lock requests
-
-BLOCKERS
---------
-  PID 803881 [root holder]  (blocks 1 sessions)
-    holds   : public.orders AccessExclusiveLock
-    session : user=system app=pay-worker
-    sql     : UPDATE public.orders SET status = 'PAID' WHERE id = 101
-
-WAITING
--------
-  PID 803890  waited 14s  by 803881
-    lock  : AccessShareLock  public.orders
-
-FINDINGS
---------
-  [WARN] lock.waiting session 803890 has waited 14s for AccessShareLock on public.orders, blocked by 803881
-
-NEXT
-----
-  kbdiag -h '/tmp' -p 54321 -U 'system' -d 'test' session 803881  # inspect blocker (1 waiter)
-  kbdiag -h '/tmp' -p 54321 -U 'system' -d 'test' lock --tree  # inspect full blocking chain
-```
-
-- First line: command/operation ID, verdict, and target context (`role`, `user@location`, `endpoint`, `db`, timestamp; version shown when known).
-- Findings: an id, a symptom, and a `verify` or `fix` next step (preserving `-h`/`-p`/`-U`/`-d`/`--sslmode`).
-- Data: laid out for reading, sizes and durations in readable units; `-` is null, `?` is hidden from this account. `--json` gives every probe's raw table (bytes, seconds) with stable field names.
-
-## Exit codes
-
-| Code | Meaning |
-|---|---|
-| 0 | OK |
-| 1 | WARN |
-| 2 | FAIL |
-| 3 | UNKNOWN: something could not be collected or seen, so kbdiag will not claim OK |
-| 64 | Usage error |
-| 69 | Cannot connect |
-
-## Privileges
-
-Run as `system` over the local socket for the full picture. An account without a monitoring role cannot see other sessions' state, timings or SQL; kbdiag lists those fields under `redacted` and answers UNKNOWN instead of OK, unless what it can see is already WARN or FAIL. Granting `sys_monitor` lifts this. On a standby, prepared transactions are `not_applicable` (run `txn` on the primary); this does not change the verdict.
-
-## Requirements
-
-- KingbaseES V8R6 + V9 (V008R006C009B0014 / V009R002C016)
-- Linux amd64 or arm64
-- repmgr is optional
-
----
-
-<a id="zh"></a>
-
-KingbaseES 命令行诊断工具。单个静态二进制，直连线协议：不调 `ksql`，不进交互界面。每条命令对运行中的实例做一次只读查询，输出结论、证据和下一步该跑的命令。支持单机和 repmgr 主备集群。
-
-kbdiag 2.0 用一个 Go 二进制按能力自适应支持 KES V8R6 + V9。shell 版（`v1.x`）已冻结，需要时用 [`v1.0.0`](https://github.com/Kevin-wenyu/kbdiag/releases/tag/v1.0.0)。
-
-诊断流程参见[命令实战卡](https://github.com/Kevin-wenyu/kbdiag-docs)。
-
-## 安装
-
-编译 Linux 静态二进制（Go 版本见 `go.mod`），拷到数据库主机：
-
-```bash
-GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=$(git describe --tags --match 'v2*' --always)" -o kbdiag ./cmd/kbdiag
-scp kbdiag kingbase@db-host:~/kbdiag
-```
-
-ARM 主机用 `GOARCH=arm64`。二进制没有运行时依赖。
-
-## 快速开始
-
-```bash
-sudo -iu kingbase        # 以数据库 OS 用户运行
-~/kbdiag status          # 这是个什么实例
-~/kbdiag session        # 谁连着，谁 idle in transaction
-~/kbdiag lock --tree           # 谁在等锁，被谁挡住
-~/kbdiag object
-~/kbdiag check --html health.html
-echo $?                  # 0 OK，1 WARN，2 FAIL，3 UNKNOWN
-```
-
-## 命令
-
-**出问题了（排障）**：`status` → `session` / `lock --tree` / `txn` / `sql top` / `sql show` / `profile` / `vacuum` → `wal` / `wal archive` / `checkpoint` / `repl` / `slots` / `cluster` → `check --html health.html`。
-
-**想摸底（盘点）**：`status` → `server params` / `server license` → `space` → `object summary` / `object table` / `object index` / `object seq` → `freeze`。
-
-每一步按问题选择相关命令，`/` 表示备选入口。模式表示用途：`triage`（排障）、`inventory`（盘点）或 `both`（两者兼有）。
-
-<!-- GENERATED:CLI-COMMANDS-ZH:START -->
-当前规范 CLI 有 18 个可见诊断顶层命令，分为 7 组：
-
-| 命令 | 子命令、别名与本地参数 | 帮助分组 | 模式 |
-|---|---|---|---|
-| `status` | — | 总入口 | 两者兼有 |
-| `session` | [pid]; waits; alias sessions; --all; --app; --idle-in-txn-warn; --limit; --lock-wait-warn; --min-xact-age; --session-db; --session-user; --sort; --sql-len; --state; --wait-type; --wide | 运行与并发 | 排障 |
-| `lock` | [pid]; alias locks; --limit; --lock-wait-warn; --table; --tree | 运行与并发 | 排障 |
-| `txn` | --gid; --limit; --prepared-warn; --xact-warn; --xid | 运行与并发 | 排障 |
-| `progress` | — | 运行与并发 | 排障 |
-| `sql` | top; show [signed-int64]; --by; --id; --limit; --sql-db; --sql-user | 工作负载 | 两者兼有 |
-| `profile` | --duration | 工作负载 | 排障 |
-| `space` | — | 存储与对象 | 两者兼有 |
-| `object` | summary; table [name] (alias tables); index [name] (alias indexes); seq [name]; alias obj; --all-schemas; --by; --exact; --exact-budget; --invalid; --limit; --partitioned; --schema; --unused | 存储与对象 | 两者兼有 |
-| `vacuum` | --all-schemas; --limit; --schema | 存储与对象 | 排障 |
-| `freeze` | --all-schemas; --limit; --schema | 存储与对象 | 两者兼有 |
-| `wal` | archive | 持久化与刷盘 | 排障 |
-| `checkpoint` | — | 持久化与刷盘 | 两者兼有 |
-| `repl` | — | 复制与实例 | 排障 |
-| `slots` | [name] | 复制与实例 | 排障 |
-| `cluster` | --events-limit | 复制与实例 | 排障 |
-| `server` | params; license | 复制与实例 | 盘点 |
-| `check` | --html; --html-raw-sql | 综合巡检 | 两者兼有 |
-<!-- GENERATED:CLI-COMMANDS-ZH:END -->
-
-对象、vacuum 和 freeze 支持可重复的 `--schema`；与 `--all-schemas` 互斥。带 schema 的目标必须在所选范围内。默认低锁估算；显式 `--exact` 才在预算内测量大小。
-
-兼容：`obj`（object 别名）、`maint vacuum/freeze`、`ha repl/slots/cluster`、`inst params/license` 保留。
-旧 `wal checkpoint`、`session progress` 和扁平入口 `top`、`top-objects`、`archive`、`params`、`license`、`waits`、`table`、`seq` 继续可用，兼容命令不显示在帮助中。
-JSON 的 `Report.Command`、probe_id、finding.id 与 evidence 契约保持兼容。
-
-默认阈值：idle in transaction 300 秒，等锁 10 秒，事务 300 秒，两阶段事务 900 秒，都报 WARN。`--limit` 只影响显示，判定始终覆盖全部行。
-
-## 连接
-
-<!-- GENERATED:CLI-CONN-ZH:START -->
-| 参数 | 默认值 / 说明 |
-|---|---|
-| `-h, --host` | socket 目录 `/tmp`（本地 `/tmp/.s.KINGBASE.54321`）；写主机名或 IP 走 TCP（`KINGBASE_HOST` / `PGHOST`） |
-| `-p, --port` | `54321`（`KINGBASE_PORT` / `PGPORT`） |
-| `-d, --dbname` | `test`（`KINGBASE_DATABASE` / `PGDATABASE`） |
-| `-U, --user` | `system`（`KINGBASE_USER` / `PGUSER`） |
-| `-W, --password` | 交互式终端无回显输密（或用 `KINGBASE_PASSWORD` / `PGPASSWORD` / `~/.pgpass`） |
-| `--sslmode` | `prefer`（`PGSSLMODE`，如 `disable`、`require`） |
-| `--timeout` | 每条查询 `10s` |
-| `--total-timeout` | 整条命令总预算 `30s` |
-| `--json` | 输出 JSON |
-| `--debug` | 向 stderr 输出探针 SQL 模板、耗时与行数（不打印密码、DSN 或结果行） |
-| `-v, --version` | 仅根命令可用：打印构建版本 |
-<!-- GENERATED:CLI-CONN-ZH:END -->
-
-连接优先级为：显式命令行参数 > `KINGBASE_*` > `PG*` > 默认值。连接强制使用只读事务（`default_transaction_read_only=on`，自动忽略冲突的 `PGTARGETSESSIONATTRS=read-write`）并设了 `lock_timeout`，kbdiag 不改任何东西；建议的处理语句（如 `ROLLBACK PREPARED`）只打印，不执行。若服务端要求 `scram-sm3` 国密认证，kbdiag 会明确报错并引导改走本地 Unix socket 或兼容认证通道。
-
-## 安全与隐私
-
-连接强制只读（`default_transaction_read_only=on`），并设置 `lock_timeout=500ms`。工具零修复：处理建议只打印，不执行。离线 HTML 默认脱敏 SQL，以 `0600` 权限保存，采用严格 CSP，零 JavaScript；显式使用 `--html-raw-sql` 才在 HTML 中包含原始 SQL。文本和 JSON 输出可能含 SQL，分享前请检查报告内容。参见[查询清单与风险级别](docs/queries.md)。
-
-## 输出
-
-```text
-lock  WARN  (KingbaseES V008R006C009B0014, primary, system@local, endpoint=/tmp/.s.KINGBASE.54321,
-    db=test, 2026-12-06T09:08:05Z)
-
-OVERVIEW
---------
-  waiting : 1 sessions, 1 lock requests
-
-BLOCKERS
---------
-  PID 803881 [root holder]  (blocks 1 sessions)
-    holds   : public.orders AccessExclusiveLock
-    session : user=system app=pay-worker
-    sql     : UPDATE public.orders SET status = 'PAID' WHERE id = 101
-
-WAITING
--------
-  PID 803890  waited 14s  by 803881
-    lock  : AccessShareLock  public.orders
-
-FINDINGS
---------
-  [WARN] lock.waiting session 803890 has waited 14s for AccessShareLock on public.orders, blocked by 803881
-
-NEXT
-----
-  kbdiag -h '/tmp' -p 54321 -U 'system' -d 'test' session 803881  # inspect blocker (1 waiter)
-  kbdiag -h '/tmp' -p 54321 -U 'system' -d 'test' lock --tree  # inspect full blocking chain
-```
-
-- 第一行：命令（或 operation ID）、结论和上下文（角色、用户@位置、连接端点 `endpoint`、库 `db`、采集时间；已识别版本时附带版本）。
-- finding：编号、症状（英文，工具输出全部是英文）、下一步（`verify` 或 `fix`，保留 `-h`/`-p`/`-U`/`-d`/`--sslmode`）。
-- 数据：按阅读排版，大小和时长换成易读单位；`-` 表示空值，`?` 表示当前账号看不到。`--json` 给每个探针的原始表（字节、秒），字段名稳定。
-
-## 退出码
-
-| 退出码 | 含义 |
-|---|---|
-| 0 | OK |
-| 1 | WARN |
-| 2 | FAIL |
-| 3 | UNKNOWN：有东西没采到或看不到，所以不说 OK |
-| 64 | 参数错误 |
-| 69 | 连不上数据库 |
-
-## 权限
-
-以 `system` 走本地 socket 能看到全部信息。没有监控角色的账号看不到别人会话的状态、时间和 SQL；kbdiag 把这些字段列进 `redacted`，结论给 UNKNOWN 而不是 OK；看得到的部分已经是 WARN 或 FAIL 时照报 WARN 或 FAIL。授予 `sys_monitor` 后解除。备库上两阶段事务是 `not_applicable`（到主库跑 `txn`），不影响结论。
-
-## 运行要求
-
-- KingbaseES V8R6 + V9（V008R006C009B0014 / V009R002C016）
-- Linux amd64 或 arm64
-- repmgr 可选
+- **Full flags, connection options & compatibility aliases**: [CLI Reference](https://kevin-wenyu.github.io/kbdiag/docs/cli-reference/) · [Command Matrix](https://kevin-wenyu.github.io/kbdiag/docs/command-matrix/)
+- **Query catalog, safety red lines & security policy**: [docs/queries.md](docs/queries.md) · [SECURITY.md](SECURITY.md) · [Apache-2.0 License](LICENSE)

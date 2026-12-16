@@ -19,4 +19,4 @@ STATEMENTS
 
 NEXT
 ----
-  kbdiag sql show --id=1480111386685905898  # inspect statement profile
+  kbdiag sql show --id=1480111386685905898 --sql-db='test' --sql-user='system'  # inspect statement profile

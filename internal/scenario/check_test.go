@@ -23,7 +23,7 @@ import (
 
 func healthyCheck() CheckData {
 	ok, na := facts.StatusOK, facts.StatusNotApplicable
-	return CheckData{
+	return CheckData{Indexes: facts.ObjIndexes{Status: ok},
 		Info:        facts.InstInfo{Status: ok, Rows: []facts.Info{{Connections: 5, MaxConnections: 100, SuperuserReserved: 3}}},
 		License:     facts.LicenseInfo{Status: ok, Rows: []facts.License{{ValidDays: i64(-2)}}},
 		Disk:        facts.SpaceDisk{Status: ok, Rows: []facts.Mount{{Kind: "data_directory", Path: "/data", Disk: facts.Disk{AvailBytes: 1 << 30}}, {Kind: "wal", Path: "/wal", Disk: facts.Disk{AvailBytes: 1 << 30}}}},
@@ -106,7 +106,7 @@ func TestCheckVerdictCoverage(t *testing.T) {
 				t.Fatalf("verdict %s want %s: %+v", rep.Verdict, tt.want, rep.Findings)
 			}
 			matrix := rep.Data[report.CheckDomainsID]
-			if len(matrix.Rows) != 9 {
+			if len(matrix.Rows) != 10 {
 				t.Fatalf("matrix rows=%d", len(matrix.Rows))
 			}
 			for _, row := range matrix.Rows {
@@ -143,7 +143,7 @@ func TestCheckVerdictCoverage(t *testing.T) {
 			if err := json.Unmarshal(out.Bytes(), &round); err != nil {
 				t.Fatal(err)
 			}
-			if round.Command != "check" || round.Verdict != tt.want || len(round.Data) != 17 {
+			if round.Command != "check" || round.Verdict != tt.want || len(round.Data) != 18 {
 				t.Fatalf("bad JSON round trip: %+v", round)
 			}
 		})
@@ -344,6 +344,7 @@ func checkDebugMetadata(t *testing.T, caps facts.Capabilities) {
 		Limits:      func(c context.Context) facts.FreezeLimits { return probe.FreezeLimits(c, x) },
 		Locks:       func(c context.Context) facts.LockList { return probe.LockList(c, x, primary) },
 		Activity:    func(c context.Context) facts.SessionActivity { return probe.SessionActivity(c, x, primary) },
+		Indexes:     func(c context.Context) facts.ObjIndexes { return probe.CheckInvalidIndex(c, x) },
 		Prepared:    func(c context.Context) facts.TxnPrepared { return probe.TxnPrepared(c, x, primary) },
 	})
 	rep := Check(primary, d, rule.Defaults)
@@ -411,7 +412,7 @@ func TestCheckPrioritizesFailNextNoTruncatedSummaryAndPartialDisk(t *testing.T) 
 	if !hasNext {
 		t.Fatalf("missing NEXT section:\n%s", text)
 	}
-	freezeIdx := strings.Index(nextSec, "kbdiag freeze")
+	freezeIdx := strings.Index(nextSec, "kbdiag maint freeze")
 	spaceIdx := strings.Index(nextSec, "kbdiag space")
 	sessIdx := strings.Index(nextSec, "kbdiag session")
 	if freezeIdx < 0 || spaceIdx < 0 {
@@ -468,4 +469,29 @@ func TestCheckGoldens(t *testing.T) {
 		d.Locks = facts.LockList{Status: facts.StatusError, Reason: "57014: statement timeout"}
 		assertGolden(t, "check_partial_unknown", Check(c, d, rule.Defaults))
 	})
+}
+
+func TestCheckRecoveryAndIndex(t *testing.T) {
+	for _, cmd := range []string{"exit 0", " true ", " :", "/bin/true", "exit  0;"} {
+		d := healthyCheck()
+		d.Archive.Rows = []facts.Archiver{{Mode: "always", Command: &cmd}}
+		d.Indexes.Rows = []facts.ObjIndex{{Schema: "public", Name: "idx_bad_unique"}}
+		r := Check(facts.Context{Role: "primary"}, d, rule.Defaults)
+		if r.Verdict != rule.VerdictWARN || len(r.Findings) != 2 {
+			t.Fatalf("%s: %+v", cmd, r.Findings)
+		}
+	}
+}
+
+func TestCheckAccessHint(t *testing.T) {
+	d := healthyCheck()
+	d.WAL = facts.SpaceWAL{Status: facts.StatusSkipped, Reason: "insufficient_privilege 42501: sys_ls_waldir"}
+	r := Check(facts.Context{Role: "primary"}, d, rule.Defaults)
+	var b bytes.Buffer
+	if err := r.WriteText(&b); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(b.String(), "sys_monitor") || strings.Contains(b.String(), "NEXT\n") {
+		t.Fatal(b.String())
+	}
 }

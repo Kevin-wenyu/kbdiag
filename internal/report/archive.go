@@ -45,6 +45,11 @@ func (v *archiveView) write(r *Report, w io.Writer) error {
 			kv = [][2]string{kv[0], {"archive_command", cmd}, kv[1]}
 		}
 		writeKV(w, 0, kv)
+		last := "none recorded"
+		if a.LastArchivedTime != nil {
+			last = a.LastArchivedTime.Format(time.RFC3339)
+		}
+		fmt.Fprintf(w, "  last reported success: %s\n  Recoverability unverified: verify archived WAL and restore tests.\n", last)
 		since := ""
 		if a.StatsReset != nil {
 			since = "  (counting since " + a.StatsReset.Format(time.RFC3339) + ")"

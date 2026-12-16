@@ -24,7 +24,20 @@ func ObjSummary(s facts.ObjSummary) Result {
 }
 
 func ObjTables(t facts.ObjTables) Result {
-	return objDisplay(t.Status, t.Partial, t.SkippedReason)
+	r := objDisplay(t.Status, t.Partial, t.SkippedReason)
+	missing := 0
+	for _, v := range t.Rows {
+		if v.Incomplete {
+			missing++
+		}
+	}
+	if missing > 0 {
+		r.Verdict = VerdictUNKNOWN
+		r.Findings = append(r.Findings, Finding{ID: "obj.subtree.incomplete", Level: LevelWARN,
+			Symptom:  fmt.Sprintf("%d incomplete subtrees: estimates cover selected schemas only", missing),
+			Evidence: []Evidence{{ProbeID: facts.ObjTablesID, Fields: map[string]any{"incomplete_subtrees": missing}}}})
+	}
+	return r
 }
 
 func ObjIndexes(i facts.ObjIndexes) Result {

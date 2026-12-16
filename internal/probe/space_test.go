@@ -75,3 +75,12 @@ func TestSpaceDisk(t *testing.T) {
 		t.Errorf("status=%s statted=%v", d.Status, statted)
 	}
 }
+
+func TestMountPointBoundary(t *testing.T) {
+	points := mountPoints(strings.NewReader("1 2 3 / / rw\n2 3 4 / /data rw\n3 4 5 / /data/my\\040wal rw\n"))
+	for path, want := range map[string]string{"/data/my wal/log": "/data/my wal", "/data2": "/", "/data": "/data"} {
+		if got := mountFor(path, points); got != want {
+			t.Errorf("%s: %s", path, got)
+		}
+	}
+}

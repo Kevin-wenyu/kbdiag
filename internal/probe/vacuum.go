@@ -23,7 +23,9 @@ const vacuumTablesSQL = `
 select s.schemaname::text, s.relname::text, s.n_live_tup, s.n_dead_tup, c.reltuples, c.reloptions::text[],
        round(extract(epoch from now() - s.last_vacuum)::numeric, 1)::float8,
        round(extract(epoch from now() - s.last_autovacuum)::numeric, 1)::float8,
-       s.vacuum_count, s.autovacuum_count
+       s.vacuum_count, s.autovacuum_count,
+       round(extract(epoch from now() - (case when s.last_analyze is null or s.last_autoanalyze > s.last_analyze
+           then s.last_autoanalyze else s.last_analyze end))::numeric, 1)::float8
 from sys_stat_user_tables s join sys_class c on c.oid = s.relid
 order by s.n_dead_tup desc, s.relid`
 
@@ -98,7 +100,7 @@ func VacuumTablesInSchemas(ctx context.Context, x *pgx.Conn, c facts.Context, sc
 	st, reason, out := collectArgs(ctx, x, sql, args, func(r pgx.CollectableRow) (facts.VacuumTable, error) {
 		var t facts.VacuumTable
 		err := r.Scan(&t.Schemaname, &t.Relname, &t.NLiveTup, &t.NDeadTup, &t.Reltuples, &t.Reloptions,
-			&t.LastVacuumAgeS, &t.LastAutovacuumAgeS, &t.VacuumCount, &t.AutovacuumCount)
+			&t.LastVacuumAgeS, &t.LastAutovacuumAgeS, &t.VacuumCount, &t.AutovacuumCount, &t.LastAnalyzeAgeS)
 		return t, err
 	})
 	return facts.VacuumTables{Status: st, Reason: reason, Rows: out}

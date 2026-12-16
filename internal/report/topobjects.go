@@ -24,9 +24,10 @@ func (r *Report) writeTopObjects(w io.Writer) error {
 	}
 	if p.Status != facts.StatusOK {
 		_ = writeKVBlock(w, "  ", []kvItem{{Key: "status", Value: string(p.Status)}, {Key: "reason", Value: reasonOf(p)}}, width)
-		lockHint(w, p)
+		r.lockHint(w, p)
 	} else {
 		_ = writeKVBlock(w, "  ", []kvItem{{Key: "count", Value: fmt.Sprintf("%d (largest first, total = heap + indexes + TOAST)", len(p.Rows)+p.Truncated)}}, width)
+		writeCandidateCoverage(w, p)
 		var rows [][]string
 		for _, row := range p.rows() {
 			rows = append(rows, []string{fitWidth(escapeControl(cell(row["schemaname"])+"."+cell(row["relname"])), 2*maxName), relkind(cell(row["relkind"])),
@@ -60,10 +61,11 @@ func (r *Report) writeTopObjects(w io.Writer) error {
 	}
 	if p.Status != facts.StatusOK {
 		_ = writeKVBlock(w, "  ", []kvItem{{Key: "status", Value: string(p.Status)}, {Key: "reason", Value: reasonOf(p)}}, width)
-		lockHint(w, p)
+		r.lockHint(w, p)
 		return nil
 	}
 	_ = writeKVBlock(w, "  ", []kvItem{{Key: "count", Value: fmt.Sprintf("%d (largest first)", len(p.Rows)+p.Truncated)}}, width)
+	writeCandidateCoverage(w, p)
 	var rows [][]string
 	for _, row := range p.rows() {
 		rows = append(rows, []string{fitWidth(escapeControl(cell(row["schemaname"])+"."+cell(row["relname"])), 2*maxName), name(row["table_name"]), bytesCell(row["bytes"])})
@@ -93,8 +95,18 @@ func (r *Report) writeTopObjects(w io.Writer) error {
 
 // lockHint points at locks when a size function waited out lock_timeout:
 // some relation is held under an exclusive lock.
-func lockHint(w io.Writer, p Probe) {
+func (r *Report) lockHint(w io.Writer, p Probe) {
 	if strings.Contains(reasonOf(p), "55P03") {
-		fmt.Fprintln(w, "  a relation is locked exclusively (VACUUM FULL, TRUNCATE, ALTER TABLE ...): kbdiag lock shows who holds it")
+		writeNextLine(w, paletteFor(w), r, "  ", "kbdiag lock", "inspect lock holders after 55P03", termWidth(w))
+	}
+}
+
+func writeCandidateCoverage(w io.Writer, p Probe) {
+	if missing, ok := p.Meta["missing"]; ok {
+		mode := "estimate"
+		if p.Meta["exact"] == true {
+			mode = "exact"
+		}
+		fmt.Fprintf(w, "  %s candidates=%v missing=%v\n", mode, p.Meta["candidates"], missing)
 	}
 }

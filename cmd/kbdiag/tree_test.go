@@ -24,7 +24,7 @@ func TestCommandTreeAndWorkflowHelp(t *testing.T) {
 			names = append(names, c.Name())
 		}
 	}
-	want := []string{"status", "session", "lock", "txn", "progress", "sql", "profile", "space", "object", "vacuum", "freeze", "wal", "checkpoint", "repl", "slots", "cluster", "server", "check"}
+	want := []string{"status", "check", "session", "lock", "txn", "sql", "space", "object", "maint", "wal", "ha", "server"}
 	if !slices.Equal(names, want) {
 		t.Fatalf("visible commands %v, want %v", names, want)
 	}
@@ -40,13 +40,13 @@ func TestCommandTreeAndWorkflowHelp(t *testing.T) {
 		}
 		previous = pos
 	}
-	for _, name := range []string{"maint", "ha", "inst", "params", "license", "top", "top-objects", "seq", "archive", "waits", "table"} {
+	for _, name := range []string{"profile", "progress", "checkpoint", "vacuum", "freeze", "repl", "slots", "cluster", "inst", "params", "license", "top", "top-objects", "seq", "archive", "waits", "table"} {
 		c, rest, err := root.Find([]string{name})
 		if err != nil || len(rest) > 0 || !c.Hidden {
 			t.Errorf("missing hidden compatibility handler %s", name)
 		}
 	}
-	for _, path := range [][]string{{"session", "waits"}, {"session", "progress"}, {"sql", "top"}, {"sql", "show"}, {"obj", "summary"}, {"obj", "table"}, {"obj", "index"}, {"obj", "seq"}, {"wal", "archive"}, {"wal", "checkpoint"}, {"maint", "vacuum"}, {"maint", "freeze"}, {"ha", "repl"}, {"ha", "slots"}, {"ha", "cluster"}, {"inst", "params"}, {"inst", "license"}} {
+	for _, path := range [][]string{{"status", "sample"}, {"trx"}, {"object", "sequence"}, {"ha", "replication"}, {"wal", "retention"}, {"space", "db"}, {"space", "tablespace"}, {"session", "waits"}, {"session", "progress"}, {"sql", "top"}, {"sql", "show"}, {"obj", "summary"}, {"obj", "table"}, {"obj", "index"}, {"obj", "seq"}, {"wal", "archive"}, {"wal", "checkpoint"}, {"maint", "vacuum"}, {"maint", "freeze"}, {"ha", "repl"}, {"ha", "slots"}, {"ha", "cluster"}, {"inst", "params"}, {"inst", "license"}} {
 		c, rest, err := root.Find(path)
 		if err != nil || len(rest) > 0 || c == root {
 			t.Errorf("path %v: %v %v", path, rest, err)
@@ -295,6 +295,35 @@ func TestFreezeRejectsConflictingSchemaFlags(t *testing.T) {
 	err.Reset()
 	if code := run([]string{"freeze", "--schema", "  "}, &out, &err); code != 64 {
 		t.Fatalf("expected exit 64 on blank schema, got %d (%s)", code, err.String())
+	}
+}
+
+func TestObjectPartitionRoutesAndFlags(t *testing.T) {
+	root, cleanup := newRoot(&bytes.Buffer{}, &bytes.Buffer{})
+	defer cleanup()
+	for _, route := range [][]string{
+		{"object", "partition"},
+		{"object", "partitions"},
+		{"object", "part"},
+		{"obj", "partition"},
+		{"obj", "part"},
+	} {
+		cmd, _, err := root.Find(route)
+		if err != nil || cmd.Name() != "partition" {
+			t.Fatalf("route %v resolved to %v (%v), want partition", route, cmd, err)
+		}
+	}
+	for _, bad := range [][]string{
+		{"object", "partition", "--by", "invalid"},
+		{"object", "partition", "--group-by", "invalid"},
+		{"object", "partition", "--schema", "a", "--all-schemas"},
+		{"object", "partition", "--schema", "a", "b.orders"},
+		{"object", "table", "--catalog-only"},
+	} {
+		var out, errBuf bytes.Buffer
+		if code := run(bad, &out, &errBuf); code != 64 {
+			t.Errorf("args %v: exit = %d, want 64 (stderr=%q)", bad, code, errBuf.String())
+		}
 	}
 }
 

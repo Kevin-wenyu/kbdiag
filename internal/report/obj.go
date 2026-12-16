@@ -135,10 +135,24 @@ func writeObjSummary(w io.Writer, r *Report, s facts.ObjSummary, o facts.ObjSumm
 			next = append(next, nextEntry{Command: "kbdiag lock" + dbArg + " --tree", Note: "check lock contention or privilege issues during --exact"})
 		}
 	} else {
-		next = append(next,
-			nextEntry{Command: "kbdiag object table" + dbArg + scope, Note: "drill tables and partition leaves"},
-			nextEntry{Command: "kbdiag object index" + dbArg + scope, Note: "drill indexes"},
-		)
+		hasPartition := false
+		for _, row := range s.Rows {
+			if row.PartitionRole == "parent" || row.PartitionRole == "leaf" || row.ObjectType == "partitioned table" {
+				hasPartition = true
+				break
+			}
+		}
+		if hasPartition {
+			next = append(next,
+				nextEntry{Command: "kbdiag object partition" + dbArg + scope, Note: "inspect partition topology and leaf capacity"},
+				nextEntry{Command: "kbdiag object table" + dbArg + scope, Note: "drill tables and partition leaves"},
+			)
+		} else {
+			next = append(next,
+				nextEntry{Command: "kbdiag object table" + dbArg + scope, Note: "drill tables and partition leaves"},
+				nextEntry{Command: "kbdiag object index" + dbArg + scope, Note: "drill indexes"},
+			)
+		}
 	}
 	for _, f := range r.Findings {
 		for _, n := range f.Next {
@@ -235,8 +249,12 @@ func writeObjTables(w io.Writer, r *Report, t facts.ObjTables, o facts.ObjTables
 		if label == "" {
 			label = "self"
 		}
+		subtree := size(float64(v.SubtreeBytes))
+		if v.Incomplete {
+			subtree += " (scope only)"
+		}
 		name := escapeControl(v.Schema + "." + v.Name)
-		rows = append(rows, []string{name, label, size(float64(v.EstimatedBytes)), size(float64(v.SubtreeBytes)), exact, fmt.Sprint(v.EstimatedRows),
+		rows = append(rows, []string{name, label, size(float64(v.EstimatedBytes)), subtree, exact, fmt.Sprint(v.EstimatedRows),
 			fmt.Sprint(int64Ptr(v.LiveTuples)), fmt.Sprint(int64Ptr(v.DeadTuples)), fmt.Sprint(int64Ptr(v.SeqScan))})
 	}
 	if len(rows) == 0 {
@@ -248,7 +266,7 @@ func writeObjTables(w io.Writer, r *Report, t facts.ObjTables, o facts.ObjTables
 		diagnosticLine(w, pal, fmt.Sprintf("  exact: partial, budget %d, skipped %d", t.ExactBudget, t.SkippedCount), "")
 	}
 	if o.Partitioned {
-		diagnosticLine(w, pal, "  partitioned filter: parent and leaf rows; parent self size is separate from subtree", "")
+		diagnosticLine(w, pal, "  partitioned filter: self/subtree estimate table pages in scope; exact is relation-local, not a subtree total", "")
 	}
 	if r.Context.Role == "standby" {
 		diagnosticLine(w, pal, "  table live/dead/scan stats are node-local and do not reflect primary workload", "2")
@@ -259,6 +277,9 @@ func writeObjTables(w io.Writer, r *Report, t facts.ObjTables, o facts.ObjTables
 	}
 	var next []nextEntry
 	for _, table := range shown {
+		if table.SchemaDenied {
+			continue
+		}
 		if target := tableTarget(table.Schema, table.Name); target != "" {
 			next = append(next, nextEntry{Command: "kbdiag object table" + dbArg + " " + target, Note: "drill one table"})
 			break
@@ -365,6 +386,24 @@ func writeObjIndexes(w io.Writer, r *Report, i facts.ObjIndexes, o facts.ObjInde
 		return err
 	}
 	var next []nextEntry
+	for _, idx := range i.Rows {
+		if idx.IsValid && idx.IsReady {
+			continue
+		}
+		if target := tableTarget(idx.Schema, idx.Name); target != "" {
+			scope := ""
+			if o.AllSchemas {
+				scope = " --all-schemas"
+			} else if len(o.Schemas) > 0 {
+				scope = " --schema " + shellQuote(idx.Schema)
+			}
+			next = append(next, nextEntry{Command: "kbdiag object index" + dbArg + scope + " " + target, Note: "inspect invalid or unready index"})
+		}
+		if target := tableTarget(idx.TableSchema, idx.TableName); target != "" {
+			next = append(next, nextEntry{Command: "kbdiag object table" + dbArg + " " + target, Note: "inspect the affected table"})
+		}
+		return writeNextSection(w, pal, r, next, width)
+	}
 	for _, index := range shown {
 		if target := tableTarget(index.TableSchema, index.TableName); target != "" {
 			next = append(next, nextEntry{Command: "kbdiag object table" + dbArg + " " + target, Note: "inspect the owning table"})
