@@ -1,0 +1,208 @@
+package report
+
+import (
+	"fmt"
+	"sort"
+	"strings"
+
+	"github.com/Kevin-wenyu/kbdiag/internal/facts"
+	"github.com/Kevin-wenyu/kbdiag/internal/rule"
+)
+
+func (r *Report) commandHeader(cmd, endpoint string, info map[string]any) string {
+	c := r.Context
+	if endpoint == "" {
+		endpoint = c.Endpoint
+	}
+	if endpoint == "" || strings.HasPrefix(endpoint, "/tmp/.s.KINGBASE.") {
+		endpoint = c.Location
+		if info["port"] != nil {
+			endpoint += ":" + cell(info["port"])
+		}
+	}
+	db := ""
+	if c.Database != "" {
+		db = "  db=" + c.Database
+	}
+	stamp := strings.Replace(c.CollectedAt, "T", " ", 1)
+	if len(stamp) > 19 {
+		stamp = strings.TrimSuffix(stamp, ":00")
+	}
+	return fmt.Sprintf("%s %s  %s  %s@%s%s  %s", cmd, r.Verdict, c.Role, c.User, endpoint, db, stamp)
+}
+
+func (r *Report) nextLines(commands []string, width, limit int) []string {
+	out := []string{"", "NEXT"}
+	seen := map[string]bool{}
+	for _, cmd := range commands {
+		full, ok := r.formatNextCommand(cmd)
+		if !ok || seen[full] || escapeControl(full) != full || displayWidth(full)+2 > width {
+			continue
+		}
+		seen[full] = true
+		out = append(out, "  "+full)
+		if len(seen) == limit {
+			break
+		}
+	}
+	if len(seen) == 0 {
+		return append(out, "  # Preserve the original connection flags. Inspect --json for details.")
+	}
+	return out
+}
+
+type outputAlert struct {
+	level rule.Level
+	line  string
+	note  string
+}
+
+func probeLabel(id string) string {
+	switch id {
+	case "inst.downstreams", "repl.downstreams":
+		return "replication"
+	case "inst.disk":
+		return "data_disk"
+	case facts.StatusWALDiskID:
+		return "wal_disk"
+	case "inst.databases":
+		return "databases"
+	case "inst.info":
+		return "instance"
+	case "inst.upstream":
+		return "receiver"
+	case "wait.summary":
+		return "clients"
+	case facts.StatusLockWaitID:
+		return "lock_wait"
+	case "license.info":
+		return "license"
+	case "repl.replay":
+		return "replay"
+	case facts.ReplSyncID:
+		return "sync_repl"
+	case facts.SlotListID:
+		return "slots"
+	case facts.ArchiveStatusID:
+		return "archive"
+	default:
+		return id
+	}
+}
+
+func (r *Report) missingProbes() map[string]string {
+	missing := map[string]string{}
+	for id, p := range r.Data {
+		if p.Status == facts.StatusSkipped || p.Status == facts.StatusError {
+			reason := reasonOf(p)
+			if strings.HasPrefix(reason, "inst.info was not collected") {
+				reason = "missing instance info"
+			}
+			if strings.HasPrefix(reason, "insufficient_privilege:") {
+				reason = "insufficient_privilege"
+			}
+			missing[id] = reason
+		}
+	}
+	// Deduplicate field-level entries per (probe, reason) before summing across reasons.
+	type probeReason struct{ probe, reason string }
+	redByReason := map[probeReason]int{}
+	for _, red := range r.Redacted {
+		k := probeReason{red.ProbeID, red.Reason}
+		if red.RowsAffected > redByReason[k] {
+			redByReason[k] = red.RowsAffected
+		}
+	}
+	redTotals := map[string]int{}
+	for k, n := range redByReason {
+		redTotals[k.probe] += n
+	}
+	for id, n := range redTotals {
+		missing[id] = fmt.Sprintf("masked=%d", n)
+	}
+	return missing
+}
+
+func (r *Report) coverageLines(missing map[string]string) []string {
+	var coverage []string
+	byReason := map[string]map[string]bool{}
+	for id, why := range missing {
+		label := probeLabel(id)
+		if byReason[why] == nil {
+			byReason[why] = map[string]bool{}
+		}
+		byReason[why][label] = true
+	}
+	for why, set := range byReason {
+		var labels []string
+		for label := range set {
+			labels = append(labels, label)
+		}
+		sort.Strings(labels)
+		coverage = append(coverage, "UNKNOWN  "+strings.Join(labels, ", ")+": "+why)
+	}
+	sort.Strings(coverage)
+	if r.Verdict == rule.VerdictUNKNOWN && len(coverage) == 0 {
+		coverage = append(coverage, "UNKNOWN  incomplete evidence (see --json)")
+	}
+	return coverage
+}
+
+func alertLines(alerts []outputAlert, coverage []string, room int) []string {
+	var lines []string
+	totalLines := len(coverage)
+	for _, a := range alerts {
+		totalLines++
+		if a.note != "" {
+			totalLines++
+		}
+	}
+	avail := room
+	if totalLines > room {
+		avail = room - 1
+	}
+	shown, used := 0, 0
+	for _, a := range alerts {
+		need := 1
+		if a.note != "" {
+			need = 2
+		}
+		if shown > 0 && used+need > avail {
+			break
+		}
+		lines = append(lines, a.line)
+		if a.note != "" {
+			lines = append(lines, a.note)
+		}
+		used += need
+		shown++
+	}
+	inc := min(len(coverage), max(avail-used, 0))
+	lines = append(lines, coverage[:inc]...)
+	if shown < len(alerts) || inc < len(coverage) {
+		var hiddenFail, hiddenWarn int
+		for _, a := range alerts[shown:] {
+			if a.level == rule.LevelFAIL {
+				hiddenFail++
+			} else {
+				hiddenWarn++
+			}
+		}
+		var moreParts []string
+		if hiddenFail > 0 {
+			moreParts = append(moreParts, fmt.Sprintf("%d FAIL", hiddenFail))
+		}
+		if hiddenWarn > 0 {
+			moreParts = append(moreParts, fmt.Sprintf("%d WARN", hiddenWarn))
+		}
+		if hiddenCov := len(coverage) - inc; hiddenCov > 0 {
+			label := "incomplete probes"
+			if hiddenCov == 1 {
+				label = "incomplete probe"
+			}
+			moreParts = append(moreParts, fmt.Sprintf("%d %s", hiddenCov, label))
+		}
+		lines = append(lines, "More  "+strings.Join(moreParts, ", ")+"  (see --json)")
+	}
+	return lines
+}
