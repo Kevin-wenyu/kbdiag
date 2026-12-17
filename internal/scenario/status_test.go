@@ -2,6 +2,7 @@ package scenario
 
 import (
 	"bytes"
+	"fmt"
 	"reflect"
 	"strings"
 	"testing"
@@ -70,7 +71,7 @@ func TestStatusVitalSignals(t *testing.T) {
 				t.Fatal("text rendering changed JSON")
 			}
 			for _, line := range strings.Split(text.String(), "\n") {
-				if len(line) > 80 {
+				if len(line) > 120 {
 					t.Fatalf("wide line: %s", line)
 				}
 			}
@@ -86,7 +87,7 @@ func TestStatusVitalSignals(t *testing.T) {
 					}
 				}
 			}
-			if tc.masked && (len(rep.Redacted) != 3 || !strings.Contains(text.String(), "wait.summary masked=3")) {
+			if tc.masked && (len(rep.Redacted) != 3 || !strings.Contains(text.String(), "clients: masked=3")) {
 				t.Error(text.String())
 			}
 			if strings.Count(text.String(), "\n") > 22 || strings.Contains(text.String(), "--------") || strings.Contains(text.String(), "NEXT") != (tc.want != rule.VerdictOK) {
@@ -106,20 +107,21 @@ func TestStatusBudgetCountsAndMissingSizes(t *testing.T) {
 		{State: str("active"), Clients: 9}, {State: str("active"), Clients: 10, WaitEventType: str("Lock"), WaitEvent: str("transactionid")},
 		{State: str("active"), Clients: 2, WaitEventType: str("Lock"), WaitEvent: str("relation")},
 		{State: str("idle in transaction"), Clients: 3}, {State: str("idle"), Clients: 55}, {State: str("idle in transaction (aborted)"), Clients: 1},
+		{State: str("fastpath function call"), Clients: 1},
 	})
 	var b bytes.Buffer
 	r.WriteText(&b)
-	for _, s := range []string{"size=unknown (0/5 visible)", "80 (excl self)  active=21  idle-in-txn=3  idle=55  other=1", "no_wait=9  Lock=12  top=Lock:transactionid (10/12)"} {
+	for _, s := range []string{"size=unknown (0/5 visible)", "81 (excl self)  active=21  idle-in-txn=4  idle=55  other=1", "no_wait=9  Lock=12  top=Lock:transactionid (10/12)"} {
 		if !strings.Contains(b.String(), s) {
 			t.Fatal(b.String())
 		}
 	}
 	for j := 0; j < 30; j++ {
-		r.AddProbe(strings.Repeat("p", j+1), facts.StatusError, "failed", nil, nil, 0)
+		r.AddProbe(strings.Repeat("p", j+1), facts.StatusError, fmt.Sprintf("failed %d", j), nil, nil, 0)
 	}
 	b.Reset()
 	r.WriteText(&b)
-	if !strings.Contains(b.String(), "incomplete probes") || strings.Count(b.String(), "\n") > 22 {
+	if !strings.Contains(b.String(), "incomplete probes") || strings.Contains(b.String(), "0 WARN") || strings.Count(b.String(), "\n") > 22 {
 		t.Fatal(b.String())
 	}
 }

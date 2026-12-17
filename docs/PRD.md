@@ -42,7 +42,7 @@
 1. 先说明实例身份和问题定性，再给可核对的证据和下一步验证命令（NEXT）。
 2. 字段沿用数据库原生名称和值，结论用直白的英文说明对 DBA 的影响。
 3. 正常项压缩，异常项展开证据，缺测显式说明原因，保留已确认的告警。
-4. 按 80 列终端设计。连接和会话计数标明是否包含诊断连接（incl self / excl self）。
+4. 默认按 100–120 列自适应终端宽度（平滑适配窄终端）；绝不为了凑列宽静默截断 IP、节点名、路径、报错原因或连接上下文。连接和会话计数标明是否包含诊断连接（incl self / excl self）。
 5. 只读且如实报告观测边界。没有 `waitstart` 就不伪造等待起点，估算必须标注依据。未观测到等待不能证明正在使用 CPU，单节点异常不能证明集群无法接管。
 
 ### 默认文本验收标准（先在 `status` 落地）
@@ -52,10 +52,10 @@
 - V3 简单项用键值，复杂的多行数据用带表头的表格。
 - V4 前三行能看到最高级别告警。
 - V5 概览正常最多 15 行，异常最多 22 行，空行计入。
-- V6 80 列零折行，无颜色也能识别状态和严重程度。
+- V6 默认按 100–120 列设计，自适应 `termWidth(w)`（窄终端平滑适配），绝不静默截断 IP、节点名、路径、报错原因或连接上下文；无颜色也能识别状态和严重程度。
 - V7 复杂列表首屏先给摘要、总数和最严重项，明细随后展示。
 
-`status` 的连接占用包含诊断连接。活动快照来自 `wait.summary`，排除诊断连接，后台进程不计入 clients。状态可见时，clients 按 `state` 互斥分为 `active`、`idle in transaction`、`idle` 和 `other`（含 `idle in transaction (aborted)`、`fastpath function call`）。仅将 active 按 `no_wait` 和原生 `wait_event_type` 细分，分项之和等于 active。遮蔽或缺测时不能把未知状态填成零。
+`status` 的连接占用包含诊断连接。活动快照来自 `wait.summary`，排除诊断连接，后台进程不计入 clients。状态可见时，clients 按 `state` 互斥分为 `active`、`idle-in-txn`（含 `idle in transaction` 与 `idle in transaction (aborted)`）、`idle` 和 `other`（含 `fastpath function call` 等）。仅将 active 按 `no_wait` 和原生 `wait_event_type` 细分，分项之和等于 active。遮蔽或缺测时不能把未知状态填成零。文本输出中 `UNKNOWN` 缺测使用 DBA 人类标签并合并相同原因（`--json` 仍保留原始 `probe_id`）。
 
 ## 4. 命令模型
 
@@ -389,9 +389,9 @@ status OK  primary  system@local:54321  db=kingbase  2026-09-26 18:28:09+08
 KES V008R006C009B0014  database_mode=oracle  up=5d20h  license=permanent
 data_dir     /home/kingbase/cluster/install/kingbase/data
 
-connections  6/97 ordinary limit (incl self)  max=100 reserved=3
+connections  6/97 (max 100, reserved 3, incl self)
 clients      0 (excl self)
-replication  node2  streaming  quorum  sync=1/1  replay_gap=0 B
+replication  node2  192.168.105.11  streaming  quorum  sync=1/1  replay_gap=0 B
 data_disk    7% used  185 GB avail
 databases    5  total=382 MB
 ```
@@ -405,7 +405,7 @@ WARN  oldest_xact=1h32m  state=idle in transaction  threshold=5m
 
 KES V008R006C009B0014  database_mode=oracle  up=5d20h  license=permanent
 data_dir     /home/kingbase/cluster/install/kingbase/data
-connections  86/97 ordinary limit (incl self)  max=100 reserved=3
+connections  86/97 (max 100, reserved 3, incl self)
 clients      80 (excl self)  active=21  idle-in-txn=3  idle=56
 active_wait  no_wait=9  Lock=12  top=Lock:transactionid (10/12)
 lock_wait    max=47s  source=sys_locks.waitstart
@@ -428,7 +428,7 @@ WARN  WAL receiver stale: last_msg=47s > wal_receiver_timeout=30s
 
 KES V008R006C009B0014  up=3d2h  license=permanent
 data_dir     /home/kingbase/cluster/install/kingbase/data
-connections  3/97 ordinary limit (incl self)  max=100 reserved=3
+connections  3/97 (max 100, reserved 3, incl self)
 clients      0 (excl self)
 receiver     streaming  from=192.168.105.10:54321  slot=repmgr_slot_2
 replay       paused=no  replay_gap=0 B

@@ -2,6 +2,7 @@ package scenario
 
 import (
 	"bytes"
+	"fmt"
 	"reflect"
 	"strings"
 	"testing"
@@ -43,7 +44,7 @@ func signalText(t *testing.T, r *report.Report, want rule.Verdict, parts ...stri
 		}
 	}
 	for _, line := range strings.Split(text, "\n") {
-		if len(line) > 80 {
+		if len(line) > 120 {
 			t.Fatal(line)
 		}
 	}
@@ -167,12 +168,12 @@ func TestStatusSignalsText(t *testing.T) {
 	c.Caps.DatabaseMode = "oracle"
 	s := quietSignals(disk)
 	s.Sync = facts.ReplSync{Status: facts.StatusOK, Rows: []facts.SyncSetting{{StandbyNames: str("ANY 1 (node2)"), Commit: "remote_apply"}}}
-	down := facts.ReplDownstreams{Status: facts.StatusOK, Rows: []facts.Replica{{ApplicationName: str("node2"), State: str("streaming"), SyncState: str("quorum"), ReplayLagBytes: i64(0)}}}
+	down := facts.ReplDownstreams{Status: facts.StatusOK, Rows: []facts.Replica{{ApplicationName: str("node2"), ClientAddr: str("192.168.105.11"), State: str("streaming"), SyncState: str("quorum"), ReplayLagBytes: i64(0)}}}
 	render := func() *report.Report {
 		return Status(c, i, d, down, u, s, facts.LicenseInfo{Status: facts.StatusOK, Rows: []facts.License{{ValidDays: i64(-2)}}}, facts.ReplReplay{Status: facts.StatusNotApplicable}, facts.WaitSummary{Status: facts.StatusOK})
 	}
 	r = render()
-	text := signalText(t, r, rule.VerdictOK, "sync=1/1  replay_gap=0 B")
+	text := signalText(t, r, rule.VerdictOK, "replication  node2  192.168.105.11  streaming  quorum  sync=1/1  replay_gap=0 B")
 	if strings.Count(text, "\n") > 15 || strings.Contains(text, "NEXT") {
 		t.Fatal(text)
 	}
@@ -186,11 +187,134 @@ func TestStatusSignalsText(t *testing.T) {
 func TestStatusMissingSignals(t *testing.T) {
 	r := signalReport("primary", func(s *StatusSignals, w *facts.WaitSummary) {
 		s.Slots.Status = facts.StatusError
+		s.Slots.Reason = "slot query failed"
 		w.Rows = []facts.Wait{{Sessions: 3, Masked: 3}}
 	})
-	text := signalText(t, r, rule.VerdictUNKNOWN, "masked=3", "slot.list unknown")
+	text := signalText(t, r, rule.VerdictUNKNOWN, "clients: masked=3", "slots: slot query failed")
 	if strings.Contains(text, "oldest_xact") || strings.Contains(text, "clients      0") {
 		t.Fatal(text)
+	}
+}
+
+func TestStatusUpstreamNoteAndMoreLevels(t *testing.T) {
+	// 1. inst.upstream + another WARN: note must sit immediately under inst.upstream, not under oldest_xact.
+	c, i, d, _, u, disk := statusFacts("standby")
+	u.Rows[0].LastMsgAgeS = f64(47)
+	s := quietSignals(disk)
+	waits := facts.WaitSummary{Status: facts.StatusOK, Rows: []facts.Wait{
+		{State: str("idle in transaction"), Clients: 1, Sessions: 1, OldestXactS: f64(600)},
+	}}
+	r := Status(c, i, d, facts.ReplDownstreams{Status: facts.StatusOK}, u, s, facts.LicenseInfo{Status: facts.StatusOK, Rows: []facts.License{{ValidDays: i64(-2)}}}, facts.ReplReplay{Status: facts.StatusOK, Rows: []facts.Replay{{ReplayGapBytes: i64(0)}}}, waits)
+	text := signalText(t, r, rule.VerdictWARN, "WARN  WAL receiver stale: last_msg=47s > wal_receiver_timeout=30s\n      Primary-to-standby gap unknown.\nWARN  oldest_xact=10m")
+	if strings.Contains(text, "threshold=5m\n      Primary-to-standby gap unknown.") {
+		t.Fatalf("upstream note attached to wrong alert:\n%s", text)
+	}
+
+	// 2. Overflow with multiple FAILs pushing inst.upstream out: no ghost note, and More must count FAIL separately.
+	i.Rows[0].Connections = 99
+	s.Disk.Rows[0].Disk.UsedBytes = 97
+	s.Disk.Rows[0].Disk.AvailBytes = 3
+	s.Disk.Rows[1] = facts.Mount{Kind: "wal", Disk: facts.Disk{FSID: "wal", UsedBytes: 98, AvailBytes: 2}}
+	r2 := Status(c, i, d, facts.ReplDownstreams{Status: facts.StatusOK}, u, s, facts.LicenseInfo{Status: facts.StatusOK, Rows: []facts.License{{ValidDays: i64(-1)}}}, facts.ReplReplay{Status: facts.StatusOK, Rows: []facts.Replay{{ReplayPaused: true, ReplayGapBytes: i64(0)}}}, waits)
+	r2.Findings = append(r2.Findings,
+		report.Finding{ID: "extra.fail1", Level: rule.LevelFAIL, Symptom: "synthetic failure one"},
+		report.Finding{ID: "extra.fail2", Level: rule.LevelFAIL, Symptom: "synthetic failure two"},
+		report.Finding{ID: "extra.fail3", Level: rule.LevelFAIL, Symptom: "synthetic failure three"},
+	)
+	text2 := signalText(t, r2, rule.VerdictFAIL, "More  1 FAIL, 3 WARN  (see --json)")
+	if strings.Contains(text2, "Primary-to-standby gap unknown.") {
+		t.Fatalf("ghost upstream note printed when inst.upstream was truncated:\n%s", text2)
+	}
+}
+
+func TestStatusReplicationIPAndMasking(t *testing.T) {
+	c, i, d, _, u, disk := statusFacts("primary")
+	s := quietSignals(disk)
+	s.Sync = facts.ReplSync{Status: facts.StatusOK, Rows: []facts.SyncSetting{{StandbyNames: str("ANY 1 (node2, node3)"), Commit: "remote_apply"}}}
+	makeRep := func(down facts.ReplDownstreams) *report.Report {
+		return Status(c, i, d, down, u, s, facts.LicenseInfo{Status: facts.StatusOK, Rows: []facts.License{{ValidDays: i64(-2)}}}, facts.ReplReplay{Status: facts.StatusNotApplicable}, facts.WaitSummary{Status: facts.StatusOK})
+	}
+
+	// 2 standbys: per-line with IP and non-zero replay_lag_s.
+	r2 := makeRep(facts.ReplDownstreams{Status: facts.StatusOK, Rows: []facts.Replica{
+		{ApplicationName: str("node2"), ClientAddr: str("192.168.105.11"), State: str("streaming"), SyncState: str("quorum"), ReplayLagBytes: i64(0)},
+		{ApplicationName: str("node3"), ClientAddr: str("192.168.105.12"), State: str("streaming"), SyncState: str("quorum"), ReplayLagBytes: i64(12 << 20), ReplayLagS: f64(4)},
+	}})
+	signalText(t, r2, rule.VerdictOK,
+		"replication  node2  192.168.105.11  streaming  quorum  sync=2/1  replay_gap=0 B",
+		"             node3  192.168.105.12  streaming  quorum  replay_gap=12 MB (lag 4s)",
+	)
+
+	// 4 standbys (>3): summary line.
+	var four []facts.Replica
+	for k := 1; k <= 4; k++ {
+		four = append(four, facts.Replica{
+			ApplicationName: str(fmt.Sprintf("node%d", k+1)), ClientAddr: str(fmt.Sprintf("192.168.105.%d", 10+k)),
+			State: str("streaming"), SyncState: str("quorum"), ReplayLagBytes: i64(int64(k) << 20), ReplayLagS: f64(float64(k)),
+		})
+	}
+	signalText(t, makeRep(facts.ReplDownstreams{Status: facts.StatusOK, Rows: four}), rule.VerdictOK,
+		"replication  streaming=4/4  sync=4/1  max_replay_gap=4096 kB (lag 4s)",
+	)
+
+	// 4 standbys all masked: must report unknown (masked), never streaming=0/4.
+	allMasked := []facts.Replica{{}, {}, {}, {}}
+	textMasked := signalText(t, makeRep(facts.ReplDownstreams{Status: facts.StatusOK, Rows: allMasked}), rule.VerdictUNKNOWN,
+		"replication  unknown (masked)",
+	)
+	if strings.Contains(textMasked, "streaming=0/4") {
+		t.Fatalf("false streaming=0/4 on masked standbys:\n%s", textMasked)
+	}
+
+	// 4 standbys partially masked (2 visible streaming + 2 masked): must report masked=2, never streaming=2/4.
+	partial := []facts.Replica{
+		{ApplicationName: str("node2"), ClientAddr: str("192.168.105.11"), State: str("streaming"), SyncState: str("quorum"), ReplayLagBytes: i64(0)},
+		{ApplicationName: str("node3"), ClientAddr: str("192.168.105.12"), State: str("streaming"), SyncState: str("quorum"), ReplayLagBytes: i64(1024)},
+		{}, {},
+	}
+	textPartial := signalText(t, makeRep(facts.ReplDownstreams{Status: facts.StatusOK, Rows: partial}), rule.VerdictUNKNOWN,
+		"replication  streaming=2/2  masked=2  visible_max_replay_gap=1024 B",
+	)
+	if strings.Contains(textPartial, "streaming=2/4") {
+		t.Fatalf("false streaming=2/4 on partially masked standbys:\n%s", textPartial)
+	}
+}
+
+func TestStatusRedactionAccumulationAndUnknownMerge(t *testing.T) {
+	r := signalReport("primary", func(s *StatusSignals, w *facts.WaitSummary) {
+		// Same probe with two distinct redaction reasons: 3 insufficient_privilege + 2 track_activities_off = 5.
+		w.Rows = []facts.Wait{
+			{Sessions: 3, Masked: 3},
+			{State: str("disabled"), Sessions: 2},
+		}
+		// data_disk and wal_disk share insufficient_privilege and must merge into one UNKNOWN line.
+		s.Disk = facts.SpaceDisk{Status: facts.StatusSkipped, Reason: "insufficient_privilege: data_directory is not visible"}
+	})
+	text := signalText(t, r, rule.VerdictUNKNOWN,
+		"UNKNOWN  clients: masked=5",
+		"UNKNOWN  data_disk, wal_disk: insufficient_privilege",
+	)
+	for _, internalID := range []string{"wait.summary", "inst.disk", "status.wal_disk"} {
+		if strings.Contains(text, internalID) {
+			t.Fatalf("internal probe ID %q leaked into text:\n%s", internalID, text)
+		}
+	}
+}
+
+func TestStatusWideNoSilentTruncation(t *testing.T) {
+	c, i, d, _, u, disk := statusFacts("primary")
+	longDir := "/mnt/enterprise-storage/kingbase/production/cluster-east-01/v8r6/primary/data_directory"
+	longNode := "prod-kes-standby-east-az2-node01"
+	ip := "10.240.128.199"
+	i.Rows[0].DataDirectory = &longDir
+	s := quietSignals(disk)
+	down := facts.ReplDownstreams{Status: facts.StatusOK, Rows: []facts.Replica{
+		{ApplicationName: &longNode, ClientAddr: &ip, State: str("streaming"), SyncState: str("quorum"), ReplayLagBytes: i64(0)},
+	}}
+	r := Status(c, i, d, down, u, s, facts.LicenseInfo{Status: facts.StatusOK, Rows: []facts.License{{ValidDays: i64(-2)}}}, facts.ReplReplay{Status: facts.StatusNotApplicable}, facts.WaitSummary{Status: facts.StatusOK})
+	text := signalText(t, r, rule.VerdictOK, longDir, longNode, ip)
+	if strings.Contains(text, "...") {
+		t.Fatalf("unexpected silent truncation:\n%s", text)
 	}
 }
 

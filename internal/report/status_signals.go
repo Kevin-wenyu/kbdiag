@@ -20,11 +20,11 @@ func inactiveSlots(p Probe) string {
 		count++
 		n, ok := number(s["retained_wal_bytes"])
 		if !ok && !isNil(s["restart_lsn"]) {
-			unknown = cell(s["slot_name"])
+			unknown = fullCell(s["slot_name"])
 		} else if max(0, n) > largest {
 			// A slot with no restart LSN has not reserved WAL.
 			largest = max(0, n)
-			name, value = cell(s["slot_name"]), shortSize(largest)
+			name, value = fullCell(s["slot_name"]), shortSize(largest)
 		}
 		if !isNil(s["xmin"]) || !isNil(s["catalog_xmin"]) {
 			holders++
@@ -38,7 +38,7 @@ func inactiveSlots(p Probe) string {
 	if holders > 0 {
 		suffix = fmt.Sprintf("  xmin_holders=%d", holders)
 	}
-	return prefix + fitWidth(name, max(3, 74-len(prefix)-len(suffix))) + suffix
+	return prefix + name + suffix
 }
 
 func (r *Report) statusTiming(masked bool) []string {

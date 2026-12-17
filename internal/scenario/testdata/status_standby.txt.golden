@@ -2,9 +2,9 @@ status OK  standby  system@local:54321  2026-09-26 18:28:10+08
 KES V008R006C009B0014  up=3d2h  license=permanent
 data_dir     /home/kingbase/cluster/install/kingbase/data
 
-connections  3/97 ordinary limit (incl self)  max=100 reserved=3
+connections  3/97 (max 100, reserved 3, incl self)
 clients      0 (excl self)
-receiver     streaming  last_msg=8s  from=192.168.105.10:54321
+receiver     streaming  from=192.168.105.10:54321  slot=repmgr_slot_2  last_msg=8s
 replay       paused=no  replay_gap=0 B
 data_disk    6% used  187 GB avail
 databases    5  total=382 MB

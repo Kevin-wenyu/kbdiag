@@ -4,7 +4,7 @@ WARN  WAL receiver stale: last_msg=47s > wal_receiver_timeout=30s
 
 KES V008R006C009B0014  up=3d2h  license=permanent
 data_dir     /home/kingbase/cluster/install/kingbase/data
-connections  3/97 ordinary limit (incl self)  max=100 reserved=3
+connections  3/97 (max 100, reserved 3, incl self)
 clients      0 (excl self)
 receiver     streaming  from=192.168.105.10:54321  slot=repmgr_slot_2
 replay       paused=no  replay_gap=0 B

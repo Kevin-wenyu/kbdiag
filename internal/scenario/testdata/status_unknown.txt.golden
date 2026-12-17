@@ -1,8 +1,7 @@
 status UNKNOWN  standby  system@local  2026-09-26 18:28:10+08
-UNKNOWN  inst.disk unknown (missing inst.info)
-UNKNOWN  inst.info unknown (42P01: relation does not exist)
-UNKNOWN  inst.upstream masked=1
-UNKNOWN  status.wal_disk unknown (missing inst.info)
+UNKNOWN  data_disk, wal_disk: missing inst.info
+UNKNOWN  instance: 42P01: relation does not exist
+UNKNOWN  receiver: masked=1
 
 KES V008R006C009B0014  license=permanent
 clients      0 (excl self)

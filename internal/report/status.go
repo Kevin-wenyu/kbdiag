@@ -52,7 +52,7 @@ func statusClients(groups []facts.Wait, masked bool, width int) []string {
 		switch deref(g.State) {
 		case "idle":
 			idle += n
-		case "idle in transaction":
+		case "idle in transaction", "idle in transaction (aborted)":
 			txn += n
 		case "active":
 			active += n
@@ -151,19 +151,19 @@ func statusDisk(p Probe) string {
 	return "unknown"
 }
 
-func (r *Report) statusReplication() []string {
+func (r *Report) statusReplication(width int) []string {
 	var lines []string
 	if r.Context.Role == "standby" {
 		u := r.Data["inst.upstream"]
 		if u.Status == "ok" && len(u.Rows) > 0 {
 			row := u.rows()[0]
-			line := fmt.Sprintf("receiver     %s  from=%s:%s  slot=%s", cell(row["status"]), cell(row["sender_host"]), cell(row["sender_port"]), cell(row["slot_name"]))
+			line := fmt.Sprintf("receiver     %s  from=%s:%s  slot=%s", fullCell(row["status"]), fullCell(row["sender_host"]), fullCell(row["sender_port"]), fullCell(row["slot_name"]))
 			if age, ok := number(row["last_msg_age_s"]); ok {
 				timeout, _ := number(row["wal_receiver_timeout_s"])
 				if timeout <= 0 || age <= timeout {
 					ageField := "  last_msg=" + shortAge(age)
-					if displayWidth(line+ageField) > 80 {
-						line = "receiver     " + cell(row["status"]) + ageField + "  from=" + cell(row["sender_host"]) + ":" + cell(row["sender_port"])
+					if displayWidth(line+ageField) > width {
+						line = "receiver     " + fullCell(row["status"]) + ageField + "  from=" + fullCell(row["sender_host"]) + ":" + fullCell(row["sender_port"])
 					} else {
 						line += ageField
 					}
@@ -192,24 +192,61 @@ func (r *Report) statusReplication() []string {
 	if cfg.Meta != nil {
 		sync = fmt.Sprintf("  sync=%v/%v", cfg.Meta["available"], cfg.Meta["required"])
 	}
-	switch len(rows) {
-	case 0:
+	switch {
+	case len(rows) == 0:
 		if r.Context.Role == "primary" {
 			if sync != "" && len(cfg.Rows) > 0 {
-				sync = "  synchronous_standby_names=" + cell(cfg.rows()[0]["synchronous_standby_names"])
+				sync = "  synchronous_standby_names=" + fullCell(cfg.rows()[0]["synchronous_standby_names"])
 			}
 			lines = append(lines, "replication  downstreams=0"+sync)
 		}
-	case 1:
-		row := rows[0]
-		if isNil(row["state"]) {
+	case len(rows) <= 3:
+		maskedCount := 0
+		for _, row := range rows {
+			if isNil(row["state"]) {
+				maskedCount++
+			}
+		}
+		if maskedCount == len(rows) {
 			return append(lines, "replication  unknown (masked)")
 		}
-		lines = append(lines, fmt.Sprintf("replication  %s  %s  %s%s  replay_gap=%s", fitWidth(cell(row["application_name"]), 20), cell(row["state"]), cell(row["sync_state"]), sync, replayGap(row["replay_lag_bytes"])))
+		for idx, row := range rows {
+			prefix := "replication  "
+			if idx > 0 {
+				prefix = "             "
+			}
+			if isNil(row["state"]) {
+				name := fullCell(row["application_name"])
+				if name != "-" {
+					lines = append(lines, prefix+name+"  unknown (masked)")
+				} else {
+					lines = append(lines, prefix+"unknown (masked)")
+				}
+				continue
+			}
+			parts := []string{fullCell(row["application_name"])}
+			if addr := fullCell(row["client_addr"]); !isNil(row["client_addr"]) && addr != "-" {
+				parts = append(parts, addr)
+			}
+			parts = append(parts, cell(row["state"]), cell(row["sync_state"]))
+			if idx == 0 && sync != "" {
+				parts = append(parts, strings.TrimPrefix(sync, "  "))
+			}
+			gap := "replay_gap=" + replayGap(row["replay_lag_bytes"])
+			if lagS, ok := number(row["replay_lag_s"]); ok && lagS > 0 {
+				gap += " (lag " + shortAge(lagS) + ")"
+			}
+			parts = append(parts, gap)
+			lines = append(lines, prefix+strings.Join(parts, "  "))
+		}
 	default:
-		streaming, missing := 0, 0
-		var gap float64
+		streaming, maskedCount, missing := 0, 0, 0
+		var gap, maxLagS float64
 		for _, row := range rows {
+			if isNil(row["state"]) {
+				maskedCount++
+				continue
+			}
 			if cell(row["state"]) == "streaming" {
 				streaming++
 			}
@@ -218,12 +255,25 @@ func (r *Report) statusReplication() []string {
 			} else {
 				missing++
 			}
+			if lagS, ok := number(row["replay_lag_s"]); ok && lagS > maxLagS {
+				maxLagS = lagS
+			}
 		}
+		if maskedCount == len(rows) {
+			return append(lines, "replication  unknown (masked)")
+		}
+		visible := len(rows) - maskedCount
 		value := shortSize(gap)
 		if missing > 0 {
 			value = fmt.Sprintf("unknown (%d missing)", missing)
+		} else if maxLagS > 0 {
+			value += " (lag " + shortAge(maxLagS) + ")"
 		}
-		lines = append(lines, fmt.Sprintf("replication  streaming=%d/%d%s  max_replay_gap=%s", streaming, len(rows), sync, value))
+		if maskedCount > 0 {
+			lines = append(lines, fmt.Sprintf("replication  streaming=%d/%d  masked=%d%s  visible_max_replay_gap=%s", streaming, visible, maskedCount, sync, value))
+		} else {
+			lines = append(lines, fmt.Sprintf("replication  streaming=%d/%d%s  max_replay_gap=%s", streaming, len(rows), sync, value))
+		}
 	}
 	return lines
 }
@@ -326,9 +376,48 @@ func (r *Report) statusNext(width int) []string {
 	return out
 }
 
-func (r *Report) statusAlerts() ([]string, []string, bool, bool) {
-	var alerts, coverage []string
-	upstream := false
+type statusAlert struct {
+	level rule.Level
+	line  string
+	note  string
+}
+
+func statusProbeLabel(id string) string {
+	switch id {
+	case "inst.downstreams", "repl.downstreams":
+		return "replication"
+	case "inst.disk":
+		return "data_disk"
+	case facts.StatusWALDiskID:
+		return "wal_disk"
+	case "inst.databases":
+		return "databases"
+	case "inst.info":
+		return "instance"
+	case "inst.upstream":
+		return "receiver"
+	case "wait.summary":
+		return "clients"
+	case facts.StatusLockWaitID:
+		return "lock_wait"
+	case "license.info":
+		return "license"
+	case "repl.replay":
+		return "replay"
+	case facts.ReplSyncID:
+		return "sync_repl"
+	case facts.SlotListID:
+		return "slots"
+	case facts.ArchiveStatusID:
+		return "archive"
+	default:
+		return id
+	}
+}
+
+func (r *Report) statusAlerts() ([]statusAlert, []string, bool) {
+	var alerts []statusAlert
+	var coverage []string
 	slotsShown := false
 	for _, level := range []rule.Level{rule.LevelFAIL, rule.LevelWARN} {
 		for _, f := range r.Findings {
@@ -336,9 +425,10 @@ func (r *Report) statusAlerts() ([]string, []string, bool, bool) {
 				continue
 			}
 			msg := strings.TrimSuffix(f.Symptom, ". Primary-to-standby gap unknown.")
+			note := ""
 			switch f.ID {
 			case "inst.upstream":
-				upstream = true
+				note = "      Primary-to-standby gap unknown."
 			case "slot.inactive":
 				if slotsShown {
 					continue
@@ -373,7 +463,7 @@ func (r *Report) statusAlerts() ([]string, []string, bool, bool) {
 			case "inst.disk":
 				msg = "data_disk  " + statusDisk(r.Data["inst.disk"])
 			}
-			alerts = append(alerts, string(level)+"  "+msg)
+			alerts = append(alerts, statusAlert{level: level, line: string(level) + "  " + msg, note: note})
 		}
 	}
 	missing := map[string]string{}
@@ -386,11 +476,24 @@ func (r *Report) statusAlerts() ([]string, []string, bool, bool) {
 			if strings.HasPrefix(reason, "insufficient_privilege:") {
 				reason = "insufficient_privilege"
 			}
-			missing[id] = "unknown (" + reason + ")"
+			missing[id] = reason
 		}
 	}
+	// Deduplicate field-level entries per (probe, reason) before summing across reasons.
+	type probeReason struct{ probe, reason string }
+	redByReason := map[probeReason]int{}
 	for _, red := range r.Redacted {
-		missing[red.ProbeID] = fmt.Sprintf("masked=%d", red.RowsAffected)
+		k := probeReason{red.ProbeID, red.Reason}
+		if red.RowsAffected > redByReason[k] {
+			redByReason[k] = red.RowsAffected
+		}
+	}
+	redTotals := map[string]int{}
+	for k, n := range redByReason {
+		redTotals[k.probe] += n
+	}
+	for id, n := range redTotals {
+		missing[id] = fmt.Sprintf("masked=%d", n)
 	}
 	for _, row := range r.Data[facts.StatusLockWaitID].rows() {
 		if row["covered"] != row["total"] || isNil(row["max_wait_s"]) {
@@ -400,14 +503,27 @@ func (r *Report) statusAlerts() ([]string, []string, bool, bool) {
 	if missing["repl.downstreams"] == missing["inst.downstreams"] {
 		delete(missing, "repl.downstreams")
 	}
+	byReason := map[string]map[string]bool{}
 	for id, why := range missing {
-		coverage = append(coverage, "UNKNOWN  "+id+" "+why)
+		label := statusProbeLabel(id)
+		if byReason[why] == nil {
+			byReason[why] = map[string]bool{}
+		}
+		byReason[why][label] = true
+	}
+	for why, set := range byReason {
+		var labels []string
+		for label := range set {
+			labels = append(labels, label)
+		}
+		sort.Strings(labels)
+		coverage = append(coverage, "UNKNOWN  "+strings.Join(labels, ", ")+": "+why)
 	}
 	sort.Strings(coverage)
 	if r.Verdict == rule.VerdictUNKNOWN && len(coverage) == 0 {
 		coverage = append(coverage, "UNKNOWN  incomplete evidence (see --json)")
 	}
-	return alerts, coverage, upstream, missing["wait.summary"] != ""
+	return alerts, coverage, missing["wait.summary"] != ""
 }
 
 func (r *Report) statusBody(info map[string]any, width int, healthy, masked bool) []string {
@@ -435,7 +551,7 @@ func (r *Report) statusBody(info map[string]any, width int, healthy, masked bool
 	}
 	body = append(body, details+"  license="+license)
 	if info != nil {
-		dir := cell(info["data_directory"])
+		dir := fullCell(info["data_directory"])
 		if dir == "-" {
 			dir = "unknown"
 		}
@@ -443,13 +559,13 @@ func (r *Report) statusBody(info map[string]any, width int, healthy, masked bool
 		if healthy {
 			body = append(body, "")
 		}
-		body = append(body, fmt.Sprintf("connections  %s/%s ordinary limit (incl self)  max=%s reserved=%s", cell(info["connections"]), cell(info["usable_connections"]), cell(info["max_connections"]), cell(info["superuser_reserved_connections"])))
+		body = append(body, fmt.Sprintf("connections  %s/%s (max %s, reserved %s, incl self)", cell(info["connections"]), cell(info["usable_connections"]), cell(info["max_connections"]), cell(info["superuser_reserved_connections"])))
 	}
 	if r.Data["wait.summary"].Status == "ok" {
 		body = append(body, statusClients(r.statusActivity, masked, width)...)
 	}
 	body = append(body, r.statusTiming(masked)...)
-	body = append(body, r.statusReplication()...)
+	body = append(body, r.statusReplication(width)...)
 	body = append(body, "data_disk    "+statusDisk(r.Data["inst.disk"]))
 	if wal, ok := r.Data[facts.StatusWALDiskID]; ok && wal.Status != facts.StatusNotApplicable {
 		body = append(body, "wal_disk     "+statusDisk(wal))
@@ -459,13 +575,13 @@ func (r *Report) statusBody(info map[string]any, width int, healthy, masked bool
 }
 
 func (r *Report) writeStatus(w io.Writer, endpoint string) error {
-	width := min(80, termWidth(w))
+	width := termWidth(w)
 	var info map[string]any
 	if rows := r.Data["inst.info"].rows(); len(rows) > 0 {
 		info = rows[0]
 	}
 	lines := []string{r.statusHeader(endpoint, info)}
-	alerts, coverage, upstream, masked := r.statusAlerts()
+	alerts, coverage, masked := r.statusAlerts()
 	body := r.statusBody(info, width, len(alerts)+len(coverage) == 0, masked)
 	next := r.statusNext(width)
 	budget := 22
@@ -475,31 +591,69 @@ func (r *Report) writeStatus(w io.Writer, endpoint string) error {
 	if len(alerts)+len(coverage) > 0 {
 		// Reserve the urgent evidence before spending the remaining lines on detail.
 		room := max(6, budget-len(body)-len(next)-2)
-		if upstream {
-			room--
+		totalLines := len(coverage)
+		for _, a := range alerts {
+			totalLines++
+			if a.note != "" {
+				totalLines++
+			}
 		}
-		var shown, inc int
-		if len(alerts)+len(coverage) > room {
-			room--
+		avail := room
+		if totalLines > room {
+			avail = room - 1
 		}
-		shown = min(len(alerts), max(room, 1))
-		inc = min(len(coverage), max(room-shown, 0))
-		lines = append(lines, alerts[:shown]...)
-		if upstream {
-			lines = append(lines, "      Primary-to-standby gap unknown.")
+		shown, used := 0, 0
+		for _, a := range alerts {
+			need := 1
+			if a.note != "" {
+				need = 2
+			}
+			if shown > 0 && used+need > avail {
+				break
+			}
+			lines = append(lines, a.line)
+			if a.note != "" {
+				lines = append(lines, a.note)
+			}
+			used += need
+			shown++
 		}
+		inc := min(len(coverage), max(avail-used, 0))
 		lines = append(lines, coverage[:inc]...)
-		if shown+inc < len(alerts)+len(coverage) {
-			lines = append(lines, fmt.Sprintf("More  %d WARN, %d incomplete probes  (see --json)", len(alerts)-shown, len(coverage)-inc))
+		if shown < len(alerts) || inc < len(coverage) {
+			var hiddenFail, hiddenWarn int
+			for _, a := range alerts[shown:] {
+				if a.level == rule.LevelFAIL {
+					hiddenFail++
+				} else {
+					hiddenWarn++
+				}
+			}
+			var moreParts []string
+			if hiddenFail > 0 {
+				moreParts = append(moreParts, fmt.Sprintf("%d FAIL", hiddenFail))
+			}
+			if hiddenWarn > 0 {
+				moreParts = append(moreParts, fmt.Sprintf("%d WARN", hiddenWarn))
+			}
+			if hiddenCov := len(coverage) - inc; hiddenCov > 0 {
+				label := "incomplete probes"
+				if hiddenCov == 1 {
+					label = "incomplete probe"
+				}
+				moreParts = append(moreParts, fmt.Sprintf("%d %s", hiddenCov, label))
+			}
+			lines = append(lines, "More  "+strings.Join(moreParts, ", ")+"  (see --json)")
 		}
 		lines = append(lines, "")
 	}
 	if len(lines)+len(body)+len(next) > budget {
-		body = append(body[:budget-len(lines)-len(next)-1], "More  additional evidence (see --json)")
+		keep := max(0, budget-len(lines)-len(next)-1)
+		body = append(body[:keep], "More  additional evidence (see --json)")
 	}
 	lines = append(lines, body...)
 	for j, s := range lines {
-		lines[j] = fitWidth(escapeControl(s), width)
+		lines[j] = escapeControl(s)
 	}
 	_, err := fmt.Fprintln(w, strings.Join(append(lines, next...), "\n"))
 	return err

@@ -4,7 +4,7 @@ WARN  oldest_xact=1h32m  state=idle in transaction  threshold=5m
 
 KES V008R006C009B0014  database_mode=oracle  up=5d20h  license=permanent
 data_dir     /home/kingbase/cluster/install/kingbase/data
-connections  86/97 ordinary limit (incl self)  max=100 reserved=3
+connections  86/97 (max 100, reserved 3, incl self)
 clients      80 (excl self)  active=21  idle-in-txn=3  idle=56
 active_wait  no_wait=9  Lock=12  top=Lock:transactionid (10/12)
 lock_wait    max=47s  source=sys_locks.waitstart

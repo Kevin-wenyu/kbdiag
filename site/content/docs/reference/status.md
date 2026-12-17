@@ -35,7 +35,7 @@ kbdiag status --json                            # JSON output
 
 ## Reconciling session counts
 
-Connection usage includes kbdiag (incl self). The activity snapshot excludes it (excl self). With full visibility, each client belongs to one state group, `active`, `idle in transaction`, `idle`, or `other`. The last group includes `idle in transaction (aborted)` and `fastpath function call`. Background processes are counted separately.
+Connection usage includes kbdiag (incl self). The activity snapshot excludes it (excl self). With full visibility, each client belongs to one state group: `active`, `idle-in-txn` (both `idle in transaction` and `idle in transaction (aborted)`), `idle`, or `other` (such as `fastpath function call`). Background processes are counted separately.
 
 Only active clients are broken down by native `wait_event_type` and `no_wait`. These counts add up to active. A sample with `no_wait` shows no recorded wait event and says nothing about CPU usage. Run `kbdiag session waits` for event details.
 
@@ -57,9 +57,9 @@ status OK  primary  system@local:54321  db=kingbase  2026-09-26 18:28:09+08
 KES V008R006C009B0014  database_mode=oracle  up=5d20h  license=permanent
 data_dir     /home/kingbase/cluster/install/kingbase/data
 
-connections  6/97 ordinary limit (incl self)  max=100 reserved=3
+connections  6/97 (max 100, reserved 3, incl self)
 clients      0 (excl self)
-replication  node2  streaming  quorum  sync=1/1  replay_gap=0 B
+replication  node2  192.168.105.11  streaming  quorum  sync=1/1  replay_gap=0 B
 data_disk    7% used  185 GB avail
 databases    5  total=382 MB
 ```

@@ -1,13 +1,11 @@
 status FAIL  primary  kbdiag_ro@local:54321  2026-09-26 18:28:09+08
 FAIL  ordinary connection limit reached
-UNKNOWN  inst.databases masked=1
-UNKNOWN  inst.disk unknown (insufficient_privilege)
-UNKNOWN  inst.downstreams masked=1
-UNKNOWN  status.wal_disk unknown (insufficient_privilege)
+UNKNOWN  data_disk, wal_disk: insufficient_privilege
+UNKNOWN  databases, replication: masked=1
 
 KES V008R006C009B0014  up=5d20h  license=permanent
 data_dir     unknown
-connections  99/97 ordinary limit (incl self)  max=100 reserved=3
+connections  99/97 (max 100, reserved 3, incl self)
 clients      0 (excl self)
 replication  unknown (masked)
 data_disk    unknown

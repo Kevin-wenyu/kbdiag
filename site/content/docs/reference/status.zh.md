@@ -35,7 +35,7 @@ kbdiag status --json                            # JSON 输出
 
 ## 如何核对会话数
 
-连接占用包含 kbdiag 自身（incl self）。活动快照排除自身（excl self），只把客户端计入 clients。状态可见时，每个客户端只计一次，分为 `active`、`idle in transaction`、`idle` 和 `other`。后者包括 `idle in transaction (aborted)` 和 `fastpath function call`。
+连接占用包含 kbdiag 自身（incl self）。活动快照排除自身（excl self），只把客户端计入 clients。状态可见时，每个客户端只计一次，分为 `active`、`idle-in-txn`（含 `idle in transaction` 与 `idle in transaction (aborted)`）、`idle` 和 `other`（含 `fastpath function call` 等）。
 
 只对 `active` 按原生 `wait_event_type` 和 `no_wait` 细分，合计等于 active。`no_wait` 表示采样时未见等待事件，不能据此判断 CPU 占用。用 `kbdiag session waits` 查看事件明细。
 
@@ -57,9 +57,9 @@ status OK  primary  system@local:54321  db=kingbase  2026-09-26 18:28:09+08
 KES V008R006C009B0014  database_mode=oracle  up=5d20h  license=permanent
 data_dir     /home/kingbase/cluster/install/kingbase/data
 
-connections  6/97 ordinary limit (incl self)  max=100 reserved=3
+connections  6/97 (max 100, reserved 3, incl self)
 clients      0 (excl self)
-replication  node2  streaming  quorum  sync=1/1  replay_gap=0 B
+replication  node2  192.168.105.11  streaming  quorum  sync=1/1  replay_gap=0 B
 data_disk    7% used  185 GB avail
 databases    5  total=382 MB
 ```
