@@ -89,7 +89,17 @@ func probeLabel(id string) string {
 		return "wait_time"
 	case facts.LockListID + ".blocked_by":
 		return "blockers"
-	case "wait.summary":
+	case facts.ProfileWindowID:
+		return "window"
+	case facts.ProfileDBDeltaID:
+		return "database_delta"
+	case facts.ProfileWaitsID:
+		return "wait_samples"
+	case facts.ProgressListID:
+		return "operations"
+	case facts.ProgressCheckpointID:
+		return "checkpoint_progress"
+	case facts.WaitSummaryID:
 		return "clients"
 	case facts.StatusLockWaitID:
 		return "lock_wait"
@@ -137,6 +147,16 @@ func probeLabel(id string) string {
 		return "bounds"
 	case facts.SeqListID:
 		return "sequences"
+	case "maint.scope":
+		return "scope"
+	case facts.VacuumTablesID:
+		return "vacuum_tables"
+	case facts.VacuumProgressID:
+		return "vacuum_running"
+	case facts.FreezeTablesID:
+		return "freeze_tables"
+	case facts.FreezeDatabasesID:
+		return "freeze_databases"
 	case facts.FreezeLimitsID:
 		return "freeze_limits"
 	case facts.VacuumSettingsID:
@@ -174,7 +194,7 @@ func (r *Report) missingProbes() map[string]string {
 				reason = "missing relation metadata"
 			}
 			switch r.Command {
-			case "space", "space.db", "space.tablespace", "obj.summary", "obj.tables", "obj.indexes", "obj.partition", "table", "seq":
+			case "profile", "progress", "waits", "maint.summary", "vacuum", "freeze", "space", "space.db", "space.tablespace", "obj.summary", "obj.tables", "obj.indexes", "obj.partition", "table", "seq":
 			// These views rely on the header for the full failure reason.
 			default:
 				if strings.HasPrefix(reason, "insufficient_privilege:") {
@@ -322,7 +342,11 @@ func (r *Report) viewHeader(cmd string, width int, missing map[string]string) []
 						msg = fmt.Sprintf("PID %d reached the lock wait threshold", pid)
 					}
 				}
-				alerts = append(alerts, outputAlert{level: level, line: string(level) + "  " + msg})
+				a := outputAlert{level: level, line: string(level) + "  " + msg}
+				if cause := deref(f.Cause); cause != "" {
+					a.note = "  Cause: " + cause
+				}
+				alerts = append(alerts, a)
 			}
 		}
 	}

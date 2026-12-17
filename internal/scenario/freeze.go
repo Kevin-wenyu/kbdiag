@@ -19,6 +19,6 @@ func Freeze(c facts.Context, d facts.FreezeDatabases, t facts.FreezeTables, l fa
 	rep.AddProbe(facts.FreezeLimitsID, l.Status, l.Reason, facts.FreezeLimitColumns, rows(l.Rows), 0)
 	rep.AddProbe(facts.FreezeDatabasesID, d.Status, d.Reason, facts.FreezeDatabaseColumns, rows(d.Rows), 0)
 	rep.AddProbe(facts.FreezeTablesID, t.Status, t.Reason, facts.FreezeTableColumns, rows(t.Rows), o.Limit)
-	rep.SetFreeze(o.Schemas, o.AllSchemas, c.Caps.Is64BitXID())
+	rep.SetMaintScope(o.Schemas, o.AllSchemas)
 	return rep
 }

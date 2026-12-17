@@ -10,50 +10,64 @@ import (
 	"github.com/Kevin-wenyu/kbdiag/internal/facts"
 )
 
-type freezeView struct {
+type maintScope struct {
 	schemas    []string
 	allSchemas bool
-	is64BitXID bool
 }
 
-// writeFreeze is the freeze text layout (plan 2026-09-27 appendix B.2): the
-// lines the ages are measured against, every database oldest first, then
-// the oldest tables of the current one.
-func (v *freezeView) write(r *Report, w io.Writer) error {
-	scope := "schemas=all (current database; pass --schema to narrow tables)"
-	if len(v.schemas) > 0 {
-		scope = "schemas=" + escapeControl(strings.Join(v.schemas, ", ")) + " (current database; db-level freeze stays instance-wide)"
-	} else if v.allSchemas {
-		scope = "schemas=all (current database; db-level freeze is instance-wide)"
+func (r *Report) freezeBits(limits map[string]any) int {
+	maxAge, _ := limits["autovacuum_freeze_max_age"].(int64)
+	if r.xidBytes >= 8 || maxAge > facts.XIDStopAge {
+		return 64
 	}
-	fmt.Fprintf(w, "scope: %s\n", scope)
-	maxAge := 0.0
-	is64Bit := v.is64BitXID
-	if p := r.Data[facts.FreezeLimitsID]; p.Status != facts.StatusOK {
-		writeNotOKAs(w, "limits", p.Status, reasonOf(p))
-	} else {
-		for _, row := range p.rows() {
-			maxAge, _ = number(row["autovacuum_freeze_max_age"])
-			if maxAge > float64(facts.XIDStopAge) {
-				is64Bit = true
-			}
-			stopLine := fmt.Sprintf("%d  (new transaction IDs are refused)", facts.XIDStopAge)
-			if is64Bit {
-				stopLine = "64-bit xid (32-bit PG12 stop limit not applicable)"
-			}
-			fmt.Fprintln(w, "\nlimits")
-			writeKV(w, 0, [][2]string{
-				{"autovacuum_freeze_max_age", cell(row["autovacuum_freeze_max_age"])},
-				{"autovacuum_multixact_freeze_max_age", cell(row["autovacuum_multixact_freeze_max_age"])},
-				{"xid stop limit", stopLine},
-			})
+	if r.xidBytes == 4 || limits != nil {
+		return 32
+	}
+	return 0
+}
+
+func freezeLimitItems(row map[string]any, bits int) []viewKVItem {
+	stop := "?"
+	switch bits {
+	case 32:
+		stop = fmt.Sprintf("32-bit XID: %d", facts.XIDStopAge)
+	case 64:
+		stop = "64-bit XID: not applicable"
+	}
+	return []viewKVItem{
+		{"freeze_max_age", freezeAge(row["autovacuum_freeze_max_age"])},
+		{"mxid_freeze_max_age", freezeAge(row["autovacuum_multixact_freeze_max_age"])},
+		{"stop_limit", stop},
+	}
+}
+
+func freezeAge(v any) string {
+	if age, ok := v.(int64); ok {
+		return fmt.Sprint(age)
+	}
+	return "?"
+}
+
+func writeFreeze(r *Report, w io.Writer) error {
+	v := r.maintScope
+	width := termWidth(w)
+	missing := r.missingProbes()
+	limits := r.Data[facts.FreezeLimitsID].firstRow()
+	if err := writeConstitutionHeader(w, r, "maint freeze", width, missing); err != nil {
+		return err
+	}
+	if err := viewSection(w, "LIMITS"); err != nil {
+		return err
+	}
+	maxAge, _ := limits["autovacuum_freeze_max_age"].(int64)
+	bits := r.freezeBits(limits)
+	if err := writeViewKV(w, freezeLimitItems(limits, bits)); err != nil {
+		return err
+	}
+	if p := r.Data[facts.FreezeDatabasesID]; p.Status == facts.StatusOK {
+		if err := viewSection(w, fmt.Sprintf("DATABASES (%d)  instance-wide", len(p.Rows))); err != nil {
+			return err
 		}
-	}
-	if p := r.Data[facts.FreezeDatabasesID]; p.Status != facts.StatusOK {
-		writeNotOKAs(w, "databases", p.Status, reasonOf(p))
-	} else {
-		fmt.Fprintln(w, "\ndatabases")
-		writeKV(w, 0, [][2]string{{"count", fmt.Sprint(len(p.Rows))}})
 		dbs := p.rows()
 		sort.SliceStable(dbs, func(i, j int) bool {
 			xa, _ := number(dbs[i]["xid_age"])
@@ -67,66 +81,65 @@ func (v *freezeView) write(r *Report, w io.Writer) error {
 			if xa != xb {
 				return xa > xb
 			}
-			return cell(dbs[i]["datname"]) < cell(dbs[j]["datname"])
+			return identifierCell(dbs[i]["datname"]) < identifierCell(dbs[j]["datname"])
 		})
 		var rows [][]string
 		for _, row := range dbs {
-			age, _ := number(row["xid_age"])
-			of := "-"
+			age, ok := row["xid_age"].(int64)
+			of := "?"
 			margin := "?"
-			if maxAge > 0 {
-				margin = fmt.Sprint(max(0, int64(maxAge)-int64(age)))
-				of = fmt.Sprintf("%.0f%%", math.Floor(age*100/maxAge))
+			if ok && maxAge > 0 {
+				margin = fmt.Sprint(max(0, maxAge-age))
+				of = fmt.Sprintf("%.0f%%", math.Floor(float64(age)*100/float64(maxAge)))
 			}
-			left := fmt.Sprint(max(0, int64(facts.XIDStopAge)-int64(age)))
-			if is64Bit {
+			left := "?"
+			if ok && bits == 32 {
+				left = fmt.Sprint(max(0, facts.XIDStopAge-age))
+			}
+			if bits == 64 {
 				left = "-"
 			}
-			rows = append(rows, []string{name(row["datname"]), cell(row["xid_age"]), of, margin, cell(row["mxid_age"]), left})
+			rows = append(rows, []string{identifierCell(row["datname"]), freezeAge(row["xid_age"]), of, margin, freezeAge(row["mxid_age"]), left})
 		}
 		if len(rows) > 0 {
-			cols := []TableCol{
-				{Title: "name", Align: AlignLeft},
-				{Title: "xid age", Align: AlignRight},
-				{Title: "of freeze max", Align: AlignRight},
-				{Title: "to freeze max", Align: AlignRight},
-				{Title: "mxid age", Align: AlignRight},
-				{Title: "to XID stop", Align: AlignRight},
-			}
-			if err := writeAlignedTable(w, "  ", cols, rows, layoutWidth(w)); err != nil {
+			if err := writeTableWithSublines(w, "  ", paletteFor(w), []string{"DATABASE", "XID AGE", "MAX%", "TO MAX", "MXID AGE", "TO STOP"}, rows, nil, AlignLeft, AlignRight, AlignRight, AlignRight, AlignRight, AlignRight); err != nil {
 				return err
 			}
 		}
 	}
 	p := r.Data[facts.FreezeTablesID]
-	title := "tables in " + escapeControl(r.Context.Database)
-	if r.Context.Database == "" {
-		title = "tables"
+	scope := "all"
+	if len(v.schemas) > 0 {
+		scope = escapeControl(strings.Join(v.schemas, ", "))
+	} else if !v.allSchemas {
+		scope += " (use --schema to narrow)"
+	}
+	title := "TABLES"
+	if p.Status == facts.StatusOK {
+		title = fmt.Sprintf("TABLES (%d)  oldest first", len(p.Rows)+p.Truncated)
+	}
+	if err := viewSection(w, title); err != nil {
+		return err
+	}
+	if err := writeDefinition(w, "  ", "Current database, schemas="+scope, width); err != nil {
+		return err
 	}
 	if p.Status != facts.StatusOK {
-		writeNotOKAs(w, title, p.Status, reasonOf(p))
-		return nil
+		return writeConstitutionNext(w, r, nil, width, 4)
 	}
-	fmt.Fprintf(w, "\n%s\n", title)
-	writeKV(w, 0, [][2]string{{"count", fmt.Sprintf("%d (oldest first)", len(p.Rows)+p.Truncated)}})
 	var rows [][]string
 	for _, row := range p.rows() {
-		v, _ := number(row["heap_bytes_est"])
-		sz := size(v)
-		rows = append(rows, []string{escapeControl(fullCell(row["relation"])), relkind(cell(row["relkind"])), cell(row["xid_age"]), cell(row["mxid_age"]), sz})
+		sz := "?"
+		if n, ok := number(row["heap_bytes_est"]); ok {
+			sz = size(n)
+		}
+		rows = append(rows, []string{identifierCell(row["relation"]), relkind(identifierCell(row["relkind"])), freezeAge(row["xid_age"]), freezeAge(row["mxid_age"]), sz})
 	}
 	if len(rows) > 0 {
-		cols := []TableCol{
-			{Title: "relation", Align: AlignLeft},
-			{Title: "kind", Align: AlignLeft},
-			{Title: "xid age", Align: AlignRight},
-			{Title: "mxid age", Align: AlignRight},
-			{Title: "heap (est.)", Align: AlignRight},
-		}
-		if err := writeAlignedTable(w, "  ", cols, rows, layoutWidth(w)); err != nil {
+		if err := writeTableWithSublines(w, "  ", paletteFor(w), []string{"RELATION", "KIND", "XID AGE", "MXID AGE", "HEAP (EST.)"}, rows, nil, AlignLeft, AlignLeft, AlignRight, AlignRight, AlignRight); err != nil {
 			return err
 		}
 	}
 	writeTruncated(w, p.Truncated)
-	return nil
+	return writeConstitutionNext(w, r, nil, width, 4)
 }

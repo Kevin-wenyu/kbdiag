@@ -1,69 +1,18 @@
-maint  UNKNOWN  (primary, reader@remote, 2026-09-27T21:20:09+08:00)
+maint UNKNOWN  primary  reader@remote  2026-09-27 21:20:09+08
+UNKNOWN checkpoint_cfg, checkpoint_stats, freeze_databases, freeze_limits, freeze_tables, last_checkpoint,
+  vacuum_running, vacuum_settings, vacuum_tables: not collected: total budget exhausted, cancelled, or source
+  unavailable
 
-COVERAGE
---------
-  checkpoint.last: skipped (not collected: total budget exhausted, cancelled, or source unavailable)
-  checkpoint.settings: skipped (not collected: total budget exhausted, cancelled, or source unavailable)
-  checkpoint.stats: skipped (not collected: total budget exhausted, cancelled, or source unavailable)
-  freeze.databases: skipped (not collected: total budget exhausted, cancelled, or source unavailable)
-  freeze.limits: skipped (not collected: total budget exhausted, cancelled, or source unavailable)
-  freeze.tables: skipped (not collected: total budget exhausted, cancelled, or source unavailable)
-  vacuum.progress: skipped (not collected: total budget exhausted, cancelled, or source unavailable)
-  vacuum.settings: skipped (not collected: total budget exhausted, cancelled, or source unavailable)
-  vacuum.tables: skipped (not collected: total budget exhausted, cancelled, or source unavailable)
+VACUUM
+  Scope : db=current  schemas=public, sales
 
-CHECKPOINT.LAST
----------------
-  skipped, 0 rows
-  not collected: total budget exhausted, cancelled, or source unavailable
-
-CHECKPOINT.SETTINGS
--------------------
-  skipped, 0 rows
-  not collected: total budget exhausted, cancelled, or source unavailable
-
-CHECKPOINT.STATS
-----------------
-  skipped, 0 rows
-  not collected: total budget exhausted, cancelled, or source unavailable
-
-FREEZE.DATABASES
-----------------
-  skipped, 0 rows
-  not collected: total budget exhausted, cancelled, or source unavailable
-
-FREEZE.LIMITS
--------------
-  skipped, 0 rows
-  not collected: total budget exhausted, cancelled, or source unavailable
-
-FREEZE.TABLES
--------------
-  skipped, 0 rows
-  not collected: total budget exhausted, cancelled, or source unavailable
-
-MAINT.SCOPE
------------
-  ok, 1 rows
-  table_database= | table_schemas=public, sales | database_freeze_scope=instance-wide: all databases; schema selection
-    never narrows DB-level freeze
-
-VACUUM.PROGRESS
----------------
-  skipped, 0 rows
-  not collected: total budget exhausted, cancelled, or source unavailable
-
-VACUUM.SETTINGS
----------------
-  skipped, 0 rows
-  not collected: total budget exhausted, cancelled, or source unavailable
-
-VACUUM.TABLES
--------------
-  skipped, 0 rows
-  not collected: total budget exhausted, cancelled, or source unavailable
+FREEZE
+  db-level freeze is instance-wide
+  freeze_max_age      : ?
+  mxid_freeze_max_age : ?
+  stop_limit          : ?
 
 NEXT
-----
-  kbdiag maint vacuum  # inspect full domain evidence
-  kbdiag maint freeze  # inspect full domain evidence
+  kbdiag maint vacuum --schema 'public' --schema 'sales'
+  kbdiag maint freeze --schema 'public' --schema 'sales'
+  kbdiag wal checkpoint

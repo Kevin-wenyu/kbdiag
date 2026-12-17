@@ -15,7 +15,7 @@ import (
 
 func TestUnifiedDomainCoverageAndCleanOutput(t *testing.T) {
 	t.Setenv("COLUMNS", "80")
-	for _, op := range []string{"status", "progress", "vacuum", "freeze", "wal", "checkpoint", "repl", "slots", "cluster", "params", "license", "ha.summary", "maint.summary", "inst.summary", "sessions", "locks", "txn", "waits", "top", "sql.show", "obj.summary", "check"} {
+	for _, op := range []string{"status", "wal", "checkpoint", "repl", "slots", "cluster", "params", "license", "ha.summary", "inst.summary", "sessions", "locks", "txn", "top", "sql.show", "obj.summary", "check"} {
 		for _, status := range []facts.Status{facts.StatusOK, facts.StatusSkipped, facts.StatusError} {
 			t.Run(op+"/"+string(status), func(t *testing.T) {
 				r := New(op, facts.Context{Role: "primary", User: "reader", Location: "local", CollectedAt: time.Unix(0, 0)}, rule.Result{Verdict: rule.VerdictOK})
@@ -273,6 +273,27 @@ func TestReviewNamedSettingAtTerminalWidth(t *testing.T) {
 		}
 	}
 	if got != value {
+		t.Fatal(b.String())
+	}
+}
+
+func TestMaintWrappedIdentifiers(t *testing.T) {
+	t.Setenv("COLUMNS", "60")
+	r := New("maint.summary", facts.Context{Database: "test"}, rule.Result{Verdict: rule.VerdictOK})
+	r.AddProbe("maint.scope", facts.StatusOK, "", []string{"table_database", "table_schemas"}, [][]any{{"test", "客户  数据\x1b, " + strings.Repeat("sales", 12)}}, 0)
+	var b bytes.Buffer
+	if err := r.WriteText(&b); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(b.String(), `客户  数据\x1b`) {
+		t.Fatal(b.String())
+	}
+}
+
+func TestMaintSQLWhitespace(t *testing.T) {
+	var b bytes.Buffer
+	writeRawSQLNext(&b, "  ", `VACUUM "sales"."orders  archive"`, "inspect on the primary after checking the horizon", 32)
+	if !strings.Contains(b.String(), "orders  archive") {
 		t.Fatal(b.String())
 	}
 }

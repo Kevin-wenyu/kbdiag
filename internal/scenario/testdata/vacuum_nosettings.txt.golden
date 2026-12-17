@@ -1,25 +1,11 @@
-maint vacuum  UNKNOWN  (primary, kbdiag_ro@local, db=test,
-    2026-09-27T21:20:09+08:00)
-
-COVERAGE
---------
-  vacuum.settings: skipped (timeout 57014: canceling statement due to statement timeout)
-
-SCOPE
------
-  schemas=non-system (current database; pass --schema or --all-schemas)
-
-SETTINGS
---------
-  skipped  (timeout 57014: canceling statement due to statement timeout)
+maint vacuum UNKNOWN  primary  kbdiag_ro@local  db=test  2026-09-27 21:20:09+08
+UNKNOWN  vacuum_settings: timeout 57014: canceling statement due to statement timeout
+  Scope : schemas=non-system (current database; pass --schema or --all-schemas)
   No running vacuum operations observed
 
-TABLES IN TEST
---------------
-  2, most dead tuples first
-  Live is an estimate. Zero does not prove an empty table. Analysis age includes autoanalyze (never = no record).
+TABLES (2)  most dead tuples first
+  Live is estimated. Zero does not prove an empty table. Analysis includes autoanalyze. never = no record.
   Table-level autovacuum disabled: 1 (entire selection)
-  table            dead        live  threshold  due  autovacuum  last autovacuum  last vacuum  analysis age
-  ----------  ---------  ----------  ---------  ---  ----------  ---------------  -----------  ------------
-  public.big  700000000  3000000000          ?  ?    ?                 1d 1h ago        never         never
+  TABLE            DEAD        LIVE  DEAD%  THRESHOLD  DUE  AUTO  LAST AUTO  LAST VAC  ANALYZE
+  public.big  700000000  3000000000  18.9%          ?  ?    ?     1d 1h ago     never    never
   ... 1 more not shown (--limit 0 shows all)

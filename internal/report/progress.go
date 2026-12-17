@@ -13,43 +13,49 @@ import (
 type progressView struct{ p, cp facts.ProgressList }
 
 func (r *Report) SetProgress(p, cp facts.ProgressList) {
-	v := &progressView{p: p, cp: cp}
-	r.layout = func(r *Report, w io.Writer) error { return v.write(r, w) }
+	r.constitution = (&progressView{p: p, cp: cp}).write
 }
 
 func (v *progressView) write(r *Report, w io.Writer) error {
+	width := termWidth(w)
+	if err := writeConstitutionHeader(w, r, "session progress", width, r.missingProbes()); err != nil {
+		return err
+	}
+	if err := viewSection(w, "RUNNING"); err != nil {
+		return err
+	}
 	var ops []facts.Operation
-	for _, p := range []struct {
-		id string
-		l  facts.ProgressList
-	}{{"running", v.p}, {"checkpoint", v.cp}} {
-		if p.l.Status != facts.StatusOK {
-			writeNotOKAs(w, p.id, p.l.Status, p.l.Reason)
-			continue
+	for _, p := range []facts.ProgressList{v.p, v.cp} {
+		if p.Status == facts.StatusOK {
+			ops = append(ops, p.Rows...)
 		}
-		ops = append(ops, p.l.Rows...)
+	}
+	if v.p.Status != facts.StatusOK || v.cp.Status != facts.StatusOK {
+		if err := writeViewKV(w, []viewKVItem{{"coverage", "incomplete coverage"}}); err != nil {
+			return err
+		}
 	}
 	if len(ops) == 0 {
-		switch {
-		case v.p.Status == facts.StatusOK && v.cp.Status == facts.StatusOK:
-			fmt.Fprintln(w, "\nNo running operations observed (collected progress views only)")
-		case v.p.Status == facts.StatusOK || v.cp.Status == facts.StatusOK:
-			fmt.Fprintln(w, "\nNo running operations observed in collected progress views (incomplete coverage)")
+		if v.p.Status == facts.StatusOK || v.cp.Status == facts.StatusOK {
+			if err := sessionLine(w, "  No running operations observed (collected progress views only)"); err != nil {
+				return err
+			}
 		}
-		return nil
+		return writeConstitutionNext(w, r, nil, width, 4)
 	}
-	fmt.Fprintln(w, "\nrunning")
-	writeKV(w, 0, [][2]string{{"count", fmt.Sprint(len(ops))}})
+	if err := writeViewKV(w, []viewKVItem{{"count", fmt.Sprint(len(ops))}}); err != nil {
+		return err
+	}
 	var rows [][]string
 	hasWaiting := false
 	for _, o := range ops {
 		phase := "?"
 		if o.Phase != nil {
 			phase = escapeControl(*o.Phase)
-			if o.WaitingLockers != nil && *o.WaitingLockers > 0 {
-				hasWaiting = true
-				phase += fmt.Sprintf(" (%d waiting txns)", *o.WaitingLockers)
-			}
+		}
+		if o.WaitingLockers != nil && *o.WaitingLockers > 0 {
+			hasWaiting = true
+			phase += fmt.Sprintf(" (%d waiting txns)", *o.WaitingLockers)
 		}
 		prog := "-"
 		switch {
@@ -64,33 +70,33 @@ func (v *progressView) write(r *Report, w io.Writer) error {
 			prog = fmt.Sprintf("%d %s", *o.Done, escapeControl(o.Unit))
 		}
 		rows = append(rows, []string{
-			domainASCII(fmt.Sprint(o.PID)),
-			domainASCII(escapeControl(o.Command)),
-			domainASCII(cell(o.Datname)),
-			domainASCII(cell(o.Relation)),
-			domainASCII(phase),
-			domainASCII(prog),
-			domainASCII(running(o.RunningS)),
+			fmt.Sprint(o.PID),
+			escapeControl(o.Command),
+			identifierCell(o.Datname),
+			identifierCell(o.Relation),
+			phase,
+			prog,
+			running(o.RunningS),
 		})
 	}
-	cols := []TableCol{
-		{Title: "pid", Align: AlignLeft},
-		{Title: "command", Align: AlignLeft},
-		{Title: "database", Align: AlignLeft},
-		{Title: "relation", Align: AlignLeft},
-		{Title: "phase", Align: AlignLeft},
-		{Title: "progress", Align: AlignRight},
-		{Title: "running", Align: AlignRight},
-	}
-	if err := writeAlignedTable(w, "  ", cols, rows, layoutWidth(w)); err != nil {
-		return err
-	}
-	if hasWaiting {
-		if cmd, ok := r.formatNextCommand("kbdiag lock"); ok {
-			fmt.Fprintf(w, "next: %s  # inspect transactions holding back waiting index build\n", cmd)
-		} else {
-			fmt.Fprintln(w, "next: # target database name contains unsupported characters; inspect raw identifiers with --json")
+
+	header := []string{"PID", "COMMAND", "DATABASE", "RELATION", "PHASE", "PROGRESS", "RUNNING"}
+	align := []Align{AlignRight, AlignLeft, AlignLeft, AlignLeft, AlignLeft, AlignRight, AlignRight}
+	var phases []string
+	if !tableFitsWidth("  ", header, rows, width) {
+		header = append(header[:4], header[5:]...)
+		align = append(align[:4], align[5:]...)
+		for i, row := range rows {
+			phases = append(phases, "    Phase: "+row[4])
+			rows[i] = append(row[:4], row[5:]...)
 		}
 	}
-	return nil
+	if err := writeTableWithSublines(w, "  ", paletteFor(w), header, rows, phases, align...); err != nil {
+		return err
+	}
+	var next []string
+	if hasWaiting {
+		next = []string{"kbdiag lock"}
+	}
+	return writeConstitutionNext(w, r, next, width, 4)
 }

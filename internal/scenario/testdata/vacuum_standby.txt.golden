@@ -1,19 +1,5 @@
-maint vacuum  OK  (standby, system@local, db=test, 2026-09-27T21:20:09+08:00)
-
-SCOPE
------
-  schemas=non-system (current database; pass --schema or --all-schemas)
-
-SETTINGS
---------
-  autovacuum   : on  (3 workers, naptime 1m 0s)
-  track_counts : on
-  threshold    : 50 + 0.2 x reltuples
-
-RUNNING
--------
-  not_applicable  (standby: autovacuum does not run here; run on the primary)
-
-TABLES IN TEST
---------------
-  not_applicable  (standby: table statistics are local to each node and stay 0 here; run on the primary)
+maint vacuum OK  standby  system@local  db=test  2026-09-27 21:20:09+08
+  Scope     : schemas=non-system (current database; pass --schema or --all-schemas)
+  Settings  : autovacuum=on  track_counts=on  workers=3  naptime=1m 0s
+  Threshold : 50 + 0.2 x reltuples
+  Not applicable on standby. Table statistics are local and autovacuum does not run here. Run on the primary.

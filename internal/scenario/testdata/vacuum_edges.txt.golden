@@ -1,49 +1,31 @@
-maint vacuum  WARN  (primary, kbdiag_ro@local, db=test,
-    2026-09-27T21:20:09+08:00)
+maint vacuum WARN  primary  kbdiag_ro@local  db=test  2026-09-27 21:20:09+08
+WARN autovacuum=off, track_counts=on: no table is vacuumed automatically any more (only the anti-wraparound vacuum still
+  runs), so dead tuples pile up
+WARN table public.x\x1b[2J has 60 dead tuples, past its autovacuum threshold 50, but autovacuum is off for it
+  (autovacuum_enabled=off): nothing will clean it
+UNKNOWN  vacuum_running: masked=1
+  Scope     : schemas=non-system (current database; pass --schema or --all-schemas)
+  Settings  : autovacuum=off  track_counts=on  workers=3  naptime=1m 0s
+  Threshold : 50 + 0.2 x reltuples
 
-REDACTED
---------
-  vacuum.progress.phase: 1 rows (insufficient_privilege)
-
-SCOPE
------
-  schemas=non-system (current database; pass --schema or --all-schemas)
-
-SETTINGS
---------
-  autovacuum   : off  (3 workers, naptime 1m 0s)
-  track_counts : on
-  threshold    : 50 + 0.2 x reltuples
-
-RUNNING
--------
-  3
-  pid  kind        database  relation    phase                              scanned  running
-  ---  ----------  --------  ----------  -----------------  -----------------------  -------
+RUNNING (3)
+  PID  KIND        DATABASE  RELATION    PHASE                              SCANNED  RUNNING
   101  autovacuum  test      public.big  scanning heap      250 / 1000 blocks (25%)    1h 1m
   102  manual      other     16384       vacuuming indexes                        0       2s
   103  ?           test      public.t    ?                                        ?        ?
 
-TABLES IN TEST
---------------
-  2, most dead tuples first
-  Live is an estimate. Zero does not prove an empty table. Analysis age includes autoanalyze (never = no record).
+TABLES (2)  most dead tuples first
+  Live is estimated. Zero does not prove an empty table. Analysis includes autoanalyze. never = no record.
   Table-level autovacuum disabled: 1 (entire selection)
-  table                 dead        live  threshold  due  autovacuum  last autovacuum  last vacuum  analysis age
-  ---------------  ---------  ----------  ---------  ---  ----------  ---------------  -----------  ------------
-  public.big       700000000  3000000000  600000060  yes  off               1d 1h ago        never         never
-  public.x\x1b[2J         60           0         50  yes  off                   never       5s ago         never
-
-FINDINGS
---------
-  [WARN] vacuum.disabled autovacuum=off, track_counts=on: no table is vacuumed automatically any more (only the
-    anti-wraparound vacuum still runs), so dead tuples pile up
-  [WARN] vacuum.table_disabled table public.x\x1b[2J has 60 dead tuples, past its autovacuum threshold 50, but
-    autovacuum is off for it (autovacuum_enabled=off): nothing will clean it
+  TABLE                 DEAD        LIVE   DEAD%  THRESHOLD  DUE  AUTO  LAST AUTO  LAST VAC  ANALYZE
+  public.big       700000000  3000000000   18.9%  600000060  yes  off   1d 1h ago     never    never
+  public.x\x1b[2J         60           0  100.0%         50  yes  off       never    5s ago    never
 
 NEXT
-----
   ALTER SYSTEM SET autovacuum = on  # then SELECT sys_reload_conf(); unless it was turned off on purpose
   kbdiag maint vacuum --json
     # the table name has control characters and the text shows it escaped: take the raw name from the JSON before
     # running VACUUM
+  kbdiag txn
+    # if dead tuples remain after VACUUM: inspect observed horizon candidates; dead tuples alone do not prove retention
+  kbdiag ha slots  # or a replication slot's xmin

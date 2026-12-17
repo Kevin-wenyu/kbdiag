@@ -1,0 +1,27 @@
+maint OK  primary  system@local  db=test  2026-09-27 22:50:00+08
+
+VACUUM
+  Scope     : db=test  schemas=public
+  Settings  : autovacuum=on  workers=3  naptime=1m 0s  track_counts=on
+  Running   : 0
+  Selection : tables=2
+  Queue     : due=0  table_disabled=0
+  top_dead  : public.orders  dead=30
+
+FREEZE
+  db-level freeze is instance-wide
+  freeze_max_age      : 200000000
+  mxid_freeze_max_age : 400000000
+  stop_limit          : 32-bit XID: 2146483647
+  oldest_db           : kingbase  xid_age=5364  mxid_age=0
+  oldest_table        : public.events  xid_age=500  mxid_age=0
+
+CHECKPOINT
+  Last checkpoint : 2026-09-27T22:47:34+08:00 (2m 26s ago)  checkpoint_tli=3
+  Since reset     : timed=1309  requested=0
+  max_wal_size    : 1024 MB
+
+NEXT
+  kbdiag maint vacuum --schema 'public'
+  kbdiag maint freeze --schema 'public'
+  kbdiag wal checkpoint

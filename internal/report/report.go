@@ -14,7 +14,8 @@ import (
 
 type Report struct {
 	clusterEventsLimit *int
-	xid64              bool
+	xidBytes           int
+	maintScope         maintScope
 	Command            string           `json:"command"`
 	Verdict            rule.Verdict     `json:"verdict"`
 	Context            Context          `json:"context"`
@@ -28,7 +29,6 @@ type Report struct {
 	locks          *locksView
 	session        *sessionView
 	txn            *txnView
-	waits          *waitsView
 	slots          *slotsView
 	statusActivity []facts.Wait
 	layout         func(*Report, io.Writer) error // the v0.2 commands' text layouts
@@ -87,7 +87,7 @@ type Redacted struct {
 
 func New(command string, c facts.Context, r rule.Result) *Report {
 	rep := &Report{
-		xid64:      c.Caps.Is64BitXID(),
+		xidBytes:   c.Caps.XIDBytes,
 		connTarget: c,
 		Command:    command,
 		Verdict:    r.Verdict,
@@ -104,6 +104,9 @@ func New(command string, c facts.Context, r rule.Result) *Report {
 		Data:     map[string]Probe{},
 		Findings: []Finding{},
 		Redacted: []Redacted{},
+	}
+	if command == "maint.summary" {
+		rep.constitution = RenderMaintSummary
 	}
 	for _, f := range r.Findings {
 		out := Finding{ID: f.ID, Level: f.Level, Symptom: f.Symptom, Cause: f.Cause, Evidence: []Evidence{}, Next: []Next{}}

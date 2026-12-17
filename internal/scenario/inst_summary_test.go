@@ -44,6 +44,8 @@ func TestDomainSummaryGoldens(t *testing.T) {
 	c := v02Context("primary", "reader", "remote")
 	for name, r := range map[string]*report.Report{
 		"ha_summary_missing":    HASummary(c, CollectHASummary(context.Background(), HASummarySources{})),
+		"maint_summary_primary": maintFixture(t, false, 0),
+		"maint_summary_warn":    maintFixture(t, true, 0),
 		"maint_summary_missing": MaintSummary(c, CollectMaintSummary(context.Background(), MaintSummarySources{}), MaintSummaryOptions{Schemas: []string{"public", "sales"}}),
 		"inst_summary_missing":  InstSummary(c, CollectInstSummary(context.Background(), InstSummarySources{})),
 	} {

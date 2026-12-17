@@ -58,12 +58,16 @@ func dbScopeArg(db string) string {
 }
 
 func objScopeArgs(schemas []string, all bool) (string, bool) {
+	return scopeArgs(schemas, all, nextIdentifier)
+}
+
+func scopeArgs(schemas []string, all bool, safe func(string) bool) (string, bool) {
 	if all {
 		return " --all-schemas", true
 	}
 	var args string
 	for _, schema := range schemas {
-		if !nextIdentifier(schema) {
+		if !safe(schema) {
 			return "", false
 		}
 		args += " --schema " + shellQuote(schema)
@@ -184,7 +188,16 @@ func wrapPlainText(text, contIndent string, width int) []string {
 	}
 	leadLen := len(text) - len(strings.TrimLeft(text, " "))
 	lead := text[:leadLen]
-	words := strings.Fields(text)
+	width = max(20, width)
+	if displayWidth(contIndent) > width/2 {
+		contIndent = "    "
+	}
+	var words []string
+	if strings.Contains(text, `"`) && strings.Contains(text[leadLen:], "  ") {
+		words = splitShellTokens(text)
+	} else {
+		words = strings.Fields(text)
+	}
 	if len(words) == 0 {
 		return nil
 	}

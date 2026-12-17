@@ -1,37 +1,25 @@
-maint freeze  WARN  (KingbaseES V008R006C009B0014, standby, system@local,
-    db=test, 2026-09-27T21:20:09+08:00)
-
-SCOPE
------
-  schemas=all (current database; pass --schema to narrow tables)
+maint freeze WARN  standby  system@local  db=test  2026-09-27 21:20:09+08
+WARN database test is 210000000 xids old, past autovacuum_freeze_max_age 200000000 (1936483647 xids left before new
+  transaction IDs are refused): the anti-wraparound autovacuum is due or cannot finish
 
 LIMITS
-------
-  autovacuum_freeze_max_age           : 200000000
-  autovacuum_multixact_freeze_max_age : 400000000
-  xid stop limit                      : 2146483647  (new transaction IDs are refused)
+  freeze_max_age      : 200000000
+  mxid_freeze_max_age : 400000000
+  stop_limit          : 32-bit XID: 2146483647
 
-DATABASES
----------
-  count : 2
-  name     xid age  of freeze max  to freeze max  mxid age  to XID stop
-  -----  ---------  -------------  -------------  --------  -----------
-  test   210000000           105%              0         0   1936483647
-  esrep       5364             0%      199994636         0   2146478283
+DATABASES (2)  instance-wide
+  DATABASE    XID AGE  MAX%     TO MAX  MXID AGE     TO STOP
+  test      210000000  105%          0         0  1936483647
+  esrep          5364    0%  199994636         0  2146478283
 
-TABLES IN TEST
---------------
-  count : 1 (oldest first)
-  relation       kind     xid age  mxid age  heap (est.)
-  -------------  -----  ---------  --------  -----------
+TABLES (1)  oldest first
+  Current database, schemas=all (use --schema to narrow)
+  RELATION       KIND     XID AGE  MXID AGE  HEAP (EST.)
   public.orders  table  210000000         0        62 MB
 
-FINDINGS
---------
-  [WARN] freeze.database_age database test is 210000000 xids old, past autovacuum_freeze_max_age 200000000 (1936483647
-    xids left before new transaction IDs are refused): the anti-wraparound autovacuum is due or cannot finish
-
 NEXT
-----
   kbdiag txn  # if freezing cannot advance: inspect observed horizon candidates on the primary
   kbdiag ha slots  # a replication slot's xmin holds it back too
+  kbdiag -d test freeze  # its oldest tables
+  VACUUM (FREEZE, VERBOSE) <table>
+    # on the primary, connected to database test, oldest tables first; requires table owner or superuser

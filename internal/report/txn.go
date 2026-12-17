@@ -24,7 +24,7 @@ func (r *Report) SetTxn(a facts.SessionActivity, p facts.TxnPrepared, limit int)
 // SetTxnWithSlots includes replication slot xmin/catalog_xmin in the horizon.
 // A nil snapshot is explicitly reported as not collected.
 func (r *Report) SetTxnWithSlots(a facts.SessionActivity, p facts.TxnPrepared, slots *facts.SlotList, limit int) {
-	r.txn = &txnView{activity: a, prepared: p, slots: slots, limit: limit, xid64: r.xid64}
+	r.txn = &txnView{activity: a, prepared: p, slots: slots, limit: limit, xid64: r.connTarget.Caps.Is64BitXID()}
 }
 
 func olderXID(a, b uint64, xid64 bool) bool {

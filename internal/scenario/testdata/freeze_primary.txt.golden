@@ -1,34 +1,23 @@
-maint freeze  OK  (KingbaseES V008R006C009B0014, primary, system@local,
-    db=test, 2026-09-27T21:20:09+08:00)
-
-SCOPE
------
-  schemas=all (current database; pass --schema to narrow tables)
+maint freeze OK  primary  system@local  db=test  2026-09-27 21:20:09+08
 
 LIMITS
-------
-  autovacuum_freeze_max_age           : 200000000
-  autovacuum_multixact_freeze_max_age : 400000000
-  xid stop limit                      : 2146483647  (new transaction IDs are refused)
+  freeze_max_age      : 200000000
+  mxid_freeze_max_age : 400000000
+  stop_limit          : 32-bit XID: 2146483647
 
-DATABASES
----------
-  count : 7
-  name       xid age  of freeze max  to freeze max  mxid age  to XID stop
-  ---------  -------  -------------  -------------  --------  -----------
-  esrep         5364             0%      199994636         0   2146478283
-  kingbase      5364             0%      199994636         0   2146478283
-  mydb          5364             0%      199994636         0   2146478283
-  security      5364             0%      199994636         0   2146478283
-  template0     5364             0%      199994636         0   2146478283
-  template1     5364             0%      199994636         0   2146478283
-  test          5364             0%      199994636         0   2146478283
+DATABASES (7)  instance-wide
+  DATABASE   XID AGE  MAX%     TO MAX  MXID AGE     TO STOP
+  esrep         5364    0%  199994636         0  2146478283
+  kingbase      5364    0%  199994636         0  2146478283
+  mydb          5364    0%  199994636         0  2146478283
+  security      5364    0%  199994636         0  2146478283
+  template0     5364    0%  199994636         0  2146478283
+  template1     5364    0%  199994636         0  2146478283
+  test          5364    0%  199994636         0  2146478283
 
-TABLES IN TEST
---------------
-  count : 28 (oldest first)
-  relation                    kind   xid age  mxid age  heap (est.)
-  --------------------------  -----  -------  --------  -----------
+TABLES (28)  oldest first
+  Current database, schemas=all (use --schema to narrow)
+  RELATION                    KIND   XID AGE  MXID AGE  HEAP (EST.)
   pg_catalog._agg             table     5364         0        80 kB
   pg_catalog._am              table     5364         0        72 kB
   pg_catalog._amop            table     5364         0       288 kB
