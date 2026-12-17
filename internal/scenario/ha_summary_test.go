@@ -168,7 +168,8 @@ func TestDomainASCIIWidthAndJSONStability(t *testing.T) {
 				// render the shared viewHeader; the older domain views still
 				// escape everything to ASCII with an endpoint= token.
 				constitution := map[string]bool{
-					"repl": true, "slots": true, "cluster": true, "ha": true,
+					"repl": true, "slots": true, "cluster": true, "wal": true,
+					"archive": true, "checkpoint": true, "ha": true,
 				}[wantLabel]
 				if constitution {
 					for _, s := range []string{wantLabel + " ", "reader@host:54321"} {

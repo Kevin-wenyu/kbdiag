@@ -1,7 +1,6 @@
-wal archive  OK  (standby, system@local, 2026-09-27T21:20:09+08:00)
+wal archive OK  standby  system@local  2026-09-27 21:20:09+08
 
 SETTINGS
---------
   archive_mode    : on  (a standby archives only with always)
   archive_command : (empty)
   archive_timeout : 60s
@@ -9,12 +8,11 @@ SETTINGS
   Recoverability unverified: verify archived WAL and restore tests.
 
 ARCHIVER
---------
-  status    count  last_wal                   age
-  --------  -----  ------------------  ----------
-  archived      0  -                            -
-  failed        3  00000001\u202e0001  20m 9s ago
+  STATUS    COUNT  LAST_WAL            AGE
+  archived  0      -                   -
+  failed    3      00000001\u202e0001  20m 9s ago
 
-WAITING
--------
-  files : 250 .ready, 0 .done  (oldest .ready 1d 1h)
+QUEUE
+  .ready            : 250
+  .done             : 0
+  oldest .ready age : 1d 1h
