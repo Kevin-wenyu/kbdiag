@@ -1,0 +1,11 @@
+space db UNKNOWN  primary  kbdiag_ro@local  2026-09-27 21:20:09+08
+UNKNOWN  databases: masked=1
+
+DATABASES  count=1  visible total=1024 bytes
+  DATABASE  SIZE
+  销售      1024 bytes
+  Shown rows only, 1 omitted.
+  Databases and tablespaces overlap. Do not add totals.
+
+NEXT
+  kbdiag space

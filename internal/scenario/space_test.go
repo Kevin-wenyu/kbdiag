@@ -130,7 +130,7 @@ func TestSpacePartialDiskUnknownKeepAnd80Cols(t *testing.T) {
 		}},
 	}
 	seg, maxWAL := int64(16<<20), int64(1<<30)
-	// WALKeepBytes=nil must suppress the "more than max_wal_size plus ..." claim.
+	// WALKeepBytes=nil must suppress the "Exceeds max_wal_size ..." claim.
 	w := facts.SpaceWAL{Status: facts.StatusOK, Rows: []facts.WAL{{Files: 100, Bytes: 2 << 30, MaxWALSizeBytes: &maxWAL, WALKeepBytes: nil, WALSegmentBytes: &seg}}}
 	longLoc := "/mnt/kingbase/tablespaces/very_long_production_analytics_tablespace_01"
 	ts := facts.SpaceTablespaces{Status: facts.StatusOK, Rows: []facts.Tablespace{{Name: "analytics_archive_ts", Location: &longLoc, SizeBytes: i64(10 << 30)}}}
@@ -146,22 +146,22 @@ func TestSpacePartialDiskUnknownKeepAnd80Cols(t *testing.T) {
 	}
 	joinedOut := strings.Join(joinedParts, "")
 	for _, want := range []string{
-		"partial     : skipped (insufficient_privilege: statfs /data/sys_wal:",
-		"data_directory",
-		"name     : analytics_archive_ts",
-		"size     : 10 GB",
+		"disk: insufficient_privilege: statfs /data/sys_wal:",
+		"partial", "data_directory",
+		"NAME=analytics_archive_ts",
+		"SIZE=10 GB",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("missing %q in:\n%s", want, out)
 		}
 	}
-	if !strings.Contains(joinedOut, "location :/mnt/kingbase/tablespaces/very_long_production_analytics_tablespace_01") {
+	if !strings.Contains(joinedOut, "LOCATION=/mnt/kingbase/tablespaces/very_long_production_analytics_tablespace_01") {
 		t.Errorf("missing location in:\n%s", out)
 	}
-	if strings.Contains(out, "more than max_wal_size plus") {
+	if strings.Contains(out, "Exceeds max_wal_size") {
 		t.Errorf("unexpected comparison hint with nil WALKeepBytes:\n%s", out)
 	}
-	if strings.Count(out, "DISK\n----") != 1 {
+	if strings.Count(out, "DISK\n") != 1 {
 		t.Errorf("expected single DISK section, got:\n%s", out)
 	}
 	for _, line := range strings.Split(strings.TrimSuffix(out, "\n"), "\n") {
@@ -169,4 +169,34 @@ func TestSpacePartialDiskUnknownKeepAnd80Cols(t *testing.T) {
 			t.Errorf("line exceeds 80 cols (%d): %q", len(line), line)
 		}
 	}
+}
+
+func TestSpaceFilesystemBounds(t *testing.T) {
+	c := v02Context("primary", "kbdiag_ro", "local")
+	disk := node1Disk("/数据")
+	loc := "/索引"
+	disk.Rows[1].FSID = "b"
+	disk.Rows = append(disk.Rows, facts.Mount{Kind: "tablespace", Path: loc, Disk: facts.Disk{FSID: "b"}})
+	ts := facts.SpaceTablespaces{Status: facts.StatusOK, Rows: []facts.Tablespace{{Name: "sys_default", SizeBytes: i64(1 << 30)}, {Name: "sys_global"}, {Name: "custom", Location: &loc, SizeBytes: i64(2 << 30)}}}
+	wal := facts.SpaceWAL{Status: facts.StatusOK, Rows: []facts.WAL{{Bytes: 3 << 30}}}
+	db := facts.InstDatabases{Status: facts.StatusOK}
+	for _, cols := range []string{"120", "100", "60"} {
+		t.Setenv("COLUMNS", cols)
+		var b bytes.Buffer
+		if err := Space(c, db, ts, wal, disk).WriteText(&b); err != nil {
+			t.Fatal(err)
+		}
+		for _, want := range []string{"lower bound", "lower bound: 1024 MB", "lower bound: 5120 MB", "partial", "missing sizes=1", "/数据", "/索引"} {
+			if !strings.Contains(b.String(), want) {
+				t.Fatal(want, b.String())
+			}
+		}
+		if strings.Contains(b.String(), "row 1") || strings.Contains(b.String(), "space.tablespaces") {
+			t.Fatal(b.String())
+		}
+	}
+	wal.Rows = nil
+	assertGolden(t, "space_missing_wal", Space(c, db, ts, wal, disk))
+	assertGolden(t, "space_db", SpaceDatabases(c, facts.InstDatabases{Status: facts.StatusOK, Rows: []facts.Database{{Datname: "销售", SizeBytes: i64(1024)}, {Datname: "hidden"}}}, "", 1))
+	assertGolden(t, "space_tablespace", SpaceTablespaces(c, ts, "", 0))
 }

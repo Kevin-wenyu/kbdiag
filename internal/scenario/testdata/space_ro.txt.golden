@@ -1,46 +1,25 @@
-space  UNKNOWN  (primary, kbdiag_ro@remote, 2026-09-27T21:20:09+08:00)
-
-COVERAGE
---------
-  space.wal: skipped (insufficient_privilege 42501: permission denied for function sys_ls_waldir)
-
-REDACTED
---------
-  space.tablespaces.size_bytes: 2 rows (insufficient_privilege)
+space UNKNOWN  primary  kbdiag_ro@remote  2026-09-27 21:20:09+08
+UNKNOWN  sys_wal: insufficient_privilege 42501: permission denied for function sys_ls_waldir
+UNKNOWN  tablespaces: masked=2
 
 DISK
-----
-  not_applicable  (remote connection)
+  incomplete: not_applicable (remote connection)
+  Instance lower bound unavailable (0 filesystems).
 
-CAPACITY SCOPE
---------------
-  Databases and tablespaces overlap. Do not add these totals.
-
-WAL
----
-  skipped  (insufficient_privilege 42501: permission denied for function sys_ls_waldir)
-
-DATABASES
----------
-  count : 5
-  total : 382 MB
-  database    size
-  --------  ------
+DATABASES  count=5  visible total=382 MB
+  DATABASE  SIZE
   test      325 MB
-  esrep      15 MB
-  mydb       14 MB
-  kingbase   14 MB
-  security   14 MB
+  esrep     15 MB
+  mydb      14 MB
+  kingbase  14 MB
+  security  14 MB
 
-TABLESPACES
------------
-  count : 3
-  name         location               size
-  -----------  -------------------  ------
+TABLESPACES  count=3
+  NAME         LOCATION             SIZE
   sys_default  (in data_directory)  411 MB
-  sys_global   (in data_directory)       -
-  sysaudit     (in data_directory)       -
+  sys_global   (in data_directory)  -
+  sysaudit     (in data_directory)  -
+  Databases and tablespaces overlap. Do not add totals.
 
 NEXT
-----
-  kbdiag object table  # inspect tables in the current database
+  kbdiag object table

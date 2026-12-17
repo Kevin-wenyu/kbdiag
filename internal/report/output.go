@@ -111,6 +111,10 @@ func probeLabel(id string) string {
 		return "cluster_sync"
 	case facts.WALPositionID:
 		return "wal_pos"
+	case facts.SpaceDiskID:
+		return "disk"
+	case facts.SpaceTablespacesID:
+		return "tablespaces"
 	case facts.SpaceWALID:
 		return "sys_wal"
 	case facts.ArchiveReadyID:
@@ -136,7 +140,7 @@ func (r *Report) missingProbes() map[string]string {
 			if strings.HasPrefix(reason, "inst.info was not collected") {
 				reason = "missing instance info"
 			}
-			if strings.HasPrefix(reason, "insufficient_privilege:") {
+			if !strings.HasPrefix(r.Command, "space") && strings.HasPrefix(reason, "insufficient_privilege:") {
 				reason = "insufficient_privilege"
 			}
 			missing[id] = reason

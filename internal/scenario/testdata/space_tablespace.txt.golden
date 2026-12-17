@@ -1,0 +1,12 @@
+space tablespace UNKNOWN  primary  kbdiag_ro@local  2026-09-27 21:20:09+08
+UNKNOWN  tablespaces: masked=1
+
+TABLESPACES  count=3
+  NAME         LOCATION             SIZE
+  custom       /索引                2048 MB
+  sys_default  (in data_directory)  1024 MB
+  sys_global   (in data_directory)  -
+  Databases and tablespaces overlap. Do not add totals.
+
+NEXT
+  kbdiag space
