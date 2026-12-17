@@ -32,6 +32,9 @@ type Report struct {
 	slots          *slotsView
 	statusActivity []facts.Wait
 	layout         func(*Report, io.Writer) error // the v0.2 commands' text layouts
+	// constitution renders the whole v2.5 text output (header, sections,
+	// NEXT) for the ha/wal domain commands; when set it owns WriteTextAt.
+	constitution func(*Report, io.Writer) error
 }
 
 type Context struct {

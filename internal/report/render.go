@@ -34,6 +34,13 @@ func (r *Report) WriteTextAt(w io.Writer, endpoint string) error {
 	if r.locks != nil {
 		return r.locks.write(r, w, endpoint)
 	}
+	if r.constitution != nil {
+		text := *r
+		if endpoint != "" {
+			text.Context.Endpoint = endpoint
+		}
+		return text.constitution(&text, w)
+	}
 	if _, target := r.Data[facts.TxnTargetID]; r.sessions != nil || r.session != nil || r.txn != nil || (target && r.layout != nil) {
 		text := *r
 		if endpoint != "" {
@@ -63,7 +70,7 @@ func (r *Report) WriteTextAt(w io.Writer, endpoint string) error {
 	case r.sessions != nil:
 		bodyErr = r.sessions.write(r, w, r.Data[facts.SessionActivityID])
 	case r.slots != nil:
-		bodyErr = r.slots.write(w)
+		bodyErr = r.slots.write(r, w)
 	case r.waits != nil:
 		bodyErr = r.waits.write(r, w)
 	case r.txn != nil:

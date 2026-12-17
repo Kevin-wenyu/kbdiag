@@ -103,6 +103,26 @@ func probeLabel(id string) string {
 		return "slots"
 	case facts.ArchiveStatusID:
 		return "archive"
+	case facts.ClusterNodesID:
+		return "cluster"
+	case facts.ClusterEventsID:
+		return "cluster_events"
+	case facts.ClusterSyncID:
+		return "cluster_sync"
+	case facts.WALPositionID:
+		return "wal_pos"
+	case facts.SpaceWALID:
+		return "sys_wal"
+	case facts.ArchiveReadyID:
+		return "archive_queue"
+	case facts.CheckpointStatsID:
+		return "checkpoint_stats"
+	case facts.CheckpointLastID:
+		return "last_checkpoint"
+	case facts.CheckpointSettingsID:
+		return "checkpoint_cfg"
+	case facts.SlotDetailID:
+		return "slot"
 	default:
 		return id
 	}

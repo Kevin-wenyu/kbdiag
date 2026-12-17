@@ -185,7 +185,8 @@
       "sender_port",
       "slot_name",
       "last_msg_age_s",
-      "wal_receiver_timeout_s"
+      "wal_receiver_timeout_s",
+      "received_tli"
     ],
     "license.info": [
       "valid_days",

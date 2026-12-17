@@ -205,7 +205,7 @@ func statusFacts(role string) (facts.Context, facts.InstInfo, facts.InstDatabase
 		info.StartTime, info.UptimeS, info.Connections = time.Date(2026, 9, 23, 15, 44, 58, 0, cst), 268991, 3
 		n.Rows = nil
 		u = facts.InstUpstream{Status: facts.StatusOK, Rows: []facts.Upstream{{Status: str("streaming"), SenderHost: str("192.168.105.10"),
-			SenderPort: i32(54321), SlotName: str("repmgr_slot_2"), LastMsgAgeS: f64(8.0), WALReceiverTimeoutS: f64(30)}}}
+			SenderPort: i32(54321), SlotName: str("repmgr_slot_2"), LastMsgAgeS: f64(8.0), WALReceiverTimeoutS: f64(30), ReceivedTLI: i32(3)}}}
 		disk = facts.Disk{TotalBytes: 213452304384, UsedBytes: 12501807104, AvailBytes: 200950497280}
 	}
 	return c, facts.InstInfo{Status: facts.StatusOK, Rows: []facts.Info{info}}, d, n, u, facts.InstDisk{Status: facts.StatusOK, Rows: []facts.Disk{disk}}
@@ -729,12 +729,12 @@ func TestSlotsNarrow80ColsHorizonSortAndCompactCards(t *testing.T) {
 		t.Fatal(err)
 	}
 	out := buf.String()
-	for _, want := range []string{"name         : horizon_zero_wal", "catalog xmin : 90", "active       : yes (pid 12345)", "subscriber/consumer"} {
+	for _, want := range []string{"NAME=horizon_zero_wal", "CATALOG_XMIN=90", "ACTIVE=yes (pid 12345)", "subscriber/consumer"} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("missing %q in narrow slots output:\n%s", want, out)
 		}
 	}
-	slotSec := out[strings.Index(out, "SLOTS\n-----"):]
+	slotSec := out[strings.Index(out, "SLOTS (3)"):]
 	if strings.Index(slotSec, "horizon_zero_wal") > strings.Index(slotSec, "wal_only") {
 		t.Fatalf("expected inactive horizon blocker before wal_only in SLOTS:\n%s", out)
 	}

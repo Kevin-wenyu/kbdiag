@@ -12,6 +12,7 @@ import (
 	"github.com/Kevin-wenyu/kbdiag/internal/facts"
 	"github.com/Kevin-wenyu/kbdiag/internal/report"
 	"github.com/Kevin-wenyu/kbdiag/internal/rule"
+	"golang.org/x/text/width"
 )
 
 // Exercise every source field, so adding a source without collecting it once
@@ -110,6 +111,21 @@ func TestHASummaryPreservesLeafFindings(t *testing.T) {
 	}
 }
 
+// textWidth mirrors report.displayWidth (unexported): East-Asian wide and
+// fullwidth runes count as two columns.
+func textWidth(s string) int {
+	n := 0
+	for _, r := range s {
+		switch width.LookupRune(r).Kind() {
+		case width.EastAsianWide, width.EastAsianFullwidth:
+			n += 2
+		default:
+			n++
+		}
+	}
+	return n
+}
+
 func TestDomainASCIIWidthAndJSONStability(t *testing.T) {
 	c := facts.Context{Role: "primary", Version: "KES V9", User: "reader", Database: "app", CollectedAt: time.Unix(0, 0)}
 	d := CollectHASummary(context.Background(), HASummarySources{})
@@ -148,19 +164,38 @@ func TestDomainASCIIWidthAndJSONStability(t *testing.T) {
 				case "inst.summary":
 					wantLabel = "server"
 				}
-				for _, s := range []string{wantLabel + "  ", "endpoint=host:54321"} {
-					if !strings.Contains(out.String(), s) {
-						t.Fatalf("missing %s: %s", s, out.String())
+				// The v2.5 constitution views (ha/wal domain) keep UTF-8 and
+				// render the shared viewHeader; the older domain views still
+				// escape everything to ASCII with an endpoint= token.
+				constitution := map[string]bool{
+					"repl": true, "slots": true, "cluster": true, "ha": true,
+				}[wantLabel]
+				if constitution {
+					for _, s := range []string{wantLabel + " ", "reader@host:54321"} {
+						if !strings.Contains(out.String(), s) {
+							t.Fatalf("missing %s: %s", s, out.String())
+						}
+					}
+				} else {
+					for _, s := range []string{wantLabel + "  ", "endpoint=host:54321"} {
+						if !strings.Contains(out.String(), s) {
+							t.Fatalf("missing %s: %s", s, out.String())
+						}
 					}
 				}
 				for _, b := range out.Bytes() {
-					if b > 127 || b == 27 {
+					if b == 27 || (!constitution && b > 127) {
 						t.Fatalf("non-ASCII/control output: %q", out.String())
 					}
 				}
 				for _, line := range strings.Split(out.String(), "\n") {
-					if len(line) > width {
+					if textWidth(line) > width {
 						t.Fatalf("line exceeds width %d: %q", width, line)
+					}
+					for _, b := range []byte(line) {
+						if b < 32 || b == 127 {
+							t.Fatalf("control byte in output: %q", out.String())
+						}
 					}
 				}
 			})

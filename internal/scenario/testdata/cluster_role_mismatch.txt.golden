@@ -1,20 +1,16 @@
-ha cluster  WARN  (standby, system@local, db=esrep, 2026-09-27T21:20:09+08:00)
+ha cluster WARN  standby  system@local  db=esrep  2026-09-27 21:20:09+08
+WARN repmgr says this node (node1) is a primary, but the database is a standby: repmgr acts on the wrong role until its
+  metadata is corrected
 
 NODES
------
-  count : 2  (repmgr metadata in database esrep)
-  id  name   type     upstream  active  priority  location  slot
-  --  -----  -------  --------  ------  --------  --------  -------------
-  1   node1  primary  -         yes            -  -         repmgr_slot_1
-  2   node2  standby  node1     yes            -  -         repmgr_slot_2
+  2 nodes in repmgr metadata (database esrep)
+  ID  NAME   TYPE     UPSTREAM  ACTIVE  PRIORITY  LOCATION  SLOT
+  1   node1  primary  -         yes     -         -         repmgr_slot_1
+  2   node2  standby  node1     yes     -         -         repmgr_slot_2
   this node is node1: repmgr says primary, the database is a standby
+
+EVENTS
   No historical events observed
 
-FINDINGS
---------
-  [WARN] cluster.role_mismatch repmgr says this node (node1) is a primary, but the database is a standby: repmgr acts on
-    the wrong role until its metadata is corrected
-
 NEXT
-----
-  kbdiag ha repl  # what this node streams to or from
+  kbdiag ha repl

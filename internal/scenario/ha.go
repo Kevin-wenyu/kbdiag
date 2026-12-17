@@ -41,9 +41,11 @@ func HASummary(c facts.Context, d HASummaryData) *report.Report {
 			}
 		}
 	}
-	return mergeDomainSummary("ha.summary", c, cluster,
+	out := mergeDomainSummary("ha.summary", c, cluster,
 		Repl(c, d.Downstreams, d.Sync, d.Upstream, d.Replay), Slots(c, d.Slots),
 		WAL(c, d.Position, d.WAL, d.Slots, d.Ready), Archive(c, d.Archive, d.Ready))
+	out.SetHASummary()
+	return out
 }
 
 // mergeDomainSummary reuses judgments and evidence verbatim. It never recreates
