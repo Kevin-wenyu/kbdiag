@@ -16,7 +16,9 @@ func (r *Report) commandHeader(cmd, endpoint string, info map[string]any) string
 	}
 	if endpoint == "" || strings.HasPrefix(endpoint, "/tmp/.s.KINGBASE.") {
 		endpoint = c.Location
-		if info["port"] != nil {
+		if port, ok := strings.CutPrefix(c.Endpoint, "/tmp/.s.KINGBASE."); ok && r.Command == "check" {
+			endpoint += ":" + port
+		} else if info["port"] != nil {
 			endpoint += ":" + cell(info["port"])
 		}
 	}
@@ -59,6 +61,8 @@ type outputAlert struct {
 
 func probeLabel(id string) string {
 	switch id {
+	case CheckDomainsID:
+		return "domains"
 	case "inst.downstreams", "repl.downstreams":
 		return "replication"
 	case "inst.disk":
@@ -194,7 +198,7 @@ func (r *Report) missingProbes() map[string]string {
 				reason = "missing relation metadata"
 			}
 			switch r.Command {
-			case "profile", "progress", "waits", "maint.summary", "vacuum", "freeze", "space", "space.db", "space.tablespace", "obj.summary", "obj.tables", "obj.indexes", "obj.partition", "table", "seq":
+			case "check", "profile", "progress", "waits", "maint.summary", "vacuum", "freeze", "space", "space.db", "space.tablespace", "obj.summary", "obj.tables", "obj.indexes", "obj.partition", "table", "seq":
 			// These views rely on the header for the full failure reason.
 			default:
 				if strings.HasPrefix(reason, "insufficient_privilege:") {

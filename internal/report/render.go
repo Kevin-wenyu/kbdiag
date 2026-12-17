@@ -57,10 +57,6 @@ func (r *Report) WriteTextAt(w io.Writer, endpoint string) error {
 			return renderDomainBody(&text, w)
 		}
 	}
-	if r.Command == "check" && r.layout != nil {
-		text := *r
-		return text.layout(&text, w)
-	}
 	pal := paletteFor(w)
 	width := termWidth(w)
 	// Render body sections first, then unified FINDINGS and NEXT (except legacy
