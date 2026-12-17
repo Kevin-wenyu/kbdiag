@@ -36,32 +36,27 @@ kbdiag txn --json                       # raw 64-bit XID strings (txn.target) an
 - **Usage error (`exit=64`)**: `--xid` and `--gid` together, `--xid <= 0`/non-decimal, or empty `--gid=""`.
 - **Owner vs horizon isolation & `txn.feedback` topology limit**: Sessions or slots holding only `backend_xmin` / `slot.xmin` / `catalog_xmin` are separated from actual XID owners (`backend_xid`, `2PC`) and `catalog_candidate_xid` is isolated from `user_table_candidate_xid`. Under `repmgr` slotted topologies (`primary_slot_name`), standby `hot_standby_feedback` is recorded in the physical slot's `xmin` (`slot_retainer`) while `sys_stat_replication.backend_xmin` remains `NULL`. Non-null `backend_xmin` (`feedback_retainer`) only occurs for slotless physical standbys (verified on a temporary slotless KES V8 standby; the KES V9 non-null `backend_xmin` branch is unit-test verified only). On standbys, check `2PC` and full horizon coverage on the primary and never commit/roll back without consulting the coordinator.
 
-## Example (KES V9 Primary, `COLUMNS=80`)
+## Example from the prepared transaction fixture
+
+The header lists alerts and gaps in horizon coverage. A missing source can hide an older holder. Open transactions show `user@client/db`, the application and SQL when visible. For 2PC, start with `lock` and inspect the quoted GID. NEXT omits the GID command for non-ASCII or control characters.
 
 ```text
-txn  OK  (primary, system@local, endpoint=/tmp/.s.KINGBASE.54321,
-    2026-12-07T13:44:56Z)
+txn WARN  primary  system@local  2026-09-26 19:42:53+08
+WARN  two-phase transaction kbdiag_inj_2pc prepared 2s ago and not finished, holding back the vacuum horizon
+UNKNOWN  repl_feedback, slots: horizon not collected (older horizon holder may exist)
 
 HORIZON
--------
-  OK scope=primary_cleanup (observed candidates)
-  oldest_observed_xid : 153022
-  user_table_candidate_xid : 153022
-  catalog_candidate_xid : -
+  WARN primary_cleanup  oldest=6175 user_table=6175 catalog=-
+  xid=6175 owner 2PC kbdiag_inj_2pc
+  Candidates do not prove tuple retention.
 
-HOLDERS
--------
-  xid=153022 slot_retainer scope=user_table slot repmgr_slot_2 xmin
-
-HORIZON COVERAGE
-----------------
-  coverage=complete; candidates do not prove tuple retention
-  No open transactions observed
-  No prepared transactions observed
+PREPARED TRANSACTIONS
+  Check the 2PC coordinator before commit/rollback.
+  xid=6175 age=2s gid=kbdiag_inj_2pc system/test
 
 NEXT
-----
-  kbdiag -h '/tmp' -p 54321 -U 'system' -d 'test' slots  # inspect slot horizon
+  kbdiag lock
+  kbdiag txn --gid 'kbdiag_inj_2pc'
 ```
 
 ## Related Commands

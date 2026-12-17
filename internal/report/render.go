@@ -34,7 +34,7 @@ func (r *Report) WriteTextAt(w io.Writer, endpoint string) error {
 	if r.locks != nil {
 		return r.locks.write(r, w, endpoint)
 	}
-	if r.sessions != nil || r.session != nil {
+	if _, target := r.Data[facts.TxnTargetID]; r.sessions != nil || r.session != nil || r.txn != nil || (target && r.layout != nil) {
 		text := *r
 		if endpoint != "" {
 			text.Context.Endpoint = endpoint

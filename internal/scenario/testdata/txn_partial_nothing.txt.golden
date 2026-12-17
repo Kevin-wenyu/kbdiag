@@ -1,31 +1,7 @@
-txn  UNKNOWN  (primary, system@local, 2026-09-26T19:40:48+08:00)
-
-COVERAGE
---------
-  session.activity: skipped (track_activities=off)
-  slot.list: skipped (slot horizon not collected)
-  txn.feedback: skipped (replication feedback not collected)
-  txn.prepared: error (XX000: boom)
+txn UNKNOWN  primary  system@local  2026-09-26 19:40:48+08
+UNKNOWN  prepared: XX000: boom (older horizon holder may exist)
+UNKNOWN  repl_feedback, slots: horizon not collected (older horizon holder may exist)
+UNKNOWN  sessions: track_activities=off (older horizon holder may exist)
 
 HORIZON
--------
-  UNKNOWN scope=primary_cleanup (observed candidates)
-  oldest_observed_xid : -
-  user_table_candidate_xid : -
-  catalog_candidate_xid : -
-
-HOLDERS
--------
-  none observed
-
-HORIZON COVERAGE
-----------------
-  coverage=partial; candidates do not prove tuple retention
-  session.activity not collected/fully visible; an older horizon holder may exist
-  txn.prepared not collected/fully visible; an older horizon holder may exist
-  slot.list not collected/fully visible; an older horizon holder may exist
-  txn.feedback not collected/fully visible; an older horizon holder may exist
-  session.activity: skipped
-  > track_activities=off
-  txn.prepared: error
-  > XX000: boom
+  UNKNOWN primary_cleanup  oldest=- user_table=- catalog=-

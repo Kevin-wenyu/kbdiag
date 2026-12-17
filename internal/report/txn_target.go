@@ -5,6 +5,7 @@ import (
 	"io"
 
 	"github.com/Kevin-wenyu/kbdiag/internal/facts"
+	"github.com/Kevin-wenyu/kbdiag/internal/rule"
 )
 
 // SetTxnTarget sets only the drill layout; it deliberately does not replace
@@ -17,46 +18,50 @@ func (r *Report) SetTxnTarget(args ...any) {
 		}
 	}
 	r.layout = func(r *Report, w io.Writer) error {
-		pal := paletteFor(w)
+		missing := r.missingProbes()
 		width := termWidth(w)
-		diagnosticSection(w, pal, "TARGET")
-		var items []kvItem
+		body := []string{"", "TARGET"}
+
 		if target.TargetKind == "xid" {
-			items = append(items, kvItem{Key: "target", Value: "xid " + deref(target.TargetXID)})
+			body = append(body, "  target=xid "+deref(target.TargetXID))
 		} else {
-			items = append(items, kvItem{Key: "target", Value: "gid " + deref(target.TargetGID)})
+			body = append(body, "  target=gid "+deref(target.TargetGID))
 		}
-		items = append(items, kvItem{Key: "match", Value: target.MatchKind})
+		body = append(body, "  match="+target.MatchKind)
 		if len(target.OwnerPIDs) > 0 {
-			items = append(items, kvItem{Key: "owner_pids", Value: fmt.Sprintf("%v", target.OwnerPIDs)})
+			body = append(body, fmt.Sprintf("  owner_pids=%v", target.OwnerPIDs))
 		}
 		for _, h := range target.HorizonRefs {
-			items = append(items, kvItem{Key: "horizon", Value: h})
+			body = append(body, "  horizon="+h)
 		}
 		if target.PreparedGID != nil {
-			items = append(items, kvItem{Key: "prepared_gid", Value: deref(target.PreparedGID)})
+			body = append(body, "  prepared_gid="+deref(target.PreparedGID))
+			body = append(body, "  Check the 2PC coordinator before commit/rollback.")
 		}
 		if target.PreparedOwner != nil {
-			items = append(items, kvItem{Key: "prepared_owner", Value: deref(target.PreparedOwner)})
+			body = append(body, "  prepared_owner="+deref(target.PreparedOwner))
 		}
 		if len(target.BlockingPIDs) > 0 {
-			items = append(items, kvItem{Key: "blocking_pids", Value: fmt.Sprintf("%v", target.BlockingPIDs)})
+			body = append(body, fmt.Sprintf("  blocking_pids=%v", target.BlockingPIDs))
 		}
 		if len(target.BlockedByPIDs) > 0 {
-			items = append(items, kvItem{Key: "blocked_by_pids", Value: fmt.Sprintf("%v", target.BlockedByPIDs)})
+			body = append(body, fmt.Sprintf("  blocked_by_pids=%v", target.BlockedByPIDs))
 		}
-		if err := writeKVBlock(w, "  ", items, width); err != nil {
-			return err
+		var commands []string
+		if target.PreparedGID != nil || len(target.BlockingPIDs)+len(target.BlockedByPIDs) > 0 {
+			commands = append(commands, "kbdiag lock")
 		}
-		if err := writeCompactFindings(w, pal, r.Findings, width); err != nil {
-			return err
+		for _, pid := range target.OwnerPIDs {
+			commands = append(commands, fmt.Sprintf("kbdiag session %d", pid))
 		}
-		var next []nextEntry
 		for _, f := range r.Findings {
-			for _, n := range f.Next {
-				next = append(next, nextEntry{Command: n.Command, SQL: n.SQL, Note: n.Note})
+			if f.Level == rule.LevelOK {
+				body = append(body, "  "+f.ID+": "+f.Symptom)
+			}
+			if f.ID == "slot.inactive" {
+				commands = append(commands, "kbdiag ha slots")
 			}
 		}
-		return writeNextSection(w, pal, r, next, width)
+		return r.writeTxnLines(w, width, r.viewHeader("txn", width, missing), body, commands)
 	}
 }

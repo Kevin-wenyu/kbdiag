@@ -55,8 +55,8 @@ func TestTxnHorizonLimitAndPartialEvidence(t *testing.T) {
 	if strings.Count("\n"+rendered, "\nCOVERAGE\n") > 1 {
 		t.Fatalf("duplicate COVERAGE heading:\n%s", rendered)
 	}
-	if !strings.Contains(rendered, "HORIZON COVERAGE\n----------------") {
-		t.Fatalf("missing HORIZON COVERAGE section:\n%s", rendered)
+	if strings.Contains(rendered, "COVERAGE") || !strings.Contains(rendered, "timeout 57014") || !strings.Contains(rendered, "older horizon holder may exist") {
+		t.Fatalf("incorrect inline coverage:\n%s", rendered)
 	}
 }
 
@@ -129,6 +129,86 @@ func TestTxnStandbyHorizonDoesNotOverrideLocalVerdict(t *testing.T) {
 		}
 		if p.Rows[0][0] != "UNKNOWN" || p.Rows[0][1] != "primary_cleanup" {
 			t.Fatalf("summary=%+v", p.Rows)
+		}
+	}
+}
+
+func TestTxnNarrowText(t *testing.T) {
+	t.Setenv("COLUMNS", "60")
+	a := facts.SessionActivity{Status: facts.StatusOK, Rows: []facts.Session{{PID: 999991, BackendXID: xid(123), Usename: str("用户"), ClientAddr: str("192.0.2.112"), Datname: str("数据库"), ApplicationName: str("报表"), State: str("active"), Query: str("select '中文\x1b\u202e'")}}}
+	p := facts.TxnPrepared{Status: facts.StatusOK, Rows: []facts.Prepared{{Transaction: 113, GID: "prep:b;c"}, {Transaction: 114, GID: "中文"}}}
+	ctx := facts.Context{Role: "primary", Endpoint: "example.com:54321", Host: "example.com", Port: 54321, User: "system", Database: "test"}
+	r := Txn(ctx, a, p, TxnOptions{Thresholds: rule.Defaults})
+	var b bytes.Buffer
+	if err := r.WriteText(&b); err != nil {
+		t.Fatal(err)
+	}
+	normalize := func() string { return strings.Join(strings.Fields(strings.ReplaceAll(b.String(), "\\\n", " ")), " ") }
+	s := normalize()
+	const base = "kbdiag -h 'example.com' -p 54321 -U 'system' -d 'test' "
+	for _, want := range []string{"PID 999991", "用户@192.0.2.112/数据库", "app=报表", "中文", base + "txn --gid 'prep:b;c'", base + "lock"} {
+		if !strings.Contains(s, want) {
+			t.Errorf("missing %q:\n%s", want, s)
+		}
+	}
+	for _, bad := range []string{"\x1b", "\u202e", "--gid '中文'", "txn --json", "----", "HORIZON COVERAGE"} {
+		if strings.Contains(s, bad) {
+			t.Errorf("unexpected %q", bad)
+		}
+	}
+	p.Rows = p.Rows[1:]
+	b.Reset()
+	if err := Txn(ctx, a, p, TxnOptions{Thresholds: rule.Defaults}).WriteText(&b); err != nil {
+		t.Fatal(err)
+	}
+	if s := normalize(); strings.Contains(s, "--gid") || !strings.Contains(s, base+"lock") || !strings.Contains(s, "gid=中文") {
+		t.Fatal(s)
+	}
+
+}
+
+func TestTxnMalformedHorizon(t *testing.T) {
+	t.Setenv("COLUMNS", "60")
+	r := Txn(facts.Context{}, facts.SessionActivity{Status: facts.StatusOK}, facts.TxnPrepared{Status: facts.StatusOK}, TxnOptions{})
+	h := r.Data[facts.TxnHorizonID].Rows
+	h[0][6] = 42
+	r.AddProbe(facts.TxnHorizonHoldersID, facts.StatusOK, "", facts.HorizonHolderColumns, [][]any{{1}, {1, 2, 3, 4, 5}}, 0)
+	var b bytes.Buffer
+	if err := r.WriteText(&b); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(b.String(), "invalid holder") || !strings.Contains(b.String(), "invalid missing sources") {
+		t.Fatal(b.String())
+	}
+	h[0][5], h[0][6] = "partial", []string{}
+	b.Reset()
+	if err := r.WriteText(&b); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(b.String(), "partial coverage") {
+		t.Fatal(b.String())
+	}
+	h[0] = nil
+	b.Reset()
+	if err := r.WriteText(&b); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(b.String(), "invalid horizon summary") {
+		t.Fatal(b.String())
+	}
+}
+
+func TestTxnTargetNarrowText(t *testing.T) {
+	t.Setenv("COLUMNS", "60")
+	for _, o := range []TxnTargetOptions{{Kind: "gid", GID: "prep:b;c"}, {Kind: "xid", XID: 123}} {
+		r := TxnTarget(facts.Context{Role: "primary"}, o, facts.SessionActivity{Status: facts.StatusOK}, facts.TxnPrepared{Status: facts.StatusOK, Rows: []facts.Prepared{{GID: "prep:b;c", Transaction: 123, Owner: "应用\u202e"}}}, facts.LockList{Status: facts.StatusOK})
+		var b bytes.Buffer
+		if err := r.WriteText(&b); err != nil {
+			t.Fatal(err)
+		}
+		s := b.String()
+		if !strings.Contains(s, "target="+o.Kind) || !strings.Contains(s, "kbdiag lock") || !strings.Contains(s, "应用") || strings.ContainsAny(s, "\u202e\x1b") || strings.Contains(s, "----") {
+			t.Fatal(s)
 		}
 	}
 }

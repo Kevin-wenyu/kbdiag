@@ -71,7 +71,17 @@ func probeLabel(id string) string {
 		return "instance"
 	case "inst.upstream":
 		return "receiver"
-	case facts.SessionActivityID:
+	case facts.TxnFeedbackID:
+		return "repl_feedback"
+	case facts.TxnPreparedID:
+		return "prepared"
+	case facts.TxnHorizonID:
+		return "horizon"
+	case facts.TxnHorizonHoldersID:
+		return "horizon_holders"
+	case facts.TxnTargetID:
+		return "target"
+	case facts.TxnLongID, facts.SessionActivityID:
 		return "sessions"
 	case facts.LockListID:
 		return "locks"
