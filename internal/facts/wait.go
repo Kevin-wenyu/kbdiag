@@ -21,8 +21,10 @@ type Wait struct {
 	// text a background process running with no wait event from a busy
 	// client (stage 9, the KES ksh writer). Walsenders is the subset of
 	// background processes with backend_type = 'walsender'.
-	Background []int32
-	Walsenders []int32
+	Background     []int32
+	Walsenders     []int32
+	OldestXactS    *float64
+	LockClientPIDs []int32
 }
 
 func (w Wait) Row() []any {
@@ -59,4 +61,15 @@ func (s WaitSummary) Redacted() []Redaction {
 	add(ReasonInsufficientPrivilege, masked)
 	add(ReasonTrackActivitiesOff, untracked)
 	return out
+}
+
+const StatusLockWaitID = "status.lock_wait"
+
+// StatusLockWait retains the initial client count even when waits end between samples.
+type StatusLockWait struct {
+	Status  Status
+	Reason  string
+	MaxS    *float64
+	Covered int
+	Total   int
 }

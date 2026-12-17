@@ -29,7 +29,7 @@ CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o kbdiag ./cmd/kbdiag
 将二进制拷至数据库主机，以 `kingbase` 系统用户直接运行（默认走本机 `/tmp/.s.KINGBASE.54321` socket）：
 
 ```bash
-./kbdiag status                                                       # 登机第一眼：角色、连接、延迟、本机磁盘
+./kbdiag status                                                       # 登机第一眼：角色、连接（含自身）、客户端活动（不含自身）、复制延迟、本机磁盘
 ./kbdiag lock --tree                                                  # 阻塞等待链与源头持锁者
 ./kbdiag object partition -d app sales.trade --tree --bounds          # 无锁复合分区树与分区边界
 ./kbdiag wal retention                                                # 复制槽、归档积压与 WAL 保留原因
@@ -37,6 +37,8 @@ CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o kbdiag ./cmd/kbdiag
 ```
 
 **退出码（Nagios 约定）**：`0` OK · `1` WARN · `2` FAIL · `3` UNKNOWN · `64` 参数错误 · `69` 连接失败
+
+v2.5 的 `status` 还检查长事务、锁等待时长、独立 WAL 盘、同步复制、复制槽和归档。新增告警或缺测可能改变退出码，升级监控脚本前请核对 `status --json`。
 
 ## 真机输出预览
 

@@ -1,37 +1,14 @@
-status  WARN  (KingbaseES V008R006C009B0014, standby, system@remote,
-    2026-09-26T18:28:10+08:00)
+status WARN  standby  system@remote:54321  2026-09-26 18:28:10+08
+WARN  no WAL receiver on this standby
+      Primary-to-standby gap unknown.
 
-COVERAGE
---------
-  inst.disk: not_applicable (remote connection; local disk was not inspected)
-
-INSTANCE
---------
-  uptime      : 3d 2h  (since 2026-09-23 15:44:58)
-  data_dir    : /home/kingbase/cluster/install/kingbase/data  (port 54321)
-  connections : 3 / 97  (max 100, reserved 3, includes collector)
-  activity    : 0 clients, 0 background/workers, 0 unclassified (collector
-    excluded)
-  clients     : 0 running (no wait), 0 lock waits, 0 non-lock waits, 0
-    idle-in-txn
-  license     : permanent
-
-REPLICATION
------------
-  upstream    : no WAL receiver
-  replay      : active, lag 0 bytes
-  downstreams : 0
-
-STORAGE
--------
-  databases   : 5, total 382 MB  (largest: test 325 MB)
-  data_disk   : unavailable (remote connection)
-
-FINDINGS
---------
-  [WARN] inst.upstream the standby has no WAL receiver and is not receiving WAL
-    from the primary: if the primary fails now, no standby can take over
+KES V008R006C009B0014  up=3d2h  license=permanent
+data_dir     /home/kingbase/cluster/install/kingbase/data
+connections  3/97 (max 100, reserved 3, incl self)
+clients      0 (excl self)
+replay       paused=no  replay_gap=0 B
+data_disk    n/a (remote connection)
+databases    5  total=382 MB
 
 NEXT
-----
-  kbdiag ha slots  # run on the primary: is this standby's slot inactive?
+  kbdiag ha repl

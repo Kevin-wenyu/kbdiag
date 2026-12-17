@@ -17,6 +17,11 @@ import (
 	"github.com/Kevin-wenyu/kbdiag/internal/rule"
 )
 
+func TestMain(m *testing.M) {
+	_ = os.Unsetenv("COLUMNS")
+	os.Exit(m.Run())
+}
+
 func i32(v int32) *int32 { return &v }
 func i64(v int64) *int64 { return &v }
 
@@ -41,7 +46,7 @@ func assertPRD(t *testing.T, name string, rep *report.Report) {
 	// Status adds probes while preserving every historical field and value.
 	if strings.HasPrefix(name, "status") {
 		data := got.(map[string]any)["data"].(map[string]any)
-		for _, id := range []string{"license.info", "repl.replay", "wait.summary", "repl.downstreams"} {
+		for _, id := range []string{"license.info", "repl.replay", "wait.summary", "repl.downstreams", "status.wal_disk", "status.lock_wait", "archive.status", "repl.sync", "slot.list"} {
 			delete(data, id)
 		}
 	}
@@ -216,7 +221,7 @@ func statusReport(c facts.Context, i facts.InstInfo, d facts.InstDatabases, n fa
 	if c.Role == "standby" {
 		replay = facts.ReplReplay{Status: facts.StatusOK, Rows: []facts.Replay{{ReplayGapBytes: i64(0)}}}
 	}
-	return Status(c, i, d, down, u, disk, facts.LicenseInfo{Status: facts.StatusOK, Rows: []facts.License{{ValidDays: i64(-2)}}}, replay, facts.WaitSummary{Status: facts.StatusOK})
+	return Status(c, i, d, down, u, quietSignals(disk), facts.LicenseInfo{Status: facts.StatusOK, Rows: []facts.License{{ValidDays: i64(-2)}}}, replay, facts.WaitSummary{Status: facts.StatusOK})
 }
 
 func TestStatusMatchesPRD(t *testing.T) {
@@ -229,6 +234,7 @@ func TestStatusStandbyMatchesPRD(t *testing.T) {
 
 func assertGolden(t *testing.T, name string, rep *report.Report) {
 	t.Helper()
+	t.Setenv("COLUMNS", "")
 	checkContract(t, rep)
 	var buf bytes.Buffer
 	if err := rep.WriteText(&buf); err != nil {
@@ -309,9 +315,9 @@ func TestStatusRedacted(t *testing.T) {
 	for _, x := range rep.Redacted {
 		fields = append(fields, x.ProbeID+"."+x.Field)
 	}
-	want := []string{"inst.databases.size_bytes", "inst.downstreams.state", "inst.downstreams.sync_state"}
-	if rep.Verdict != rule.VerdictOK || !reflect.DeepEqual(fields, want) {
-		t.Errorf("verdict=%s redacted=%v, want OK %v", rep.Verdict, fields, want)
+	want := []string{"inst.databases.size_bytes", "inst.downstreams.state", "inst.downstreams.sync_state", "repl.downstreams.sync_state"}
+	if rep.Verdict != rule.VerdictUNKNOWN || !reflect.DeepEqual(fields, want) {
+		t.Errorf("verdict=%s redacted=%v, want UNKNOWN %v", rep.Verdict, fields, want)
 	}
 	c.Role = "standby"
 	rep = statusReport(c, i, facts.InstDatabases{Status: facts.StatusOK}, facts.InstDownstreams{Status: facts.StatusOK},

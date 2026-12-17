@@ -370,12 +370,19 @@ func newStatus(g *globalFlags, stdout io.Writer) *cobra.Command {
 				i := probe.InstInfo(ctx, x)
 				downstreams := probe.ReplDownstreams(ctx, x)
 				upstream := probe.InstUpstream(ctx, x, info)
-				disk := probe.InstDiskContext(ctx, i, g.cfg.Local(), g.cfg.Loopback())
+				disk := probe.SpaceDiskContext(ctx, i, facts.SpaceTablespaces{Status: facts.StatusNotApplicable}, g.cfg.Local(), g.cfg.Loopback())
 				license := probe.LicenseInfo(ctx, x)
 				replay := probe.ReplReplay(ctx, x, info)
 				waits := probe.WaitSummary(ctx, x)
+				signals := scenario.StatusSignals{
+					Disk:    disk,
+					Lock:    probe.StatusLockWait(ctx, x, info, waits),
+					Sync:    probe.ReplSync(ctx, x, info),
+					Slots:   probe.SlotList(ctx, x),
+					Archive: probe.ArchiveStatus(ctx, x),
+				}
 				databases := statusDatabases(ctx, x, g.cfg.QueryTimeout)
-				return scenario.Status(info, i, databases, downstreams, upstream, disk, license, replay, waits)
+				return scenario.Status(info, i, databases, downstreams, upstream, signals, license, replay, waits)
 			})
 		},
 	}

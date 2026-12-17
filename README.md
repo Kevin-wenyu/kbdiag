@@ -29,7 +29,7 @@ CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o kbdiag ./cmd/kbdiag
 Copy `kbdiag` to the database host and run as the `kingbase` OS user (local `/tmp/.s.KINGBASE.54321` socket by default):
 
 ```bash
-./kbdiag status                                                       # first look: role, connections, lag, local disk
+./kbdiag status                                                       # first look: role, connections (incl self), client activity (excl self), lag, local disk
 ./kbdiag lock --tree                                                  # blocking chains and root blockers
 ./kbdiag object partition -d app sales.trade --tree --bounds          # lock-free composite partition tree & bounds
 ./kbdiag wal retention                                                # slots, archive backlog, and WAL retention
@@ -37,6 +37,8 @@ Copy `kbdiag` to the database host and run as the `kingbase` OS user (local `/tm
 ```
 
 **Exit codes (Nagios convention)**: `0` OK · `1` WARN · `2` FAIL · `3` UNKNOWN · `64` Usage error · `69` Unreachable
+
+In v2.5, `status` also checks long transactions, lock wait duration, a separate WAL filesystem, synchronous replication, slots and archiving. New alerts or missing evidence can change exit codes. Review `status --json` when upgrading monitoring scripts.
 
 ## Real Output Preview
 

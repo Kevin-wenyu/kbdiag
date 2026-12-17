@@ -1,32 +1,15 @@
-status  UNKNOWN  (KingbaseES V008R006C009B0014, standby, system@local,
-    2026-09-26T18:28:10+08:00)
+status UNKNOWN  standby  system@local  2026-09-26 18:28:10+08
+UNKNOWN  data_disk, wal_disk: missing instance info
+UNKNOWN  instance: 42P01: relation does not exist
+UNKNOWN  receiver: masked=1
 
-COVERAGE
---------
-  inst.disk: skipped (inst.info was not collected, so data_directory is unknown)
-  inst.info: error (42P01: relation does not exist)
+KES V008R006C009B0014  license=permanent
+clients      0 (excl self)
+receiver     unknown (masked)
+replay       paused=no  replay_gap=0 B
+data_disk    unknown
+wal_disk     unknown
+databases    5  total=382 MB
 
-REDACTED
---------
-  inst.upstream.status: 1 rows (insufficient_privilege)
-
-INSTANCE
---------
-  instance    : unavailable (42P01: relation does not exist)
-  activity    : 0 clients, 0 background/workers, 0 unclassified (collector
-    excluded)
-  clients     : 0 running (no wait), 0 lock waits, 0 non-lock waits, 0
-    idle-in-txn
-  license     : permanent
-
-REPLICATION
------------
-  upstream    : - from -:- (slot -, msg unavailable)
-  replay      : active, lag 0 bytes
-  downstreams : 0
-
-STORAGE
--------
-  databases   : 5, total 382 MB  (largest: test 325 MB)
-  data_disk   : unavailable (inst.info was not collected, so data_directory is
-    unknown)
+NEXT
+  kbdiag ha repl

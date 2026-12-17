@@ -16,7 +16,7 @@ func TestHeaderContextMatrixPreservesJSON(t *testing.T) {
 		op          string
 		version, db bool
 	}{
-		{"status", true, false}, {"check", true, false}, {"params", true, false}, {"license", true, false}, {"inst.ext", true, false}, {"freeze", true, true},
+		{"status", false, true}, {"check", true, false}, {"params", true, false}, {"license", true, false}, {"inst.ext", true, false}, {"freeze", true, true},
 		{"sessions", false, false}, {"session", false, false}, {"locks", false, true}, {"txn", false, false}, {"waits", false, false},
 		{"table", false, true}, {"top-objects", false, true}, {"obj.summary", false, true}, {"obj.table", false, true}, {"obj.index", false, true}, {"obj.seq", false, true},
 		{"vacuum", false, true}, {"seq", false, true}, {"cluster", false, true}, {"top", false, true}, {"progress", false, true},
@@ -39,7 +39,11 @@ func TestHeaderContextMatrixPreservesJSON(t *testing.T) {
 			if strings.Contains(header, "db=app") != tc.db {
 				t.Errorf("database visibility: %s", header)
 			}
-			for _, want := range []string{displayCommandLabel(tc.op), "reader@remote", "endpoint=[::1]:54322", "2026-11-29T12:00:00+08:00"} {
+			wants := []string{displayCommandLabel(tc.op), "reader@remote", "endpoint=[::1]:54322", "2026-11-29T12:00:00+08:00"}
+			if tc.op == "status" {
+				wants = []string{"status OK", "reader@[::1]:54322", "2026-11-29 12:00:00+08"}
+			}
+			for _, want := range wants {
 				if !strings.Contains(header, want) {
 					t.Errorf("header missing %q: %s", want, header)
 				}

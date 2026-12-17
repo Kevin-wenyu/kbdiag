@@ -578,6 +578,16 @@
       "temp_blks_written",
       "query"
     ],
+    "status.lock_wait": [
+      "max_wait_s",
+      "covered",
+      "total"
+    ],
+    "status.wal_disk": [
+      "total_bytes",
+      "used_bytes",
+      "avail_bytes"
+    ],
     "table.indexes": [
       "indexrelname",
       "definition",
@@ -748,6 +758,9 @@
       "last_failed_time",
       "last_failed_wal"
     ],
+    "archive.noop": [
+      "archive_mode"
+    ],
     "cluster.detached": [
       "node_id",
       "node_name",
@@ -902,6 +915,16 @@
       "paths",
       "total_bytes",
       "wal_segment_bytes"
+    ],
+    "status.oldest_xact": [
+      "oldest_xact_s",
+      "state",
+      "threshold_s"
+    ],
+    "status.wal_disk": [
+      "avail_bytes",
+      "total_bytes",
+      "used_bytes"
     ],
     "txn.gid_standby_na": [
       "target_gid",

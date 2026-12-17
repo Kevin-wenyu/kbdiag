@@ -462,6 +462,15 @@ func TestWaitsTrackActivitiesOff(t *testing.T) {
 	}
 }
 
+// Check the lab setting independently. Never print the archive command.
+func statusNoopArchive(t *testing.T) bool {
+	t.Helper()
+	return ksql(t, `select case when (current_setting('archive_mode')='always' or
+        (current_setting('archive_mode')='on' and not sys_is_in_recovery()))
+        and trim(current_setting('archive_command')) in ('true','exit 0',':','/bin/true','/usr/bin/true')
+        then 'yes' else 'no' end`) == "yes"
+}
+
 // L3: status agrees with ksql and df.
 func TestStatus(t *testing.T) {
 	want := strings.Split(ksql(t, `select floor(extract(epoch from sys_postmaster_start_time()))::bigint,
@@ -469,7 +478,11 @@ current_setting('max_connections'), current_setting('superuser_reserved_connecti
 current_setting('data_directory'), current_setting('port'), split_part(version(), ' ', 2),
 (select string_agg(datname::text, ',' order by datname) from sys_database where not datistemplate)`), "|")
 	r, code := kbdiag(t, nil, "status")
-	if r.Verdict != "OK" || code != 0 || len(r.Findings) != 0 {
+	if statusNoopArchive(t) {
+		if r.Verdict != "WARN" || code != 1 || len(r.Findings) != 1 || r.Findings[0].ID != "archive.noop" {
+			t.Fatalf("expected archive.noop, got %+v", r.Findings)
+		}
+	} else if r.Verdict != "OK" || code != 0 || len(r.Findings) != 0 {
 		t.Errorf("verdict=%s exit=%d findings=%d", r.Verdict, code, len(r.Findings))
 	}
 	info := okProbe(t, r, "inst.info", []string{"version", "start_time", "uptime_s", "connections", "max_connections", "superuser_reserved_connections", "data_directory", "port", "usable_connections"})
@@ -619,7 +632,7 @@ from sys_stat_replication`)
 			if limit <= 0 || age <= limit {
 				t.Errorf("evidence = %v", ev)
 			}
-			if out, _ := kbdiagText(t, nil, "status"); !strings.Contains(out, "it is stuck") {
+			if out, _ := kbdiagText(t, nil, "status"); !strings.Contains(out, "WAL receiver stale") || !strings.Contains(out, "Primary-to-standby gap unknown") {
 				t.Errorf("text does not say the receiver is stuck:\n%s", out)
 			}
 		})
@@ -820,6 +833,12 @@ func TestNonMonitorUser(t *testing.T) {
 			fields = append(fields, x.ProbeID+"."+x.Field)
 		}
 		wantVerdict, wantCode, wantFields := "UNKNOWN", 3, []string{"wait.summary.wait_event_type", "wait.summary.wait_event", "wait.summary.state"}
+		if statusNoopArchive(t) {
+			wantVerdict, wantCode = "WARN", 1
+			if len(r.Findings) != 1 || r.Findings[0].ID != "archive.noop" {
+				t.Errorf("expected archive.noop, got %+v", r.Findings)
+			}
+		}
 		if r.Context.User != "kbdiag_ro" || r.Verdict != wantVerdict || code != wantCode || !reflect.DeepEqual(fields, wantFields) {
 			t.Errorf("context=%+v verdict=%s exit=%d redacted=%v, want %s/%d %v", r.Context, r.Verdict, code, fields, wantVerdict, wantCode, wantFields)
 		}
