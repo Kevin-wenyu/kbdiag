@@ -85,7 +85,8 @@ func writeObjSummary(w io.Writer, r *Report, s facts.ObjSummary, o facts.ObjSumm
 			if err := sessionLine(w, "  no matching objects"); err != nil {
 				return err
 			}
-		} else if err := writeTableWithSublines(w, "  ", pal, cols, rows, nil); err != nil {
+		} else if err := writeTableWithSublines(w, "  ", pal, cols, rows, nil,
+			AlignLeft, AlignLeft, AlignLeft, AlignRight, AlignRight, AlignRight); err != nil {
 			return err
 		}
 		if err := writeObjSummaryTotals(w, s); err != nil {
@@ -232,7 +233,8 @@ func writeObjTables(w io.Writer, r *Report, t facts.ObjTables, o facts.ObjTables
 		if err := sessionLine(w, "  no matching tables"); err != nil {
 			return err
 		}
-	} else if err := writeTableWithSublines(w, "  ", pal, cols, rows, nil); err != nil {
+	} else if err := writeTableWithSublines(w, "  ", pal, cols, rows, nil,
+		AlignLeft, AlignLeft, AlignRight, AlignRight, AlignRight, AlignRight, AlignRight, AlignRight, AlignRight, AlignRight); err != nil {
 		return err
 	}
 	if t.Partial {
@@ -328,7 +330,8 @@ func writeObjIndexes(w io.Writer, r *Report, i facts.ObjIndexes, o facts.ObjInde
 				return err
 			}
 		}
-	} else if err := writeTableWithSublines(w, "  ", pal, cols, rows, nil); err != nil {
+	} else if err := writeTableWithSublines(w, "  ", pal, cols, rows, nil,
+		AlignLeft, AlignLeft, AlignRight, AlignRight, AlignRight, AlignLeft, AlignLeft); err != nil {
 		return err
 	}
 	if i.Standby {

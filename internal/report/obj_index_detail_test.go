@@ -162,3 +162,30 @@ func TestObjIndexDetailNextOwningTableVariants(t *testing.T) {
 		t.Fatalf("expected --json fallback for non-ASCII owning table:\n%s", b.String())
 	}
 }
+
+// Reject a non-progressing write before a regression can hang the test.
+type definitionBuffer struct{ bytes.Buffer }
+
+func (b *definitionBuffer) Write(p []byte) (int, error) {
+	if len(bytes.TrimSpace(p)) == 0 {
+		return 0, io.ErrNoProgress
+	}
+	return b.Buffer.Write(p)
+}
+
+func TestIndexDefinitionTinyWidth(t *testing.T) {
+	const def = "索引_订单表_客户编号 ON 销售.订单 (编号)"
+	var b definitionBuffer
+	if err := writeDefinition(&b, strings.Repeat(" ", 20), "索引", 20); err != nil || strings.Join(strings.Fields(b.String()), "") != "索引" {
+		t.Fatalf("no room for first rune: %q, %v", b.String(), err)
+	}
+	for width := 1; width <= 5; width++ {
+		var b definitionBuffer
+		if err := writeDefinition(&b, "  ", def, width); err != nil {
+			t.Fatalf("width=%d: %v", width, err)
+		}
+		if got := strings.ReplaceAll(strings.TrimSuffix(b.String(), "\n"), "\n    ", ""); got != "  "+def {
+			t.Fatal(got)
+		}
+	}
+}

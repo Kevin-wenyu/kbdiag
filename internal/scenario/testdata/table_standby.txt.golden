@@ -9,12 +9,13 @@ HEALTH
   Statistics : not_applicable standby: table statistics are local to each node and stay 0 here; run on the primary
   Freeze     : frozen XID age=5 autovacuum_freeze_max_age=200000000
 
-INDEXES
-  INDEX                SIZE    SCANS  VALID  FLAGS
-  kbdiag_inj_tbl_n     520 kB  -      true   -
-  kbdiag_inj_tbl_pkey  456 kB  -      true   PK,UNIQUE
-  CREATE INDEX kbdiag_inj_tbl_n ON public.kbdiag_inj_tbl USING btree (n)
-  CREATE UNIQUE INDEX kbdiag_inj_tbl_pkey ON public.kbdiag_inj_tbl USING btree (id)
+INDEXES  (2, cumulative node-local counters)
+  INDEX                  SIZE  SCANS  VALID  FLAGS
+  kbdiag_inj_tbl_n     520 kB      -  true   -
+  kbdiag_inj_tbl_pkey  456 kB      -  true   PK,UNIQUE
+  definitions:
+    kbdiag_inj_tbl_n    : CREATE INDEX kbdiag_inj_tbl_n ON public.kbdiag_inj_tbl USING btree (n)
+    kbdiag_inj_tbl_pkey : CREATE UNIQUE INDEX kbdiag_inj_tbl_pkey ON public.kbdiag_inj_tbl USING btree (id)
 
 NEXT
   kbdiag maint vacuum --schema 'public'

@@ -7,17 +7,18 @@ TABLE
 
 HEALTH
   Tuples   : live=10000 dead=5000 dead ratio=33.3% modified since analyze=5000
-  Last run : vacuum=? auto=? analyze=59s auto=?
+  Last run : vacuum=never auto=never analyze=59s ago auto=never
   Updates  : no updates recorded; HOT ratio is undefined (not 0%)
   Scans    : seq_scan=3 idx_scan=1; cumulative since unknown reset
   Freeze   : frozen XID age=5 autovacuum_freeze_max_age=200000000
 
-INDEXES
-  INDEX                SIZE    SCANS  VALID  FLAGS
-  kbdiag_inj_tbl_n     520 kB  1      true   -
-  kbdiag_inj_tbl_pkey  456 kB  0      true   PK,UNIQUE
-  CREATE INDEX kbdiag_inj_tbl_n ON public.kbdiag_inj_tbl USING btree (n)
-  CREATE UNIQUE INDEX kbdiag_inj_tbl_pkey ON public.kbdiag_inj_tbl USING btree (id)
+INDEXES  (2, cumulative node-local counters)
+  INDEX                  SIZE  SCANS  VALID  FLAGS
+  kbdiag_inj_tbl_n     520 kB      1  true   -
+  kbdiag_inj_tbl_pkey  456 kB      0  true   PK,UNIQUE
+  definitions:
+    kbdiag_inj_tbl_n    : CREATE INDEX kbdiag_inj_tbl_n ON public.kbdiag_inj_tbl USING btree (n)
+    kbdiag_inj_tbl_pkey : CREATE UNIQUE INDEX kbdiag_inj_tbl_pkey ON public.kbdiag_inj_tbl USING btree (id)
   PK/UNIQUE may enforce integrity even at zero scans.
   Node-local counts since unknown reset. No standby counters.
 

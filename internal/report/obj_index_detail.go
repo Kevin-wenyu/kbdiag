@@ -3,6 +3,7 @@ package report
 import (
 	"fmt"
 	"io"
+	"unicode/utf8"
 
 	"github.com/Kevin-wenyu/kbdiag/internal/facts"
 )
@@ -96,8 +97,11 @@ func (r *Report) SetObjIndexDetail(d facts.ObjIndexDetail) {
 
 // Whitespace inside SQL literals and quoted identifiers is significant.
 func writeIndexDefinition(w io.Writer, def string) error {
-	width := termWidth(w)
-	indent := "  "
+	return writeDefinition(w, "  ", def, termWidth(w))
+}
+
+func writeDefinition(w io.Writer, indent, def string, width int) error {
+	width = max(20, width)
 	def = escapeControl(def)
 	for {
 		cut, space, used := len(def), 0, len(indent)
@@ -113,6 +117,9 @@ func writeIndexDefinition(w io.Writer, def string) error {
 			if r == ' ' && i > 0 && def[i-1] != ' ' {
 				space = i
 			}
+		}
+		if cut == 0 && def != "" {
+			_, cut = utf8.DecodeRuneInString(def)
 		}
 		if _, err := fmt.Fprintln(w, indent+def[:cut]); err != nil {
 			return err

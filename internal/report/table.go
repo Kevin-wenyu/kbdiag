@@ -229,7 +229,7 @@ func (r *Report) SetTableDiagnostics(i facts.TableInfos, z facts.TableSizes, s f
 			v := s.Rows[0]
 			health = append(health,
 				viewKVItem{"Tuples", fmt.Sprintf("live=%d dead=%d dead ratio=%s modified since analyze=%d", v.NLiveTup, v.NDeadTup, deadPercent(&v.NLiveTup, &v.NDeadTup), v.NModSinceAnalyze)},
-				viewKVItem{"Last run", fmt.Sprintf("vacuum=%s auto=%s analyze=%s auto=%s", running(v.LastVacuumAgeS), running(v.LastAutovacuumAgeS), running(v.LastAnalyzeAgeS), running(v.LastAutoanalyzeAgeS))})
+				viewKVItem{"Last run", fmt.Sprintf("vacuum=%s auto=%s analyze=%s auto=%s", ago(v.LastVacuumAgeS), ago(v.LastAutovacuumAgeS), ago(v.LastAnalyzeAgeS), ago(v.LastAutoanalyzeAgeS))})
 			// Keep workload-dependent heuristics in rule.TableClues.
 			for _, c := range rule.TableClues(i, s, x, l) {
 				switch c.Title {
@@ -262,14 +262,22 @@ func (r *Report) SetTableDiagnostics(i facts.TableInfos, z facts.TableSizes, s f
 			// Keep the partition and child drills ahead of generic finding actions.
 			parent := *r
 			parent.Findings = nil
-			return writeConstitutionNext(w, &parent, next, width, 2)
+			limit := 2
+			if locked {
+				limit = 3
+			}
+			return writeConstitutionNext(w, &parent, next, width, limit)
 		}
 		return writeConstitutionNext(w, r, next, width, 3)
 	}
 }
 
 func writeTableIndexes(w io.Writer, x facts.TableIndexes, catalog bool) error {
-	if err := viewSection(w, "INDEXES"); err != nil {
+	title := "INDEXES"
+	if x.Status == facts.StatusOK {
+		title += fmt.Sprintf("  (%d, cumulative node-local counters)", len(x.Rows))
+	}
+	if err := viewSection(w, title); err != nil {
 		return err
 	}
 	if x.Status != facts.StatusOK {
@@ -285,6 +293,7 @@ func writeTableIndexes(w io.Writer, x facts.TableIndexes, catalog bool) error {
 	}
 	var rows [][]string
 	var invalid, protected, unused bool
+	nameWidth := 0
 	for _, idx := range x.Rows {
 		if idx.IdxScan != nil && *idx.IdxScan == 0 {
 			if idx.IsPrimary || idx.IsUnique {
@@ -307,14 +316,27 @@ func writeTableIndexes(w io.Writer, x facts.TableIndexes, catalog bool) error {
 		if len(flags) == 0 {
 			flags = append(flags, "-")
 		}
-		rows = append(rows, []string{escapeControl(idx.Name), sizeOf(idx.Bytes), cell(idx.IdxScan), fmt.Sprint(idx.IsValid), strings.Join(flags, ",")})
+		name := escapeControl(idx.Name)
+		if idx.Definition != "" {
+			nameWidth = max(nameWidth, displayWidth(name))
+		}
+		rows = append(rows, []string{name, sizeOf(idx.Bytes), cell(idx.IdxScan), fmt.Sprint(idx.IsValid), strings.Join(flags, ",")})
 	}
-	if err := writeTableWithSublines(w, "  ", paletteFor(w), []string{"INDEX", "SIZE", "SCANS", "VALID", "FLAGS"}, rows, nil); err != nil {
+	if err := writeTableWithSublines(w, "  ", paletteFor(w), []string{"INDEX", "SIZE", "SCANS", "VALID", "FLAGS"}, rows, nil,
+		AlignLeft, AlignRight, AlignRight, AlignLeft, AlignLeft); err != nil {
 		return err
 	}
-	for _, idx := range x.Rows {
-		if idx.Definition != "" {
-			if err := writeIndexDefinition(w, idx.Definition); err != nil {
+	if !catalog && nameWidth > 0 {
+		if err := sessionLine(w, "  definitions:"); err != nil {
+			return err
+		}
+		width := termWidth(w)
+		for i, idx := range x.Rows {
+			if idx.Definition == "" {
+				continue
+			}
+			label := padAligned(rows[i][0], nameWidth, AlignLeft)
+			if err := writeDefinition(w, "    ", label+" : "+idx.Definition, width); err != nil {
 				return err
 			}
 		}

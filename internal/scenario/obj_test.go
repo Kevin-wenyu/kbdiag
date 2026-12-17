@@ -243,3 +243,33 @@ func TestObjSummaryTablesIndexesGoldens(t *testing.T) {
 		assertGolden(t, "obj_indexes", ObjIndexes(c, idxs, ObjIndexesOptions{Limit: 20, By: "size"}))
 	})
 }
+
+func TestObjectNumericRightEdges(t *testing.T) {
+	t.Setenv("COLUMNS", "120")
+	tables := facts.ObjTables{Status: facts.StatusOK, Rows: []facts.ObjTable{
+		{Schema: "s", Name: "a", EstimatedRows: 1000, LiveTuples: i64Obj(120), DeadTuples: i64Obj(30), SeqScan: i64Obj(101)},
+		{Schema: "s", Name: "b", EstimatedRows: 5, LiveTuples: i64Obj(4), DeadTuples: i64Obj(1), SeqScan: i64Obj(2)},
+	}}
+	var b bytes.Buffer
+	if err := ObjTables(objContext(), tables, ObjTablesOptions{}).WriteText(&b); err != nil {
+		t.Fatal(err)
+	}
+	var header string
+	for _, line := range strings.Split(b.String(), "\n") {
+		if strings.HasPrefix(line, "  TABLE ") {
+			header = line
+		}
+		if !strings.HasPrefix(line, "  s.") {
+			continue
+		}
+		for _, col := range []string{"SELF_EST", "SUBTREE_EST", "EXACT", "ROWS", "LIVE", "DEAD", "DEAD%", "SEQ_SCAN"} {
+			end := strings.Index(header, col) + len(col)
+			if end > len(line) || line[end-1] == ' ' || end < len(line) && line[end] != ' ' {
+				t.Fatalf("%s misaligned:\n%s", col, b.String())
+			}
+		}
+	}
+	if header == "" {
+		t.Fatal(b.String())
+	}
+}

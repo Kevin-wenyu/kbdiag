@@ -531,7 +531,7 @@ func writeDatabases(w io.Writer, p Probe) error {
 	hidden := 0
 	for _, row := range p.rows() {
 		s, ok := number(row["size_bytes"])
-		dbs = append(dbs, db{escapeControl(row["datname"].(string)), s, ok})
+		dbs = append(dbs, db{fullCell(row["datname"]), s, ok})
 		if ok {
 			total += s
 		} else {
@@ -566,7 +566,8 @@ func writeDatabases(w io.Writer, p Probe) error {
 		}
 		rows = append(rows, []string{d.name, sz})
 	}
-	return writeTableWithSublines(w, "  ", paletteFor(w), []string{"DATABASE", "SIZE"}, rows, nil)
+	return writeTableWithSublines(w, "  ", paletteFor(w), []string{"DATABASE", "SIZE"}, rows, nil,
+		AlignLeft, AlignRight)
 }
 
 // writeKV aligns values with " : " after the widest key, or after width if wider.

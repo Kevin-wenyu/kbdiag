@@ -10,7 +10,6 @@ WAL
   limits  : max_wal_size=-  wal_keep=-
 
 TABLESPACES  count=0
-  Databases and tablespaces overlap. Do not add totals.
 
 NEXT
   kbdiag object table

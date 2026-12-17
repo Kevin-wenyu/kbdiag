@@ -229,10 +229,13 @@ func TestTableCatalogOnlyMode(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := buf.String()
+	if strings.Contains(text, "definitions:") {
+		t.Fatal(text)
+	}
 	for _, want := range []string{
 		"catalog-only (estimated): heap=448 kB (sys_class.relpages=56)",
 		"catalog-only: sizes estimated from relpages; definitions skipped to avoid AccessShareLock",
-		"(catalog-only)",
+		"INDEXES  (1, cumulative node-local counters)",
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("missing %q in:\n%s", want, text)

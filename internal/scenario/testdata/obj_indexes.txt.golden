@@ -5,8 +5,8 @@ INDEXES
   db=test, default system schemas excluded
   rows : 2  (by=size)
   INDEX                  TABLE          ESTIMATED  EXACT  SCANS  IDENTITY     STATUS
-  public.orders_pkey     public.orders  2048 kB    -      420    primary key  valid
-  public.orders_bad_idx  public.orders  512 kB     -      0      -            invalid
+  public.orders_pkey     public.orders    2048 kB      -    420  primary key  valid
+  public.orders_bad_idx  public.orders     512 kB      -      0  -            invalid
 
 NEXT
   kbdiag object index '"public"."orders_bad_idx"'

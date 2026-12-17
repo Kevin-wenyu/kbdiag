@@ -12,15 +12,16 @@ TABLE
 
 HEALTH
   Tuples   : live=1000000 dead=600000 dead ratio=37.5% modified since analyze=0
-  Last run : vacuum=? auto=8d 0h analyze=? auto=?
+  Last run : vacuum=never auto=8d 0h ago analyze=never auto=never
   Updates  : no updates recorded; HOT ratio is undefined (not 0%)
   Scans    : seq_scan=0 idx_scan=unavailable; cumulative since unknown reset
   Freeze   : frozen XID age=250000000 autovacuum_freeze_max_age=200000000
 
-INDEXES
-  INDEX  SIZE     SCANS  VALID  FLAGS
-  q_idx  1024 MB  -      false  INVALID
-  CREATE INDEX q_idx ON app."Q" USING btree (a)
+INDEXES  (1, cumulative node-local counters)
+  INDEX     SIZE  SCANS  VALID  FLAGS
+  q_idx  1024 MB      -  false  INVALID
+  definitions:
+    q_idx : CREATE INDEX q_idx ON app."Q" USING btree (a)
   INVALID (!indisvalid): check for interrupted build or validation.
 
 NEXT

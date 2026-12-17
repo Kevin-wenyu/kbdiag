@@ -243,7 +243,7 @@ func TestTableTextEdges(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, body, _ := strings.Cut(out.String(), "HEALTH\n")
-	health, next, _ := strings.Cut(body, "INDEXES\n")
+	health, next, _ := strings.Cut(body, "INDEXES  (")
 	if !strings.Contains(health, "kbdiag lock") || !strings.Contains(next, "kbdiag lock") {
 		t.Fatal(out.String())
 	}
@@ -313,5 +313,37 @@ func TestTableParentWithoutShellTarget(t *testing.T) {
 	}
 	if !strings.Contains(b.String(), "销售.订单") || strings.Contains(b.String(), "--schema") {
 		t.Fatal(b.String())
+	}
+}
+
+func TestLockedParentNext(t *testing.T) {
+	t.Setenv("COLUMNS", "")
+	schema, child := "public", "child"
+	i := facts.TableInfos{Status: facts.StatusOK, Rows: []facts.TableInfo{{Schemaname: schema, Relname: "parent", Relkind: "p", ChildSchema: &schema, ChildName: &child}}}
+	r, _ := Table(facts.Context{Database: "shop"}, i, facts.TableSizes{Status: facts.StatusSkipped, Reason: "55P03"}, facts.TableStats{}, facts.TableIndexes{}, freezeLimitsLab(), vacuumSettingsLab())
+	var b bytes.Buffer
+	if err := r.WriteText(&b); err != nil {
+		t.Fatal(err)
+	}
+	_, next, _ := strings.Cut(b.String(), "NEXT\n")
+	for _, want := range []string{"kbdiag lock -d shop", "--tree --bounds", `"public"."child"`} {
+		if !strings.Contains(next, want) {
+			t.Error(next)
+		}
+	}
+}
+
+func TestTableMaintenanceAndDefinitions(t *testing.T) {
+	t.Setenv("COLUMNS", "")
+	c, i, s, x := tableFacts(t, "node1")
+	r, _ := Table(c, i, tableSize, s, x, freezeLimitsLab(), vacuumSettingsLab())
+	var b bytes.Buffer
+	if err := r.WriteText(&b); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"vacuum=never auto=never analyze=59s ago auto=never", "INDEXES  (2, cumulative node-local counters)", "  definitions:\n    kbdiag_inj_tbl_n    : CREATE INDEX", "    kbdiag_inj_tbl_pkey : CREATE UNIQUE INDEX"} {
+		if !strings.Contains(b.String(), want) {
+			t.Errorf("missing %q", want)
+		}
 	}
 }

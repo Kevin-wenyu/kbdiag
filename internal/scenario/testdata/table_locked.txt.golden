@@ -16,10 +16,11 @@ HEALTH
   Statistics : unavailable: no row returned
   Freeze     : frozen XID age=250000000 autovacuum_freeze_max_age=200000000
 
-INDEXES
-  INDEX  SIZE     SCANS  VALID  FLAGS
-  q_idx  1024 MB  -      false  INVALID
-  CREATE INDEX q_idx ON app."Q" USING btree (a)
+INDEXES  (1, cumulative node-local counters)
+  INDEX     SIZE  SCANS  VALID  FLAGS
+  q_idx  1024 MB      -  false  INVALID
+  definitions:
+    q_idx : CREATE INDEX q_idx ON app."Q" USING btree (a)
   INVALID (!indisvalid): check for interrupted build or validation.
 
 NEXT

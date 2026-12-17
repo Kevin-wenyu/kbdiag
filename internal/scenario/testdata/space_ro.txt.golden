@@ -7,18 +7,18 @@ DISK
   Instance lower bound unavailable (0 filesystems).
 
 DATABASES  count=5  visible total=382 MB
-  DATABASE  SIZE
+  DATABASE    SIZE
   test      325 MB
-  esrep     15 MB
-  mydb      14 MB
-  kingbase  14 MB
-  security  14 MB
+  esrep      15 MB
+  mydb       14 MB
+  kingbase   14 MB
+  security   14 MB
 
 TABLESPACES  count=3
-  NAME         LOCATION             SIZE
+  NAME         LOCATION               SIZE
   sys_default  (in data_directory)  411 MB
-  sys_global   (in data_directory)  -
-  sysaudit     (in data_directory)  -
+  sys_global   (in data_directory)       -
+  sysaudit     (in data_directory)       -
   Databases and tablespaces overlap. Do not add totals.
 
 NEXT

@@ -200,3 +200,30 @@ func TestSpaceFilesystemBounds(t *testing.T) {
 	assertGolden(t, "space_db", SpaceDatabases(c, facts.InstDatabases{Status: facts.StatusOK, Rows: []facts.Database{{Datname: "销售", SizeBytes: i64(1024)}, {Datname: "hidden"}}}, "", 1))
 	assertGolden(t, "space_tablespace", SpaceTablespaces(c, ts, "", 0))
 }
+
+func TestSpaceDataDirectoryLocations(t *testing.T) {
+	t.Setenv("COLUMNS", "")
+	empty := ""
+	ts := facts.SpaceTablespaces{Status: facts.StatusOK, Rows: []facts.Tablespace{
+		{Name: "sysaudit", SizeBytes: i64(24 << 10)},
+		{Name: "pg_default", Location: &empty, SizeBytes: i64(32 << 10)},
+		{Name: "pg_global", SizeBytes: i64(16 << 10)},
+	}}
+	disk := node1Disk("/data")
+	wal := facts.SpaceWAL{Status: facts.StatusOK, Rows: []facts.WAL{{Bytes: 8 << 10}}}
+	for _, known := range []bool{true, false} {
+		if !known {
+			disk.Rows[0].FSID = ""
+		}
+		var b bytes.Buffer
+		if err := Space(facts.Context{}, facts.InstDatabases{Status: facts.StatusOK}, ts, wal, disk).WriteText(&b); err != nil {
+			t.Fatal(err)
+		}
+		if known && (!strings.Contains(b.String(), "lower bound: 80 kB") || strings.Contains(b.String(), "partial") || strings.Contains(b.String(), "unmapped")) {
+			t.Fatal(b.String())
+		}
+		if !known && !strings.Contains(b.String(), "unmapped tablespaces=3") {
+			t.Fatal(b.String())
+		}
+	}
+}

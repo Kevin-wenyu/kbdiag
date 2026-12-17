@@ -76,7 +76,8 @@ func (v *seqView) write(r *Report, w io.Writer) error {
 		rows = append(rows, []string{escapeControl(s.Schemaname + "." + s.Sequencename), escapeControl(s.DataType), last, fmt.Sprint(limit), used, left})
 	}
 	header := []string{"SEQUENCE", "TYPE", "LAST", "LIMIT", "USED", "LEFT"}
-	if err := writeTableWithSublines(w, "  ", paletteFor(w), header, rows, nil); err != nil {
+	if err := writeTableWithSublines(w, "  ", paletteFor(w), header, rows, nil,
+		AlignLeft, AlignLeft, AlignRight, AlignRight, AlignRight, AlignRight); err != nil {
 		return err
 	}
 	writeTruncated(w, len(v.l.Rows)-len(shown))

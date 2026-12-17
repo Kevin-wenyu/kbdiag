@@ -68,10 +68,11 @@ func writeCapacity(w io.Writer, db, ts Probe) error {
 			if path, _ := row["location"].(*string); path != nil && *path != "" {
 				loc = escapeControl(*path)
 			}
-			rows = append(rows, []string{escapeControl(row["spcname"].(string)), loc, bytesCell(row["size_bytes"])})
+			rows = append(rows, []string{fullCell(row["spcname"]), loc, bytesCell(row["size_bytes"])})
 		}
 		if len(rows) > 0 {
-			if err := writeTableWithSublines(w, "  ", paletteFor(w), []string{"NAME", "LOCATION", "SIZE"}, rows, nil); err != nil {
+			if err := writeTableWithSublines(w, "  ", paletteFor(w), []string{"NAME", "LOCATION", "SIZE"}, rows, nil,
+				AlignLeft, AlignLeft, AlignRight); err != nil {
 				return err
 			}
 		}
@@ -81,7 +82,10 @@ func writeCapacity(w io.Writer, db, ts Probe) error {
 			return err
 		}
 	}
-	return sessionLine(w, "  Databases and tablespaces overlap. Do not add totals.")
+	if db.Status == facts.StatusOK && ts.Status == facts.StatusOK {
+		return sessionLine(w, "  Databases and tablespaces overlap. Do not add totals.")
+	}
+	return nil
 }
 
 func writeSpaceDisk(w io.Writer, d facts.SpaceDisk, ts, wal Probe) error {
@@ -131,14 +135,9 @@ func writeSpaceDisk(w io.Writer, d facts.SpaceDisk, ts, wal Probe) error {
 	unmapped := 0
 	if ts.Status == facts.StatusOK {
 		for _, row := range ts.rows() {
-			var f *filesystem
-			switch row["spcname"] {
-			case "sys_default", "sys_global":
-				f = data
-			default:
-				if path, _ := row["location"].(*string); path != nil {
-					f = paths[*path]
-				}
+			f := data
+			if path, _ := row["location"].(*string); path != nil && *path != "" {
+				f = paths[*path]
 			}
 			if f == nil {
 				unmapped++
@@ -168,7 +167,7 @@ func writeSpaceDisk(w io.Writer, d facts.SpaceDisk, ts, wal Probe) error {
 			if mount == "" {
 				mount = "?"
 			}
-			row := []string{mount, m.Kind + " " + m.Path, "", "", "", ""}
+			row := []string{escapeControl(mount), escapeControl(m.Kind + " " + m.Path), "", "", "", ""}
 			if j == 0 {
 				row[2], row[3], row[4] = size(float64(m.UsedBytes)), size(float64(m.TotalBytes)), size(float64(m.AvailBytes))
 				row[5] = "-"
@@ -195,7 +194,8 @@ func writeSpaceDisk(w io.Writer, d facts.SpaceDisk, ts, wal Probe) error {
 		}
 		notes[len(notes)-1] = note
 	}
-	if err := writeTableWithSublines(w, "  ", paletteFor(w), []string{"MOUNT", "PATHS", "USED", "SIZE", "FREE", "USE"}, rows, notes); err != nil {
+	if err := writeTableWithSublines(w, "  ", paletteFor(w), []string{"MOUNT", "PATHS", "USED", "SIZE", "FREE", "USE"}, rows, notes,
+		AlignLeft, AlignLeft, AlignRight, AlignRight, AlignRight, AlignRight); err != nil {
 		return err
 	}
 	if !walKnown || unmapped > 0 || ts.Status != facts.StatusOK {
