@@ -1,5 +1,5 @@
 status UNKNOWN  standby  system@local  2026-09-26 18:28:10+08
-UNKNOWN  data_disk, wal_disk: missing inst.info
+UNKNOWN  data_disk, wal_disk: missing instance info
 UNKNOWN  instance: 42P01: relation does not exist
 UNKNOWN  receiver: masked=1
 

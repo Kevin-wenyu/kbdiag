@@ -102,6 +102,7 @@ func TestObjIndexDetailPartialAndAmbiguousLayout(t *testing.T) {
 }
 
 func TestObjIndexDetailNextOwningTableVariants(t *testing.T) {
+	t.Setenv("COLUMNS", "")
 	// Non-default database preserved in NEXT when endpoint is unset; parent/leaf use TableSchema/TableName.
 	r := New("obj.indexes", facts.Context{Database: "kbdiag_lab_shop"}, rule.Result{Verdict: rule.VerdictOK})
 	r.SetObjIndexDetail(facts.ObjIndexDetail{

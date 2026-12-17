@@ -1,5 +1,5 @@
 status FAIL  primary  kbdiag_ro@local:54321  2026-09-26 18:28:09+08
-FAIL  ordinary connection limit reached
+FAIL  usable connection limit reached
 UNKNOWN  data_disk, wal_disk: insufficient_privilege
 UNKNOWN  databases, replication: masked=1
 

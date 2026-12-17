@@ -98,6 +98,7 @@ func TestStatusVitalSignals(t *testing.T) {
 }
 
 func TestStatusBudgetCountsAndMissingSizes(t *testing.T) {
+	t.Setenv("COLUMNS", "")
 	c, i, d, n, u, disk := statusFacts("primary")
 	for j := range d.Rows {
 		d.Rows[j].SizeBytes = nil

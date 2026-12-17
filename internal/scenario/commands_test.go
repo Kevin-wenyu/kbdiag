@@ -17,6 +17,11 @@ import (
 	"github.com/Kevin-wenyu/kbdiag/internal/rule"
 )
 
+func TestMain(m *testing.M) {
+	_ = os.Unsetenv("COLUMNS")
+	os.Exit(m.Run())
+}
+
 func i32(v int32) *int32 { return &v }
 func i64(v int64) *int64 { return &v }
 
@@ -229,6 +234,7 @@ func TestStatusStandbyMatchesPRD(t *testing.T) {
 
 func assertGolden(t *testing.T, name string, rep *report.Report) {
 	t.Helper()
+	t.Setenv("COLUMNS", "")
 	checkContract(t, rep)
 	var buf bytes.Buffer
 	if err := rep.WriteText(&buf); err != nil {

@@ -30,6 +30,7 @@ func signalReport(role string, change func(*StatusSignals, *facts.WaitSummary)) 
 }
 func signalText(t *testing.T, r *report.Report, want rule.Verdict, parts ...string) string {
 	t.Helper()
+	t.Setenv("COLUMNS", "")
 	var b bytes.Buffer
 	if err := r.WriteText(&b); err != nil {
 		t.Fatal(err)
@@ -316,6 +317,37 @@ func TestStatusWideNoSilentTruncation(t *testing.T) {
 	if strings.Contains(text, "...") {
 		t.Fatalf("unexpected silent truncation:\n%s", text)
 	}
+}
+
+func TestStatusStandbyNarrowPreservesSlot(t *testing.T) {
+	t.Setenv("COLUMNS", "60")
+	r := statusReport(statusFacts("standby"))
+	var b bytes.Buffer
+	if err := r.WriteText(&b); err != nil {
+		t.Fatal(err)
+	}
+	text := b.String()
+	for _, want := range []string{"receiver     streaming", "from=192.168.105.10:54321", "slot=repmgr_slot_2"} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("missing %q under COLUMNS=60:\n%s", want, text)
+		}
+	}
+}
+
+func TestStatusSyncLabelOnFirstVisibleStandby(t *testing.T) {
+	c, i, d, _, u, disk := statusFacts("primary")
+	s := quietSignals(disk)
+	s.Sync = facts.ReplSync{Status: facts.StatusOK, Rows: []facts.SyncSetting{{StandbyNames: str("ANY 1 (node2, node3)"), Commit: "remote_apply"}}}
+	down := facts.ReplDownstreams{Status: facts.StatusOK, Rows: []facts.Replica{
+		{},
+		{ApplicationName: str("node3"), ClientAddr: str("192.168.105.12"), State: str("streaming"), SyncState: str("quorum"), ReplayLagBytes: i64(0)},
+	}}
+	r := Status(c, i, d, down, u, s, facts.LicenseInfo{Status: facts.StatusOK, Rows: []facts.License{{ValidDays: i64(-2)}}}, facts.ReplReplay{Status: facts.StatusNotApplicable}, facts.WaitSummary{Status: facts.StatusOK})
+	r.SetProbeMeta(facts.ReplSyncID, map[string]any{"required": 1, "available": 1})
+	signalText(t, r, rule.VerdictUNKNOWN,
+		"replication  unknown (masked)",
+		"             node3  192.168.105.12  streaming  quorum  sync=1/1  replay_gap=0 B",
+	)
 }
 
 func TestStatusSlotRetentionUnknownAndHorizon(t *testing.T) {

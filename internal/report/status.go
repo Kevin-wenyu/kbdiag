@@ -162,9 +162,7 @@ func (r *Report) statusReplication(width int) []string {
 				timeout, _ := number(row["wal_receiver_timeout_s"])
 				if timeout <= 0 || age <= timeout {
 					ageField := "  last_msg=" + shortAge(age)
-					if displayWidth(line+ageField) > width {
-						line = "receiver     " + fullCell(row["status"]) + ageField + "  from=" + fullCell(row["sender_host"]) + ":" + fullCell(row["sender_port"])
-					} else {
+					if displayWidth(line+ageField) <= width {
 						line += ageField
 					}
 				}
@@ -210,6 +208,7 @@ func (r *Report) statusReplication(width int) []string {
 		if maskedCount == len(rows) {
 			return append(lines, "replication  unknown (masked)")
 		}
+		syncShown := false
 		for idx, row := range rows {
 			prefix := "replication  "
 			if idx > 0 {
@@ -229,8 +228,9 @@ func (r *Report) statusReplication(width int) []string {
 				parts = append(parts, addr)
 			}
 			parts = append(parts, cell(row["state"]), cell(row["sync_state"]))
-			if idx == 0 && sync != "" {
+			if !syncShown && sync != "" {
 				parts = append(parts, strings.TrimPrefix(sync, "  "))
+				syncShown = true
 			}
 			gap := "replay_gap=" + replayGap(row["replay_lag_bytes"])
 			if lagS, ok := number(row["replay_lag_s"]); ok && lagS > 0 {
@@ -436,11 +436,21 @@ func (r *Report) statusAlerts() ([]statusAlert, []string, bool) {
 				slotsShown = true
 				msg = inactiveSlots(r.Data[facts.SlotListID])
 			case "repl.sync_short":
-				ev := f.Evidence[0].Fields
-				msg = fmt.Sprintf("sync candidates=%d/%d  synchronous_commit=%s", len(ev["candidates"].([]string)), ev["required"], ev["synchronous_commit"])
+				if len(f.Evidence) > 0 {
+					ev := f.Evidence[0].Fields
+					if cands, ok := ev["candidates"].([]string); ok {
+						msg = fmt.Sprintf("sync candidates=%d/%v  synchronous_commit=%v", len(cands), ev["required"], ev["synchronous_commit"])
+					}
+				}
 			case "status.oldest_xact":
-				ev := f.Evidence[0].Fields
-				msg = fmt.Sprintf("oldest_xact=%s  state=%s  threshold=%s", shortAge(ev["oldest_xact_s"].(float64)), ev["state"], shortAge(ev["threshold_s"].(float64)))
+				if len(f.Evidence) > 0 {
+					ev := f.Evidence[0].Fields
+					if age, ok := number(ev["oldest_xact_s"]); ok {
+						if thr, ok := number(ev["threshold_s"]); ok {
+							msg = fmt.Sprintf("oldest_xact=%s  state=%v  threshold=%s", shortAge(age), ev["state"], shortAge(thr))
+						}
+					}
+				}
 			case "archive.failing":
 				msg = "archive failing: last attempt failed"
 				for _, row := range r.Data[facts.ArchiveStatusID].rows() {
@@ -457,7 +467,7 @@ func (r *Report) statusAlerts() ([]statusAlert, []string, bool) {
 			case "license.expiring":
 				msg = "license expiring. Check remaining days."
 			case "inst.connections":
-				msg = "ordinary connection limit reached"
+				msg = "usable connection limit reached"
 			case "repl.replay_paused":
 				msg = "WAL replay paused on this standby"
 			case "inst.disk":
@@ -471,7 +481,7 @@ func (r *Report) statusAlerts() ([]statusAlert, []string, bool) {
 		if p.Status == facts.StatusSkipped || p.Status == facts.StatusError {
 			reason := reasonOf(p)
 			if strings.HasPrefix(reason, "inst.info was not collected") {
-				reason = "missing inst.info"
+				reason = "missing instance info"
 			}
 			if strings.HasPrefix(reason, "insufficient_privilege:") {
 				reason = "insufficient_privilege"
