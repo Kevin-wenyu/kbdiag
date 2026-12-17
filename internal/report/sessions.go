@@ -739,7 +739,7 @@ func (v *sessionsView) writeList(w io.Writer, pal palette, blockingCounts map[in
 	return nil
 }
 
-func writeTableWithSublines(w io.Writer, indent string, pal palette, header []string, rows [][]string, subLines []string) error {
+func writeTableWithSublines(w io.Writer, indent string, pal palette, header []string, rows [][]string, subLines []string, alignment ...Align) error {
 	all := append([][]string{header}, rows...)
 	n := len(header)
 	widths := make([]int, n)
@@ -754,9 +754,13 @@ func writeTableWithSublines(w io.Writer, indent string, pal palette, header []st
 		var b strings.Builder
 		b.WriteString(indent)
 		for i, c := range r {
-			b.WriteString(c)
+			align := AlignLeft
+			if i < len(alignment) {
+				align = alignment[i]
+			}
+			b.WriteString(padAligned(c, widths[i], align))
 			if i < len(r)-1 {
-				b.WriteString(strings.Repeat(" ", widths[i]-displayWidth(c)+2))
+				b.WriteString("  ")
 			}
 		}
 		return strings.TrimRight(b.String(), " ")

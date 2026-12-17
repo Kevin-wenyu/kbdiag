@@ -1,0 +1,24 @@
+space UNKNOWN  primary  kbdiag_ro@local  2026-09-27 21:20:09+08
+UNKNOWN  sys_wal: no row returned
+UNKNOWN  tablespaces: masked=1
+
+DISK
+  MOUNT  PATHS                  USED    SIZE    FREE  USE
+  ?      data_directory /数据  14 GB  199 GB  185 GB   7%
+    Instance lower bound: 1024 MB  partial, missing sizes=1
+  ?      wal /数据/sys_wal     14 GB  199 GB  185 GB   7%
+  ?      tablespace /索引
+    Instance lower bound: 2048 MB  partial
+  Incomplete mapping: unmapped tablespaces=0, WAL included=false
+
+DATABASES  count=0
+
+TABLESPACES  count=3
+  NAME         LOCATION                SIZE
+  sys_default  (in data_directory)  1024 MB
+  sys_global   (in data_directory)        -
+  custom       /索引                2048 MB
+  Databases and tablespaces overlap. Do not add totals.
+
+NEXT
+  kbdiag object table

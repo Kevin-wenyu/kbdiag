@@ -1,19 +1,13 @@
-object summary  OK  (primary, system@local, db=test, 1970-01-01T00:00:00Z)
-
-SCOPE
------
-  db=test, default system schemas excluded
+object summary OK  primary  system@local  db=test  1970-01-01 00:00:00Z
 
 OBJECTS
--------
-  schema  type   partition  objects  estimated  exact
-  ------  -----  ---------  -------  ---------  -----
+  db=test, default system schemas excluded
+  SCHEMA  TYPE   PARTITION  OBJECTS  ESTIMATED  EXACT
   public  table  none             4      16 MB      -
   public  index  none             6    4096 kB      -
   total: 2 schemas (1 empty), 10 objects, est=20 MB
   empty schemas: audit_empty
 
 NEXT
-----
-  kbdiag object table  # drill tables and partition leaves
-  kbdiag object index  # drill indexes
+  kbdiag object table
+  kbdiag object index

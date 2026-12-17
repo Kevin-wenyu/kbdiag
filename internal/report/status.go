@@ -519,8 +519,21 @@ func writeUpstreamAs(w io.Writer, p Probe, title string) error {
 	return nil
 }
 
+func identifierCell(v any) string {
+	if isNil(v) {
+		return "-"
+	}
+	if s, ok := v.(string); ok {
+		return escapeControl(s)
+	}
+	if p, ok := v.(*string); ok && p != nil {
+		return escapeControl(*p)
+	}
+	return fullCell(v)
+}
+
 // writeDatabases lists the largest first; sizes we may not read go last.
-func writeDatabases(w io.Writer, p Probe, title string) error {
+func writeDatabases(w io.Writer, p Probe) error {
 	type db struct {
 		name string
 		size float64
@@ -531,7 +544,7 @@ func writeDatabases(w io.Writer, p Probe, title string) error {
 	hidden := 0
 	for _, row := range p.rows() {
 		s, ok := number(row["size_bytes"])
-		dbs = append(dbs, db{cell(row["datname"]), s, ok})
+		dbs = append(dbs, db{identifierCell(row["datname"]), s, ok})
 		if ok {
 			total += s
 		} else {
@@ -548,32 +561,26 @@ func writeDatabases(w io.Writer, p Probe, title string) error {
 		}
 		return a.name < b.name
 	})
-	fmt.Fprintf(w, "\n%s\n", title)
-	var kv [][2]string
-	kv = append(kv, [2]string{"count", fmt.Sprint(len(dbs))})
+	title := fmt.Sprintf("DATABASES  count=%d", len(dbs))
 	if len(dbs) > hidden {
-		kv = append(kv, [2]string{"total", size(total)})
+		title += "  visible total=" + size(total)
 	}
 	if hidden > 0 {
-		kv = append(kv, [2]string{"hidden_sizes", fmt.Sprint(hidden)})
+		title += fmt.Sprintf("  hidden sizes=%d", hidden)
 	}
-	writeKV(w, 0, kv)
+	if err := viewSection(w, title); err != nil || len(dbs) == 0 {
+		return err
+	}
 	var rows [][]string
 	for _, d := range dbs {
 		sz := "-"
 		if d.ok {
 			sz = size(d.size)
 		}
-		rows = append(rows, []string{domainASCII(d.name), domainASCII(sz)})
+		rows = append(rows, []string{d.name, sz})
 	}
-	width := termWidth(w)
-	if b, ok := w.(*domainLayoutBuffer); ok {
-		width = b.width
-	}
-	return writeAlignedTable(w, "  ", []TableCol{
-		{Title: "database", Align: AlignLeft},
-		{Title: "size", Align: AlignRight},
-	}, rows, width)
+	return writeTableWithSublines(w, "  ", paletteFor(w), []string{"DATABASE", "SIZE"}, rows, nil,
+		AlignLeft, AlignRight)
 }
 
 // writeKV aligns values with " : " after the widest key, or after width if wider.

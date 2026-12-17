@@ -23,22 +23,25 @@ func (r *Report) SetSeq(l facts.SeqList, limit int) {
 
 func (r *Report) SetSeqScope(l facts.SeqList, limit int, target string) {
 	v := &seqView{l: l, limit: limit, target: target}
-	r.layout = func(r *Report, w io.Writer) error { return v.write(r, w) }
+	r.constitution = v.write
 }
 
 func (v *seqView) write(r *Report, w io.Writer) error {
-	title := "sequences in " + escapeControl(r.Context.Database)
-	if r.Context.Database == "" {
-		title = "sequences"
+	width := termWidth(w)
+	if err := writeConstitutionHeader(w, r, "object seq", width, r.missingProbes()); err != nil {
+		return err
 	}
 	if v.l.Status != facts.StatusOK {
-		writeNotOKAs(w, title, v.l.Status, v.l.Reason)
 		return nil
 	}
-	width := max(20, termWidth(w))
-	fmt.Fprintf(w, "\n%s: %d, most used first\n", title, len(v.l.Rows))
+	if err := viewSection(w, fmt.Sprintf("SEQUENCES (%d)", len(v.l.Rows))); err != nil {
+		return err
+	}
+	if err := sessionLine(w, "  Most used first"); err != nil {
+		return err
+	}
 	if r.Context.Role == "standby" {
-		if err := domainLine(w, "  on a standby a sequence reads up to 32 values ahead of the primary (and is not judged): run on the primary", width); err != nil {
+		if err := sessionLine(w, "  on a standby a sequence reads up to 32 values ahead of the primary (and is not judged): run on the primary"); err != nil {
 			return err
 		}
 	}
@@ -48,7 +51,7 @@ func (v *seqView) write(r *Report, w io.Writer) error {
 	}
 	if len(shown) == 0 {
 		if v.target != "" {
-			return domainLine(w, "  no matching sequence in the searched schema scope", width)
+			return sessionLine(w, "  no matching sequence in the searched schema scope")
 		}
 		return nil
 	}
@@ -70,26 +73,13 @@ func (v *seqView) write(r *Report, w io.Writer) error {
 		if s.IncrementBy < 0 {
 			limit = s.MinValue
 		}
-		rows = append(rows, []string{
-			domainASCII(escapeControl(s.Schemaname + "." + s.Sequencename)),
-			domainASCII(escapeControl(s.DataType)),
-			domainASCII(last),
-			domainASCII(fmt.Sprint(limit)),
-			domainASCII(used),
-			domainASCII(left),
-		})
+		rows = append(rows, []string{escapeControl(s.Schemaname + "." + s.Sequencename), escapeControl(s.DataType), last, fmt.Sprint(limit), used, left})
 	}
-	cols := []TableCol{
-		{Title: "sequence", Align: AlignLeft},
-		{Title: "type", Align: AlignLeft},
-		{Title: "last", Align: AlignRight},
-		{Title: "limit", Align: AlignRight},
-		{Title: "used", Align: AlignRight},
-		{Title: "left", Align: AlignRight},
-	}
-	if err := writeAlignedTable(w, "  ", cols, rows, layoutWidth(w)); err != nil {
+	header := []string{"SEQUENCE", "TYPE", "LAST", "LIMIT", "USED", "LEFT"}
+	if err := writeTableWithSublines(w, "  ", paletteFor(w), header, rows, nil,
+		AlignLeft, AlignLeft, AlignRight, AlignRight, AlignRight, AlignRight); err != nil {
 		return err
 	}
 	writeTruncated(w, len(v.l.Rows)-len(shown))
-	return nil
+	return writeConstitutionNext(w, r, nil, width, 4)
 }

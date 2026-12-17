@@ -85,9 +85,9 @@ func TestObjIndexesUnusedInvalidAndStandby(t *testing.T) {
 	}
 }
 
-func TestObjReportHierarchyAndAscii(t *testing.T) {
+func TestObjReportHierarchyAndUTF8(t *testing.T) {
 	s := facts.ObjSummary{Status: facts.StatusOK, Rows: []facts.ObjSummaryRow{
-		{Schema: "public", ObjectType: "partitioned_table", PartitionRole: "parent", Objects: 1, EstimatedBytes: 0},
+		{Schema: "销售", ObjectType: "partitioned_table", PartitionRole: "parent", Objects: 1, EstimatedBytes: 0},
 		{Schema: "public", ObjectType: "table", PartitionRole: "leaf", Objects: 2, EstimatedBytes: 4096},
 	}}
 	rep := ObjSummary(objContext(), s, ObjSummaryOptions{})
@@ -96,22 +96,18 @@ func TestObjReportHierarchyAndAscii(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := buf.String()
-	for _, section := range []string{"object summary  OK", "SCOPE\n-----", "OBJECTS\n-------", "NEXT\n----"} {
+	for _, section := range []string{"object summary OK", "销售", "OBJECTS\n", "NEXT\n"} {
 		if !strings.Contains(text, section) {
 			t.Errorf("missing %s in:\n%s", section, text)
 		}
 	}
-	for _, r := range text {
-		if r > 0x7e && r != '\n' {
-			// Schema/user/server strings may legitimately be UTF-8. Structural
-			// hierarchy itself is ASCII; this test is for the required literals.
-			continue
-		}
+	if strings.Contains(text, "SCOPE\n") {
+		t.Fatal(text)
 	}
 }
 
 func TestObjNarrowWidthAndNotFound(t *testing.T) {
-	t.Setenv("COLUMNS", "80")
+	t.Setenv("COLUMNS", "60")
 	c := objContext()
 	// Missing targeted index must return UNKNOWN instead of OK.
 	missing := ObjIndexes(c, facts.ObjIndexes{Status: facts.StatusOK}, ObjIndexesOptions{Target: "public.missing_idx"})
@@ -124,7 +120,7 @@ func TestObjNarrowWidthAndNotFound(t *testing.T) {
 		t.Fatalf("missing index message absent:\n%s", mb.String())
 	}
 
-	// Narrow 80-col output across obj.summary, obj.tables (standby), and obj.indexes (unused + findings).
+	// Narrow 60-col output across obj.summary, obj.tables (standby), and obj.indexes (unused + findings).
 	sumRep := ObjSummary(c, facts.ObjSummary{Status: facts.StatusOK, Exact: true, ExactBudget: 2, Partial: true, SkippedCount: 3, SkippedReason: "exact size budget exceeded", Rows: []facts.ObjSummaryRow{
 		{Schema: "very_long_application_schema_name", ObjectType: "table", PartitionRole: "none", Objects: 5, EstimatedBytes: 65536},
 	}}, ObjSummaryOptions{Exact: true, ExactBudget: 2})
@@ -143,8 +139,8 @@ func TestObjNarrowWidthAndNotFound(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, line := range strings.Split(b.String(), "\n") {
-			if len(line) > 80 {
-				t.Fatalf("%s line exceeded 80 cols (%d): %q\n%s", tc.name, len(line), line, b.String())
+			if len(line) > 60 {
+				t.Fatalf("%s line exceeded 60 cols (%d): %q\n%s", tc.name, len(line), line, b.String())
 			}
 		}
 	}
@@ -219,7 +215,7 @@ func TestObjSummaryTotalsEmptySchemasAndLongIndexNoTruncate(t *testing.T) {
 }
 
 func TestObjSummaryTablesIndexesGoldens(t *testing.T) {
-	t.Setenv("COLUMNS", "120")
+	t.Setenv("COLUMNS", "")
 	c := objContext()
 	t.Run("summary", func(t *testing.T) {
 		s := facts.ObjSummary{
@@ -234,7 +230,7 @@ func TestObjSummaryTablesIndexesGoldens(t *testing.T) {
 	})
 	t.Run("tables", func(t *testing.T) {
 		tbls := facts.ObjTables{Status: facts.StatusOK, Rows: []facts.ObjTable{
-			{OID: 101, Schema: "public", Name: "orders", Relkind: "r", PartitionRole: "none", EstimatedBytes: 12 << 20, SubtreeBytes: 12 << 20, EstimatedRows: 50000, DeadTuples: i64Obj(1200)},
+			{OID: 101, Schema: "public", Name: "orders", Relkind: "r", PartitionRole: "none", EstimatedBytes: 12 << 20, SubtreeBytes: 12 << 20, EstimatedRows: 50000, LiveTuples: i64Obj(48800), DeadTuples: i64Obj(1200)},
 			{OID: 102, Schema: "public", Name: "events", Relkind: "p", PartitionRole: "parent", EstimatedBytes: 0, SubtreeBytes: 8 << 20, EstimatedRows: 30000},
 		}}
 		assertGolden(t, "obj_tables", ObjTables(c, tbls, ObjTablesOptions{Limit: 20, By: "size"}))
@@ -246,4 +242,34 @@ func TestObjSummaryTablesIndexesGoldens(t *testing.T) {
 		}}
 		assertGolden(t, "obj_indexes", ObjIndexes(c, idxs, ObjIndexesOptions{Limit: 20, By: "size"}))
 	})
+}
+
+func TestObjectNumericRightEdges(t *testing.T) {
+	t.Setenv("COLUMNS", "120")
+	tables := facts.ObjTables{Status: facts.StatusOK, Rows: []facts.ObjTable{
+		{Schema: "s", Name: "a", EstimatedRows: 1000, LiveTuples: i64Obj(120), DeadTuples: i64Obj(30), SeqScan: i64Obj(101)},
+		{Schema: "s", Name: "b", EstimatedRows: 5, LiveTuples: i64Obj(4), DeadTuples: i64Obj(1), SeqScan: i64Obj(2)},
+	}}
+	var b bytes.Buffer
+	if err := ObjTables(objContext(), tables, ObjTablesOptions{}).WriteText(&b); err != nil {
+		t.Fatal(err)
+	}
+	var header string
+	for _, line := range strings.Split(b.String(), "\n") {
+		if strings.HasPrefix(line, "  TABLE ") {
+			header = line
+		}
+		if !strings.HasPrefix(line, "  s.") {
+			continue
+		}
+		for _, col := range []string{"SELF_EST", "SUBTREE_EST", "EXACT", "ROWS", "LIVE", "DEAD", "DEAD%", "SEQ_SCAN"} {
+			end := strings.Index(header, col) + len(col)
+			if end > len(line) || line[end-1] == ' ' || end < len(line) && line[end] != ' ' {
+				t.Fatalf("%s misaligned:\n%s", col, b.String())
+			}
+		}
+	}
+	if header == "" {
+		t.Fatal(b.String())
+	}
 }

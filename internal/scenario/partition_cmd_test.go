@@ -29,6 +29,7 @@ func compositePartitionFixture() facts.Partitions {
 }
 
 func TestPartitionCompositeDrilldownAndGolden(t *testing.T) {
+	t.Setenv("COLUMNS", "")
 	c := objContext()
 	bounds := facts.PartitionBounds{
 		Status: facts.StatusOK,
@@ -71,7 +72,7 @@ func TestPartitionCompositeDrilldownAndGolden(t *testing.T) {
 	}
 	text := textBuf.String()
 	for _, want := range []string{
-		"object partition  OK",
+		"object partition OK",
 		"roots=1  branches=2  leaves=5",
 		"xpart_p.audit24_trade [root] RANGE (trade_day)",
 		"    xpart_p.audit24_jan [branch] HASH (account_id)",
@@ -87,6 +88,23 @@ func TestPartitionCompositeDrilldownAndGolden(t *testing.T) {
 		}
 	}
 
+	assertGolden(t, "partition_tree", rep)
+	t.Setenv("COLUMNS", "60")
+	bounds.Values[102] = "FOR VALUES IN ('中文分区\x1b')"
+	rep = Partition(c, compositePartitionFixture(), o, func(map[uint32]uint32) facts.PartitionBounds { return bounds })
+	textBuf.Reset()
+	if err := rep.WriteText(&textBuf); err != nil {
+		t.Fatal(err)
+	}
+	narrow := textBuf.String()
+	if !strings.Contains(narrow, "中文分区") || strings.Contains(narrow, "\x1b") {
+		t.Fatal(narrow)
+	}
+	for _, line := range strings.Split(narrow, "\n") {
+		if textWidth(line) > 60 {
+			t.Fatal(line)
+		}
+	}
 	// Verify JSON serialization succeeds and retains stable probe IDs.
 	var jsonBuf bytes.Buffer
 	if err := rep.WriteJSON(&jsonBuf); err != nil {
@@ -211,10 +229,13 @@ func TestTableCatalogOnlyMode(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := buf.String()
+	if strings.Contains(text, "definitions:") {
+		t.Fatal(text)
+	}
 	for _, want := range []string{
 		"catalog-only (estimated): heap=448 kB (sys_class.relpages=56)",
 		"catalog-only: sizes estimated from relpages; definitions skipped to avoid AccessShareLock",
-		"(catalog-only)",
+		"INDEXES  (1, cumulative node-local counters)",
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("missing %q in:\n%s", want, text)

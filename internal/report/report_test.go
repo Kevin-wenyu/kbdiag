@@ -329,17 +329,6 @@ func TestExecTime(t *testing.T) {
 
 func TestV02Formatters(t *testing.T) {
 	i := func(v int64) *int64 { return &v }
-	for _, c := range []struct {
-		read, hit *int64
-		want      string
-	}{
-		{nil, i(1), "-"}, {i(0), i(0), "0 read, 0 hit"}, {i(1), i(9999), "1 read, 9999 hit (99.9% hit)"}, {i(0), i(7), "0 read, 7 hit (100.0% hit)"},
-		{i(1), i(999), "1 read, 999 hit (99.9% hit)"}, {i(5), i(0), "5 read, 0 hit (0.0% hit)"},
-	} {
-		if got := blocks(c.read, c.hit); got != c.want {
-			t.Errorf("blocks = %q, want %q", got, c.want)
-		}
-	}
 	var nilInt *int64
 	for v, want := range map[any]string{nil: "-", nilInt: "-", i(0): "0 bytes", i(10239): "10239 bytes", i(10240): "10 kB", i(3 << 40): "3072 GB", int64(5 << 50): "5120 TB"} {
 		if got := bytesCell(v); got != want {

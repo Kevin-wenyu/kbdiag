@@ -4,196 +4,225 @@ import (
 	"fmt"
 	"io"
 	"math"
-	"strings"
 
 	"github.com/Kevin-wenyu/kbdiag/internal/facts"
 )
 
-// spaceView is the space text layout (plan 2026-09-27 appendix B.1): the
-// disks first (is one filling up), then WAL (the usual culprit), databases
-// and tablespaces. Directories on one filesystem share a line.
-type spaceView struct{ disk facts.SpaceDisk }
-
 func (r *Report) SetSpace(d facts.SpaceDisk) {
-	v := &spaceView{disk: d}
-	r.layout = func(r *Report, w io.Writer) error { return v.write(r, w) }
-}
-
-func (v *spaceView) write(r *Report, w io.Writer) error {
-	if err := v.writeDisk(w); err != nil {
-		return err
-	}
-	fmt.Fprintln(w, "\ncapacity scope\n  Databases and tablespaces overlap. Do not add these totals.")
-	for _, id := range []string{facts.SpaceWALID, facts.InstDatabasesID, facts.SpaceTablespacesID} {
-		p := r.Data[id]
-		if p.Status != facts.StatusOK {
-			writeNotOK(w, strings.TrimPrefix(strings.TrimPrefix(id, "space."), "inst."), p)
-			continue
-		}
-		var err error
-		switch id {
-		case facts.SpaceWALID:
-			writeWAL(w, p)
-		case facts.InstDatabasesID:
-			err = writeDatabases(w, p, "databases")
-		case facts.SpaceTablespacesID:
-			err = writeTablespaces(w, p)
-		}
-		if err != nil {
+	r.constitution = func(r *Report, w io.Writer) error {
+		if err := writeConstitutionHeader(w, r, "space", termWidth(w), r.missingProbes()); err != nil {
 			return err
 		}
+		wal, ts := r.Data[facts.SpaceWALID], r.Data[facts.SpaceTablespacesID]
+		if err := writeSpaceDisk(w, d, ts, wal); err != nil {
+			return err
+		}
+		if wal.Status == facts.StatusOK && len(wal.Rows) > 0 {
+			if err := writeWAL(w, wal.rows()[0]); err != nil {
+				return err
+			}
+		}
+		if err := writeCapacity(w, r.Data[facts.InstDatabasesID], ts); err != nil {
+			return err
+		}
+		return writeConstitutionNext(w, r, []string{"kbdiag object table" + r.viewDBArg()}, termWidth(w), 4)
+	}
+}
+
+func (r *Report) viewDBArg() string {
+	if r.targetContext().Endpoint != "" {
+		return ""
+	}
+	return dbScopeArg(r.Context.Database)
+}
+
+func (r *Report) SetSpaceList(id string) {
+	r.constitution = func(r *Report, w io.Writer) error {
+		cmd := "space tablespace"
+		if id == facts.InstDatabasesID {
+			cmd = "space db"
+		}
+		if err := writeConstitutionHeader(w, r, cmd, termWidth(w), r.missingProbes()); err != nil {
+			return err
+		}
+		if err := writeCapacity(w, r.Data[facts.InstDatabasesID], r.Data[facts.SpaceTablespacesID]); err != nil {
+			return err
+		}
+		return writeConstitutionNext(w, r, []string{"kbdiag space" + r.viewDBArg()}, termWidth(w), 2)
+	}
+}
+
+func writeCapacity(w io.Writer, db, ts Probe) error {
+	if db.Status == facts.StatusOK {
+		if err := writeDatabases(w, db); err != nil {
+			return err
+		}
+	}
+	if ts.Status == facts.StatusOK {
+		if err := viewSection(w, fmt.Sprintf("TABLESPACES  count=%d", len(ts.Rows))); err != nil {
+			return err
+		}
+		var rows [][]string
+		for _, row := range ts.rows() {
+			loc := "(in data_directory)"
+			if path, _ := row["location"].(*string); path != nil && *path != "" {
+				loc = escapeControl(*path)
+			}
+			rows = append(rows, []string{identifierCell(row["spcname"]), loc, bytesCell(row["size_bytes"])})
+		}
+		if len(rows) > 0 {
+			if err := writeTableWithSublines(w, "  ", paletteFor(w), []string{"NAME", "LOCATION", "SIZE"}, rows, nil,
+				AlignLeft, AlignLeft, AlignRight); err != nil {
+				return err
+			}
+		}
+	}
+	if n := db.Truncated + ts.Truncated; n > 0 {
+		if err := sessionLine(w, fmt.Sprintf("  Shown rows only, %d omitted.", n)); err != nil {
+			return err
+		}
+	}
+	if db.Status == facts.StatusOK && ts.Status == facts.StatusOK {
+		return sessionLine(w, "  Databases and tablespaces overlap. Do not add totals.")
 	}
 	return nil
 }
 
-func (v *spaceView) writeDisk(w io.Writer) error {
-	if len(v.disk.Rows) == 0 {
-		if v.disk.Status != facts.StatusOK {
-			writeNotOKAs(w, "disk", v.disk.Status, v.disk.Reason)
-		} else {
-			fmt.Fprintln(w, "\ndisk: 0 filesystems")
-		}
-		return nil
+func writeSpaceDisk(w io.Writer, d facts.SpaceDisk, ts, wal Probe) error {
+	if err := viewSection(w, "DISK"); err != nil {
+		return err
 	}
-	type fs struct {
-		holds []string
-		d     facts.Disk
+	if d.Status == facts.StatusNotApplicable {
+		if err := sessionLine(w, fmt.Sprintf("  incomplete: %s (%s)", d.Status, d.Reason)); err != nil {
+			return err
+		}
 	}
-	var order []string
-	byID := map[string]*fs{}
-	for _, m := range v.disk.Rows {
-		id := m.FSID
-		if id == "" { // no id: never merge
-			id = "path:" + m.Path
-		}
-		f, ok := byID[id]
-		if !ok {
-			f = &fs{d: m.Disk}
-			byID[id] = f
-			order = append(order, id)
-		}
-		what := m.Kind
-		if m.Path != "" {
-			what += " " + escapeControl(m.Path)
-		}
-		if m.MountPoint != "" {
-			what += " (mount " + escapeControl(m.MountPoint) + ")"
-		} else {
-			what += " (mount unknown)"
-		}
-		f.holds = append(f.holds, what)
+	if len(d.Rows) == 0 {
+		return sessionLine(w, "  Instance lower bound unavailable (0 filesystems).")
 	}
-	fmt.Fprintln(w, "\ndisk")
-	var kv [][2]string
-	kv = append(kv, [2]string{"filesystems", fmt.Sprint(len(order))})
-	if v.disk.Status != facts.StatusOK {
-		status := string(v.disk.Status)
-		if v.disk.Reason != "" {
-			status += " (" + escapeControl(v.disk.Reason) + ")"
-		}
-		kv = append(kv, [2]string{"partial", status})
+	type filesystem struct {
+		mounts            []facts.Mount
+		bytes             float64
+		measured, missing int
 	}
-	writeKV(w, 0, kv)
-	var rows [][]string
-	for _, id := range order {
-		f := byID[id]
-		use := "-"
-		if f.d.UsedBytes+f.d.AvailBytes > 0 { // as df: of what non-root users can fill
-			use = fmt.Sprintf("%.0f%%", math.Round(float64(f.d.UsedBytes)*100/float64(f.d.UsedBytes+f.d.AvailBytes)))
-		}
-		rows = append(rows, []string{
-			domainASCII(strings.Join(f.holds, ", ")),
-			domainASCII(size(float64(f.d.UsedBytes))),
-			domainASCII(size(float64(f.d.TotalBytes))),
-			domainASCII(size(float64(f.d.AvailBytes))),
-			domainASCII(use),
-		})
-	}
-	cols := []TableCol{
-		{Title: "holds", Align: AlignLeft},
-		{Title: "used", Align: AlignRight},
-		{Title: "size", Align: AlignRight},
-		{Title: "free", Align: AlignRight},
-		{Title: "use", Align: AlignRight},
-	}
-	return writeAlignedTable(w, "  ", cols, rows, layoutWidth(w))
-}
-
-// writeWAL gives the settings WAL is measured against, and points at who
-// else keeps it once it is past their sum: max_wal_size is soft, so only
-// well beyond it is a hint worth giving.
-func writeWAL(w io.Writer, p Probe) {
-	for _, row := range p.rows() {
-		files, _ := number(row["files"])
-		bytes, _ := number(row["bytes"])
-		fmt.Fprintln(w, "\nwal")
-		kv := [][2]string{
-			{"files", plural(int(files), "file", "files")},
-			{"total_size", size(bytes)},
-		}
-		limit := 0.0
-		hasMax, hasKeep := false, false
-		if v, ok := number(row["max_wal_size_bytes"]); ok {
-			kv = append(kv, [2]string{"max_wal_size", size(v)})
-			limit += v
-			hasMax = true
-		}
-		if v, ok := number(row["wal_keep_bytes"]); ok {
-			keep := size(v)
-			if seg, ok := number(row["wal_segment_bytes"]); ok && seg > 0 {
-				keep += fmt.Sprintf("  (%.0f x %s)", v/seg, size(seg))
+	var groups []*filesystem
+	byID := map[string]*filesystem{}
+	paths := map[string]*filesystem{}
+	var data, log *filesystem
+	for _, m := range d.Rows {
+		f := byID[m.FSID]
+		if f == nil {
+			f = &filesystem{}
+			groups = append(groups, f)
+			if m.FSID != "" {
+				byID[m.FSID] = f
 			}
-			kv = append(kv, [2]string{"wal_keep", keep})
-			limit += v
-			hasKeep = true
 		}
-		writeKV(w, 0, kv)
-		if hasMax && hasKeep && bytes > limit {
-			fmt.Fprintln(w, "  note: exceeds max_wal_size + wal_keep; check kbdiag ha slots or kbdiag wal archive")
+		f.mounts = append(f.mounts, m)
+		// Unknown identities never establish ownership, even for identical paths.
+		if m.FSID == "" {
+			continue
+		}
+		switch m.Kind {
+		case "data_directory":
+			data = f
+		case "wal":
+			log = f
+		case "tablespace":
+			paths[m.Path] = f
 		}
 	}
-}
-
-func writeTablespaces(w io.Writer, p Probe) error {
-	fmt.Fprintln(w, "\ntablespaces")
-	writeKV(w, 0, [][2]string{{"count", fmt.Sprint(len(p.Rows))}})
-	if len(p.Rows) == 0 {
-		return nil
+	unmapped := 0
+	if ts.Status == facts.StatusOK {
+		for _, row := range ts.rows() {
+			f := data
+			if path, _ := row["location"].(*string); path != nil && *path != "" {
+				f = paths[*path]
+			}
+			if f == nil {
+				unmapped++
+				continue
+			}
+			if n, ok := number(row["size_bytes"]); ok {
+				f.bytes += n
+				f.measured++
+			} else {
+				f.missing++
+			}
+		}
+	}
+	walKnown := false
+	if log != nil && wal.Status == facts.StatusOK && len(wal.Rows) > 0 {
+		if n, ok := number(wal.rows()[0]["bytes"]); ok {
+			log.bytes += n
+			log.measured++
+			walKnown = true
+		}
 	}
 	var rows [][]string
-	for _, row := range p.rows() {
-		loc := "(in data_directory)"
-		if !isNil(row["location"]) && cell(row["location"]) != "" {
-			loc = escapeControl(*row["location"].(*string)) // a path: never cut
+	var notes []string
+	for _, f := range groups {
+		for j, m := range f.mounts {
+			mount := m.MountPoint
+			if mount == "" {
+				mount = "?"
+			}
+			row := []string{escapeControl(mount), escapeControl(m.Kind + " " + m.Path), "", "", "", ""}
+			if j == 0 {
+				row[2], row[3], row[4] = size(float64(m.UsedBytes)), size(float64(m.TotalBytes)), size(float64(m.AvailBytes))
+				row[5] = "-"
+				if total := m.UsedBytes + m.AvailBytes; total > 0 {
+					row[5] = fmt.Sprintf("%.0f%%", math.Round(100*float64(m.UsedBytes)/float64(total)))
+				}
+			}
+			rows = append(rows, row)
+			notes = append(notes, "")
 		}
-		sz := "-"
-		if v, ok := number(row["size_bytes"]); ok {
-			sz = size(v)
+		value := "-"
+		if f.measured > 0 {
+			value = size(f.bytes)
 		}
-		rows = append(rows, []string{domainASCII(cell(row["spcname"])), domainASCII(loc), domainASCII(sz)})
+		note := "    Instance lower bound: " + value
+		if f.missing > 0 || d.Status != facts.StatusOK || ts.Status != facts.StatusOK || !walKnown || unmapped > 0 || f.mounts[0].FSID == "" {
+			note += "  partial"
+			if f.missing > 0 {
+				note += fmt.Sprintf(", missing sizes=%d", f.missing)
+			}
+			if f.mounts[0].FSID == "" {
+				note += ", FSID unavailable"
+			}
+		}
+		notes[len(notes)-1] = note
 	}
-	cols := []TableCol{
-		{Title: "name", Align: AlignLeft},
-		{Title: "location", Align: AlignLeft},
-		{Title: "size", Align: AlignRight},
+	if err := writeTableWithSublines(w, "  ", paletteFor(w), []string{"MOUNT", "PATHS", "USED", "SIZE", "FREE", "USE"}, rows, notes,
+		AlignLeft, AlignLeft, AlignRight, AlignRight, AlignRight, AlignRight); err != nil {
+		return err
 	}
-	return writeAlignedTable(w, "  ", cols, rows, layoutWidth(w))
+	if !walKnown || unmapped > 0 || ts.Status != facts.StatusOK {
+		return sessionLine(w, fmt.Sprintf("  Incomplete mapping: unmapped tablespaces=%d, WAL included=%t", unmapped, walKnown))
+	}
+	return nil
 }
 
-func (r *Report) SetSpaceList(id string) {
-	r.layout = func(r *Report, w io.Writer) error {
-		p := r.Data[id]
-		if p.Status != facts.StatusOK {
-			writeNotOK(w, id, p)
-			return nil
-		}
-		fmt.Fprintln(w, "\ncapacity scope\n  Databases and tablespaces overlap. Do not add these totals.")
-		if p.Truncated > 0 {
-			fmt.Fprintf(w, "  Shown rows only, %d omitted.\n", p.Truncated)
-		}
-		if id == facts.InstDatabasesID {
-			return writeDatabases(w, p, "databases")
-		}
-		return writeTablespaces(w, p)
+func writeWAL(w io.Writer, row map[string]any) error {
+	if err := viewSection(w, "WAL"); err != nil {
+		return err
 	}
+	keep := bytesCell(row["wal_keep_bytes"])
+	k, hasKeep := number(row["wal_keep_bytes"])
+	if seg, ok := number(row["wal_segment_bytes"]); ok && seg > 0 && hasKeep {
+		keep += fmt.Sprintf(" (%.0f x %s)", k/seg, size(seg))
+	}
+	files, _ := number(row["files"])
+	if err := writeViewKV(w, []viewKVItem{
+		{"sys_wal", fmt.Sprintf("%s  (%s)", bytesCell(row["bytes"]), plural(int(files), "file", "files"))},
+		{"limits", "max_wal_size=" + bytesCell(row["max_wal_size_bytes"]) + "  wal_keep=" + keep},
+	}); err != nil {
+		return err
+	}
+	n, _ := number(row["bytes"])
+	if m, ok := number(row["max_wal_size_bytes"]); ok && hasKeep && n > m+k {
+		return sessionLine(w, "  Exceeds max_wal_size + wal_keep. Check kbdiag ha slots or kbdiag wal archive.")
+	}
+	return nil
 }

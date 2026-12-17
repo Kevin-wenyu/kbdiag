@@ -40,8 +40,8 @@ func TestAdversarialConcreteNextAndEmptyTargets(t *testing.T) {
 				r    *report.Report
 				want string
 			}{
-				{ObjTables(c, tables, ObjTablesOptions{}), `kbdiag object table '"KbAdv-Mix"."Ord-Item 1"'`},
-				{ObjIndexes(c, indexes, ObjIndexesOptions{}), `kbdiag object table '"KbAdv-Mix"."Ord-Item 1"'`},
+				{ObjTables(c, tables, ObjTablesOptions{}), `kbdiag -h '/tmp' -U 'system' -d 'test' object table '"KbAdv-Mix"."Ord-Item 1"'`},
+				{ObjIndexes(c, indexes, ObjIndexesOptions{}), `kbdiag -h '/tmp' -U 'system' -d 'test' object table '"KbAdv-Mix"."Ord-Item 1"'`},
 				{Top(c, top, TopOptions{By: "time"}), "kbdiag sql show --id=-42 --sql-db='test' --sql-user='system'"},
 				{SQLShow(c, show, SQLShowOptions{QueryID: -42}), "kbdiag session 123"},
 			} {
@@ -138,13 +138,13 @@ func TestAdversarialSchemaScopedNext(t *testing.T) {
 	c := objContext()
 	r := ObjSummary(c, facts.ObjSummary{Status: facts.StatusOK}, ObjSummaryOptions{Schemas: []string{"KbAdv-Mix", "second"}})
 	text := adversarialText(t, r)
-	for _, cmd := range []string{"kbdiag object table", "kbdiag object index"} {
+	for _, cmd := range []string{"kbdiag -h '/tmp' -U 'system' -d 'test' object table", "kbdiag -h '/tmp' -U 'system' -d 'test' object index"} {
 		if !strings.Contains(text, cmd+" --schema 'KbAdv-Mix' --schema 'second'") {
 			t.Fatal(text)
 		}
 	}
 	r = ObjSummary(c, facts.ObjSummary{Status: facts.StatusOK}, ObjSummaryOptions{AllSchemas: true})
-	if !strings.Contains(adversarialText(t, r), "kbdiag object table --all-schemas") {
+	if !strings.Contains(adversarialText(t, r), "kbdiag -h '/tmp' -U 'system' -d 'test' object table --all-schemas") {
 		t.Fatal("all-schema scope lost")
 	}
 	r = report.New("table", c, rule.Result{Verdict: rule.VerdictOK})
@@ -153,7 +153,7 @@ func TestAdversarialSchemaScopedNext(t *testing.T) {
 	if strings.Contains(text, "inspect partition leaves") {
 		t.Fatal(text)
 	}
-	for _, cmd := range []string{"kbdiag maint vacuum --schema 'KbAdv-Mix'"} {
+	for _, cmd := range []string{"kbdiag -h '/tmp' -U 'system' -d 'test' maint vacuum --schema 'KbAdv-Mix'"} {
 		if !strings.Contains(text, cmd) {
 			t.Fatal(text)
 		}

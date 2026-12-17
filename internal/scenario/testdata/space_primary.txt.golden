@@ -1,48 +1,29 @@
-space  OK  (primary, system@local, 2026-09-27T21:20:09+08:00)
+space OK  primary  system@local  2026-09-27 21:20:09+08
 
 DISK
-----
-  filesystems : 1
-  row 1
-    holds : data_directory /home/kingbase/cluster/install/kingbase/data (mount unknown), wal
-            /home/kingbase/cluster/install/kingbase/data/sys_wal (mount unknown)
-    used  : 14 GB
-    size  : 199 GB
-    free  : 185 GB
-    use   : 7%
-
-CAPACITY SCOPE
---------------
-  Databases and tablespaces overlap. Do not add these totals.
+  MOUNT  PATHS                                                         USED    SIZE    FREE  USE
+  ?      data_directory /home/kingbase/cluster/install/kingbase/data  14 GB  199 GB  185 GB   7%
+  ?      wal /home/kingbase/cluster/install/kingbase/data/sys_wal
+    Instance lower bound: 3068 MB
 
 WAL
----
-  files        : 177 files
-  total_size   : 2656 MB
-  max_wal_size : 1024 MB
-  wal_keep     : 8192 MB  (512 x 16 MB)
+  sys_wal : 2656 MB  (177 files)
+  limits  : max_wal_size=1024 MB  wal_keep=8192 MB (512 x 16 MB)
 
-DATABASES
----------
-  count : 5
-  total : 382 MB
-  database    size
-  --------  ------
+DATABASES  count=5  visible total=382 MB
+  DATABASE    SIZE
   test      325 MB
   esrep      15 MB
   mydb       14 MB
   kingbase   14 MB
   security   14 MB
 
-TABLESPACES
------------
-  count : 3
-  name         location               size
-  -----------  -------------------  ------
+TABLESPACES  count=3
+  NAME         LOCATION               SIZE
   sys_default  (in data_directory)  411 MB
   sys_global   (in data_directory)  735 kB
   sysaudit     (in data_directory)   24 kB
+  Databases and tablespaces overlap. Do not add totals.
 
 NEXT
-----
-  kbdiag object table  # inspect tables in the current database
+  kbdiag object table

@@ -15,7 +15,7 @@ import (
 
 func TestUnifiedDomainCoverageAndCleanOutput(t *testing.T) {
 	t.Setenv("COLUMNS", "80")
-	for _, op := range []string{"status", "space", "progress", "vacuum", "freeze", "wal", "checkpoint", "repl", "slots", "cluster", "params", "license", "ha.summary", "maint.summary", "inst.summary", "sessions", "locks", "txn", "waits", "top", "sql.show", "obj.summary", "check"} {
+	for _, op := range []string{"status", "progress", "vacuum", "freeze", "wal", "checkpoint", "repl", "slots", "cluster", "params", "license", "ha.summary", "maint.summary", "inst.summary", "sessions", "locks", "txn", "waits", "top", "sql.show", "obj.summary", "check"} {
 		for _, status := range []facts.Status{facts.StatusOK, facts.StatusSkipped, facts.StatusError} {
 			t.Run(op+"/"+string(status), func(t *testing.T) {
 				r := New(op, facts.Context{Role: "primary", User: "reader", Location: "local", CollectedAt: time.Unix(0, 0)}, rule.Result{Verdict: rule.VerdictOK})
@@ -191,6 +191,9 @@ func TestReviewActions(t *testing.T) {
 	r.SetSpace(facts.SpaceDisk{Status: facts.StatusOK})
 	if err := r.WriteText(&b); err != nil {
 		t.Fatal(err)
+	}
+	if !strings.HasPrefix(b.String(), "space OK ") {
+		t.Fatal(b.String())
 	}
 	_, next, _ := strings.Cut(b.String(), "NEXT\n")
 	if !strings.Contains(next, "\\\n") || !strings.Contains(next, "object table") || !strings.Contains(next, "sales_reporting") {

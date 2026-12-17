@@ -1,10 +1,8 @@
-object seq  OK  (primary, system@local, db=test, 2026-09-27T21:20:09+08:00)
+object seq OK  primary  system@local  db=test  2026-09-27 21:20:09+08
 
-SEQUENCES IN TEST
------------------
-  16, most used first
-  sequence                                type        last                limit   used          left
-  --------------------------------------  -------  -------  -------------------  -----  ------------
+SEQUENCES (16)
+  Most used first
+  SEQUENCE                                TYPE        LAST                LIMIT   USED          LEFT
   public.kbdiag_test_id_seq               integer  1311000           2147483647  0.06%      2.15e+09
   kdb_schedule.kdb_jobclass_jclid_seq     integer        5           2147483647  0.00%      2.15e+09
   perf.kwr_snapshots_snap_id_seq          integer        2           2147483647  0.00%      2.15e+09

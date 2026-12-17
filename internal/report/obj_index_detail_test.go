@@ -2,11 +2,12 @@ package report
 
 import (
 	"bytes"
-	"github.com/Kevin-wenyu/kbdiag/internal/facts"
-	"github.com/Kevin-wenyu/kbdiag/internal/rule"
 	"io"
 	"strings"
 	"testing"
+
+	"github.com/Kevin-wenyu/kbdiag/internal/facts"
+	"github.com/Kevin-wenyu/kbdiag/internal/rule"
 )
 
 func TestObjIndexDetailLayout(t *testing.T) {
@@ -17,7 +18,7 @@ func TestObjIndexDetailLayout(t *testing.T) {
 			d.Standby = standby
 			r := New("obj.indexes", facts.Context{}, rule.Result{Verdict: rule.VerdictOK})
 			r.SetObjIndexDetail(d)
-			if r.slots != nil || r.layout == nil {
+			if r.slots != nil || r.constitution == nil {
 				t.Fatal("wrong layout")
 			}
 			var b bytes.Buffer
@@ -37,7 +38,7 @@ func TestObjIndexDetailLayout(t *testing.T) {
 }
 
 func TestObjIndexDetailPreservesLongDefinitionAndWhitespace(t *testing.T) {
-	def := "CREATE INDEX idx_long_expr ON public.orders USING btree (customer_id, created_at) WHERE status = 'open  gap' AND notes IS NOT NULL"
+	def := "CREATE INDEX 索引_long_expr ON public.orders USING btree (customer_id, created_at) WHERE status = 'open  gap' AND notes IS NOT NULL"
 	d := facts.ObjIndexDetail{Status: facts.StatusOK, Target: "public.idx_long_expr", Rows: []facts.ObjIndexDetailRow{{
 		OID: 1, Schema: "public", Name: "idx_long_expr", TableSchema: "public", TableName: "orders", TableOID: 2,
 		AccessMethod: "btree", EstimatedBytes: 8192, IsValid: true, IsReady: true, IsLive: true, IndexDef: &def,
@@ -52,17 +53,29 @@ func TestObjIndexDetailPreservesLongDefinitionAndWhitespace(t *testing.T) {
 	if !strings.Contains(b.String(), def) {
 		t.Fatalf("long IndexDef clipped or whitespace-corrupted:\n%s", b.String())
 	}
+	t.Setenv("COLUMNS", "60")
+	b.Reset()
+	if err := r.WriteText(&b); err != nil {
+		t.Fatal(err)
+	}
+	_, body, _ := strings.Cut(b.String(), "INDEX DEFINITION\n")
+	body, _, _ = strings.Cut(body, "\n\n")
+	if !strings.Contains(strings.ReplaceAll(body, "\n    ", ""), def) {
+		t.Fatal(b.String())
+	}
+
 }
 
 func TestObjIndexDetailEmptyLayoutSnapshot(t *testing.T) {
+	t.Setenv("COLUMNS", "")
 	r := New("obj.indexes", facts.Context{}, rule.Result{Verdict: rule.VerdictUNKNOWN})
 	r.SetObjIndexDetail(facts.ObjIndexDetail{Status: facts.StatusOK, Target: "missing"})
 	var b bytes.Buffer
-	if err := r.layout(r, &b); err != nil {
+	if err := r.constitution(r, &b); err != nil {
 		t.Fatal(err)
 	}
-	const want = "\nINDEX DETAIL\n------------\n  target=missing\n  no matching index in the searched schema scope\n"
-	if b.String() != want {
+	const want = "\nINDEX DETAIL\n  target=missing\n  no matching index in the searched schema scope\n"
+	if !strings.HasSuffix(b.String(), want) {
 		t.Fatalf("got %q want %q", b.String(), want)
 	}
 }
@@ -73,7 +86,7 @@ func (indexDetailFailWriter) Write([]byte) (int, error) { return 0, io.ErrClosed
 func TestObjIndexDetailWriterError(t *testing.T) {
 	r := &Report{}
 	r.SetObjIndexDetail(facts.ObjIndexDetail{Status: facts.StatusOK})
-	if r.layout(r, indexDetailFailWriter{}) == nil {
+	if r.constitution(r, indexDetailFailWriter{}) == nil {
 		t.Fatal("lost writer error")
 	}
 }
@@ -87,7 +100,7 @@ func TestObjIndexDetailPartialAndAmbiguousLayout(t *testing.T) {
 		r := &Report{}
 		r.SetObjIndexDetail(d)
 		var b bytes.Buffer
-		if err := r.layout(r, &b); err != nil {
+		if err := r.constitution(r, &b); err != nil {
 			t.Fatal(err)
 		}
 		for _, s := range []string{d.ExactError, d.DefError, d.Reason} {
@@ -117,7 +130,7 @@ func TestObjIndexDetailNextOwningTableVariants(t *testing.T) {
 	if err := r.WriteText(&b); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(b.String(), `kbdiag object table -d kbdiag_lab_shop '"sales"."orders_part"'  # inspect owning table`) {
+	if !strings.Contains(b.String(), `kbdiag object table -d kbdiag_lab_shop '"sales"."orders_part"'`) {
 		t.Fatalf("missing owning-table NEXT:\n%s", b.String())
 	}
 
@@ -147,5 +160,32 @@ func TestObjIndexDetailNextOwningTableVariants(t *testing.T) {
 	}
 	if strings.Contains(b.String(), "kbdiag object table") || !strings.Contains(b.String(), "--json") {
 		t.Fatalf("expected --json fallback for non-ASCII owning table:\n%s", b.String())
+	}
+}
+
+// Reject a non-progressing write before a regression can hang the test.
+type definitionBuffer struct{ bytes.Buffer }
+
+func (b *definitionBuffer) Write(p []byte) (int, error) {
+	if len(bytes.TrimSpace(p)) == 0 {
+		return 0, io.ErrNoProgress
+	}
+	return b.Buffer.Write(p)
+}
+
+func TestIndexDefinitionTinyWidth(t *testing.T) {
+	const def = "索引_订单表_客户编号 ON 销售.订单 (编号)"
+	var b definitionBuffer
+	if err := writeDefinition(&b, strings.Repeat(" ", 20), "索引", 20); err != nil || strings.Join(strings.Fields(b.String()), "") != "索引" {
+		t.Fatalf("no room for first rune: %q, %v", b.String(), err)
+	}
+	for width := 1; width <= 5; width++ {
+		var b definitionBuffer
+		if err := writeDefinition(&b, "  ", def, width); err != nil {
+			t.Fatalf("width=%d: %v", width, err)
+		}
+		if got := strings.ReplaceAll(strings.TrimSuffix(b.String(), "\n"), "\n    ", ""); got != "  "+def {
+			t.Fatal(got)
+		}
 	}
 }

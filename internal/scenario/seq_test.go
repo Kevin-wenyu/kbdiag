@@ -81,3 +81,23 @@ func TestSeqNotFoundIsUnknownAndWrapped(t *testing.T) {
 		}
 	}
 }
+
+func TestSeqNarrow(t *testing.T) {
+	t.Setenv("COLUMNS", "60")
+	l := seqFacts(t, "seq_node1_sys_list", true)
+	l.Rows[0].Sequencename = "中文序列\x1b"
+	var b strings.Builder
+	if err := Seq(v02Context("standby", "system", "local"), l, SeqOptions{}).WriteText(&b); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"object seq ", "中文序列", "32 values"} {
+		if !strings.Contains(strings.Join(strings.Fields(b.String()), " "), want) {
+			t.Fatalf("missing %q: %s", want, b.String())
+		}
+	}
+	for _, line := range strings.Split(b.String(), "\n") {
+		if textWidth(line) > 60 || strings.Contains(line, "\x1b") {
+			t.Fatal(line)
+		}
+	}
+}

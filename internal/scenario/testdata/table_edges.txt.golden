@@ -1,58 +1,35 @@
-object table  WARN  (primary, system@local, db=test, 2026-09-27T22:42:52+08:00)
+object table WARN  primary  system@local  db=test  2026-09-27 22:42:52+08
+WARN table app.Q\x1b[2J is 250000000 xids old, past autovacuum_freeze_max_age 200000000 (1896483647 xids left before new
+  transaction IDs are refused): the anti-wraparound autovacuum is due or cannot finish
+WARN table app.Q\x1b[2J has 600000 dead tuples, past its autovacuum threshold 200050, but autovacuum is off for it
+  (autovacuum_enabled=off): nothing will clean it
 
 TABLE
------
-  app.Q\x1b[2J (table, unlogged)
-  oid=0 estimated rows=1e+06 pages=0 reloptions=autovacuum_enabled=false,fillfactor=70
+  Relation : app.Q\x1b[2J (table, unlogged) oid=0
+  Estimate : rows=1e+06 pages=0
+  Storage  : total=5120 MB heap=4096 MB indexes=1024 MB TOAST=-
+  Options  : autovacuum_enabled=false, fillfactor=70
 
-1 SIZE / STORAGE
-----------------
-  total=5120 MB heap=4096 MB indexes=1024 MB TOAST=-
-  relation-local storage; partition leaves report their own heap/indexes/TOAST
+HEALTH
+  Tuples   : live=1000000 dead=600000 dead ratio=37.5% modified since analyze=0
+  Last run : vacuum=never auto=8d 0h ago analyze=never auto=never
+  Updates  : no updates recorded; HOT ratio is undefined (not 0%)
+  Scans    : seq_scan=0 idx_scan=unavailable; cumulative since unknown reset
+  Freeze   : frozen XID age=250000000 autovacuum_freeze_max_age=200000000
 
-2 VACUUM / ANALYZE
-------------------
-  dead=600000 live=1000000 dead ratio=37.5%; modified since analyze=0; vacuum=unknown/never recorded auto=691200s ago
-  analyze=unknown/never recorded auto=unknown/never recorded; estimates and lag alone do not prove bloat
-  note: Review kbdiag maint vacuum --schema 'app' and table statistics on the primary; check collection and last
-  maintenance times
-
-3 INDEX HEALTH
---------------
-  q_idx: INVALID (!indisvalid), investigate interrupted build or validation; counts since unknown reset, node-local
-  (standby counters are unavailable)
-  note: Inspect validity and constraints; zero scans alone never justify removal; verify reset window and standby role
-
-4 HOT UPDATES
--------------
-  no updates recorded; HOT ratio is undefined (not 0%)
-  note: Review indexed columns and page free space/fillfactor against the actual update workload
-
-5 SEQUENTIAL SCANS
-------------------
-  seq_scan=0 idx_scan=unavailable; cumulative since unknown reset
-  note: Review kbdiag sql top and workload selectivity; sequential scans can be appropriate for bulk reads
-
-6 FREEZE / XMIN HORIZON
------------------------
-  frozen XID age=250000000; age alone does not identify the xmin holder; autovacuum_freeze_max_age=200000000
-  note: Review transaction and slot horizons when freeze age is high
-
-INDEX DETAILS
--------------
-  counters are cumulative, node-local; reset time is unknown
-  index     size  scans  valid  pk     unique  definition
-  -----  -------  -----  -----  -----  ------  ---------------------------------------------
-  q_idx  1024 MB      -  false  false  false   CREATE INDEX q_idx ON app."Q" USING btree (a)
-
-FINDINGS
---------
-  [WARN] freeze.table_age table app.Q\x1b[2J is 250000000 xids old, past autovacuum_freeze_max_age 200000000 (1896483647
-    xids left before new transaction IDs are refused): the anti-wraparound autovacuum is due or cannot finish
-  [WARN] vacuum.table_disabled table app.Q\x1b[2J has 600000 dead tuples, past its autovacuum threshold 200050, but
-    autovacuum is off for it (autovacuum_enabled=off): nothing will clean it
+INDEXES  (1, cumulative node-local counters)
+  INDEX     SIZE  SCANS  VALID  FLAGS
+  q_idx  1024 MB      -  false  INVALID
+  definitions:
+    q_idx : CREATE INDEX q_idx ON app."Q" USING btree (a)
+  INVALID (!indisvalid): check for interrupted build or validation.
 
 NEXT
-----
   kbdiag txn  # the oldest transaction or 2PC holding back freezing
   kbdiag ha slots  # a replication slot's xmin holds it back too
+  VACUUM (FREEZE, VERBOSE) <table>
+    # the name has control characters and is shown escaped: use it as you gave it; on the primary, connected to database
+    # test
+  VACUUM <table>
+    # the name has control characters and is shown escaped: use it as you gave it; connected to database test; turn
+    # autovacuum back on with ALTER TABLE ... RESET (autovacuum_enabled) unless it was turned off on purpose
