@@ -268,7 +268,12 @@ func (r *Report) SetTableDiagnostics(i facts.TableInfos, z facts.TableSizes, s f
 			}
 			return writeConstitutionNext(w, &parent, next, width, limit)
 		}
-		return writeConstitutionNext(w, r, next, width, 3)
+		if locked {
+			lockRep := *r
+			lockRep.Findings = append([]Finding{{Next: []Next{{Kind: "verify", Command: "kbdiag lock" + dbArg}}}}, r.Findings...)
+			return writeConstitutionNext(w, &lockRep, next, width, 4)
+		}
+		return writeConstitutionNext(w, r, next, width, 4)
 	}
 }
 

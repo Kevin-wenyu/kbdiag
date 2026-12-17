@@ -227,3 +227,36 @@ func TestSpaceDataDirectoryLocations(t *testing.T) {
 		}
 	}
 }
+
+func TestSpacePreservesConsecutiveSpacesInIdentifiers(t *testing.T) {
+	t.Setenv("COLUMNS", "")
+	c := v02Context("primary", "system", "local")
+	dbs := facts.InstDatabases{Status: facts.StatusOK, Rows: []facts.Database{
+		{Datname: "sales  west", SizeBytes: i64(80 << 20)},
+		{Datname: "sales west", SizeBytes: i64(10 << 20)},
+	}}
+	ts := facts.SpaceTablespaces{Status: facts.StatusOK, Rows: []facts.Tablespace{
+		{Name: "ts  double", SizeBytes: i64(20 << 20)},
+		{Name: "ts double", SizeBytes: i64(5 << 20)},
+	}}
+	var b bytes.Buffer
+	if err := Space(c, dbs, ts, facts.SpaceWAL{Status: facts.StatusOK}, node1Disk("/data")).WriteText(&b); err != nil {
+		t.Fatal(err)
+	}
+	got := b.String()
+	for _, want := range []string{"sales  west  ", "sales west   ", "ts  double  ", "ts double   "} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("missing distinct spaced identifier %q in:\n%s", want, got)
+		}
+	}
+	// Verify nil/missing names render safely without panicking.
+	r := SpaceDatabases(c, facts.InstDatabases{Status: facts.StatusOK}, "", 0)
+	r.AddProbe(facts.InstDatabasesID, facts.StatusOK, "", facts.DatabaseColumns, [][]any{{nil, int64(1024)}}, 0)
+	b.Reset()
+	if err := r.WriteText(&b); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(b.String(), "1024 bytes") {
+		t.Fatal(b.String())
+	}
+}

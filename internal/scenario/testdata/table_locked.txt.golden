@@ -24,6 +24,9 @@ INDEXES  (1, cumulative node-local counters)
   INVALID (!indisvalid): check for interrupted build or validation.
 
 NEXT
+  kbdiag lock
   kbdiag txn  # the oldest transaction or 2PC holding back freezing
   kbdiag ha slots  # a replication slot's xmin holds it back too
-  kbdiag lock
+  VACUUM (FREEZE, VERBOSE) <table>
+    # the name has control characters and is shown escaped: use it as you gave it; on the primary, connected to database
+    # test

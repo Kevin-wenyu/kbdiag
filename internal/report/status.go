@@ -519,6 +519,19 @@ func writeUpstreamAs(w io.Writer, p Probe, title string) error {
 	return nil
 }
 
+func identifierCell(v any) string {
+	if isNil(v) {
+		return "-"
+	}
+	if s, ok := v.(string); ok {
+		return escapeControl(s)
+	}
+	if p, ok := v.(*string); ok && p != nil {
+		return escapeControl(*p)
+	}
+	return fullCell(v)
+}
+
 // writeDatabases lists the largest first; sizes we may not read go last.
 func writeDatabases(w io.Writer, p Probe) error {
 	type db struct {
@@ -531,7 +544,7 @@ func writeDatabases(w io.Writer, p Probe) error {
 	hidden := 0
 	for _, row := range p.rows() {
 		s, ok := number(row["size_bytes"])
-		dbs = append(dbs, db{fullCell(row["datname"]), s, ok})
+		dbs = append(dbs, db{identifierCell(row["datname"]), s, ok})
 		if ok {
 			total += s
 		} else {

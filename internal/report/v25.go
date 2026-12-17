@@ -83,7 +83,7 @@ func writeConstitutionNext(w io.Writer, r *Report, commands []string, width, lim
 	var steps []Next
 	for _, f := range r.Findings {
 		for _, n := range f.Next {
-			if n.Command != "" {
+			if n.Command != "" || n.SQL != "" {
 				steps = append(steps, n)
 			}
 		}
@@ -102,6 +102,22 @@ func writeConstitutionNext(w io.Writer, r *Report, commands []string, width, lim
 	out.WriteString("\nNEXT\n")
 	seen := map[string]bool{}
 	for _, step := range steps {
+		if step.Command == "" {
+			sqlText := escapeControl(step.SQL)
+			if sqlText == "" {
+				continue
+			}
+			key := "sql\x00" + sqlText
+			if seen[key] {
+				continue
+			}
+			seen[key] = true
+			writeRawSQLNext(&out, "  ", sqlText, step.Note, width)
+			if len(seen) == limit {
+				break
+			}
+			continue
+		}
 		cmd := step.Command
 		key := cmd
 		if otherNode(step.Note) {
@@ -127,6 +143,25 @@ func writeConstitutionNext(w io.Writer, r *Report, commands []string, width, lim
 	}
 	_, err := io.WriteString(w, out.String())
 	return err
+}
+
+func writeRawSQLNext(w io.Writer, prefix, sqlText, comment string, width int) {
+	cleanComment := strings.Join(strings.Fields(escapeControl(comment)), " ")
+	if cleanComment == "" {
+		for _, line := range wrapPlainText(prefix+sqlText, "    ", width) {
+			fmt.Fprintln(w, line)
+		}
+		return
+	}
+	single := fmt.Sprintf("%s%s  # %s", prefix, sqlText, cleanComment)
+	if width <= 0 || displayWidth(single) <= width {
+		fmt.Fprintln(w, single)
+		return
+	}
+	for _, line := range wrapPlainText(prefix+sqlText, "    ", width) {
+		fmt.Fprintln(w, line)
+	}
+	writeWrappedCommentLines(w, cleanComment, "    # ", width)
 }
 
 // upstreamProbeRow returns the first inst.upstream row as a column map, or

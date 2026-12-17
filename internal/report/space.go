@@ -68,7 +68,7 @@ func writeCapacity(w io.Writer, db, ts Probe) error {
 			if path, _ := row["location"].(*string); path != nil && *path != "" {
 				loc = escapeControl(*path)
 			}
-			rows = append(rows, []string{fullCell(row["spcname"]), loc, bytesCell(row["size_bytes"])})
+			rows = append(rows, []string{identifierCell(row["spcname"]), loc, bytesCell(row["size_bytes"])})
 		}
 		if len(rows) > 0 {
 			if err := writeTableWithSublines(w, "  ", paletteFor(w), []string{"NAME", "LOCATION", "SIZE"}, rows, nil,

@@ -27,4 +27,9 @@ INDEXES  (1, cumulative node-local counters)
 NEXT
   kbdiag txn  # the oldest transaction or 2PC holding back freezing
   kbdiag ha slots  # a replication slot's xmin holds it back too
-  kbdiag maint vacuum --schema 'app'
+  VACUUM (FREEZE, VERBOSE) <table>
+    # the name has control characters and is shown escaped: use it as you gave it; on the primary, connected to database
+    # test
+  VACUUM <table>
+    # the name has control characters and is shown escaped: use it as you gave it; connected to database test; turn
+    # autovacuum back on with ALTER TABLE ... RESET (autovacuum_enabled) unless it was turned off on purpose

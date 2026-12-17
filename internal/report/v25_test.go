@@ -39,3 +39,33 @@ func TestHACrossNodeNote(t *testing.T) {
 		t.Fatal(out.String())
 	}
 }
+
+func TestConstitutionNextSQLWrappingAndRemoteIsolation(t *testing.T) {
+	var out strings.Builder
+	r := &Report{
+		Context: Context{Endpoint: "db.example.org:54321", User: "system", Database: "prod"},
+		Findings: []Finding{{Next: []Next{
+			{Kind: "fix", SQL: "ALTER SEQUENCE public.orders_id_seq AS bigint", Note: "the column it feeds must become bigint first (ALTER TABLE ... ALTER COLUMN ... TYPE bigint rewrites the table)\x1b\u202e"},
+			{Kind: "fix", SQL: "ALTER SEQUENCE public.orders_id_seq AS bigint", Note: "duplicate must be skipped"},
+		}}},
+	}
+	if err := writeConstitutionNext(&out, r, nil, 60, 4); err != nil {
+		t.Fatal(err)
+	}
+	got := out.String()
+	if strings.Count(got, "ALTER SEQUENCE public.orders_id_seq AS bigint") != 1 {
+		t.Fatalf("expected single deduplicated SQL entry:\n%s", got)
+	}
+	if strings.Contains(got, "-h ") || strings.Contains(got, "db.example.org") || strings.ContainsAny(got, "\x1b\u202e") {
+		t.Fatalf("SQL step mutated with connection flags or unescaped control chars:\n%s", got)
+	}
+	lines := strings.Split(strings.TrimSpace(got), "\n")
+	if len(lines) < 3 {
+		t.Fatalf("expected wrapped comment lines at 60 cols:\n%s", got)
+	}
+	for _, line := range lines[2:] {
+		if displayWidth(line) > 60 || !strings.HasPrefix(strings.TrimSpace(line), "# ") {
+			t.Fatalf("invalid wrapped SQL comment line: %q\n%s", line, got)
+		}
+	}
+}
