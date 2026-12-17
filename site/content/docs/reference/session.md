@@ -23,7 +23,7 @@ kbdiag session progress          # running VACUUM, CREATE INDEX, CLUSTER, CHECKP
 
 | Option | Effect |
 |---|---|
-| `--app`, `--session-user`, `--session-db` | Narrow displayed rows (`OVERVIEW` and JSON remain instance-wide) |
+| `--app`, `--session-user`, `--session-db` | Narrow displayed rows (the summary and JSON remain instance-wide) |
 | `--state`, `--wait-type`, `--min-xact-age` | Filter by session state (`active`/`idle`/`idle-in-txn`/`waiting`), wait type, or txn age |
 | `--sort xact\|query`, `--limit N`, `--wide` | Control row sorting, display cap, and client/queryid columns |
 
@@ -31,38 +31,38 @@ kbdiag session progress          # running VACUUM, CREATE INDEX, CLUSTER, CHECKP
 
 - **`WARN` (`exit=1`)**: Open `idle in transaction` session `>= 300s` (`--idle-in-txn-warn`), or wait `>= 10s` (`--lock-wait-warn`) on `session <pid>`.
 - **`OK` (`exit=0`)**: All visible sessions within configured thresholds.
-- **`UNKNOWN` (`exit=3`)**: Non-monitoring roles unable to read other sessions' SQL/waits see `REDACTED` and visible counts rather than fake `0` activity.
+- **`UNKNOWN` (`exit=3`)**: Non-monitoring roles unable to read other sessions' SQL/waits see the reason above the visible counts.
 - **`session <pid>` / `session waits`**: `session <pid>` labels `idle in transaction` queries `LAST SQL` and prints blocker jump commands; `session waits` separates idle background/`walsender` loops from active waits.
 
-## Example (KES V9 Primary, excerpt)
+`clients` excludes the diagnostic connection. `active_wait` counts active clients by native wait event. `no_wait` means no wait was observed at sampling time. Each SQL line identifies its source as `user@client/db`, with `local` for a local connection. In `BLOCK`, `by` names the blocker and `blocking` counts direct waiters. A lock wait with unknown blockers shows `?`. A dash means no blocking relationship was observed.
+
+`session <pid>` shows the peer application, identity and SQL under `BLOCKING` and `WAITING FOR` when visible. Hidden fields show `?`. Only a non-null `waitstart` gives an exact duration. Read `<=16s (est.)` as an upper bound estimated from `state_change`.
+
+## Example (test fixture, `--idle-in-txn-warn 1`)
 
 ```text
-session  WARN  (primary, system@local, endpoint=/tmp/.s.KINGBASE.54321,
-    2026-12-06T12:20:44Z)
+session WARN  primary  system@local  2026-09-26 19:26:45+08
+WARN  session 795860 has been idle in transaction for 1s
+clients      5 (excl self)  active=1  idle-in-txn=1  idle=3
+active_wait  no_wait=0  Timeout:PgSleep=1
+other        walsenders=1  background=7
 
-OVERVIEW
---------
-  connected   : 23 client sessions (not counting kbdiag), 1 walsender, 7 background
-  states      : active=7, idle-in-txn=3, idle=13
-  wait events : Lock=6, Client=3 (excl. idle Client/Activity)
-  blocking    : 2 direct blockers -> 5 waiting sessions; 1 session waiting on 2PC
-                (sessions verdict judges idle-in-txn only)
+ACTIVE & IN-TXN SESSIONS (2)
+  PID     APP                    STATE        XACT  QUERY  STATE_AGE  WAIT               BLOCK
+  795860  kbdiag_inj_idle_txn    idle in txn  3s    2s     1s         Client:ClientRead  -
+    system@local/test | select txid_current() as kbdiag_last, pg_sleep(1);
+  795975  kbdiag_inj_long_query  active       0s    0s     0s         Timeout:PgSleep    -
+    system@local/test | select pg_sleep(3600);
 
-BLOCKING FOCUS
---------------
-  PID 62626  flyway-migrate     active         (9m 28s) -> blocking 4 (62629,62631,62633,62634) [blocked by 62620]
-  PID 62620  bi-export          idle in txn    (9m 28s) -> blocking 1 (62626)
-  2PC: 1 session is directly blocked by prepared transaction(s) (run kbdiag txn)
+TOP SOURCES (4 GROUPS)
+  COUNT  ACT  TXN  USER    DB     APP                    CLIENT
+  2      0    0    esrep   esrep  internal_rwcmgr        192.168.105.10
+  1      1    0    system  test   kbdiag_inj_long_query  local
+  1      0    1    system  test   kbdiag_inj_idle_txn    local
+  1      0    0    esrep   esrep  internal_rwcmgr        192.168.105.11
 
-ACTIVE & IN-TXN SESSIONS (10)
------------------------------
-  PID    APP              STATE        XACT    QUERY   STATE_AGE  WAIT                BLOCK
-  -----  ---------------  -----------  ------  ------  ---------  ------------------  --------------------
-  62620  bi-export        idle in txn  9m 28s  9m 28s  9m 28s     Client:ClientRead   blocking 1
-    kbdiag_lab_bi/kbdiag_lab_shop | SELECT count(*) FROM orders WHERE id <= 100
-  62626  flyway-migrate   active       9m 28s  9m 28s  9m 28s     Lock:relation       blocking 4; by 62620
-    system/kbdiag_lab_shop | ALTER TABLE orders ADD COLUMN IF NOT EXISTS kbdiag_lab_col int
-  ...
+NEXT
+  kbdiag session 795860
 ```
 
 ## Related Commands

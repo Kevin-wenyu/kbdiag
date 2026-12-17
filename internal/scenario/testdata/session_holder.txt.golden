@@ -1,7 +1,7 @@
-session  WARN  (primary, system@local, 2026-09-26T19:41:42+08:00)
+session WARN  primary  system@local  2026-09-26 19:41:42+08
+WARN  PID 803890 reached the lock wait threshold
 
 SESSION 803881
---------------
   user        : system
   database    : test
   application : kbdiag_inj_lock_holder
@@ -15,25 +15,16 @@ SESSION 803881
   xid / xmin  : 6172 / -
 
 LAST SQL
---------
   lock table kbdiag_inj_lock in access exclusive mode;
 
 BLOCKING (1)
-------------
-  pid     app  user/db  waited  object                  mode             sql
-  ------  ---  -------  ------  ----------------------  ---------------  ---
-  803890  ?    ?/?         16s  public.kbdiag_inj_lock  AccessShareLock  ?
+  pid     app                     user@client/db     waited        object                  mode
+  803890  kbdiag_inj_lock_waiter  system@local/test  <=16s (est.)  public.kbdiag_inj_lock  AccessShareLock
+    sql  select count(*) from kbdiag_inj_lock;
 
 HOLDS (1)
----------
   object                  mode
-  ----------------------  -------------------
   public.kbdiag_inj_lock  AccessExclusiveLock
 
-FINDINGS
---------
-  [WARN] lock.waiting  session 803890 has waited 16s for AccessShareLock on public.kbdiag_inj_lock, blocked by 803881
-
 NEXT
-----
-  kbdiag lock --table 'public.kbdiag_inj_lock'  # held relation locks
+  kbdiag lock --table 'public.kbdiag_inj_lock'

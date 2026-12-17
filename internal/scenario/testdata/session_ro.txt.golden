@@ -1,13 +1,7 @@
-session  UNKNOWN  (primary, kbdiag_ro@remote, 2026-09-26T19:41:46+08:00)
-
-REDACTED
---------
-  session.activity: 1 rows, 12 fields masked (insufficient_privilege: client_addr, client_port, backend_type,
-    backend_age_s, state, xact_age_s, query_age_s, state_age_s, wait_event_type, wait_event, blocking_pids, query)
-  lock.list.wait_s: 1 rows (insufficient_privilege)
+session UNKNOWN  primary  kbdiag_ro@remote  2026-09-26 19:41:46+08
+UNKNOWN  sessions, wait_time: 1 row (insufficient_privilege)
 
 SESSION 803890
---------------
   user        : system
   database    : test
   application : kbdiag_inj_lock_waiter
@@ -21,16 +15,13 @@ SESSION 803890
   xid / xmin  : - / 6172
 
 SQL
----
   ?
 
 WAITING FOR (1)
----------------
-  object                  mode             waited  blocked_by  blocker_app  blocker_sql
-  ----------------------  ---------------  ------  ----------  -----------  -----------
-  public.kbdiag_inj_lock  AccessShareLock       ?  803881      ?            ?
+  object                  mode             waited  blocked_by  app  user@client/db
+  public.kbdiag_inj_lock  AccessShareLock  ?       803881      ?    ?
+    sql  ?
 
 NEXT
-----
-  kbdiag session 803881  # inspect upstream blocker
-  kbdiag lock --tree  # global blocking picture
+  kbdiag session 803881
+  kbdiag lock --tree

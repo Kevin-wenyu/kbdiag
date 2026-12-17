@@ -1,7 +1,6 @@
-session  OK  (primary, system@local, 2026-09-26T19:43:07+08:00)
+session OK  primary  system@local  2026-09-26 19:43:07+08
 
 SESSION 807225
---------------
   user        : system
   database    : test
   application : kbdiag_inj_prepared_waiter
@@ -15,16 +14,13 @@ SESSION 807225
   xid / xmin  : 6176 / 6175
 
 SQL
----
   lock table kbdiag_inj_2pc in access exclusive mode;
 
 WAITING FOR (1)
----------------
-  object                 mode                 waited  blocked_by  blocker_app  blocker_sql
-  ---------------------  -------------------  ------  ----------  -----------  -----------
-  public.kbdiag_inj_2pc  AccessExclusiveLock      9s  2PC         2PC          -
+  object                 mode                 waited       blocked_by  app  user@client/db
+  public.kbdiag_inj_2pc  AccessExclusiveLock  <=9s (est.)  2PC         2PC  -
+    sql  -
 
 NEXT
-----
-  kbdiag txn  # inspect prepared blocker (2PC)
-  kbdiag lock --tree  # global blocking picture
+  kbdiag txn
+  kbdiag lock --tree

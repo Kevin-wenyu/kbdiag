@@ -1,9 +1,2 @@
-session  UNKNOWN  (primary, system@local, 2026-09-26T19:40:57+08:00)
-
-COVERAGE
---------
-  Incomplete evidence: some fields cannot be judged; inspect probe details below.
-
-SESSION 999999
---------------
-  not found (it may have ended)
+session UNKNOWN  primary  system@local  2026-09-26 19:40:57+08
+UNKNOWN  sessions: PID 999999 not found (it may have ended)

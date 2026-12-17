@@ -34,7 +34,13 @@ func (r *Report) WriteTextAt(w io.Writer, endpoint string) error {
 	if r.locks != nil {
 		return r.locks.write(r, w, endpoint)
 	}
-	if err := writeTextHeader(r, w, endpoint); err != nil {
+	if r.sessions != nil || r.session != nil {
+		text := *r
+		if endpoint != "" {
+			text.Context.Endpoint = endpoint
+		}
+		r = &text
+	} else if err := writeTextHeader(r, w, endpoint); err != nil {
 		return err
 	}
 	switch r.Command {

@@ -55,7 +55,8 @@ func Session(c facts.Context, a facts.SessionActivity, l facts.LockList, o Sessi
 	rep.AddProbe(facts.LockListID, locks.Status, locks.Reason, facts.LockColumns, rows(locks.Rows), 0)
 	rep.AddRedacted(act.Redacted())
 	rep.AddRedacted(locks.Redacted())
-	rep.SetSession(o.PID, act, locks, found, a)
+	// The PID-scoped JSON omits upstream holders. Keep their activity for text only.
+	rep.SetSession(o.PID, act, l, found, a)
 	return rep, found
 }
 

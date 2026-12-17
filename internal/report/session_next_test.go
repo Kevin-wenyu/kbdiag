@@ -23,3 +23,28 @@ func TestSessionNextSupportsIndexRelationLocks(t *testing.T) {
 		t.Fatalf("table command cannot inspect an index: %s", &out)
 	}
 }
+
+func TestSessionBlockAndWaitSources(t *testing.T) {
+	lock, ioWait := "Lock", "IO"
+	for _, tc := range []struct {
+		event    *string
+		blockers []int32
+		want     string
+	}{
+		{nil, nil, "-"}, {&ioWait, nil, "-"}, {&lock, nil, "?"}, {&lock, []int32{}, "-"}, {&lock, []int32{21}, "by 21"},
+	} {
+		if got := formatLocksCol(facts.Session{WaitEventType: tc.event, BlockingPIDs: tc.blockers}, 0, false); got != tc.want {
+			t.Errorf("BLOCK=%q, want %q", got, tc.want)
+		}
+	}
+	v := sessionView{}
+	wait := 16.0
+	x := facts.Lock{WaitS: &wait, WaitExact: true}
+	if got := v.waited(x); got != "16s" {
+		t.Fatal(got)
+	}
+	v.locks.WaitEstimated = true
+	if got := v.waited(x); got != "<=16s (est.)" {
+		t.Fatal(got)
+	}
+}
