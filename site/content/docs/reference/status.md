@@ -24,7 +24,7 @@ kbdiag status --json                            # JSON output
 | `-h <host>` | Target host IP/DNS or Unix socket directory (default `/tmp`); TCP skips local disk checks |
 | `-p <port>`, `-d <db>`, `-U <user>` | Target port (default `54321`), database (`test`), and user (`system`) |
 | `status sample --duration <d>` | Bounded incremental workload sample (`1s..60s`, default `10s`): WAL rate, `sys_stat_database` deltas, and 1s wait-event samples (`profile.window`, `profile.db_delta`, `profile.waits`) |
-| `--json` | Emit structured JSON (`inst.info`, `inst.downstreams`, `inst.upstream`, `inst.databases`, `inst.disk`, `license.info`, `wait.summary`, `repl.downstreams`, `repl.replay`) |
+| `--json` | Emit structured JSON (`inst.info`, `inst.downstreams`, `inst.upstream`, `inst.databases`, `inst.disk`, `license.info`, `wait.summary`, `repl.downstreams`, `repl.replay`, `status.wal_disk`, `status.lock_wait`, `repl.sync`, `slot.list`, `archive.status`) |
 
 ## Verdict & Reading Output
 
@@ -41,16 +41,25 @@ Only active clients are broken down by native `wait_event_type` and `no_wait`. T
 
 A receiver warning describes this standby only. Run `kbdiag ha repl` on the primary to check other downstreams before assessing failover options.
 
+## Additional checks in v2.5
+
+**A previously healthy monitor may return a different exit code after upgrading.** Missing required evidence results in UNKNOWN unless a confirmed WARN or FAIL takes precedence.
+
+- **Long transactions.** Read `oldest_xact_s` and `oldest_xact_state` under `wait.summary.meta`. A masked client may have an older transaction than the oldest visible one. At 300 seconds, `status.oldest_xact` raises WARN. Run `kbdiag txn` for details.
+- **Lock waits.** `status.lock_wait` runs only when the server supports `waitstart` and active clients are waiting on locks. With partial timestamps, `max_observed` covers only measured waits. With none, duration is unknown. Both cases mark coverage UNKNOWN. Run `kbdiag lock` to trace blockers.
+- **WAL storage.** `status.wal_disk` checks a separate local WAL filesystem at 90% used (WARN) and 95% (FAIL). A shared filesystem is checked once. Remote connections skip local disks.
+- **Replication and archiving.** Too few synchronous candidates, inactive slots, a failed latest archive attempt or a recognized no-op command such as `true` can raise WARN. Verify with `kbdiag ha repl`, `kbdiag ha slots` or `kbdiag wal archive`. In `status` output, `archive_command` is always `null` regardless of configuration. The command skips directory scans for `.ready` and WAL files.
+
 ## Example (KES V8R6 Primary)
 
 ```text
-status OK  primary  system@local:54321  2026-09-26 18:28:09+08
-KES V008R006C009B0014  up=5d20h  license=permanent
+status OK  primary  system@local:54321  db=kingbase  2026-09-26 18:28:09+08
+KES V008R006C009B0014  database_mode=oracle  up=5d20h  license=permanent
 data_dir     /home/kingbase/cluster/install/kingbase/data
 
 connections  6/97 ordinary limit (incl self)  max=100 reserved=3
 clients      0 (excl self)
-replication  node2  streaming  quorum  replay_gap=0 B
+replication  node2  streaming  quorum  sync=1/1  replay_gap=0 B
 data_disk    7% used  185 GB avail
 databases    5  total=382 MB
 ```

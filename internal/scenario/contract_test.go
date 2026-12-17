@@ -189,8 +189,8 @@ func baselineReports(t *testing.T) []*report.Report {
 		Settings:         facts.ProfileSettings{Status: facts.StatusOK, TrackActivities: "on", TrackIOTiming: "on", TrackCounts: "on"},
 		PeakBackends:     map[int64]int64{1: 4},
 		SamplesRequested: 11, SamplesCompleted: 11,
-		Baseline: &facts.ProfileDBSample{TakenAt: now, WAL: facts.ProfileLSNPoint{Status: facts.StatusOK, LSN: &lsn0}, DBs: []facts.ProfileDBRow{{DatID: 1, Datname: "shop", NumBackends: 2, XactCommit: 10, StatsReset: &r0}}},
-		Latest:   &facts.ProfileDBSample{TakenAt: now.Add(10 * time.Second), WAL: facts.ProfileLSNPoint{Status: facts.StatusOK, LSN: &lsn1}, DBs: []facts.ProfileDBRow{{DatID: 1, Datname: "shop", NumBackends: 4, XactCommit: 20, Deadlocks: 2, TempBytes: 128 << 20, StatsReset: &r0}}},
+		Baseline:        &facts.ProfileDBSample{TakenAt: now, WAL: facts.ProfileLSNPoint{Status: facts.StatusOK, LSN: &lsn0}, DBs: []facts.ProfileDBRow{{DatID: 1, Datname: "shop", NumBackends: 2, XactCommit: 10, StatsReset: &r0}}},
+		Latest:          &facts.ProfileDBSample{TakenAt: now.Add(10 * time.Second), WAL: facts.ProfileLSNPoint{Status: facts.StatusOK, LSN: &lsn1}, DBs: []facts.ProfileDBRow{{DatID: 1, Datname: "shop", NumBackends: 4, XactCommit: 20, Deadlocks: 2, TempBytes: 128 << 20, StatsReset: &r0}}},
 		ActivitySamples: []facts.ProfileActivitySample{{TakenAt: now, Status: facts.StatusOK, Groups: []facts.ProfileWaitGroup{{WaitEventType: str("Lock"), WaitEvent: str("relation"), State: str("active"), Sessions: 2, MaxWaitAgeS: f64(15)}}}},
 	}
 
@@ -199,7 +199,12 @@ func baselineReports(t *testing.T) []*report.Report {
 	xid12 := uint64(12)
 
 	return []*report.Report{
-		statusReport(statusFacts("primary")),
+		statusReport(statusFacts("primary")), statusBusy(),
+		signalReport("primary", func(s *StatusSignals, _ *facts.WaitSummary) {
+			s.Disk.Rows[1].FSID = "separate"
+			s.Disk.Rows[1].AvailBytes = 1
+			s.Archive.Rows[0] = facts.Archiver{Mode: "on", Command: str("true")}
+		}),
 		Sessions(c, facts.SessionActivity{Status: facts.StatusOK, Rows: []facts.Session{{PID: 10, State: str("idle in transaction"), StateAgeS: f64(400), BackendXID: &xid12}}}, SessionsOptions{Thresholds: rule.Defaults}),
 		sessRep,
 		Locks(c, lockFacts(25), LocksOptions{Thresholds: rule.Defaults}),

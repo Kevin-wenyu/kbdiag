@@ -1,13 +1,15 @@
 status UNKNOWN  standby  system@local  2026-09-26 18:28:10+08
-UNKNOWN  inst.disk unknown (inst.info was not collected, so data_directory is...
+UNKNOWN  inst.disk unknown (missing inst.info)
 UNKNOWN  inst.info unknown (42P01: relation does not exist)
 UNKNOWN  inst.upstream masked=1
+UNKNOWN  status.wal_disk unknown (missing inst.info)
 
 KES V008R006C009B0014  license=permanent
 clients      0 (excl self)
 receiver     unknown (masked)
 replay       paused=no  replay_gap=0 B
 data_disk    unknown
+wal_disk     unknown
 databases    5  total=382 MB
 
 NEXT

@@ -1,0 +1,9 @@
+status OK  primary  system@local:54321  db=kingbase  2026-09-26 18:28:09+08
+KES V008R006C009B0014  database_mode=oracle  up=5d20h  license=permanent
+data_dir     /home/kingbase/cluster/install/kingbase/data
+
+connections  6/97 ordinary limit (incl self)  max=100 reserved=3
+clients      0 (excl self)
+replication  node2  streaming  quorum  sync=1/1  replay_gap=0 B
+data_disk    7% used  185 GB avail
+databases    5  total=382 MB

@@ -1,0 +1,18 @@
+status WARN  primary  system@local:54321  db=kingbase  2026-09-26 18:28:09+08
+WARN  sync candidates=0/1  synchronous_commit=remote_apply
+WARN  oldest_xact=1h32m  state=idle in transaction  threshold=5m
+
+KES V008R006C009B0014  database_mode=oracle  up=5d20h  license=permanent
+data_dir     /home/kingbase/cluster/install/kingbase/data
+connections  86/97 ordinary limit (incl self)  max=100 reserved=3
+clients      80 (excl self)  active=21  idle-in-txn=3  idle=56
+active_wait  no_wait=9  Lock=12  top=Lock:transactionid (10/12)
+lock_wait    max=47s  source=sys_locks.waitstart
+replication  downstreams=0  synchronous_standby_names=ANY 1 (node2)
+data_disk    7% used  185 GB avail
+wal_disk     58% used  42 GB avail
+databases    5  total=382 MB
+
+NEXT
+  kbdiag ha repl
+  kbdiag lock

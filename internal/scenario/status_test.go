@@ -40,7 +40,7 @@ func TestStatusVitalSignals(t *testing.T) {
 				wait.Rows = append(wait.Rows, facts.Wait{Sessions: 3, Masked: 3})
 			}
 			down := facts.ReplDownstreams{Status: facts.StatusOK, Rows: []facts.Replica{{ApplicationName: str("cascade"), State: str("streaming"), SyncState: str("async"), ReplayLagBytes: i64(2048)}}}
-			rep := Status(c, i, d, down, u, tc.disk, facts.LicenseInfo{Status: facts.StatusOK, Rows: []facts.License{{ValidDays: i64(tc.days)}}}, facts.ReplReplay{Status: facts.StatusOK, Rows: []facts.Replay{{ReplayPaused: tc.paused, ReplayGapBytes: i64(1024)}}}, wait)
+			rep := Status(c, i, d, down, u, quietSignals(tc.disk), facts.LicenseInfo{Status: facts.StatusOK, Rows: []facts.License{{ValidDays: i64(tc.days)}}}, facts.ReplReplay{Status: facts.StatusOK, Rows: []facts.Replay{{ReplayPaused: tc.paused, ReplayGapBytes: i64(1024)}}}, wait)
 			if rep.Verdict != tc.want {
 				t.Fatalf("verdict %s, want %s", rep.Verdict, tc.want)
 			}

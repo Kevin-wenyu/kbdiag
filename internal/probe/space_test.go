@@ -2,6 +2,8 @@ package probe
 
 import (
 	"errors"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -77,10 +79,59 @@ func TestSpaceDisk(t *testing.T) {
 }
 
 func TestMountPointBoundary(t *testing.T) {
-	points := mountPoints(strings.NewReader("1 2 3 / / rw\n2 3 4 / /data rw\n3 4 5 / /data/my\\040wal rw\n"))
+	points, _ := mountPoints(strings.NewReader("1 2 3 / / rw\n2 3 4 / /data rw\n3 4 5 / /data/my\\040wal rw\n"))
 	for path, want := range map[string]string{"/data/my wal/log": "/data/my wal", "/data2": "/", "/data": "/data"} {
 		if got := mountFor(path, points); got != want {
 			t.Errorf("%s: %s", path, got)
 		}
+	}
+}
+
+func TestWALSymlinkDevice(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.Symlink(t.TempDir(), filepath.Join(dir, "sys_wal")); err != nil {
+		t.Fatal(err)
+	}
+	m := SpaceDisk(facts.InstInfo{Status: facts.StatusOK, Rows: []facts.Info{{DataDirectory: &dir}}}, facts.SpaceTablespaces{Status: facts.StatusNotApplicable}, true, false)
+	if m.Status != facts.StatusOK || len(m.Rows) != 2 || m.Rows[0].FSID == "" || m.Rows[0].FSID != m.Rows[1].FSID {
+		t.Fatal(m)
+	}
+}
+
+func TestBtrfsCapacityIdentity(t *testing.T) {
+	_, pools := mountPoints(strings.NewReader(`30 1 0:27 /data /db rw - btrfs /dev/sda1 rw,subvol=/data
+31 1 0:28 /wal /db/wal rw shared:6 - btrfs /dev/sda1 rw,subvol=/wal
+32 1 0:29 /wal /other rw - btrfs /dev/sdb1 rw,subvol=/wal
+33 1 8:12 / /ordinary rw - ext4 /dev/sdc1 rw
+`))
+	data := pools["30"].pool
+	if data == "" || pools["31"].pool != data || pools["32"].pool == data || pools["32"].pool == "" || pools["33"].pool != "" {
+		t.Fatalf("wrong capacity pools: %v", pools)
+	}
+}
+
+func TestMissingBtrfsSource(t *testing.T) {
+	orig, dev := statfs, deviceOf
+	defer func() { statfs, deviceOf = orig, dev }()
+	statfs = func(string) (facts.Disk, error) { return facts.Disk{Btrfs: true}, nil }
+	deviceOf = func(p string) (string, error) { return "dev:" + p, nil }
+	dir := "/missing-kbdiag-btrfs-test"
+	got := SpaceDisk(facts.InstInfo{Status: facts.StatusOK, Rows: []facts.Info{{DataDirectory: &dir}}}, facts.SpaceTablespaces{}, true, false)
+	if got.Status != facts.StatusSkipped || len(got.Rows) != 2 || got.Rows[0].FSID != "" || got.Rows[1].FSID != "" {
+		t.Fatalf("guessed capacity: %+v", got)
+	}
+}
+
+func TestCoveredBtrfsMount(t *testing.T) {
+	points, pools := mountPoints(strings.NewReader(`30 1 0:27 /data /db rw - btrfs /dev/sda1 rw
+31 1 0:28 /wal /storage/wal rw - btrfs /dev/sda1 rw
+32 1 0:29 / /storage rw - btrfs /dev/sdb1 rw
+`))
+	if mountFor("/storage/wal", points) != "/storage/wal" {
+		t.Fatal("missing covered mount fixture")
+	}
+	id := visibleMountID("pos:\t0\nmnt_id:\t32\nino:\t10\n")
+	if pools[id].pool != "btrfs:/dev/sdb1" || pools[id].point != "/storage" || pools[visibleMountID("")].pool != "" {
+		t.Fatal(pools, id)
 	}
 }

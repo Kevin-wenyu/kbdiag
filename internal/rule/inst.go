@@ -160,7 +160,9 @@ func Slots(l facts.SlotList) Result {
 }
 
 // StatusDisk uses df's non-root capacity, including the filesystem reserve.
-func StatusDisk(d facts.InstDisk) Result {
+func StatusDisk(d facts.InstDisk) Result    { return statusDisk(d, facts.InstDiskID, "data") }
+func StatusWALDisk(d facts.InstDisk) Result { return statusDisk(d, facts.StatusWALDiskID, "WAL") }
+func statusDisk(d facts.InstDisk, id, kind string) Result {
 	judge, unknown := collected(d.Status)
 	var fs []Finding
 	if judge {
@@ -181,12 +183,33 @@ func StatusDisk(d facts.InstDisk) Result {
 			if pct >= 95 {
 				level = LevelFAIL
 			}
-			fs = append(fs, Finding{ID: "inst.disk", Level: level,
-				Symptom:  fmt.Sprintf("data filesystem is %.1f%% used: running out of disk space can stop database writes", pct),
-				Evidence: []Evidence{{ProbeID: facts.InstDiskID, Fields: map[string]any{"used_bytes": row.UsedBytes, "avail_bytes": row.AvailBytes, "total_bytes": row.TotalBytes}}},
+			fs = append(fs, Finding{ID: id, Level: level,
+				Symptom:  fmt.Sprintf(kind+" filesystem is %.1f%% used: running out of disk space can stop database writes", pct),
+				Evidence: []Evidence{{ProbeID: id, Fields: map[string]any{"used_bytes": row.UsedBytes, "avail_bytes": row.AvailBytes, "total_bytes": row.TotalBytes}}},
 				Next:     []Next{{Kind: "verify", Command: "kbdiag space", Note: "inspect disk, WAL and database usage before reclaiming space"}},
 			})
 		}
 	}
 	return Result{Verdict: verdictOf(fs, unknown), Findings: fs}
+}
+
+// OldestXact reports the oldest visible client transaction. Waits handles masking.
+func OldestXact(w facts.WaitSummary) (facts.Wait, Result) {
+	var oldest facts.Wait
+	if w.Status == facts.StatusOK {
+		for _, g := range w.Rows {
+			if g.Clients > 0 && g.State != nil && *g.State != "disabled" && g.OldestXactS != nil && (oldest.OldestXactS == nil || *g.OldestXactS > *oldest.OldestXactS) {
+				oldest = g
+			}
+		}
+	}
+	if oldest.OldestXactS == nil || *oldest.OldestXactS < Defaults.XactWarnS {
+		return oldest, Result{Verdict: VerdictOK}
+	}
+	return oldest, Result{Verdict: VerdictWARN, Findings: []Finding{{
+		ID: "status.oldest_xact", Level: LevelWARN,
+		Symptom:  fmt.Sprintf("oldest visible transaction open for %s, state=%s", units.Duration(*oldest.OldestXactS), *oldest.State),
+		Evidence: []Evidence{{ProbeID: facts.WaitSummaryID, Fields: map[string]any{"oldest_xact_s": *oldest.OldestXactS, "state": *oldest.State, "threshold_s": Defaults.XactWarnS}}},
+		Next:     []Next{{Kind: "verify", Command: "kbdiag txn", Note: "inspect the oldest visible transaction"}},
+	}}}
 }

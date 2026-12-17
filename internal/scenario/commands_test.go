@@ -41,7 +41,7 @@ func assertPRD(t *testing.T, name string, rep *report.Report) {
 	// Status adds probes while preserving every historical field and value.
 	if strings.HasPrefix(name, "status") {
 		data := got.(map[string]any)["data"].(map[string]any)
-		for _, id := range []string{"license.info", "repl.replay", "wait.summary", "repl.downstreams"} {
+		for _, id := range []string{"license.info", "repl.replay", "wait.summary", "repl.downstreams", "status.wal_disk", "status.lock_wait", "archive.status", "repl.sync", "slot.list"} {
 			delete(data, id)
 		}
 	}
@@ -216,7 +216,7 @@ func statusReport(c facts.Context, i facts.InstInfo, d facts.InstDatabases, n fa
 	if c.Role == "standby" {
 		replay = facts.ReplReplay{Status: facts.StatusOK, Rows: []facts.Replay{{ReplayGapBytes: i64(0)}}}
 	}
-	return Status(c, i, d, down, u, disk, facts.LicenseInfo{Status: facts.StatusOK, Rows: []facts.License{{ValidDays: i64(-2)}}}, replay, facts.WaitSummary{Status: facts.StatusOK})
+	return Status(c, i, d, down, u, quietSignals(disk), facts.LicenseInfo{Status: facts.StatusOK, Rows: []facts.License{{ValidDays: i64(-2)}}}, replay, facts.WaitSummary{Status: facts.StatusOK})
 }
 
 func TestStatusMatchesPRD(t *testing.T) {
@@ -309,7 +309,7 @@ func TestStatusRedacted(t *testing.T) {
 	for _, x := range rep.Redacted {
 		fields = append(fields, x.ProbeID+"."+x.Field)
 	}
-	want := []string{"inst.databases.size_bytes", "inst.downstreams.state", "inst.downstreams.sync_state"}
+	want := []string{"inst.databases.size_bytes", "inst.downstreams.state", "inst.downstreams.sync_state", "repl.downstreams.sync_state"}
 	if rep.Verdict != rule.VerdictUNKNOWN || !reflect.DeepEqual(fields, want) {
 		t.Errorf("verdict=%s redacted=%v, want UNKNOWN %v", rep.Verdict, fields, want)
 	}

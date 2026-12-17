@@ -8,6 +8,7 @@ const (
 	InstDownstreamsID = "inst.downstreams"
 	InstUpstreamID    = "inst.upstream"
 	InstDiskID        = "inst.disk"
+	StatusWALDiskID   = "status.wal_disk"
 )
 
 // Column contracts of the status probes (PRD §5.1).
@@ -155,7 +156,9 @@ type Disk struct {
 	TotalBytes uint64
 	UsedBytes  uint64
 	AvailBytes uint64
-	FSID       string // the device (st_dev): tells filesystems apart; not in the JSON
+	MountID    string // Linux fdinfo mount ID for the measured directory
+	Btrfs      bool   // requires mount source to distinguish storage pools
+	FSID       string // capacity identity (st_dev or Btrfs source), not in JSON
 }
 
 func (d Disk) Row() []any { return []any{d.TotalBytes, d.UsedBytes, d.AvailBytes} }

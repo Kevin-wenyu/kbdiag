@@ -37,13 +37,13 @@
 5. **一个阈值一个来源**：同一指标在所有命令里用同一个阈值配置（修 GAP-6）。
 6. **对自身影响可控**：只占 1 个连接；每条 SQL 有语句超时；不跑全表扫描级的重查询，重查询必须显式开关。
 
-### 全工具文本输出宪法
+### 全工具输出设计宪法
 
 1. 先说明实例身份和问题定性，再给可核对的证据和下一步验证命令（NEXT）。
 2. 字段沿用数据库原生名称和值，结论用直白的英文说明对 DBA 的影响。
 3. 正常项压缩，异常项展开证据，缺测显式说明原因，保留已确认的告警。
 4. 按 80 列终端设计。连接和会话计数标明是否包含诊断连接（incl self / excl self）。
-5. 只读且如实报告观测边界。没有 `waitstart` 就不伪造等待起点，估算标明上界。未观测到等待不能证明正在使用 CPU，单节点异常不能证明集群无法接管。
+5. 只读且如实报告观测边界。没有 `waitstart` 就不伪造等待起点，估算必须标注依据。未观测到等待不能证明正在使用 CPU，单节点异常不能证明集群无法接管。
 
 ### 默认文本验收标准（先在 `status` 落地）
 
@@ -168,7 +168,7 @@ Report
 **data（命令的主体）**
 - 列表命令的主体放在 `data` 里；findings 只放被阈值标出的行，不重复整张表。
 - 键是 probe_id，格式 `<域>.<对象>`（如 `session.activity`、`lock.list`、`txn.prepared`、`slot.list`、`inst.info`、`inst.downstreams`），和 finding.id 共用域前缀，不带命令名。每个 probe_id 登记在 `docs/queries.md` 的追溯表里。
-- 一个 probe 就是一条 SQL（例外是 `inst.disk` 和 v0.2 的 `space.disk`，它们对目录做 statfs，只在本机运行时有）；**列名属于契约**，同一个 probe_id 在所有命令里列相同，命令只决定过滤哪些行。
+- 一个 probe 就是一条 SQL（例外是 `inst.disk`、`status.wal_disk` 和 `space.disk`，它们对目录做 statfs，只在本机运行时有）；**列名属于契约**，同一个 probe_id 在所有命令里列相同，命令只决定过滤哪些行。
 - `rows` 是和 `columns` 对齐的数组；时长一律是秒（`*_s`），大小一律是字节（`*_bytes`），时间是带时区的 ISO 8601。
 - `truncated` 是没显示的行数（修 GAP-4），0 表示没截断。
 - `status`：
@@ -380,9 +380,77 @@ Report
 }
 ```
 
+#### v2.5 status 文本示例
+
+同步主库，全部可见。
+
+```text
+status OK  primary  system@local:54321  db=kingbase  2026-09-26 18:28:09+08
+KES V008R006C009B0014  database_mode=oracle  up=5d20h  license=permanent
+data_dir     /home/kingbase/cluster/install/kingbase/data
+
+connections  6/97 ordinary limit (incl self)  max=100 reserved=3
+clients      0 (excl self)
+replication  node2  streaming  quorum  sync=1/1  replay_gap=0 B
+data_disk    7% used  185 GB avail
+databases    5  total=382 MB
+```
+
+主库同步候选不足，存在长事务与锁等待。
+
+```text
+status WARN  primary  system@local:54321  db=kingbase  2026-09-26 18:28:09+08
+WARN  sync candidates=0/1  synchronous_commit=remote_apply
+WARN  oldest_xact=1h32m  state=idle in transaction  threshold=5m
+
+KES V008R006C009B0014  database_mode=oracle  up=5d20h  license=permanent
+data_dir     /home/kingbase/cluster/install/kingbase/data
+connections  86/97 ordinary limit (incl self)  max=100 reserved=3
+clients      80 (excl self)  active=21  idle-in-txn=3  idle=56
+active_wait  no_wait=9  Lock=12  top=Lock:transactionid (10/12)
+lock_wait    max=47s  source=sys_locks.waitstart
+replication  downstreams=0  synchronous_standby_names=ANY 1 (node2)
+data_disk    7% used  185 GB avail
+wal_disk     58% used  42 GB avail
+databases    5  total=382 MB
+
+NEXT
+  kbdiag ha repl
+  kbdiag lock
+```
+
+备库接收超时。本机回放差距为零不能证明已追平主库。
+
+```text
+status WARN  standby  system@local:54321  2026-09-26 18:28:10+08
+WARN  WAL receiver stale: last_msg=47s > wal_receiver_timeout=30s
+      Primary-to-standby gap unknown.
+
+KES V008R006C009B0014  up=3d2h  license=permanent
+data_dir     /home/kingbase/cluster/install/kingbase/data
+connections  3/97 ordinary limit (incl self)  max=100 reserved=3
+clients      0 (excl self)
+receiver     streaming  from=192.168.105.10:54321  slot=repmgr_slot_2
+replay       paused=no  replay_gap=0 B
+data_disk    6% used  187 GB avail
+databases    5  total=382 MB
+
+NEXT
+  kbdiag ha repl
+```
+
+#### v2.5 status 新增证据与判定
+
+新增检查参与整体 verdict，升级后同一实例的退出码可能改变。异常按 FAIL > WARN > UNKNOWN 合并，缺测不覆盖已确认的告警，`not_applicable` 不参与判定。原 JSON 列保持不变。
+
+- `wait.summary.meta.oldest_xact_s` 和 `oldest_xact_state` 来自同一次活动快照中最老的可见客户端事务，排除诊断连接、后台、禁用跟踪及权限遮蔽的会话。未观测到事务时省略这两个键。有遮蔽时仅报告可见范围，不能据此排除更老事务。
+- `status.lock_wait` 只针对上述快照中 `active` 且 `wait_event_type=Lock` 的客户端 PID。没有目标或内核无 `sys_locks.waitstart` 能力时为 `not_applicable`。以初始 PID 数为分母，只计算仍在等待且起点可见的 PID。部分覆盖标 `max_observed`，全缺标 unknown，两者均降级 UNKNOWN。不得用事务或会话状态开始时间替代。
+- `status.wal_disk` 只判本机独立 WAL 文件系统。与数据目录同盘时由 `inst.disk` 统一判定，同盘和远程连接均将 WAL 盘标为 `not_applicable`。
+- `repl.sync`、`slot.list`、`archive.status` 复用同步候选不足、非活跃槽、归档失败及空操作命令告警。同步配置可解析且要求同步、下游信息完整时，`repl.sync.meta` 给出 `available` 和 `required`。先判定再将 `status` 报告的 `archive_command` 强制置为 null，识别出的空操作仍报 `archive.noop`。不采 `archive.ready`，不扫描 WAL 目录。
+
 #### 示例：status
 
-以下主备 JSON 样例保留历史字段子集。当前 `status` 还返回 `license.info`、`repl.replay`、`wait.summary` 和 `repl.downstreams`，判定还覆盖授权、本地磁盘、回放暂停和活动可见性。
+以下主备 JSON 样例保留历史字段子集。除上节新增证据外，当前 `status` 还返回 `license.info`、`repl.replay`、`wait.summary` 和 `repl.downstreams`，判定还覆盖授权、本地磁盘、回放暂停和活动可见性。
 
 node1（主库），2026-09-26 18:28 实采（chronicle/2026-09-26.md）。`inst.info.version` 是短版本号，完整的 `version()` 不再输出；`usable_connections` = `max_connections - superuser_reserved_connections`；`inst.downstreams` 每个备库一行，`sync_state` 保留原值（repmgr 下是 `quorum`）；`inst.disk` 的 `used_bytes + avail_bytes` 小于 `total_bytes`，差值是给 root 保留的块，和 df 一致。文本输出另有排版（大小、时长换成人能读的单位），JSON 保留字节和秒。
 
@@ -555,6 +623,8 @@ v0.2 的命令不再逐条写 JSON 示例（形状和 5.1 相同），这里登�
 | `vacuum.tables` | vacuum | `schemaname`、`relname`、`n_live_tup`、`n_dead_tup`、`reltuples`（float4）、`reloptions`（原样的 `name=value` 数组，没有时为 `[]`）、`last_vacuum_age_s`、`last_autovacuum_age_s`（NULL 表示从没做过）、`vacuum_count`、`autovacuum_count`、`last_analysis_age_s`（手动与自动分析中最近一次，NULL 表示无记录） |
 | `vacuum.progress` | vacuum | `pid`、`datname`、`relation`（当前库是名字，别的库是 oid）、`phase`（看不到时 NULL，记 `redacted[]`）、`heap_blks_total`、`heap_blks_scanned`、`is_autovacuum`、`xact_age_s` |
 | `vacuum.settings` | vacuum | `autovacuum`、`track_counts`、`autovacuum_vacuum_threshold`、`autovacuum_vacuum_scale_factor`、`autovacuum_naptime_s`、`autovacuum_max_workers` |
+| `status.wal_disk` | status | `total_bytes`、`used_bytes`、`avail_bytes`（文件系统身份无法确认时降级 UNKNOWN，保留已采数据盘） |
+| `status.lock_wait` | status | `max_wait_s`（无实测值时 null）、`covered`（测得的 PID 数）、`total`（初始 PID 数） |
 | `archive.status` | archive | `archive_mode`、`archive_command`、`archive_timeout_s`、`archived_count`、`last_archived_wal`、`last_archived_time`、`last_archived_age_s`、`failed_count`、`last_failed_wal`、`last_failed_time`、`last_failed_age_s`、`stats_reset` |
 | `archive.ready` | archive | `ready`、`done`、`oldest_ready_age_s`（没有 `.ready` 时 NULL）；只展示 |
 | `params.changed` | params | `name`、`setting`、`unit`、`source`、`sourcefile`、`sourceline`（这两列看不到时 NULL，记 `redacted[]`）、`boot_val`、`reset_val`、`context`、`pending_restart` |
@@ -605,6 +675,8 @@ v0.2 的命令不再逐条写 JSON 示例（形状和 5.1 相同），这里登�
 
 | finding.id | 级别 | 命令 | evidence 字段 |
 |---|---|---|---|
+| `status.oldest_xact` | WARN（≥ 300 秒） | status | `oldest_xact_s`、`state`、`threshold_s`（来源 `wait.summary`） |
+| `status.wal_disk` | WARN（≥ 90%）/ FAIL（≥ 95%） | status | `used_bytes`、`avail_bytes`、`total_bytes` |
 | `inst.connections` | FAIL | status/check | `connections`、`max_connections`、`superuser_reserved_connections` |
 | `txn.long` | WARN | txn/check | `pid`、`state`、`xact_age_s`、`backend_xid`、`backend_xmin` |
 | `space.disk_full` | FAIL（数据目录或 WAL 目录所在文件系统的可用空间 < 一个 WAL 段） | space | `paths`（这个文件系统上的数据目录和 WAL 目录）、`avail_bytes`、`total_bytes`、`wal_segment_bytes` |

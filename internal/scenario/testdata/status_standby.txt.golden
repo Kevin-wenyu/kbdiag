@@ -4,7 +4,7 @@ data_dir     /home/kingbase/cluster/install/kingbase/data
 
 connections  3/97 ordinary limit (incl self)  max=100 reserved=3
 clients      0 (excl self)
-receiver     streaming  from=192.168.105.10:54321  slot=repmgr_slot_2  last_m...
+receiver     streaming  last_msg=8s  from=192.168.105.10:54321
 replay       paused=no  replay_gap=0 B
 data_disk    6% used  187 GB avail
 databases    5  total=382 MB

@@ -24,7 +24,7 @@ kbdiag status --json                            # JSON 输出
 | `-h <host>` | 主机地址或 Unix socket 目录（默认 `/tmp`）；远程 TCP 跳过本机磁盘 |
 | `-p <port>`、`-d <db>`、`-U <user>` | 端口（默认 `54321`）、库（`test`）与用户名（`system`） |
 | `status sample --duration <d>` | 有界增量负载采样（`1s..60s`，默认 `10s`）：WAL 生成/回放速率、`sys_stat_database` 增量与每秒等待事件采样（`profile.window`、`profile.db_delta`、`profile.waits`） |
-| `--json` | 输出结构化 JSON（`inst.info`、`inst.downstreams`、`inst.upstream`、`inst.databases`、`inst.disk`、`license.info`、`wait.summary`、`repl.downstreams`、`repl.replay`） |
+| `--json` | 输出结构化 JSON（`inst.info`、`inst.downstreams`、`inst.upstream`、`inst.databases`、`inst.disk`、`license.info`、`wait.summary`、`repl.downstreams`、`repl.replay`、`status.wal_disk`、`status.lock_wait`、`repl.sync`、`slot.list`、`archive.status`） |
 
 ## 判定与输出解读
 
@@ -41,16 +41,25 @@ kbdiag status --json                            # JSON 输出
 
 备库接收异常只反映这台备库的观测。到主库执行 `kbdiag ha repl` 核对其他下游，再判断是否有备库可接管。
 
+## v2.5 新增检查
+
+**升级后，原来返回 OK 的监控可能改变退出码。** 必需证据缺失时返回 UNKNOWN，已有 WARN 或 FAIL 时保留最高告警。
+
+- **长事务**。查看 `wait.summary.meta` 下的 `oldest_xact_s` 和 `oldest_xact_state`。仅统计可见客户端，权限受限时可能还有更老的事务。满 300 秒触发 `status.oldest_xact`（WARN），用 `kbdiag txn` 定位。
+- **锁等待**。仅当内核支持 `waitstart` 且有活跃客户端等锁时查询 `status.lock_wait`。部分时间缺失时 `max_observed` 仅表示可见最大值，全缺时长未知，两者都记为 UNKNOWN。用 `kbdiag lock` 查阻塞链。
+- **WAL 盘**。`status.wal_disk` 仅检查本机独立 WAL 文件系统，已用达 90% 报 WARN，达 95% 报 FAIL。与数据目录同盘时只判一次，远程连接跳过本机磁盘。
+- **复制与归档**。同步候选不足、非活跃槽、最近一次归档失败或识别到空操作命令（如 `true`）可触发 WARN。用 `kbdiag ha repl`、`kbdiag ha slots` 或 `kbdiag wal archive` 核实。`status` 输出中 `archive_command` 固定为 `null`，不能据此推断配置为空。此命令不扫描 `.ready` 队列或 WAL 文件。
+
 ## 示例（KES V8R6 主库）
 
 ```text
-status OK  primary  system@local:54321  2026-09-26 18:28:09+08
-KES V008R006C009B0014  up=5d20h  license=permanent
+status OK  primary  system@local:54321  db=kingbase  2026-09-26 18:28:09+08
+KES V008R006C009B0014  database_mode=oracle  up=5d20h  license=permanent
 data_dir     /home/kingbase/cluster/install/kingbase/data
 
 connections  6/97 ordinary limit (incl self)  max=100 reserved=3
 clients      0 (excl self)
-replication  node2  streaming  quorum  replay_gap=0 B
+replication  node2  streaming  quorum  sync=1/1  replay_gap=0 B
 data_disk    7% used  185 GB avail
 databases    5  total=382 MB
 ```

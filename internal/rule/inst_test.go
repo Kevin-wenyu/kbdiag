@@ -257,3 +257,20 @@ func TestStatusDiskThresholds(t *testing.T) {
 		}
 	}
 }
+
+func TestOldestXactThresholdAndVisibility(t *testing.T) {
+	w := facts.WaitSummary{Status: facts.StatusOK, Rows: []facts.Wait{
+		{State: str("disabled"), Clients: 1, OldestXactS: f64(900)},
+		{Masked: 1, Sessions: 1, OldestXactS: f64(1200)},
+		{State: str("active"), Clients: 1, OldestXactS: f64(299)},
+	}}
+	oldest, r := OldestXact(w)
+	if *oldest.OldestXactS != 299 || Merge(r, Waits(w)).Verdict != VerdictUNKNOWN {
+		t.Fatal(oldest, r)
+	}
+	w.Rows = append(w.Rows, facts.Wait{State: str("idle in transaction (aborted)"), Clients: 1, OldestXactS: f64(300)})
+	oldest, r = OldestXact(w)
+	if *oldest.OldestXactS != 300 || Merge(r, Waits(w)).Verdict != VerdictWARN {
+		t.Fatal(oldest, r)
+	}
+}

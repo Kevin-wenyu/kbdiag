@@ -38,6 +38,8 @@ CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o kbdiag ./cmd/kbdiag
 
 **退出码（Nagios 约定）**：`0` OK · `1` WARN · `2` FAIL · `3` UNKNOWN · `64` 参数错误 · `69` 连接失败
 
+v2.5 的 `status` 还检查长事务、锁等待时长、独立 WAL 盘、同步复制、复制槽和归档。新增告警或缺测可能改变退出码，升级监控脚本前请核对 `status --json`。
+
 ## 真机输出预览
 
 KES V9 实测输出（`kbdiag object partition -d kbdiag_lab_shop xpart_p.audit24_trade --tree --bounds --group-by schema`）：

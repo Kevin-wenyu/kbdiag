@@ -17,14 +17,21 @@ func Waits(c facts.Context, w facts.WaitSummary) *report.Report {
 	return rep
 }
 
-func Status(c facts.Context, i facts.InstInfo, d facts.InstDatabases, down facts.ReplDownstreams, u facts.InstUpstream, disk facts.InstDisk, license facts.LicenseInfo, replay facts.ReplReplay, waits facts.WaitSummary) *report.Report {
+func Status(c facts.Context, i facts.InstInfo, d facts.InstDatabases, down facts.ReplDownstreams, u facts.InstUpstream, signals StatusSignals, license facts.LicenseInfo, replay facts.ReplReplay, waits facts.WaitSummary) *report.Report {
 	n := facts.InstDownstreams{Status: down.Status, Reason: down.Reason}
 	for _, row := range down.Rows {
 		n.Rows = append(n.Rows, facts.Downstream{ApplicationName: row.ApplicationName, ClientAddr: row.ClientAddr, State: row.State, SyncState: row.SyncState})
 	}
+	disk, wal := statusDisks(signals.Disk)
+	oldest, xact := rule.OldestXact(waits)
+	l := signals.Lock
 	na := facts.StatusNotApplicable
-	rep := report.New("status", c, rule.Merge(rule.Display(len(d.Redacted())+len(n.Redacted()) > 0), rule.Status(i, d, n, u), rule.StatusDisk(disk), rule.License(license), rule.Waits(waits),
-		rule.Repl(facts.ReplDownstreams{Status: na}, facts.ReplSync{Status: na}, facts.InstUpstream{Status: na}, replay)))
+	rep := report.New("status", c, rule.Merge(
+		rule.Display(len(d.Redacted())+len(n.Redacted()) > 0),
+		rule.Status(i, d, n, u), rule.StatusDisk(disk), rule.License(license), rule.Waits(waits),
+		rule.StatusWALDisk(wal), rule.Repl(down, signals.Sync, facts.InstUpstream{Status: na}, replay),
+		xact, rule.Slots(signals.Slots), rule.Archive(signals.Archive, c.Role),
+		rule.Display(l.Status == facts.StatusOK && (l.MaxS == nil || l.Covered < l.Total), l.Status)))
 	rep.AddProbe(facts.InstInfoID, i.Status, i.Reason, facts.InfoColumns, rows(i.Rows), 0)
 	rep.AddProbe(facts.InstDatabasesID, d.Status, d.Reason, facts.DatabaseColumns, rows(d.Rows), 0)
 	rep.AddProbe(facts.InstDownstreamsID, n.Status, n.Reason, facts.DownstreamsColumns, rows(n.Rows), 0)
@@ -34,10 +41,12 @@ func Status(c facts.Context, i facts.InstInfo, d facts.InstDatabases, down facts
 	rep.AddProbe(facts.ReplReplayID, replay.Status, replay.Reason, facts.ReplReplayColumns, rows(replay.Rows), 0)
 	rep.AddProbe(facts.WaitSummaryID, waits.Status, waits.Reason, facts.WaitColumns, rows(waits.Rows), 0)
 	rep.AddProbe(facts.ReplDownstreamsID, down.Status, down.Reason, facts.ReplDownstreamColumns, rows(down.Rows), 0)
+	signals.addTo(rep, wal, down, oldest)
 	rep.SetStatusActivity(waits.Rows)
 	rep.AddRedacted(waits.Redacted())
 	rep.AddRedacted(d.Redacted())
 	rep.AddRedacted(n.Redacted())
+	rep.AddRedacted(down.Redacted())
 	rep.AddRedacted(u.Redacted())
 	return rep
 }
