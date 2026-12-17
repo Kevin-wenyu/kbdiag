@@ -22,6 +22,7 @@ func writeConstitutionHeader(w io.Writer, r *Report, cmd string, width int, miss
 	for _, id := range []string{facts.ReplReplayID, facts.ReplSyncID,
 		facts.WALPositionID, facts.SpaceWALID, facts.ArchiveStatusID, facts.ArchiveReadyID,
 		facts.CheckpointLastID, facts.CheckpointStatsID, facts.CheckpointSettingsID,
+		facts.VacuumSettingsID, facts.FreezeLimitsID, "maint.scope",
 	} {
 		if p := r.Data[id]; p.Status == facts.StatusOK && len(p.Rows) == 0 {
 			missing[id] = "no row returned"
@@ -57,6 +58,10 @@ type viewKVItem struct {
 // writeViewKV prints aligned key : value rows. Values keep UTF-8; only
 // control/bidi characters are escaped (viewLine). Empty values show "-".
 func writeViewKV(w io.Writer, items []viewKVItem) error {
+	return writeKVRows(w, items, false)
+}
+
+func writeKVRows(w io.Writer, items []viewKVItem, preserveSpaces bool) error {
 	width := termWidth(w)
 	kw := 0
 	for _, it := range items {
@@ -67,7 +72,14 @@ func writeViewKV(w io.Writer, items []viewKVItem) error {
 		if v == "" {
 			v = "-"
 		}
-		for _, l := range viewLine(fmt.Sprintf("  %-*s : %s", kw, it.Key, v), width) {
+		line := fmt.Sprintf("  %-*s : %s", kw, it.Key, v)
+		if preserveSpaces && strings.Contains(v, "  ") && displayWidth(escapeControl(line)) > width {
+			if err := writeDefinition(w, "  ", line[2:], width); err != nil {
+				return err
+			}
+			continue
+		}
+		for _, l := range viewLine(line, width) {
 			if _, err := fmt.Fprintln(w, l); err != nil {
 				return err
 			}

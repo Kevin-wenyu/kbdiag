@@ -184,7 +184,16 @@ func wrapPlainText(text, contIndent string, width int) []string {
 	}
 	leadLen := len(text) - len(strings.TrimLeft(text, " "))
 	lead := text[:leadLen]
-	words := strings.Fields(text)
+	width = max(20, width)
+	if displayWidth(contIndent) > width/2 {
+		contIndent = "    "
+	}
+	var words []string
+	if strings.Contains(text, `"`) && strings.Contains(text[leadLen:], "  ") {
+		words = splitShellTokens(text)
+	} else {
+		words = strings.Fields(text)
+	}
 	if len(words) == 0 {
 		return nil
 	}

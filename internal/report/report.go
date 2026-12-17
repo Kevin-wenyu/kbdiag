@@ -105,6 +105,9 @@ func New(command string, c facts.Context, r rule.Result) *Report {
 		Findings: []Finding{},
 		Redacted: []Redacted{},
 	}
+	if command == "maint.summary" {
+		rep.constitution = RenderMaintSummary
+	}
 	for _, f := range r.Findings {
 		out := Finding{ID: f.ID, Level: f.Level, Symptom: f.Symptom, Cause: f.Cause, Evidence: []Evidence{}, Next: []Next{}}
 		for _, e := range f.Evidence {

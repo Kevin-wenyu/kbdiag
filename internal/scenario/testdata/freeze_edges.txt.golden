@@ -1,41 +1,30 @@
-maint freeze  FAIL  (KingbaseES V008R006C009B0014, primary, system@local, db=,
-    2026-09-27T21:20:09+08:00)
-
-COVERAGE
---------
-  freeze.limits: error (XX000: boom)
-  freeze.tables: skipped (timeout 57014: canceling statement due to statement timeout)
-
-SCOPE
------
-  schemas=all (current database; pass --schema to narrow tables)
+maint freeze FAIL  primary  system@local  2026-09-27 21:20:09+08
+FAIL database template0 is 2146483652 xids old, at or past the stop limit 2146483647: the server refuses new transaction
+  IDs or multixacts, so writes fail
+FAIL database bad\x1b[31m is 2147483647 xids old, at or past the stop limit 2146483647 and 2147483647 multixacts old, at
+  or past the stop limit 2147483547: the server refuses new transaction IDs or multixacts, so writes fail
+UNKNOWN  freeze_limits: XX000: boom
+UNKNOWN  freeze_tables: timeout 57014: canceling statement due to statement timeout
 
 LIMITS
-------
-  error  (XX000: boom)
+  freeze_max_age      : ?
+  mxid_freeze_max_age : ?
+  stop_limit          : 32-bit XID: 2146483647
 
-DATABASES
----------
-  count : 2
-  name            xid age  of freeze max  to freeze max    mxid age  to XID stop
-  -----------  ----------  -------------  -------------  ----------  -----------
-  bad\x1b[31m  2147483647              -              ?  2147483647            0
-  template0    2146483652              -              ?           0            0
+DATABASES (2)  instance-wide
+  DATABASE        XID AGE  MAX%  TO MAX    MXID AGE  TO STOP
+  bad\x1b[31m  2147483647     ?       ?  2147483647        0
+  template0    2146483652     ?       ?           0        0
 
 TABLES
-------
-  skipped  (timeout 57014: canceling statement due to statement timeout)
-
-FINDINGS
---------
-  [FAIL] freeze.database_age database template0 is 2146483652 xids old, at or past the stop limit 2146483647: the server
-    refuses new transaction IDs or multixacts, so writes fail
-    cause: template0 has datallowconn=false; autovacuum freezes it automatically, or use single-user mode if stalled
-  [FAIL] freeze.database_age database bad\x1b[31m is 2147483647 xids old, at or past the stop limit 2146483647 and
-    2147483647 multixacts old, at or past the stop limit 2147483547: the server refuses new transaction IDs or
-    multixacts, so writes fail
+  Current database, schemas=all (use --schema to narrow)
 
 NEXT
-----
   kbdiag txn  # if freezing cannot advance: inspect observed horizon candidates on the primary
   kbdiag ha slots  # a replication slot's xmin holds it back too
+  kbdiag maint freeze --json
+    # the database name has control characters and the text shows it escaped: take the raw name from the JSON, then run
+    # kbdiag -d <name> freeze
+  VACUUM (FREEZE, VERBOSE) <table>
+    # connected to that database, oldest tables first; requires table owner or superuser; past the stop limit a PG12
+    # kernel only runs it in single-user mode: follow the KES manual on transaction ID wraparound

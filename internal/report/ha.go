@@ -139,8 +139,6 @@ func renderDomainBody(r *Report, w io.Writer) error {
 			p.Status != facts.StatusOK && p.Reason != nil && strings.Contains(*p.Reason, "no repmgr schema") {
 			drilldowns[0] = "kbdiag ha cluster -d esrep"
 		}
-	case "maint.summary":
-		drilldowns = []string{"kbdiag maint vacuum", "kbdiag maint freeze", "kbdiag wal checkpoint"}
 	case "inst.summary":
 		if r.Verdict == "OK" {
 			return nil

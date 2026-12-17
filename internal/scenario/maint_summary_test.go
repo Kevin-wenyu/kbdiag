@@ -1,11 +1,14 @@
 package scenario
 
 import (
+	"bytes"
 	"context"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/Kevin-wenyu/kbdiag/internal/facts"
+	"github.com/Kevin-wenyu/kbdiag/internal/report"
 	"github.com/Kevin-wenyu/kbdiag/internal/rule"
 )
 
@@ -81,6 +84,90 @@ func TestMaintInvalidScope(t *testing.T) {
 		r := MaintSummary(facts.Context{}, MaintSummaryData{}, o)
 		if r.Verdict != rule.VerdictUNKNOWN || len(r.Data) != 0 {
 			t.Fatal("invalid scope was used", r)
+		}
+	}
+}
+
+func maintFixture(t *testing.T, warning bool, limit int) *report.Report {
+	t.Helper()
+	c, stats, last, settings := checkpointFacts(t, "node1")
+	c.Database = "test"
+	dbs, _, limits := freezeFacts(t, "node1")
+	d := MaintSummaryData{
+		CheckpointStats: stats, CheckpointLast: last, CheckpointSettings: settings,
+		Settings: vacuumSettingsLab(), Progress: facts.VacuumProgress{Status: facts.StatusOK},
+		VacuumTables: facts.VacuumTables{Status: facts.StatusOK, Rows: []facts.VacuumTable{
+			{Schemaname: "public", Relname: "events", NLiveTup: 100, NDeadTup: 2, Reltuples: 100},
+			{Schemaname: "public", Relname: "orders", NLiveTup: 500, NDeadTup: 30, Reltuples: 500},
+		}},
+		Databases: dbs, Limits: limits,
+		Tables: facts.FreezeTables{Status: facts.StatusOK, Rows: []facts.FrozenTable{{Relation: "public.orders", XIDAge: 100}, {Relation: "public.events", XIDAge: 500}}},
+	}
+	if warning {
+		d.VacuumTables.Rows[1].NDeadTup = 300
+		d.VacuumTables.Rows[1].Reloptions = []string{"autovacuum_enabled=off"}
+		d.Databases.Rows = append(d.Databases.Rows, facts.FrozenDatabase{Datname: "archive", XIDAge: 210000000, AllowConn: true})
+	}
+	return MaintSummary(c, d, MaintSummaryOptions{Limit: limit})
+}
+
+func TestMaintDashboard(t *testing.T) {
+	t.Setenv("COLUMNS", "")
+	for _, warning := range []bool{false, true} {
+		r := maintFixture(t, warning, 0)
+		var before, out, after bytes.Buffer
+		if err := r.WriteJSON(&before); err != nil {
+			t.Fatal(err)
+		}
+		if err := r.WriteText(&out); err != nil {
+			t.Fatal(err)
+		}
+		if err := r.WriteJSON(&after); err != nil {
+			t.Fatal(err)
+		}
+		if !bytes.Equal(before.Bytes(), after.Bytes()) || len(r.Data) != 10 || len(r.Data["maint.scope"].Rows) != 1 {
+			t.Fatal("changed summary contract")
+		}
+		var direct bytes.Buffer
+		if err := report.RenderMaintSummary(r, &direct); err != nil || direct.String() != out.String() {
+			t.Fatal(err, direct.String())
+		}
+		wants := []string{"\nVACUUM\n", "schemas=public", "top_dead", "public.orders", "\nFREEZE\n", "db-level freeze is instance-wide", "oldest_db", "oldest_table", "public.events", "\nCHECKPOINT\n", "checkpoint_tli=3", "timed=1309", "requested=0", "max_wal_size", "\nNEXT\n", "kbdiag maint vacuum", "kbdiag maint freeze", "kbdiag wal checkpoint"}
+		if warning {
+			wants = append(wants, "maint WARN", "archive", "due=1", "table_disabled=1", "VACUUM ", "kbdiag txn")
+		} else {
+			wants = append(wants, "maint OK", "due=0", "table_disabled=0")
+		}
+		for _, want := range wants {
+			if !strings.Contains(out.String(), want) {
+				t.Fatalf("missing %q: %s", want, out.String())
+			}
+		}
+	}
+}
+
+func TestMaintDashboardNarrow(t *testing.T) {
+	t.Setenv("COLUMNS", "60")
+	c := v02Context("primary", "reader", "local")
+	c.Caps.XIDBytes = 8
+	d := CollectMaintSummary(context.Background(), MaintSummarySources{})
+	for _, r := range []*report.Report{MaintSummary(c, d, MaintSummaryOptions{}), maintFixture(t, true, 1)} {
+		var out bytes.Buffer
+		if err := r.WriteText(&out); err != nil {
+			t.Fatal(err)
+		}
+		text := out.String()
+		for _, line := range strings.Split(text, "\n") {
+			if textWidth(line) > 60 {
+				t.Fatal(line)
+			}
+		}
+		if r.Verdict == rule.VerdictUNKNOWN {
+			if strings.Count(text, "total budget") != 1 || strings.Contains(text, "vacuum.tables") || strings.Contains(text, "freeze.limits") || strings.Contains(text, "checkpoint.last") || !strings.Contains(text, "64-bit") {
+				t.Fatal(text)
+			}
+		} else if !strings.Contains(text, "shown") || !strings.Contains(text, "kbdiag txn") {
+			t.Fatal(text)
 		}
 	}
 }

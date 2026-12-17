@@ -1,0 +1,40 @@
+maint WARN  primary  system@local  db=test  2026-09-27 22:50:00+08
+WARN table public.orders has 300 dead tuples, past its autovacuum threshold 150, but autovacuum is off for it
+  (autovacuum_enabled=off): nothing will clean it
+WARN database archive is 210000000 xids old, past autovacuum_freeze_max_age 200000000 (1936483647 xids left before new
+  transaction IDs are refused): the anti-wraparound autovacuum is due or cannot finish
+
+VACUUM
+  Scope     : db=test  schemas=public
+  Settings  : autovacuum=on  workers=3  naptime=1m 0s  track_counts=on
+  Running   : 0
+  Selection : tables=2
+  Queue     : due=1  table_disabled=1
+  top_dead  : public.orders  dead=300
+
+FREEZE
+  db-level freeze is instance-wide
+  freeze_max_age      : 200000000
+  mxid_freeze_max_age : 400000000
+  stop_limit          : 32-bit XID: 2146483647
+  oldest_db           : archive  xid_age=210000000  mxid_age=0
+  oldest_table        : public.events  xid_age=500  mxid_age=0
+
+CHECKPOINT
+  Last checkpoint : 2026-09-27T22:47:34+08:00 (2m 26s ago)  checkpoint_tli=3
+  Since reset     : timed=1309  requested=0
+  max_wal_size    : 1024 MB
+
+NEXT
+  VACUUM public.orders
+    # connected to database test; requires table owner or superuser; turn autovacuum back on with ALTER TABLE ... RESET
+    # (autovacuum_enabled) unless it was turned off on purpose
+  kbdiag txn
+    # if dead tuples remain after VACUUM: inspect observed horizon candidates; dead tuples alone do not prove retention
+  kbdiag ha slots  # or a replication slot's xmin
+  kbdiag -d archive freeze  # its oldest tables
+  VACUUM (FREEZE, VERBOSE) <table>
+    # connected to database archive, oldest tables first; requires table owner or superuser
+  kbdiag maint vacuum
+  kbdiag maint freeze
+  kbdiag wal checkpoint

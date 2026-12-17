@@ -170,6 +170,7 @@ func TestDomainASCIIWidthAndJSONStability(t *testing.T) {
 				constitution := map[string]bool{
 					"repl": true, "slots": true, "cluster": true, "wal": true,
 					"archive": true, "checkpoint": true, "ha": true,
+					"maint": true, "freeze": true, "vacuum": true,
 				}[wantLabel]
 				if constitution {
 					for _, s := range []string{wantLabel + " ", "reader@host:54321"} {

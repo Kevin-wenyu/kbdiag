@@ -778,14 +778,20 @@ func writeTableWithSublines(w io.Writer, indent string, pal palette, header []st
 	}
 	for i, row := range rows {
 		line := formatRow(row)
+		preserve := false
 		if !aligned {
 			var fields []string
 			for j, value := range row {
+				preserve = preserve || strings.Contains(value, "  ")
 				fields = append(fields, header[j]+"="+value)
 			}
 			line = indent + strings.Join(fields, "  ")
 		}
-		if err := sessionLine(w, line); err != nil {
+		if preserve {
+			if err := writeDefinition(w, indent, line[len(indent):], width); err != nil {
+				return err
+			}
+		} else if err := sessionLine(w, line); err != nil {
 			return err
 		}
 		if i < len(subLines) && subLines[i] != "" {

@@ -93,8 +93,8 @@ func TestFreezeTextEdges(t *testing.T) {
 	}
 }
 
-func TestFreezeNarrow80ColsAndDualAgeSort(t *testing.T) {
-	t.Setenv("COLUMNS", "80")
+func TestFreezeNarrow60ColsAndDualAgeSort(t *testing.T) {
+	t.Setenv("COLUMNS", "60")
 	c := v02Context("primary", "system", "local")
 	c.Database = "test"
 	c.Caps.XIDBytes = 8
@@ -112,7 +112,7 @@ func TestFreezeNarrow80ColsAndDualAgeSort(t *testing.T) {
 		t.Fatal(err)
 	}
 	out := buf.String()
-	for _, want := range []string{"SCOPE\n-----", "schemas=information_schema", "64-bit xid", "high_mxid_db_with_long_name", "information_schema.sql_implementation_info"} {
+	for _, want := range []string{"LIMITS", "DATABASES (2)", "schemas=information_schema", "64-bit XID", "high_mxid_db_with_long_name", "information_schema.sql_implementation_info"} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("missing %q in narrow freeze output:\n%s", want, out)
 		}
@@ -121,8 +121,8 @@ func TestFreezeNarrow80ColsAndDualAgeSort(t *testing.T) {
 		t.Fatalf("expected high_mxid_db_with_long_name to sort before old_xid_db:\n%s", out)
 	}
 	for _, line := range strings.Split(strings.TrimSuffix(out, "\n"), "\n") {
-		if len(line) > 80 {
-			t.Fatalf("line exceeds 80 columns (%d): %q", len(line), line)
+		if len(line) > 60 {
+			t.Fatalf("line exceeds 60 columns (%d): %q", len(line), line)
 		}
 	}
 

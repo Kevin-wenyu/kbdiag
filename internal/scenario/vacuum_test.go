@@ -95,8 +95,8 @@ func TestVacuumTextEdges(t *testing.T) {
 	}
 }
 
-func TestVacuumNarrow80ColsAndScope(t *testing.T) {
-	t.Setenv("COLUMNS", "80")
+func TestVacuumNarrow60ColsAndScope(t *testing.T) {
+	t.Setenv("COLUMNS", "60")
 	c := v02Context("primary", "system", "local")
 	c.Database = "test"
 	tb := facts.VacuumTables{Status: facts.StatusOK, Rows: []facts.VacuumTable{
@@ -112,14 +112,14 @@ func TestVacuumNarrow80ColsAndScope(t *testing.T) {
 		t.Fatal(err)
 	}
 	out := buf.String()
-	for _, want := range []string{"SCOPE\n-----", "schemas=kb_vac_day3", "threshold    : 50", "kb_vac_day3.orders", "due             : yes", "autovacuum      : off", "pid      : 101", "kind     : manual"} {
+	for _, want := range []string{"schemas=kb_vac_day3", "DEAD%=38.5%", "kb_vac_day3.orders", "DUE=yes", "AUTO=off", "PID=101", "KIND=manual"} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("missing %q in narrow output:\n%s", want, out)
 		}
 	}
 	for _, line := range strings.Split(strings.TrimSuffix(out, "\n"), "\n") {
-		if len(line) > 80 {
-			t.Fatalf("line exceeds 80 columns (%d): %q", len(line), line)
+		if len(line) > 60 {
+			t.Fatalf("line exceeds 60 columns (%d): %q", len(line), line)
 		}
 	}
 
@@ -132,3 +132,20 @@ func TestVacuumNarrow80ColsAndScope(t *testing.T) {
 }
 
 func boolp(b bool) *bool { return &b }
+
+func TestVacuumCountsOff(t *testing.T) {
+	t.Setenv("COLUMNS", "80")
+	tb, p, s := vacuumFacts(t)
+	s.Rows[0].TrackCounts = "off"
+	tb.Rows[0].Relname = "orders  2026"
+	rep := Vacuum(v02Context("primary", "system", "local"), tb, p, s, VacuumOptions{Limit: 1})
+	var buf bytes.Buffer
+	if err := rep.WriteText(&buf); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"track_counts=off", "orders  2026", "DEAD=?", "DEAD%=?", "DUE=?"} {
+		if !strings.Contains(buf.String(), want) {
+			t.Fatalf("missing %q:\n%s", want, buf.String())
+		}
+	}
+}
