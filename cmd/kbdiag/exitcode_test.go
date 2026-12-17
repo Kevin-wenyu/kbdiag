@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"net"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
@@ -318,5 +320,54 @@ func TestCLIExitCodesAllSix(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func socketFixture(t *testing.T, ports ...string) string {
+	t.Helper()
+	dir, err := os.MkdirTemp("/tmp", "kbdiag-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := defaultSocketDir
+	defaultSocketDir = dir
+	t.Cleanup(func() {
+		defaultSocketDir = old
+		if err := os.RemoveAll(dir); err != nil {
+			t.Error(err)
+		}
+	})
+	for _, port := range ports {
+		ln, err := net.Listen("unix", filepath.Join(dir, ".s.KINGBASE."+port))
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { ln.Close() })
+	}
+	return dir
+}
+
+func TestSocketPortHintExit(t *testing.T) {
+	dir := socketFixture(t, "54322")
+	for _, key := range []string{"KINGBASE_PORT", "PGPORT", "PGSSLMODE"} {
+		t.Setenv(key, "")
+		if err := os.Unsetenv(key); err != nil {
+			t.Fatal(err)
+		}
+	}
+	check := func(want int, args ...string) {
+		t.Helper()
+		var out, stderr bytes.Buffer
+		code := run(append([]string{"--json", "-h", dir + "/."}, args...), &out, &stderr)
+		if code != 69 || out.Len() != 0 || strings.Count(stderr.String(), "Hint:") != want || (want == 1 && !strings.Contains(stderr.String(), "54322")) {
+			t.Fatalf("%v code=%d stdout=%q stderr=%q", args, code, out.String(), stderr.String())
+		}
+	}
+	check(1, "status")
+	check(1, "ha", "cluster")
+	check(0, "status", "-p", "54321")
+	check(0, "status", "--port=54321")
+	for _, key := range []string{"KINGBASE_PORT", "PGPORT"} {
+		t.Run(key, func(t *testing.T) { t.Setenv(key, "54321"); check(0, "status"); t.Setenv(key, ""); check(0, "status") })
 	}
 }

@@ -5,10 +5,15 @@ import (
 	"context"
 	"errors"
 	"io"
+	"net"
 	"os"
+	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
+
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/Kevin-wenyu/kbdiag/internal/conn"
 	"github.com/Kevin-wenyu/kbdiag/internal/facts"
@@ -203,11 +208,11 @@ func TestPasswordFlagRejectsNonTTY(t *testing.T) {
 }
 
 func TestConnectionErrorExplainsScramSM3(t *testing.T) {
-	err := connectionError(os.ErrInvalid)
+	err := (&globalFlags{}).connectionError(t.Context(), os.ErrInvalid)
 	if err.Error() != os.ErrInvalid.Error() {
 		t.Fatalf("unrelated connection error changed: %v", err)
 	}
-	err = connectionError(errors.New("server requests SCRAM-SM3 authentication"))
+	err = (&globalFlags{}).connectionError(t.Context(), errors.New("server requests SCRAM-SM3 authentication"))
 	for _, want := range []string{"SCRAM-SM3", "does not include", "Unix socket", "trusted/compatible"} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("SCRAM-SM3 hint missing %q: %v", want, err)
@@ -480,5 +485,65 @@ func TestPasswordPromptBudgetAndCancellation(t *testing.T) {
 				t.Fatalf("unexpected usage banner on stderr: %q", stderr.String())
 			}
 		})
+	}
+}
+
+func TestSocketCandidates(t *testing.T) {
+	dir := socketFixture(t, "65535", "1", "01", "0", "65536", "54321", "9.lock", "+8", "100", "20", "200", "300")
+	name := func(port string) string { return filepath.Join(dir, ".s.KINGBASE."+port) }
+	if err := os.Symlink(name("1"), name("2")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(name("3"), nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(name("4"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	g := globalFlags{cfg: conn.Config{Port: 54321}}
+	cause := &os.SyscallError{Syscall: "connect", Err: syscall.ECONNREFUSED}
+	got := g.connectionError(t.Context(), cause)
+	if !errors.Is(got, cause) || !strings.Contains(got.Error(), "1, 20, 100, 200, 300, ...") || strings.Contains(got.Error(), "65535") {
+		t.Fatal(got)
+	}
+	if ports := socketPorts(dir); len(ports) != 6 || ports[5] != 65535 {
+		t.Fatal(ports)
+	}
+	for _, other := range []error{context.Canceled, context.DeadlineExceeded, syscall.ETIMEDOUT, os.ErrDeadlineExceeded, &pgconn.PgError{Code: "28000"}, &pgconn.PgError{Code: "28P01"}, &pgconn.PgError{Code: "3D000"}, errors.New("SCRAM-SM3")} {
+		if got := g.connectionError(t.Context(), errors.Join(other, cause)); strings.Contains(got.Error(), "Hint:") {
+			t.Error(got)
+		}
+	}
+	for _, err := range []error{syscall.EACCES, errors.New("connection refused")} {
+		if got := g.connectionError(t.Context(), err); got != err {
+			t.Error(got)
+		}
+	}
+	for _, cfg := range []conn.Config{{Host: "127.0.0.1", Port: 54321}, {Host: "/custom", Port: 54321}, {Port: 54322}} {
+		g.cfg = cfg
+		if got := g.connectionError(t.Context(), cause); got != cause {
+			t.Error(got)
+		}
+	}
+}
+
+func TestSocketHintEmptyOrCanceled(t *testing.T) {
+	dir := socketFixture(t)
+	g := globalFlags{cfg: conn.Config{Port: 54321}}
+	if got := g.connectionError(t.Context(), syscall.ENOENT); got != syscall.ENOENT {
+		t.Fatal(got)
+	}
+	if ports := socketPorts(filepath.Join(dir, "missing")); len(ports) > 0 {
+		t.Fatal(ports)
+	}
+	ln, err := net.Listen("unix", filepath.Join(dir, ".s.KINGBASE.54322"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if got := g.connectionError(ctx, syscall.ENOENT); got != syscall.ENOENT {
+		t.Fatal(got)
 	}
 }
