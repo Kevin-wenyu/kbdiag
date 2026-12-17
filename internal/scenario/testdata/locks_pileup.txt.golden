@@ -1,6 +1,5 @@
 lock WARN  primary  system@local  2026-09-26 19:40:48+08
 WARN  PID 100  state=idle in transaction  xact=3m3s  holds AccessExclusiveLock on public.orders  blocks=3  longest 2m
-WARN  2PC prepared transaction (gid=?) holds ShareLock on public.长表名, blocking 1 session
 WARN  DDL queue pileup: PID 101 waiting AccessExclusiveLock on public.orders blocks 2 downstream sessions
 UNKNOWN  wait_time: 1 waiting row masked (insufficient_privilege)
 SUMMARY  5 waiting sessions  5 lock requests  2 root blockers  1 unprobed
@@ -15,7 +14,6 @@ ROOT BLOCKERS
   PID 2PC  blocks=1
     holds  public.长表名 (ShareLock)
 
-UNPROBED WAITERS (1)
   ... 2 more waiters (--limit 0)
 
 NEXT

@@ -260,12 +260,13 @@ type lockNode struct {
 	requests, holds   []facts.Lock
 	parents, children []*lockNode
 	impact            int
+	warnedDownstream  bool
 	longest           *facts.Lock
 	ddl               *facts.Lock
 }
 
 // Count each reachable waiter once, including descendants shared by multiple parents.
-func (n *lockNode) measure() {
+func (n *lockNode) measure(warned map[int32]bool) {
 	seen := map[*lockNode]bool{n: true}
 	var visit func(*lockNode)
 	visit = func(p *lockNode) {
@@ -274,6 +275,7 @@ func (n *lockNode) measure() {
 				continue
 			}
 			seen[child] = true
+			n.warnedDownstream = n.warnedDownstream || warned[child.pid]
 			for i, x := range child.requests {
 				if x.WaitS != nil && (n.longest == nil || *x.WaitS > *n.longest.WaitS) {
 					n.longest = &child.requests[i]
@@ -305,7 +307,7 @@ func byImpact(a, b *lockNode) int {
 	return cmp.Compare(a.key, b.key)
 }
 
-func (v *locksView) graph(waiting []facts.Lock) (roots, waiters []*lockNode) {
+func (v *locksView) graph(waiting []facts.Lock, warned map[int32]bool) (roots, waiters []*lockNode) {
 	nodes := map[string]*lockNode{}
 	node := func(key string, pid int32) *lockNode {
 		if nodes[key] == nil {
@@ -331,7 +333,7 @@ func (v *locksView) graph(waiting []facts.Lock) (roots, waiters []*lockNode) {
 		if len(n.children) == 0 {
 			continue
 		}
-		n.measure()
+		n.measure(warned)
 		if len(n.requests) > 0 {
 			for i, x := range n.requests {
 				if isDDLPredecessor(waiting, x) {
@@ -458,7 +460,6 @@ func (v *locksView) write(r *Report, w io.Writer, endpoint string) error {
 		missing[red.ProbeID+"."+red.Field] = fmt.Sprintf("%s %s (%s)", plural(red.RowsAffected, "waiting row", "waiting rows"), kind, red.Reason)
 	}
 	waiting := v.waiting()
-	roots, waiters := v.graph(waiting)
 	var alerts []outputAlert
 	warn := func(msg string) { alerts = append(alerts, outputAlert{level: rule.LevelWARN, line: "WARN  " + msg}) }
 	warned := map[int32]bool{}
@@ -469,8 +470,12 @@ func (v *locksView) write(r *Report, w io.Writer, endpoint string) error {
 			}
 		}
 	}
+	roots, waiters := v.graph(waiting, warned)
 	top := false
 	for _, n := range roots {
+		if !n.warnedDownstream {
+			continue
+		}
 		h, held := n.holder()
 		if n.pid == facts.PreparedBlocker {
 			gid := deref(h.GID)
@@ -478,7 +483,7 @@ func (v *locksView) write(r *Report, w io.Writer, endpoint string) error {
 				gid = "?"
 			}
 			warn(fmt.Sprintf("2PC prepared transaction (gid=%s) %s, blocking %s", gid, held, plural(n.impact, "session", "sessions")))
-		} else if !top && n.longest != nil && warned[*n.longest.PID] {
+		} else if !top && n.longest != nil {
 			top = true
 			warn(fmt.Sprintf("PID %d  %s  %s  blocks=%d  longest %s", n.pid, lockState(h), held, n.impact, v.age(n.longest)))
 		}
@@ -488,7 +493,7 @@ func (v *locksView) write(r *Report, w io.Writer, endpoint string) error {
 		if n.requests[0].BlockedBy == nil {
 			unprobed++
 		}
-		if n.ddl != nil {
+		if n.ddl != nil && n.warnedDownstream {
 			warn(fmt.Sprintf("DDL queue pileup: PID %d waiting AccessExclusiveLock on %s blocks %s", n.pid, objectOf(*n.ddl).label(), plural(n.impact, "downstream session", "downstream sessions")))
 		}
 	}
@@ -532,13 +537,14 @@ func (v *locksView) write(r *Report, w io.Writer, endpoint string) error {
 
 func (v *locksView) chains(roots, waiters []*lockNode, unprobed, width int, line func(string)) []string {
 	seen, active := map[*lockNode]bool{}, map[*lockNode]bool{}
+	limitReached := func() bool { return v.opts.Limit > 0 && len(seen) >= v.opts.Limit }
 	var walk func(*lockNode, string)
 	walk = func(n *lockNode, indent string) {
 		if active[n] {
 			line(fmt.Sprintf("%s[cycle -> PID %d]", indent, n.pid))
 			return
 		}
-		if seen[n] || v.opts.Limit > 0 && len(seen) >= v.opts.Limit {
+		if seen[n] || limitReached() {
 			return
 		}
 		active[n], seen[n] = true, true
@@ -555,8 +561,8 @@ func (v *locksView) chains(roots, waiters []*lockNode, unprobed, width int, line
 		}
 		for i, x := range n.requests {
 			obj := objectOf(x).label()
-			if x.Locktype == "tuple" {
-				obj = "tuple " + deref(x.Relation)
+			if x.Locktype == "tuple" && deref(x.Relation) != "" {
+				obj = "tuple " + *x.Relation
 			}
 			if x.Locktype == "tuple" || x.Locktype == "transactionid" {
 				obj += " (row/txn lock wait)"
@@ -626,7 +632,7 @@ func (v *locksView) chains(roots, waiters []*lockNode, unprobed, width int, line
 			}
 		}
 	}
-	if unprobed > 0 {
+	if unprobed > 0 && !limitReached() {
 		line("")
 		line(fmt.Sprintf("UNPROBED WAITERS (%d)", unprobed))
 		for _, n := range waiters {
@@ -639,7 +645,7 @@ func (v *locksView) chains(roots, waiters []*lockNode, unprobed, width int, line
 	other := false
 	for _, cyclePass := range []bool{false, true} {
 		for _, n := range waiters {
-			if seen[n] || (len(n.parents) > 0) != cyclePass || v.opts.Limit > 0 && len(seen) >= v.opts.Limit {
+			if seen[n] || (len(n.parents) > 0) != cyclePass || limitReached() {
 				continue
 			}
 			if !other {
@@ -651,6 +657,7 @@ func (v *locksView) chains(roots, waiters []*lockNode, unprobed, width int, line
 		}
 	}
 	if more := len(waiters) - len(seen); more > 0 {
+		line("")
 		line(fmt.Sprintf("  ... %d more waiters (--limit 0)", more))
 	}
 	return commands

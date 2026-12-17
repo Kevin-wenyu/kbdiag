@@ -507,3 +507,39 @@ func TestLocksPreferHighestImpactParent(t *testing.T) {
 		t.Fatal(out)
 	}
 }
+
+func TestLocksQueueWarningsRequireDownstreamFinding(t *testing.T) {
+	t.Setenv("COLUMNS", "")
+	ddl := batch2Lock(20, "public.t", "AccessExclusiveLock", 10)
+	reader := batch2Lock(30, "public.t", "AccessShareLock", 20)
+	prepared := batch2Lock(40, "public.other", "ShareLock", 0)
+	ddl.WaitS, reader.WaitS, prepared.WaitS = f64(2), f64(2), f64(2)
+	l := facts.LockList{Status: facts.StatusOK, Rows: []facts.Lock{ddl, reader, prepared}}
+	r, out := batch2Locks(t, l, LocksOptions{})
+	requireBatch2(t, out, "ROOT BLOCKERS", "PID 2PC", "PID 20 [DDL queue predecessor]")
+	if r.Verdict != rule.VerdictOK || strings.Contains(out, "WARN") {
+		t.Fatal(out)
+	}
+	// A warning for the DDL itself does not implicate its readers or another chain.
+	l.Rows[0].WaitS = f64(12)
+	r, out = batch2Locks(t, l, LocksOptions{})
+	if r.Verdict != rule.VerdictWARN || strings.Contains(out, "DDL queue pileup") || strings.Contains(out, "WARN  2PC") {
+		t.Fatal(out)
+	}
+	l.Rows = append(l.Rows, batch2Lock(50, "public.t", "ShareLock", 30), batch2Lock(60, "public.other", "ShareLock", 40))
+	_, out = batch2Locks(t, l, LocksOptions{Limit: 1})
+	requireBatch2(t, out, "WARN  DDL queue pileup", "WARN  2PC prepared transaction")
+}
+
+func TestLocksLimitAndTupleWithoutRelation(t *testing.T) {
+	t.Setenv("COLUMNS", "")
+	l := facts.LockList{Status: facts.StatusOK, Rows: []facts.Lock{
+		{PID: i32(20), Locktype: "tuple", Mode: "ExclusiveLock", WaitS: f64(2), BlockedBy: []int32{10}},
+		batch2Lock(30, "public.t", "ShareLock"),
+	}}
+	_, out := batch2Locks(t, l, LocksOptions{Limit: 1})
+	requireBatch2(t, out, "ExclusiveLock on tuple (row/txn lock wait)", "\n\n  ... 1 more waiters (--limit 0)")
+	if strings.Contains(out, "UNPROBED WAITERS") {
+		t.Fatal(out)
+	}
+}
