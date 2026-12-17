@@ -58,12 +58,16 @@ func dbScopeArg(db string) string {
 }
 
 func objScopeArgs(schemas []string, all bool) (string, bool) {
+	return scopeArgs(schemas, all, nextIdentifier)
+}
+
+func scopeArgs(schemas []string, all bool, safe func(string) bool) (string, bool) {
 	if all {
 		return " --all-schemas", true
 	}
 	var args string
 	for _, schema := range schemas {
-		if !nextIdentifier(schema) {
+		if !safe(schema) {
 			return "", false
 		}
 		args += " --schema " + shellQuote(schema)

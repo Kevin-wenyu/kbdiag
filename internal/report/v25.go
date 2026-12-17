@@ -110,29 +110,23 @@ func writeConstitutionNext(w io.Writer, r *Report, commands []string, width, lim
 	for _, cmd := range commands {
 		steps = append(steps, Next{Command: cmd})
 	}
+	return writeNextSteps(w, r, steps, width, limit)
+}
+
+func writeNextSteps(w io.Writer, r *Report, steps []Next, width, limit int) error {
 	var out strings.Builder
 	out.WriteString("\nNEXT\n")
 	seen := map[string]bool{}
 	for _, step := range steps {
-		if step.Command == "" {
-			sqlText := escapeControl(step.SQL)
-			if sqlText == "" {
-				continue
-			}
-			key := "sql\x00" + sqlText
-			if seen[key] {
-				continue
-			}
-			seen[key] = true
-			writeRawSQLNext(&out, "  ", sqlText, step.Note, width)
-			if len(seen) == limit {
-				break
-			}
-			continue
-		}
 		cmd := step.Command
 		key := cmd
-		if otherNode(step.Note) {
+		if cmd == "" {
+			if step.SQL == "" {
+				continue
+			}
+			step.SQL = escapeControl(step.SQL)
+			key = "sql\x00" + step.SQL
+		} else if otherNode(step.Note) {
 			key += "\n" + step.Note
 		} else {
 			full, ok := r.formatNextCommand(cmd)
@@ -144,10 +138,17 @@ func writeConstitutionNext(w io.Writer, r *Report, commands []string, width, lim
 		if seen[key] || escapeControl(cmd) != cmd {
 			continue
 		}
-		seen[key] = true
-		writeRawShellNext(&out, palette{}, "  ", cmd, step.Note, width)
-		if len(seen) == limit {
+		if limit > 0 && len(seen) == limit {
+			if r.Command == "maint.summary" {
+				writeWrappedCommentLines(&out, "More guidance in --json", "  # ", width)
+			}
 			break
+		}
+		seen[key] = true
+		if cmd == "" {
+			writeRawSQLNext(&out, "  ", step.SQL, step.Note, width)
+		} else {
+			writeRawShellNext(&out, palette{}, "  ", cmd, step.Note, width)
 		}
 	}
 	if len(seen) == 0 {

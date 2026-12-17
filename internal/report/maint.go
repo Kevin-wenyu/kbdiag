@@ -65,16 +65,43 @@ func RenderMaintSummary(r *Report, w io.Writer) error {
 	if err := maintCheckpoint(w, r); err != nil {
 		return err
 	}
-	var next []string
-	if scope, safe := objScopeArgs(r.maintScope.schemas, r.maintScope.allSchemas); safe {
+	var steps []Next
+	if scope, safe := scopeArgs(r.maintScope.schemas, r.maintScope.allSchemas, func(s string) bool {
+		return s != "" && escapeControl(s) == s
+	}); safe {
 		args := r.viewDBArg() + scope
-		next = append(next, "kbdiag maint vacuum"+args, "kbdiag maint freeze"+args)
+		steps = append(steps, Next{Command: "kbdiag maint vacuum" + args}, Next{Command: "kbdiag maint freeze" + args})
 	}
-	next = append(next, "kbdiag wal checkpoint")
+	steps = append(steps, Next{Command: "kbdiag wal checkpoint"})
+
+	// Findings are FAIL-first. Reserve the first actionable database pair and
+	// one vacuum action before shared checks or repeated table warnings.
+	var freezePair []Next
+	var vacuumAction *Next
+	for _, f := range r.Findings {
+		if f.ID == "freeze.database_age" && freezePair == nil {
+			for i, n := range f.Next {
+				if n.SQL != "" && i > 0 {
+					freezePair = f.Next[i-1 : i+1]
+					break
+				}
+			}
+		}
+		if strings.HasPrefix(f.ID, "vacuum.") && vacuumAction == nil && len(f.Next) > 0 {
+			vacuumAction = &f.Next[0]
+		}
+	}
+	steps = append(steps, freezePair...)
+	if vacuumAction != nil {
+		steps = append(steps, *vacuumAction)
+	}
+	for _, f := range r.Findings {
+		steps = append(steps, f.Next...)
+	}
 	if due || highAge {
-		next = append(next, "kbdiag txn")
+		steps = append(steps, Next{Command: "kbdiag txn"})
 	}
-	return writeConstitutionNext(w, r, next, width, 6)
+	return writeNextSteps(w, r, steps, width, 6)
 }
 
 func (p Probe) firstRow() map[string]any {

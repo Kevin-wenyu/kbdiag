@@ -134,7 +134,7 @@ func TestMaintDashboard(t *testing.T) {
 		}
 		wants := []string{"\nVACUUM\n", "schemas=public", "top_dead", "public.orders", "\nFREEZE\n", "db-level freeze is instance-wide", "oldest_db", "oldest_table", "public.events", "\nCHECKPOINT\n", "checkpoint_tli=3", "timed=1309", "requested=0", "max_wal_size", "\nNEXT\n", "kbdiag maint vacuum"}
 		if warning {
-			wants = append(wants, "maint WARN", "archive", "due=1", "table_disabled=1", "VACUUM ", "kbdiag txn")
+			wants = append(wants, "maint WARN", "archive", "due=1", "table_disabled=1", "VACUUM public.orders", "kbdiag -d archive freeze", "VACUUM (FREEZE, VERBOSE)", "More guidance in --json")
 		} else {
 			wants = append(wants, "kbdiag maint freeze", "kbdiag wal checkpoint", "maint OK", "due=0", "table_disabled=0")
 		}
@@ -166,7 +166,7 @@ func TestMaintDashboardNarrow(t *testing.T) {
 			if strings.Count(text, "total budget") != 1 || strings.Contains(text, "vacuum.tables") || strings.Contains(text, "freeze.limits") || strings.Contains(text, "checkpoint.last") || !strings.Contains(text, "64-bit") {
 				t.Fatal(text)
 			}
-		} else if !strings.Contains(text, "shown") || !strings.Contains(text, "kbdiag txn") {
+		} else if !strings.Contains(text, "shown") || !strings.Contains(text, "kbdiag -d archive freeze") {
 			t.Fatal(text)
 		}
 	}
@@ -180,6 +180,7 @@ func TestMaintNextScope(t *testing.T) {
 		want string
 	}{
 		{MaintSummaryOptions{Schemas: []string{"sales, east", "ops"}}, " --schema 'sales, east' --schema 'ops'"},
+		{MaintSummaryOptions{Schemas: []string{"销售", "équipe"}}, " --schema '销售' --schema 'équipe'"},
 		{MaintSummaryOptions{}, " --schema 'public'"},
 		{MaintSummaryOptions{AllSchemas: true}, " --all-schemas"},
 		{MaintSummaryOptions{Schemas: []string{"unsafe\nname"}}, ""},
@@ -224,6 +225,53 @@ func TestMaintStopLimit(t *testing.T) {
 			if !strings.Contains(strings.Join(strings.Fields(out.String()), " "), "stop_limit : "+tc.want) {
 				t.Errorf("%s size=%d age=%d: %s", r.Command, tc.size, tc.age, out.String())
 			}
+		}
+	}
+}
+
+func TestMaintNextMixedWarnings(t *testing.T) {
+	t.Setenv("COLUMNS", "60")
+	d := MaintSummaryData{
+		Settings:     vacuumSettingsLab(),
+		VacuumTables: facts.VacuumTables{Status: facts.StatusOK},
+		Limits:       facts.FreezeLimits{Status: facts.StatusOK, Rows: []facts.FreezeLimit{{FreezeMaxAge: 200000000, MultiFreezeMaxAge: 400000000}}},
+		Databases:    facts.FreezeDatabases{Status: facts.StatusOK, Rows: []facts.FrozenDatabase{{Datname: "archive", XIDAge: 210000000, AllowConn: true}}},
+	}
+	for _, name := range []string{"orders", "items", "events", "accounts"} {
+		d.VacuumTables.Rows = append(d.VacuumTables.Rows, facts.VacuumTable{Schemaname: "销售", Relname: name, NDeadTup: 10000, Reltuples: 100, Reloptions: []string{"autovacuum_enabled=off"}})
+	}
+	c := v02Context("primary", "reader", "local")
+	opts := MaintSummaryOptions{Schemas: []string{"销售"}}
+	single := d
+	single.Databases.Rows = nil
+	single.VacuumTables.Rows = d.VacuumTables.Rows[:1]
+	var out bytes.Buffer
+	if err := MaintSummary(c, single, opts).WriteText(&out); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), "kbdiag txn") || !strings.Contains(out.String(), "kbdiag ha slots") || strings.Contains(out.String(), "More guidance") {
+		t.Fatal(out.String())
+	}
+
+	for _, fail := range []bool{false, true} {
+		target := "archive"
+		if fail {
+			target = "urgent"
+			d.Databases.Rows = append(d.Databases.Rows, facts.FrozenDatabase{Datname: target, XIDAge: facts.XIDStopAge, AllowConn: true})
+		}
+		r := MaintSummary(c, d, opts)
+		var out bytes.Buffer
+		if err := r.WriteText(&out); err != nil {
+			t.Fatal(err)
+		}
+		_, next, _ := strings.Cut(out.String(), "\nNEXT\n")
+		for _, want := range []string{"kbdiag maint vacuum --schema '销售'", "kbdiag maint freeze --schema '销售'", "kbdiag wal checkpoint", "kbdiag -d " + target + " freeze", "VACUUM (FREEZE, VERBOSE) <table>", `VACUUM "销售".orders`, "More guidance in --json"} {
+			if !strings.Contains(next, want) {
+				t.Errorf("missing %q in NEXT:\n%s", want, next)
+			}
+		}
+		if strings.Count(next, "kbdiag ")+strings.Count(next, "VACUUM ") != 6 {
+			t.Fatal(next)
 		}
 	}
 }

@@ -26,13 +26,13 @@ CHECKPOINT
   max_wal_size    : 1024 MB
 
 NEXT
-  VACUUM public.orders
-    # connected to database test; requires table owner or superuser; turn autovacuum back on with ALTER TABLE ... RESET
-    # (autovacuum_enabled) unless it was turned off on purpose
-  kbdiag txn
-    # if dead tuples remain after VACUUM: inspect observed horizon candidates; dead tuples alone do not prove retention
-  kbdiag ha slots  # or a replication slot's xmin
+  kbdiag maint vacuum --schema 'public'
+  kbdiag maint freeze --schema 'public'
+  kbdiag wal checkpoint
   kbdiag -d archive freeze  # its oldest tables
   VACUUM (FREEZE, VERBOSE) <table>
     # connected to database archive, oldest tables first; requires table owner or superuser
-  kbdiag maint vacuum --schema 'public'
+  VACUUM public.orders
+    # connected to database test; requires table owner or superuser; turn autovacuum back on with ALTER TABLE ... RESET
+    # (autovacuum_enabled) unless it was turned off on purpose
+  # More guidance in --json
