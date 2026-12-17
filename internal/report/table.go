@@ -140,143 +140,202 @@ func (h *diagnosticWriter) section(label, detail string) {
 
 // SetTableDiagnostics preserves table's JSON contract and existing findings.
 func (r *Report) SetTableDiagnostics(i facts.TableInfos, z facts.TableSizes, s facts.TableStats, x facts.TableIndexes, l facts.FreezeLimits, found bool) {
-	r.layout = func(r *Report, w io.Writer) error {
-		h := newDiagnosticWriter(w)
-		h.section("TABLE", "")
-		if i.Status != facts.StatusOK {
-			h.line("+- ", string(i.Status)+": "+i.Reason)
-			return h.err
+	r.constitution = func(r *Report, w io.Writer) error {
+		width := termWidth(w)
+		if err := writeConstitutionHeader(w, r, "object table", width, r.missingProbes()); err != nil {
+			return err
 		}
-		if !found || len(i.Rows) != 1 {
-			h.line("+- ", "not found or not a table")
-			return h.err
+		if err := viewSection(w, "TABLE"); err != nil {
+			return err
+		}
+		if i.Status != facts.StatusOK {
+			return sessionLine(w, "  unavailable: "+string(i.Status)+" "+i.Reason)
+		}
+		if len(i.Rows) != 1 {
+			return sessionLine(w, "  not found")
 		}
 		t := i.Rows[0]
+		name := t.Schemaname + "." + t.Relname
+		if !found {
+			return sessionLine(w, "  "+name+" ("+relkind(t.Relkind)+") is not a table")
+		}
 		persist := map[string]string{"p": "permanent", "u": "unlogged", "t": "temporary"}[t.Relpersistence]
 		if persist == "" {
 			persist = cell(t.Relpersistence)
 		}
-		h.line("+- ", t.Schemaname+"."+t.Relname+" ("+relkind(t.Relkind)+", "+persist+")")
-		h.line("|  ", fmt.Sprintf("oid=%d estimated rows=%g pages=%d reloptions=%s", t.OID, t.Reltuples, t.Relpages, strings.Join(t.Reloptions, ",")))
-		h.section("1 SIZE / STORAGE", "")
-		catalogOnly := r.Data[facts.TableSizeID].Meta["mode"] == "catalog-only"
-		if catalogOnly {
-			if t.Relkind == "p" {
-				h.line("+- ", "catalog-only: partition parent has no local heap (sys_class.relpages ignored; storage lives in leaf partitions; use kbdiag object partition)")
-			} else {
-				bs := t.BlockSize
-				if bs <= 0 {
-					bs = 8192
-				}
-				est := "unknown"
-				if t.Relpages >= 0 {
-					est = size(float64(int64(t.Relpages) * bs))
-				}
-				h.line("+- ", fmt.Sprintf("catalog-only (estimated): heap=%s (sys_class.relpages=%d); exact total/indexes/TOAST skipped to avoid AccessShareLock", est, t.Relpages))
+		meta := r.Data[facts.TableSizeID].Meta
+		catalog := meta["mode"] == "catalog-only"
+		storage := strings.TrimSpace("unavailable: " + string(z.Status) + " " + z.Reason)
+		locked := (z.Status != facts.StatusOK && strings.Contains(z.Reason, "55P03")) || (x.Status != facts.StatusOK && strings.Contains(x.Reason, "55P03"))
+		switch {
+		case catalog && t.Relkind == "p":
+			storage = "catalog-only: partition parent has no local heap; storage lives in leaf partitions"
+		case catalog:
+			est := "unknown"
+			if n, ok := meta["estimated_heap_bytes"].(int64); ok {
+				est = size(float64(n))
 			}
-		} else if z.Status == facts.StatusOK && len(z.Rows) > 0 {
+			storage = fmt.Sprintf("catalog-only (estimated): heap=%s (sys_class.relpages=%d); exact total/indexes/TOAST skipped to avoid AccessShareLock", est, t.Relpages)
+		case z.Status == facts.StatusOK && len(z.Rows) > 0:
 			v := z.Rows[0]
-			h.line("+- ", fmt.Sprintf("total=%s heap=%s indexes=%s TOAST=%s", size(float64(v.TotalBytes)), size(float64(v.TableBytes)), size(float64(v.IndexBytes)), sizeOf(v.ToastBytes)))
-		} else {
-			h.line("+- ", "unavailable: "+string(z.Status)+" "+z.Reason)
+			storage = fmt.Sprintf("total=%s heap=%s indexes=%s TOAST=%s", size(float64(v.TotalBytes)), size(float64(v.TableBytes)), size(float64(v.IndexBytes)), sizeOf(v.ToastBytes))
 		}
-		if t.Relkind == "p" {
-			h.line("+- ", "partition parent: no heap of its own; these sizes exclude child storage")
-		} else {
-			h.line("+- ", "relation-local storage; partition leaves report their own heap/indexes/TOAST")
+		if t.Relkind == "p" && !catalog {
+			storage += "; partition parent has no local heap; sizes exclude child storage"
 		}
-		dbArg := ""
-		if r.targetContext().Endpoint == "" {
-			dbArg = dbScopeArg(r.Context.Database)
+		items := []viewKVItem{
+			{"Relation", fmt.Sprintf("%s (%s, %s) oid=%d", name, relkind(t.Relkind), persist, t.OID)},
+			{"Estimate", fmt.Sprintf("rows=%g pages=%d", t.Reltuples, t.Relpages)},
+			{"Storage", storage},
 		}
-		scope, safeScope := objScopeArgs([]string{t.Schemaname}, false)
-		if t.Relkind == "p" {
-			target := ""
-			if t.ChildSchema != nil && t.ChildName != nil {
-				target = tableTarget(*t.ChildSchema, *t.ChildName)
-			}
-			if target != "" {
-				modeArg := ""
-				if catalogOnly {
-					modeArg = " --catalog-only"
-				}
-				writeNextLine(w, h.pal, r, "  ", "kbdiag object table"+dbArg+modeArg+" "+target, "inspect one direct partition", h.width)
-			} else {
-				h.line("", "No directly addressable partition; check schema access and partition names.")
-			}
+		if len(t.Reloptions) > 0 {
+			items = append(items, viewKVItem{"Options", strings.Join(t.Reloptions, ", ")})
 		}
-		for _, clue := range rule.TableClues(i, s, x, l) {
-			h.section(clue.Title, clue.Detail)
-			next := clue.Next
-			if strings.Contains(next, "kbdiag maint vacuum") {
-				if safeScope {
-					next = strings.ReplaceAll(next, "kbdiag maint vacuum", "kbdiag maint vacuum"+dbArg+scope)
-				} else {
-					next = "Inspect raw schema identifiers with --json before reviewing vacuum coverage"
-				}
-			}
-			if dbArg != "" && strings.Contains(next, "kbdiag maint freeze") {
-				next = strings.ReplaceAll(next, "kbdiag maint freeze", "kbdiag maint freeze"+dbArg)
-			}
-			if strings.HasPrefix(next, "kbdiag ") && r.targetContext().Endpoint != "" {
-				writeNextLine(w, h.pal, r, "  ", next, "", h.width)
-			} else {
-				h.line("", "note: "+next)
-			}
-		}
-		idxSubtitle := "counters are cumulative, node-local; reset time is unknown"
-		if r.Data[facts.TableIndexesID].Meta["mode"] == "catalog-only" {
-			idxSubtitle = "catalog-only: sizes estimated from relpages; definitions skipped to avoid AccessShareLock; counters are cumulative, node-local"
-		}
-		h.section("INDEX DETAILS", idxSubtitle)
-		if x.Status != facts.StatusOK {
-			h.line("  ", "unavailable: "+string(x.Status)+" "+x.Reason)
-		} else if len(x.Rows) > 0 {
-			cols := []TableCol{
-				{Title: "index", Align: AlignLeft},
-				{Title: "size", Align: AlignRight},
-				{Title: "scans", Align: AlignRight},
-				{Title: "valid", Align: AlignLeft},
-				{Title: "pk", Align: AlignLeft},
-				{Title: "unique", Align: AlignLeft},
-				{Title: "definition", Align: AlignLeft},
-			}
-			var rows [][]string
-			for _, idx := range x.Rows {
-				rows = append(rows, []string{
-					idx.Name,
-					sizeOf(idx.Bytes),
-					cell(idx.IdxScan),
-					fmt.Sprint(idx.IsValid),
-					fmt.Sprint(idx.IsPrimary),
-					fmt.Sprint(idx.IsUnique),
-					idx.Definition,
-				})
-			}
-			if h.err == nil {
-				h.err = writeAlignedTable(h.w, "  ", cols, rows, h.width)
-			}
-		}
-		if h.err == nil {
-			h.err = writeCompactFindings(h.w, h.pal, r.Findings, h.width)
-		}
-		var next []nextEntry
+		var next []string
+		dbArg := r.viewDBArg()
 		if t.Relkind == "p" {
 			if target := tableTarget(t.Schemaname, t.Relname); target != "" {
-				next = append(next, nextEntry{Command: "kbdiag object partition" + dbArg + " --tree --bounds " + target, Note: "inspect partition hierarchy and bounds"})
+				next = append(next, "kbdiag object partition"+dbArg+" --tree --bounds "+target)
+			}
+			child := ""
+			if t.ChildSchema != nil && t.ChildName != nil {
+				child = tableTarget(*t.ChildSchema, *t.ChildName)
+			}
+			if child != "" {
+				mode := ""
+				if catalog {
+					mode = " --catalog-only"
+				}
+				next = append(next, "kbdiag object table"+dbArg+mode+" "+child)
+			} else {
+				items = append(items, viewKVItem{"Partition", "No directly addressable partition; check schema access and partition names."})
 			}
 		}
-		for _, f := range r.Findings {
-			for _, n := range f.Next {
-				next = append(next, nextEntry{Command: n.Command, SQL: n.SQL, Note: n.Note})
+		if err := writeViewKV(w, items); err != nil {
+			return err
+		}
+		if err := viewSection(w, "HEALTH"); err != nil {
+			return err
+		}
+		var health []viewKVItem
+		if locked {
+			health = append(health, viewKVItem{"Lock", "55P03: check blockers with kbdiag lock"})
+		}
+		if s.Status != facts.StatusOK {
+			health = append(health, viewKVItem{"Statistics", strings.TrimSpace(string(s.Status) + " " + s.Reason)})
+		} else if len(s.Rows) == 0 {
+			health = append(health, viewKVItem{"Statistics", "unavailable: no row returned"})
+		} else {
+			v := s.Rows[0]
+			health = append(health,
+				viewKVItem{"Tuples", fmt.Sprintf("live=%d dead=%d dead ratio=%s modified since analyze=%d", v.NLiveTup, v.NDeadTup, deadPercent(&v.NLiveTup, &v.NDeadTup), v.NModSinceAnalyze)},
+				viewKVItem{"Last run", fmt.Sprintf("vacuum=%s auto=%s analyze=%s auto=%s", running(v.LastVacuumAgeS), running(v.LastAutovacuumAgeS), running(v.LastAnalyzeAgeS), running(v.LastAutoanalyzeAgeS))})
+			// Keep workload-dependent heuristics in rule.TableClues.
+			for _, c := range rule.TableClues(i, s, x, l) {
+				switch c.Title {
+				case "4 HOT UPDATES":
+					health = append(health, viewKVItem{"Updates", c.Detail})
+				case "5 SEQUENTIAL SCANS":
+					health = append(health, viewKVItem{"Scans", c.Detail})
+				}
 			}
 		}
-		if h.err == nil {
-			if t.Relkind == "p" && len(next) > 2 {
-				next = next[:2]
-			}
-			h.err = writeNextSection(h.w, h.pal, r, next, h.width)
+		freeze := "frozen XID age=" + int64Ptr(t.XIDAge)
+		if l.Status == facts.StatusOK && len(l.Rows) > 0 {
+			freeze += fmt.Sprintf(" autovacuum_freeze_max_age=%d", l.Rows[0].FreezeMaxAge)
 		}
-		return h.err
+		health = append(health, viewKVItem{"Freeze", freeze})
+		if err := writeViewKV(w, health); err != nil {
+			return err
+		}
+		if err := writeTableIndexes(w, x, catalog); err != nil {
+			return err
+		}
+		if locked {
+			next = append(next, "kbdiag lock"+dbArg)
+		}
+		if scope, ok := objScopeArgs([]string{t.Schemaname}, false); ok {
+			next = append(next, "kbdiag maint vacuum"+dbArg+scope)
+		}
+		next = append(next, "kbdiag maint freeze"+dbArg)
+		if t.Relkind == "p" {
+			// Keep the partition and child drills ahead of generic finding actions.
+			parent := *r
+			parent.Findings = nil
+			return writeConstitutionNext(w, &parent, next, width, 2)
+		}
+		return writeConstitutionNext(w, r, next, width, 3)
 	}
+}
+
+func writeTableIndexes(w io.Writer, x facts.TableIndexes, catalog bool) error {
+	if err := viewSection(w, "INDEXES"); err != nil {
+		return err
+	}
+	if x.Status != facts.StatusOK {
+		return sessionLine(w, "  unavailable: "+string(x.Status)+" "+x.Reason)
+	}
+	if catalog {
+		if err := sessionLine(w, "  catalog-only: sizes estimated from relpages; definitions skipped to avoid AccessShareLock"); err != nil {
+			return err
+		}
+	}
+	if len(x.Rows) == 0 {
+		return sessionLine(w, "  none")
+	}
+	var rows [][]string
+	var invalid, protected, unused bool
+	for _, idx := range x.Rows {
+		if idx.IdxScan != nil && *idx.IdxScan == 0 {
+			if idx.IsPrimary || idx.IsUnique {
+				protected = true
+			} else {
+				unused = true
+			}
+		}
+		var flags []string
+		if idx.IsPrimary {
+			flags = append(flags, "PK")
+		}
+		if idx.IsUnique {
+			flags = append(flags, "UNIQUE")
+		}
+		if !idx.IsValid {
+			invalid = true
+			flags = append(flags, "INVALID")
+		}
+		if len(flags) == 0 {
+			flags = append(flags, "-")
+		}
+		rows = append(rows, []string{escapeControl(idx.Name), sizeOf(idx.Bytes), cell(idx.IdxScan), fmt.Sprint(idx.IsValid), strings.Join(flags, ",")})
+	}
+	if err := writeTableWithSublines(w, "  ", paletteFor(w), []string{"INDEX", "SIZE", "SCANS", "VALID", "FLAGS"}, rows, nil); err != nil {
+		return err
+	}
+	for _, idx := range x.Rows {
+		if idx.Definition != "" {
+			if err := writeIndexDefinition(w, idx.Definition); err != nil {
+				return err
+			}
+		}
+	}
+	if invalid {
+		if err := sessionLine(w, "  INVALID (!indisvalid): check for interrupted build or validation."); err != nil {
+			return err
+		}
+	}
+	if protected {
+		if err := sessionLine(w, "  PK/UNIQUE may enforce integrity even at zero scans."); err != nil {
+			return err
+		}
+	}
+	if unused {
+		if err := sessionLine(w, "  Other zero-scan index: candidate for workload review only."); err != nil {
+			return err
+		}
+	}
+	if protected || unused {
+		return sessionLine(w, "  Node-local counts since unknown reset. No standby counters.")
+	}
+	return nil
 }

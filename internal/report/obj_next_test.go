@@ -28,7 +28,7 @@ func TestObjNextCommandsIncludeExecutable(t *testing.T) {
 			if err := tc.write(&b, &Report{}); err != nil {
 				t.Fatal(err)
 			}
-			_, next, ok := strings.Cut(b.String(), "NEXT\n----\n")
+			_, next, ok := strings.Cut(b.String(), "NEXT\n")
 			if !ok {
 				t.Fatal("missing NEXT section")
 			}
@@ -48,7 +48,7 @@ func TestObjNextPreservesNonDefaultDatabase(t *testing.T) {
 		if err := writeObjSummary(&b, r, facts.ObjSummary{Status: facts.StatusOK}, facts.ObjSummaryOptions{Schemas: []string{"public"}}); err != nil {
 			t.Fatal(err)
 		}
-		_, next, ok := strings.Cut(b.String(), "NEXT\n----\n")
+		_, next, ok := strings.Cut(b.String(), "NEXT\n")
 		if !ok {
 			t.Fatalf("db=%q: missing NEXT section", db)
 		}
@@ -88,7 +88,7 @@ func TestObjTablesNoDoubleCountAndSummaryRetryNext(t *testing.T) {
 	if err := writeObjSummary(&b, &Report{}, facts.ObjSummary{Status: facts.StatusError, Reason: "boom"}, facts.ObjSummaryOptions{}); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(b.String(), "NEXT\n----\n  kbdiag object summary  # retry after restoring coverage") {
+	if !strings.Contains(b.String(), "NEXT\n  kbdiag object summary") {
 		t.Fatalf("missing reachable retry NEXT on failed obj.summary:\n%s", b.String())
 	}
 
@@ -99,5 +99,39 @@ func TestObjTablesNoDoubleCountAndSummaryRetryNext(t *testing.T) {
 	}
 	if !strings.Contains(b.String(), "--exact-budget 200") {
 		t.Fatalf("expected budget escalation >= 200 for exhausted 100-budget:\n%s", b.String())
+	}
+}
+
+func TestObjDeadRatio(t *testing.T) {
+	t.Setenv("COLUMNS", "60")
+	zero, one, three := int64(0), int64(1), int64(3)
+	for _, tc := range []struct {
+		live, dead *int64
+		want       string
+	}{{&three, &one, "25.0%"}, {nil, &one, "-"}, {&one, nil, "-"}, {&zero, &zero, "-"}} {
+		var b bytes.Buffer
+		if err := writeObjTables(&b, &Report{}, facts.ObjTables{Status: facts.StatusOK, Rows: []facts.ObjTable{{Schema: "销售", Name: "订单", LiveTuples: tc.live, DeadTuples: tc.dead}}}, facts.ObjTablesOptions{}); err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(b.String(), "DEAD%="+tc.want) || !strings.Contains(b.String(), "销售.订单") {
+			t.Fatal(b.String())
+		}
+	}
+}
+func TestObjectCoverageLabels(t *testing.T) {
+	t.Setenv("COLUMNS", "60")
+	r := &Report{Command: "table", Data: map[string]Probe{}}
+	reason := "table.info was not collected"
+	for _, id := range []string{
+		facts.ObjSummaryID, facts.ObjTablesID, facts.ObjIndexesID, facts.ObjIndexDetailID,
+		facts.TableInfoID, facts.TableSizeID, facts.TableStatsID, facts.TableIndexesID,
+		facts.PartitionSummaryID, facts.PartitionSchemasID, facts.PartitionBoundsID, facts.PartitionNodesID, facts.SeqListID,
+		facts.FreezeLimitsID, facts.VacuumSettingsID,
+	} {
+		r.Data[id] = Probe{Status: facts.StatusSkipped, Reason: &reason}
+	}
+	lines := r.coverageLines(r.missingProbes())
+	if len(lines) != 1 || strings.Contains(lines[0], ".") || !strings.Contains(lines[0], "missing relation metadata") {
+		t.Fatal(lines)
 	}
 }

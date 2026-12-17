@@ -1,59 +1,26 @@
-object table  OK  (primary, system@local, db=test, 2026-09-27T22:42:52+08:00)
+object table OK  primary  system@local  db=test  2026-09-27 22:42:52+08
 
 TABLE
------
-  public.kbdiag_inj_tbl (table, permanent)
-  oid=117580 estimated rows=15000 pages=308 reloptions=
+  Relation : public.kbdiag_inj_tbl (table, permanent) oid=117580
+  Estimate : rows=15000 pages=308
+  Storage  : total=3472 kB heap=2488 kB indexes=976 kB TOAST=8192 bytes
 
-1 SIZE / STORAGE
-----------------
-  total=3472 kB heap=2488 kB indexes=976 kB TOAST=8192 bytes
-  relation-local storage; partition leaves report their own heap/indexes/TOAST
+HEALTH
+  Tuples   : live=10000 dead=5000 dead ratio=33.3% modified since analyze=5000
+  Last run : vacuum=? auto=? analyze=59s auto=?
+  Updates  : no updates recorded; HOT ratio is undefined (not 0%)
+  Scans    : seq_scan=3 idx_scan=1; cumulative since unknown reset
+  Freeze   : frozen XID age=5 autovacuum_freeze_max_age=200000000
 
-2 VACUUM / ANALYZE
-------------------
-  dead=5000 live=10000 dead ratio=33.3%; modified since analyze=5000; vacuum=unknown/never recorded auto=unknown/never
-  recorded analyze=59s ago auto=unknown/never recorded; estimates and lag alone do not prove bloat
-  note: Review kbdiag maint vacuum --schema 'public' and table statistics on the primary; check collection and last
-  maintenance times
+INDEXES
+  INDEX                SIZE    SCANS  VALID  FLAGS
+  kbdiag_inj_tbl_n     520 kB  1      true   -
+  kbdiag_inj_tbl_pkey  456 kB  0      true   PK,UNIQUE
+  CREATE INDEX kbdiag_inj_tbl_n ON public.kbdiag_inj_tbl USING btree (n)
+  CREATE UNIQUE INDEX kbdiag_inj_tbl_pkey ON public.kbdiag_inj_tbl USING btree (id)
+  PK/UNIQUE may enforce integrity even at zero scans.
+  Node-local counts since unknown reset. No standby counters.
 
-3 INDEX HEALTH
---------------
-  kbdiag_inj_tbl_pkey: idx_scan=0; PK/UNIQUE constraint guard: may enforce integrity despite zero reads; counts since
-  unknown reset, node-local (standby counters are unavailable)
-  note: Inspect validity and constraints; zero scans alone never justify removal; verify reset window and standby role
-
-4 HOT UPDATES
--------------
-  no updates recorded; HOT ratio is undefined (not 0%)
-  note: Review indexed columns and page free space/fillfactor against the actual update workload
-
-5 SEQUENTIAL SCANS
-------------------
-  seq_scan=3 idx_scan=1; cumulative since unknown reset
-  note: Review kbdiag sql top and workload selectivity; sequential scans can be appropriate for bulk reads
-
-6 FREEZE / XMIN HORIZON
------------------------
-  frozen XID age=5; age alone does not identify the xmin holder; autovacuum_freeze_max_age=200000000
-  note: Review transaction and slot horizons when freeze age is high
-
-INDEX DETAILS
--------------
-  counters are cumulative, node-local; reset time is unknown
-  row 1
-    index      : kbdiag_inj_tbl_n
-    size       : 520 kB
-    scans      : 1
-    valid      : true
-    pk         : false
-    unique     : false
-    definition : CREATE INDEX kbdiag_inj_tbl_n ON public.kbdiag_inj_tbl USING btree (n)
-  row 2
-    index      : kbdiag_inj_tbl_pkey
-    size       : 456 kB
-    scans      : 0
-    valid      : true
-    pk         : true
-    unique     : true
-    definition : CREATE UNIQUE INDEX kbdiag_inj_tbl_pkey ON public.kbdiag_inj_tbl USING btree (id)
+NEXT
+  kbdiag maint vacuum --schema 'public'
+  kbdiag maint freeze

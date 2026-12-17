@@ -24,13 +24,17 @@ func partitionKey(n *rule.PartitionNode) string {
 }
 
 func (r *Report) SetPartitions(v rule.PartitionView, o facts.PartitionOptions, b facts.PartitionBounds) {
-	r.layout = func(r *Report, w io.Writer) error {
-		h := newDiagnosticWriter(w)
-		h.section("PARTITION SUMMARY", "")
+	r.constitution = func(r *Report, w io.Writer) error {
+		width := termWidth(w)
+		if err := writeConstitutionHeader(w, r, "object partition", width, r.missingProbes()); err != nil {
+			return err
+		}
 		p := r.Data[facts.PartitionSummaryID]
 		if p.Status != facts.StatusOK {
-			writeNotOK(w, facts.PartitionSummaryID, p)
-			return h.err
+			return nil
+		}
+		if err := viewSection(w, "PARTITION SUMMARY"); err != nil {
+			return err
 		}
 		scope := "non-system"
 		if o.AllSchemas {
@@ -38,35 +42,49 @@ func (r *Report) SetPartitions(v rule.PartitionView, o facts.PartitionOptions, b
 		} else if len(o.Schemas) > 0 {
 			scope = strings.Join(o.Schemas, ", ")
 		}
-		h.line("", fmt.Sprintf("roots=%d  branches=%d  leaves=%d  scope=%s  descendants=all schemas", v.TotalRoots, v.TotalBranches, v.TotalLeaves, scope))
-		h.line("", "Leaf heap estimates only (relpages). Parent/branch pages, indexes and TOAST excluded.")
+		if err := writeViewKV(w, []viewKVItem{
+			{"Counts", fmt.Sprintf("roots=%d  branches=%d  leaves=%d", v.TotalRoots, v.TotalBranches, v.TotalLeaves)},
+			{"Scope", scope + "  descendants=all schemas"},
+			{"Estimate", "Leaf heap estimates only (relpages). Parent/branch pages, indexes and TOAST excluded."},
+		}); err != nil {
+			return err
+		}
 		if v.Reason != "" {
-			h.line("", "Incomplete: "+v.Reason)
+			if err := sessionLine(w, "  Incomplete: "+v.Reason); err != nil {
+				return err
+			}
 		}
 		if len(v.Roots) == 0 {
-			h.line("", "no matching partitioned tables")
+			if err := sessionLine(w, "  no matching partitioned tables"); err != nil {
+				return err
+			}
 		}
 		for i, n := range v.Roots {
 			if i >= len(p.Rows) {
 				break
 			}
-			h.line("", fmt.Sprintf("%s.%s [%s] %s", n.Schema, n.Name, n.Role, partitionKey(n)))
+			if err := sessionLine(w, fmt.Sprintf("  %s.%s [%s] %s", n.Schema, n.Name, n.Role, partitionKey(n))); err != nil {
+				return err
+			}
 			line := fmt.Sprintf("depth=%d direct=%d level2=%d branches=%d leaves=%d default=%t cross_schema=%t", n.Depth, len(n.Children), n.Second, n.Branches, n.Leaves, n.HasDefault, n.Cross)
 			if n.OutOfScopeLeaves > 0 {
 				line += fmt.Sprintf(" out_of_scope_leaves=%d", n.OutOfScopeLeaves)
 			}
-			h.line("  ", line)
+			if err := sessionLine(w, "    "+line); err != nil {
+				return err
+			}
 			inScopeText := leafSize(n.Scoped, n.Partial)
 			if n.ScopeGap {
 				inScopeText += " (incomplete: leaves outside scope)"
 			}
-			h.line("  ", fmt.Sprintf("tree=%s  in_scope=%s", leafSize(n.Total, n.Partial), inScopeText))
+			if err := sessionLine(w, fmt.Sprintf("    tree=%s  in_scope=%s", leafSize(n.Total, n.Partial), inScopeText)); err != nil {
+				return err
+			}
 		}
 		writeTruncated(w, p.Truncated)
 		if o.Tree || o.Bounds {
-			h.section("PARTITION TREE", "")
-			if o.Bounds && b.Status != facts.StatusOK {
-				writeNotOK(w, facts.PartitionBoundsID, r.Data[facts.PartitionBoundsID])
+			if err := viewSection(w, "PARTITION TREE"); err != nil {
+				return err
 			}
 			baseLevel := 0
 			if len(v.Roots) > 0 {
@@ -90,14 +108,20 @@ func (r *Report) SetPartitions(v rule.PartitionView, o facts.PartitionOptions, b
 					}
 				}
 				indent := strings.Repeat("  ", min(12, max(0, n.Level-baseLevel)))
-				h.line("", indent+fmt.Sprintf("%s.%s [%s] %s", n.Schema, n.Name, n.Role, detail))
+				if err := sessionLine(w, "  "+indent+fmt.Sprintf("%s.%s [%s] %s", n.Schema, n.Name, n.Role, detail)); err != nil {
+					return err
+				}
 			}
 			writeTruncated(w, r.Data[facts.PartitionNodesID].Truncated)
 		}
 		if o.Target != "" || o.GroupBy == "schema" {
-			h.section("CAPACITY BY LEAF SCHEMA", "")
+			if err := viewSection(w, "CAPACITY BY LEAF SCHEMA"); err != nil {
+				return err
+			}
 			if len(v.Distribution) == 0 {
-				h.line("", "no leaf partitions")
+				if err := sessionLine(w, "  no leaf partitions"); err != nil {
+					return err
+				}
 			}
 			for i, g := range v.Distribution {
 				if i >= len(r.Data[facts.PartitionSchemasID].Rows) {
@@ -107,18 +131,15 @@ func (r *Report) SetPartitions(v rule.PartitionView, o facts.PartitionOptions, b
 				if g.OutOfScope {
 					note = "  (outside scope)"
 				}
-				h.line("", fmt.Sprintf("%s  leaves=%d  heap=%s%s", g.Schema, g.Leaves, leafSize(g.Bytes, g.Partial), note))
+				if err := sessionLine(w, fmt.Sprintf("  %s  leaves=%d  heap=%s%s", g.Schema, g.Leaves, leafSize(g.Bytes, g.Partial), note)); err != nil {
+					return err
+				}
 			}
 			writeTruncated(w, r.Data[facts.PartitionSchemasID].Truncated)
 		}
-		if h.err != nil {
-			return h.err
-		}
-		dbArg := ""
-		if r.targetContext().Endpoint == "" {
-			dbArg = dbScopeArg(r.Context.Database)
-		}
-		var next []nextEntry
+
+		dbArg := r.viewDBArg()
+		var next []string
 		if v.ScopeGap || v.OrphanedInScope > 0 {
 			cmd := "kbdiag object partition" + dbArg + " --all-schemas"
 			if o.Target != "" && len(v.Roots) > 0 && !v.Roots[0].Hidden {
@@ -132,20 +153,14 @@ func (r *Report) SetPartitions(v rule.PartitionView, o facts.PartitionOptions, b
 					cmd += " " + target
 				}
 			}
-			next = append(next, nextEntry{Command: cmd, Note: "include cross-schema descendants for complete totals"})
+			next = append(next, cmd)
 		}
 		if !o.Tree && len(v.Roots) > 0 {
 			n := v.Roots[0]
 			if target := tableTarget(n.Schema, n.Name); target != "" && !n.Hidden {
-				next = append(next, nextEntry{Command: "kbdiag object partition" + dbArg + " --tree --bounds " + target, Note: "inspect partition hierarchy and bounds"})
+				next = append(next, "kbdiag object partition"+dbArg+" --tree --bounds "+target)
 			}
 		}
-		if len(next) > 0 {
-			if err := writeNextSection(w, h.pal, r, next, h.width); err != nil {
-				return err
-			}
-		}
-		writeRedacted(w, r.Redacted)
-		return nil
+		return writeConstitutionNext(w, r, next, width, 4)
 	}
 }

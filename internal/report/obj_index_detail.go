@@ -9,23 +9,27 @@ import (
 
 // SetObjIndexDetail attaches the single-index profile without a list layout.
 func (r *Report) SetObjIndexDetail(d facts.ObjIndexDetail) {
-	r.layout = func(r *Report, w io.Writer) error {
-		pal := paletteFor(w)
+	r.constitution = func(r *Report, w io.Writer) error {
 		width := termWidth(w)
-		h := newDiagnosticWriter(w)
-		h.section("INDEX DETAIL", "target="+d.Target)
+		if err := writeObjOverview(w, r, "object index", "INDEX DETAIL", "target="+d.Target); err != nil {
+			return err
+		}
 		if d.Status != facts.StatusOK {
-			h.line("  ", "unavailable: "+string(d.Status)+" "+d.Reason)
-			_ = writeCompactFindings(w, pal, r.Findings, width)
-			return h.err
+			return sessionLine(w, "  unavailable: "+string(d.Status)+" "+d.Reason)
 		}
 		if len(d.Candidates) > 1 {
-			h.line("  ", "ambiguous target; specify <schema>.<name>")
+			if err := sessionLine(w, "  ambiguous target; specify <schema>.<name>"); err != nil {
+				return err
+			}
 			for _, c := range d.Candidates {
-				h.line("  ", fmt.Sprintf("%s.%s (%s.%s, oid=%d)", c.Schema, c.Name, c.TableSchema, c.TableName, c.OID))
+				if err := sessionLine(w, fmt.Sprintf("  %s.%s (%s.%s, oid=%d)", c.Schema, c.Name, c.TableSchema, c.TableName, c.OID)); err != nil {
+					return err
+				}
 			}
 		} else if len(d.Rows) == 0 {
-			h.line("  ", "no matching index in the searched schema scope")
+			if err := sessionLine(w, "  no matching index in the searched schema scope"); err != nil {
+				return err
+			}
 		}
 		for _, row := range d.Rows {
 			scan := func(v *int64) string {
@@ -34,55 +38,89 @@ func (r *Report) SetObjIndexDetail(d facts.ObjIndexDetail) {
 				}
 				return cell(v)
 			}
-			_ = writeKVBlock(w, "  ", []kvItem{
+			if err := writeViewKV(w, []viewKVItem{
 				{Key: "index", Value: fmt.Sprintf("%s.%s oid=%d", row.Schema, row.Name, row.OID)},
 				{Key: "table", Value: fmt.Sprintf("%s.%s oid=%d", row.TableSchema, row.TableName, row.TableOID)},
 				{Key: "method", Value: fmt.Sprintf("%s  tablespace=%s", row.AccessMethod, cell(row.Tablespace))},
 				{Key: "size", Value: fmt.Sprintf("estimated=%s exact=%s estimated_rows=%d", size(float64(row.EstimatedBytes)), sizeOf(row.ExactBytes), row.EstimatedRows)},
 				{Key: "identity", Value: fmt.Sprintf("primary=%t unique=%t valid=%t ready=%t live=%t", row.IsPrimary, row.IsUnique, row.IsValid, row.IsReady, row.IsLive)},
-			}, width)
-			h.section("SCANS", "cumulative, node-local counters; statistics may have reset")
-			_ = writeKVBlock(w, "  ", []kvItem{
+			}); err != nil {
+				return err
+			}
+			if err := viewSection(w, "SCANS  (cumulative, node-local counters may have reset)"); err != nil {
+				return err
+			}
+			if err := writeViewKV(w, []viewKVItem{
 				{Key: "index", Value: fmt.Sprintf("idx_scan=%s idx_tup_read=%s idx_tup_fetch=%s", scan(row.IdxScan), scan(row.IdxTupRead), scan(row.IdxTupFetch))},
 				{Key: "table", Value: fmt.Sprintf("seq_scan=%s idx_scan=%s", scan(row.TableSeqScan), scan(row.TableIdxScan))},
 				{Key: "stats_reset", Value: cell(row.StatsReset)},
-			}, width)
-			h.section("INDEX DEFINITION", "")
+			}); err != nil {
+				return err
+			}
+			if err := viewSection(w, "INDEX DEFINITION"); err != nil {
+				return err
+			}
 			def := "-"
 			if row.IndexDef != nil {
-				def = escapeControl(*row.IndexDef)
+				def = *row.IndexDef
 			}
-			h.line("  ", def)
+			if err := writeIndexDefinition(w, def); err != nil {
+				return err
+			}
 		}
 		if d.ExactPartial {
-			h.line("  ", "exact: partial; "+d.ExactError)
+			if err := sessionLine(w, "  exact: partial; "+d.ExactError); err != nil {
+				return err
+			}
 		}
 		if d.DefError != "" {
-			h.line("  ", "definition unavailable: "+d.DefError)
+			if err := sessionLine(w, "  definition unavailable: "+d.DefError); err != nil {
+				return err
+			}
 		}
-		_ = writeCompactFindings(w, pal, r.Findings, width)
-		var next []nextEntry
+		var next []string
 		if len(d.Rows) == 1 {
 			row := d.Rows[0]
-			dbArg := ""
-			if r.targetContext().Endpoint == "" {
-				dbArg = dbScopeArg(r.Context.Database)
-			}
 			if target := tableTarget(row.TableSchema, row.TableName); target != "" {
-				next = append(next, nextEntry{Command: "kbdiag object table" + dbArg + " " + target, Note: "inspect owning table"})
+				next = append(next, "kbdiag object table"+r.viewDBArg()+" "+target)
 			} else {
-				_ = writeSection(w, pal, "NEXT")
-				h.line("  ", "Inspect raw owning-table identifiers with --json before drilling down")
+				if err := viewSection(w, "NEXT"); err != nil {
+					return err
+				}
+				return sessionLine(w, "  Inspect raw owning-table identifiers with --json before drilling down")
 			}
 		}
-		for _, f := range r.Findings {
-			for _, n := range f.Next {
-				next = append(next, nextEntry{Command: n.Command, SQL: n.SQL, Note: n.Note})
+		return writeConstitutionNext(w, r, next, width, 4)
+	}
+}
+
+// Whitespace inside SQL literals and quoted identifiers is significant.
+func writeIndexDefinition(w io.Writer, def string) error {
+	width := termWidth(w)
+	indent := "  "
+	def = escapeControl(def)
+	for {
+		cut, space, used := len(def), 0, len(indent)
+		for i, r := range def {
+			used += displayWidth(string(r))
+			if used > width {
+				cut = i
+				if space > 0 {
+					cut = space
+				}
+				break
+			}
+			if r == ' ' && i > 0 && def[i-1] != ' ' {
+				space = i
 			}
 		}
-		if len(next) > 0 {
-			_ = writeNextSection(w, pal, r, next, width)
+		if _, err := fmt.Fprintln(w, indent+def[:cut]); err != nil {
+			return err
 		}
-		return h.err
+		if cut == len(def) {
+			return nil
+		}
+		def = def[cut:]
+		indent = "    "
 	}
 }

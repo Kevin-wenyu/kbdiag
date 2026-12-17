@@ -111,6 +111,36 @@ func probeLabel(id string) string {
 		return "cluster_sync"
 	case facts.WALPositionID:
 		return "wal_pos"
+	case facts.ObjSummaryID:
+		return "objects"
+	case facts.ObjTablesID:
+		return "tables"
+	case facts.ObjIndexesID:
+		return "indexes"
+	case facts.ObjIndexDetailID, "obj.index_detail":
+		return "index_detail"
+	case facts.TableInfoID:
+		return "relation"
+	case facts.TableSizeID:
+		return "storage"
+	case facts.TableStatsID:
+		return "statistics"
+	case facts.TableIndexesID:
+		return "table_indexes"
+	case facts.PartitionSummaryID:
+		return "partitions"
+	case facts.PartitionNodesID:
+		return "partition_tree"
+	case facts.PartitionSchemasID:
+		return "leaf_schemas"
+	case facts.PartitionBoundsID:
+		return "bounds"
+	case facts.SeqListID:
+		return "sequences"
+	case facts.FreezeLimitsID:
+		return "freeze_limits"
+	case facts.VacuumSettingsID:
+		return "vacuum_settings"
 	case facts.SpaceDiskID:
 		return "disk"
 	case facts.SpaceTablespacesID:
@@ -140,8 +170,16 @@ func (r *Report) missingProbes() map[string]string {
 			if strings.HasPrefix(reason, "inst.info was not collected") {
 				reason = "missing instance info"
 			}
-			if !strings.HasPrefix(r.Command, "space") && strings.HasPrefix(reason, "insufficient_privilege:") {
-				reason = "insufficient_privilege"
+			if reason == "table.info was not collected" {
+				reason = "missing relation metadata"
+			}
+			switch r.Command {
+			case "space", "space.db", "space.tablespace", "obj.summary", "obj.tables", "obj.indexes", "obj.partition", "table", "seq":
+			// These views rely on the header for the full failure reason.
+			default:
+				if strings.HasPrefix(reason, "insufficient_privilege:") {
+					reason = "insufficient_privilege"
+				}
 			}
 			missing[id] = reason
 		}

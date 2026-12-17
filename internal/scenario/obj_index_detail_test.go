@@ -213,7 +213,7 @@ func TestObjIndexDetailEmptyJSONSnapshot(t *testing.T) {
 }
 
 func TestObjIndexDetailGolden(t *testing.T) {
-	t.Setenv("COLUMNS", "120")
+	t.Setenv("COLUMNS", "")
 	c := objContext()
 	list := facts.ObjIndexes{Status: facts.StatusOK, Rows: []facts.ObjIndex{
 		{OID: 201, Schema: "public", Name: "orders_created_idx", TableSchema: "public", TableName: "orders", EstimatedBytes: 2 << 20, IdxScan: i64(1200), IsValid: true, IsReady: true, IsLive: true},

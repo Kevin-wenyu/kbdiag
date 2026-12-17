@@ -90,10 +90,13 @@ func TestTableDiagnosticClues(t *testing.T) {
 	}
 	text := b.String()
 	normText := strings.Join(strings.Fields(text), " ")
-	for _, want := range []string{"1 SIZE / STORAGE", "2 VACUUM / ANALYZE", "3 INDEX HEALTH", "4 HOT UPDATES", "5 SEQUENTIAL SCANS", "6 FREEZE / XMIN HORIZON", "dead ratio=50.0%", "INVALID (!indisvalid)", "PK/UNIQUE", "candidate for workload review only", "10.0%", "low HOT ratio", "high sequential-scan clue", "Review transaction and slot horizons", "reset", "standby"} {
+	for _, want := range []string{"TABLE", "HEALTH", "INDEXES", "NEXT", "INDEX SIZE SCANS VALID FLAGS", "dead ratio=50.0%", "INVALID (!indisvalid)", "PK/UNIQUE", "candidate for workload review only", "10.0%", "low HOT ratio", "high sequential-scan clue", "autovacuum_freeze_max_age=200000000", "reset", "standby"} {
 		if !strings.Contains(normText, want) {
 			t.Errorf("missing %q in %s", want, text)
 		}
+	}
+	if strings.Contains(text, "estimates and lag alone") {
+		t.Fatal(text)
 	}
 	if strings.Contains(text, "DROP INDEX") {
 		t.Fatal("unsafe automatic index remediation")
@@ -104,7 +107,7 @@ func TestTableDiagnosticClues(t *testing.T) {
 }
 
 func TestTableDiagnosticCoverage(t *testing.T) {
-	for _, kind := range []string{"r", "p"} {
+	for _, kind := range []string{"r", "p", "m", "t"} {
 		t.Run(kind, func(t *testing.T) {
 			i := facts.TableInfos{Status: facts.StatusOK, Rows: []facts.TableInfo{{Schemaname: "public", Relname: "t", Relkind: kind}}}
 			s := facts.TableStats{Status: facts.StatusOK, Rows: []facts.TableStat{{}}}
@@ -235,6 +238,15 @@ func TestTableTextEdges(t *testing.T) {
 	rep, _ = Table(c, info, facts.TableSizes{Status: facts.StatusSkipped, Reason: "timeout 55P03: canceling statement due to lock timeout"},
 		facts.TableStats{Status: facts.StatusOK}, ix, freezeLimitsLab(), facts.VacuumSettings{Status: facts.StatusOK, Rows: []facts.VacuumSetting{{Autovacuum: "off", TrackCounts: "on", Threshold: 50, ScaleFactor: 0.2}}})
 	assertGolden(t, "table_locked", rep)
+	var out bytes.Buffer
+	if err := rep.WriteText(&out); err != nil {
+		t.Fatal(err)
+	}
+	_, body, _ := strings.Cut(out.String(), "HEALTH\n")
+	health, next, _ := strings.Cut(body, "INDEXES\n")
+	if !strings.Contains(health, "kbdiag lock") || !strings.Contains(next, "kbdiag lock") {
+		t.Fatal(out.String())
+	}
 	if rep.Verdict != rule.VerdictWARN {
 		t.Errorf("locked, autovacuum off, old table: %s", rep.Verdict)
 	}
@@ -261,5 +273,45 @@ func TestTableMissingLimitsAndConfirmedFailure(t *testing.T) {
 	r, _ = Table(c, i, tableSize, s, facts.TableIndexes{Status: facts.StatusError}, freezeLimitsLab(), vacuumSettingsLab())
 	if report.ExitCode(r.Verdict) != 2 {
 		t.Fatalf("confirmed stop age with index error: %s", r.Verdict)
+	}
+}
+
+func TestTableDetailNarrowUTF8(t *testing.T) {
+	t.Setenv("COLUMNS", "60")
+	c, i, s, x := tableFacts(t, "node1")
+	i.Rows[0].Relname = "订单\x1b"
+	x.Rows[0].Name = "索引\u202e"
+	x.Rows[0].Definition = "CREATE INDEX 索引 ON public.订单 USING btree (客户编号, 创建时间)"
+	r, _ := Table(c, i, tableSize, s, x, freezeLimitsLab(), vacuumSettingsLab())
+	var b bytes.Buffer
+	if err := r.WriteText(&b); err != nil {
+		t.Fatal(err)
+	}
+	for _, line := range strings.Split(b.String(), "\n") {
+		if textWidth(line) > 60 {
+			t.Errorf("too wide %q", line)
+		}
+	}
+	norm := strings.Join(strings.Fields(b.String()), " ")
+	for _, want := range []string{`订单\x1b`, `索引\u202e`, x.Rows[0].Definition, x.Rows[1].Definition} {
+		if !strings.Contains(norm, want) {
+			t.Errorf("missing %q in %s", want, b.String())
+		}
+	}
+	if strings.Contains(norm, "row 1") {
+		t.Fatal(norm)
+	}
+}
+
+func TestTableParentWithoutShellTarget(t *testing.T) {
+	t.Setenv("COLUMNS", "60")
+	i := facts.TableInfos{Status: facts.StatusOK, Rows: []facts.TableInfo{{Schemaname: "销售", Relname: "订单", Relkind: "p"}}}
+	r, _ := Table(facts.Context{}, i, facts.TableSizes{}, facts.TableStats{}, facts.TableIndexes{}, freezeLimitsLab(), vacuumSettingsLab())
+	var b bytes.Buffer
+	if err := r.WriteText(&b); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(b.String(), "销售.订单") || strings.Contains(b.String(), "--schema") {
+		t.Fatal(b.String())
 	}
 }
