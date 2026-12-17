@@ -24,7 +24,7 @@ func (v *slotsView) write(r *Report, w io.Writer) error {
 		return err
 	}
 	if v.list.Status != facts.StatusOK {
-		return sessionLine(w, "slots: "+statusReasonLine(v.list.Status, v.list.Reason))
+		return nil
 	}
 	if len(v.list.Rows) == 0 {
 		return sessionLine(w, "No replication slots observed on this node")
@@ -51,20 +51,13 @@ func (v *slotsView) write(r *Report, w io.Writer) error {
 	// catalog_xmin only matters for logical slots; the column appears when
 	// some slot has one
 	catalog := false
-	inactive, retained := 0, int64(0)
 	for _, s := range rows {
 		catalog = catalog || s.CatalogXmin != nil
-		if !s.Active {
-			inactive++
-		}
-		if s.RetainedWALBytes != nil {
-			retained += max(0, *s.RetainedWALBytes)
-		}
 	}
 	if err := viewSection(w, fmt.Sprintf("SLOTS (%d)", len(rows))); err != nil {
 		return err
 	}
-	if err := sessionLine(w, fmt.Sprintf("  inactive=%d  retained=%s", inactive, size(float64(retained)))); err != nil {
+	if err := sessionLine(w, "  "+slotSummary(r.Data[facts.SlotListID])); err != nil {
 		return err
 	}
 	header := []string{"NAME", "TYPE", "ACTIVE", "RETAINED", "XMIN"}
@@ -94,5 +87,24 @@ func (v *slotsView) write(r *Report, w io.Writer) error {
 	if err := writeTableWithSublines(w, "  ", paletteFor(w), header, out, nil); err != nil {
 		return err
 	}
-	return writeConstitutionNext(w, r, findingsNextCommands(r), width, 4)
+	return writeConstitutionNext(w, r, nil, width, 4)
+}
+
+// Slot spans end at the same WAL position and overlap.
+func slotSummary(p Probe) string {
+	inactive := 0
+	span := -1.0
+	for _, row := range p.rows() {
+		if active, ok := row["active"].(bool); ok && !active {
+			inactive++
+		}
+		if n, ok := number(row["retained_wal_bytes"]); ok {
+			span = max(span, 0, n)
+		}
+	}
+	largest := "-"
+	if span >= 0 {
+		largest = size(span)
+	}
+	return fmt.Sprintf("inactive=%d  largest_slot_span=%s", inactive, largest)
 }

@@ -13,6 +13,3 @@ ARCHIVER  (counting since 2026-09-23T15:44:59+08:00)
   STATUS    COUNT  LAST_WAL                  AGE
   archived  1      0000000300000000000000A3  4d 5h ago
   failed    0      -                         -
-
-QUEUE
-  archive.ready: skipped (insufficient_privilege 42501: permission denied for function sys_ls_archive_statusdir)

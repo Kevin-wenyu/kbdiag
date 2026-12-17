@@ -1,0 +1,23 @@
+ha OK  standby  system@local  db=esrep  2026-09-27 21:23:11+08
+
+CLUSTER
+  nodes=2  active_primaries=1  local=node2 (standby)
+
+REPLICATION
+  upstream=192.168.105.10:54321  slot=repmgr_slot_2  status=streaming  received_tli=3
+  replay received=0/A43590F8 replayed=0/A43590F8
+
+SLOTS
+  no replication slots
+
+WAL & ARCHIVE
+  replayed=0/A43590F8
+  sys_wal=179 files, 2688 MB  max_wal_size=1024 MB  wal_keep=8192 MB
+  archive_mode=off  .ready=0
+
+NEXT
+  kbdiag ha cluster
+  kbdiag ha repl
+  kbdiag ha slots
+  kbdiag wal
+  kbdiag wal archive

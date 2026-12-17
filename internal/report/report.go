@@ -115,7 +115,9 @@ func New(command string, c facts.Context, r rule.Result) *Report {
 				out.Symptom += ". Check the downstream subscriber/consumer on its own host; downstream address unknown."
 				continue
 			}
-			n.Command = withConnectionTarget(n.Command, c)
+			if (command != "repl" && command != "cluster") || !otherNode(n.Note) {
+				n.Command = withConnectionTarget(n.Command, c)
+			}
 			out.Next = append(out.Next, Next(n))
 		}
 		rep.Findings = append(rep.Findings, out)

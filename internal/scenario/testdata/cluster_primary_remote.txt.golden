@@ -9,9 +9,6 @@ NODES
   this node is node1: repmgr says primary, the database is a primary
   attached here: node2
 
-SYNCHRONOUS
-  synchronous: skipped (remote connection: repmgr.conf is read on the database host only)
-
 EVENTS (5 of 20)
   latest first; --events-limit 0 shows all collected
   TIME                       NODE   EVENT                  OK

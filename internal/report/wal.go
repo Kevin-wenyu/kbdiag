@@ -41,16 +41,15 @@ func (v *walView) write(r *Report, w io.Writer) error {
 	if err != nil {
 		return err
 	}
-	commands = append(commands, findingsNextCommands(r)...)
 	return writeConstitutionNext(w, r, commands, width, 4)
 }
 
 func (v *walView) writePosition(w io.Writer) error {
+	if v.p.Status != facts.StatusOK || len(v.p.Rows) == 0 {
+		return nil
+	}
 	if err := viewSection(w, "POSITION"); err != nil {
 		return err
-	}
-	if v.p.Status != facts.StatusOK || len(v.p.Rows) == 0 {
-		return sessionLine(w, "  position: "+statusReasonLine(v.p.Status, v.p.Reason))
 	}
 	p := v.p.Rows[0]
 	lsnKey := "lsn"
@@ -69,11 +68,11 @@ func (v *walView) writePosition(w io.Writer) error {
 }
 
 func (v *walView) writeSysWAL(w io.Writer) error {
+	if v.w.Status != facts.StatusOK || len(v.w.Rows) == 0 {
+		return nil
+	}
 	if err := viewSection(w, "SYS_WAL"); err != nil {
 		return err
-	}
-	if v.w.Status != facts.StatusOK || len(v.w.Rows) == 0 {
-		return sessionLine(w, "  sys_wal: "+statusReasonLine(v.w.Status, v.w.Reason))
 	}
 	x := v.w.Rows[0]
 	items := []viewKVItem{{Key: "usage", Value: fmt.Sprintf("%s, %s", plural(int(x.Files), "file", "files"), size(float64(x.Bytes)))}}
@@ -92,6 +91,9 @@ func (v *walView) writeSysWAL(w io.Writer) error {
 
 // writeRetention renders the retention block and returns its NEXT commands.
 func (v *walView) writeRetention(r *Report, w io.Writer) ([]string, error) {
+	if v.s.Status != facts.StatusOK && (v.a.Status != facts.StatusOK || len(v.a.Rows) == 0) {
+		return nil, nil
+	}
 	if err := viewSection(w, "RETENTION"); err != nil {
 		return nil, err
 	}
@@ -121,7 +123,7 @@ func (v *walView) writeRetention(r *Report, w io.Writer) ([]string, error) {
 			line += "  (oldest " + duration(*v.a.Rows[0].OldestReadyAgeS) + ")"
 		}
 		kv = append(kv, viewKVItem{Key: "archiving", Value: line})
-	} else {
+	} else if v.a.Status != facts.StatusOK {
 		kv = append(kv, viewKVItem{Key: "archiving", Value: "? (" + string(v.a.Status) + ")"})
 	}
 	if err := writeViewKV(w, kv); err != nil {

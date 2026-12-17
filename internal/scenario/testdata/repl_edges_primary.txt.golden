@@ -17,5 +17,5 @@ DOWNSTREAMS
   3 downstreams; lag columns are bytes/seconds behind this node's position
 
 NEXT
-  kbdiag ha slots
-  kbdiag status
+  kbdiag ha slots  # whether the missing standby's slot is inactive
+  kbdiag status  # run on the missing standby: is it receiving WAL

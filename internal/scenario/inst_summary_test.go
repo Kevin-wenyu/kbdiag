@@ -40,6 +40,7 @@ func TestInstSummaryIdentityAndHighlights(t *testing.T) {
 }
 
 func TestDomainSummaryGoldens(t *testing.T) {
+	t.Setenv("COLUMNS", "")
 	c := v02Context("primary", "reader", "remote")
 	for name, r := range map[string]*report.Report{
 		"ha_summary_missing":    HASummary(c, CollectHASummary(context.Background(), HASummarySources{})),

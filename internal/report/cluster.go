@@ -33,9 +33,14 @@ func (v *clusterView) write(r *Report, w io.Writer) error {
 	if err := v.writeBody(r, w); err != nil {
 		return err
 	}
-	commands := findingsNextCommands(r)
-	commands = append(commands, v.nextHints(r)...)
-	return writeConstitutionNext(w, r, commands, width, 4)
+	return writeConstitutionNext(w, r, v.nextHints(r), width, 4)
+}
+
+func clusterUnavailable(db string) string {
+	if db == "" {
+		return "repmgr metadata unavailable in the current database"
+	}
+	return "repmgr metadata unavailable in database " + db + " (metadata may be in another database)"
 }
 
 // writeBody renders NODES / SYNCHRONOUS / EVENTS.
@@ -44,18 +49,14 @@ func (v *clusterView) writeBody(r *Report, w io.Writer) error {
 	for _, x := range v.n.Rows {
 		names[x.NodeID] = x.NodeName
 	}
-	if v.n.Status != facts.StatusOK {
-		if err := viewSection(w, "NODES"); err != nil {
+	if v.n.Status == facts.StatusNotApplicable {
+		if err := sessionLine(w, clusterUnavailable(r.Context.Database)); err != nil {
 			return err
 		}
-		if err := sessionLine(w, "  cluster.nodes: "+statusReasonLine(v.n.Status, v.n.Reason)); err != nil {
+	} else if v.n.Status == facts.StatusOK {
+		if err := v.writeNodes(r, w, names); err != nil {
 			return err
 		}
-		if err := sessionLine(w, "  Topology unavailable; node reachability is unknown."); err != nil {
-			return err
-		}
-	} else if err := v.writeNodes(r, w, names); err != nil {
-		return err
 	}
 	if err := v.writeSync(w); err != nil {
 		return err
@@ -147,14 +148,8 @@ func (v *clusterView) writeNodes(r *Report, w io.Writer, names map[int32]string)
 // primary's list; on a standby, outside repmgr, or when nodes could not be
 // read (which the text already says) there is nothing to show.
 func (v *clusterView) writeSync(w io.Writer) error {
-	switch {
-	case v.s.Status == facts.StatusNotApplicable, v.n.Status != facts.StatusOK:
+	if v.n.Status != facts.StatusOK || v.s.Status != facts.StatusOK || len(v.s.Rows) != 1 {
 		return nil
-	case v.s.Status != facts.StatusOK || len(v.s.Rows) != 1:
-		if err := viewSection(w, "SYNCHRONOUS"); err != nil {
-			return err
-		}
-		return sessionLine(w, "  synchronous: "+statusReasonLine(v.s.Status, v.s.Reason))
 	}
 	s := v.s.Rows[0]
 	mode := "(not set)"
@@ -176,10 +171,7 @@ func (v *clusterView) writeSync(w io.Writer) error {
 
 func (v *clusterView) writeEvents(r *Report, w io.Writer, names map[int32]string) error {
 	if v.e.Status != facts.StatusOK {
-		if err := viewSection(w, "EVENTS"); err != nil {
-			return err
-		}
-		return sessionLine(w, "  events: "+statusReasonLine(v.e.Status, v.e.Reason))
+		return nil
 	}
 	if len(v.e.Rows) == 0 {
 		if err := viewSection(w, "EVENTS"); err != nil {

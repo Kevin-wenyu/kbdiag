@@ -1,6 +1,8 @@
 package report
 
 import (
+	"encoding/binary"
+	"encoding/hex"
 	"fmt"
 	"io"
 	"strings"
@@ -17,6 +19,17 @@ import (
 
 // writeConstitutionHeader prints the shared header block.
 func writeConstitutionHeader(w io.Writer, r *Report, cmd string, width int, missing map[string]string) error {
+	for _, id := range []string{facts.ReplReplayID, facts.ReplSyncID,
+		facts.WALPositionID, facts.SpaceWALID, facts.ArchiveStatusID, facts.ArchiveReadyID,
+		facts.CheckpointLastID, facts.CheckpointStatsID, facts.CheckpointSettingsID,
+	} {
+		if p := r.Data[id]; p.Status == facts.StatusOK && len(p.Rows) == 0 {
+			missing[id] = "no row returned"
+		}
+	}
+	if missing[facts.ClusterSyncID] == "cluster.nodes was not collected" {
+		missing[facts.ClusterSyncID] = "cluster metadata unavailable"
+	}
 	_, err := fmt.Fprintln(w, strings.Join(r.viewHeader(cmd, width, missing), "\n"))
 	return err
 }
@@ -63,52 +76,57 @@ func writeViewKV(w io.Writer, items []viewKVItem) error {
 	return nil
 }
 
-// writeConstitutionNext renders the NEXT block through nextLines; it is a
-// no-op when there are no candidate commands.
-func writeConstitutionNext(w io.Writer, r *Report, commands []string, width, limit int) error {
-	if len(commands) == 0 {
-		return nil
-	}
-	_, err := fmt.Fprintln(w, strings.Join(r.nextLines(commands, width, limit), "\n"))
-	return err
-}
+// Preserve the destination note for commands that must run on a different host.
+func otherNode(note string) bool { return strings.HasPrefix(note, "run on ") }
 
-// findingsNextCommands collects the Command entries of report findings in
-// order, dropping duplicates and SQL-only next steps.
-func findingsNextCommands(r *Report) []string {
-	var out []string
-	seen := map[string]bool{}
+func writeConstitutionNext(w io.Writer, r *Report, commands []string, width, limit int) error {
+	var steps []Next
 	for _, f := range r.Findings {
 		for _, n := range f.Next {
-			if n.Command == "" || seen[n.Command] {
-				continue
+			if n.Command != "" {
+				steps = append(steps, n)
 			}
-			seen[n.Command] = true
-			out = append(out, n.Command)
 		}
 	}
-	return out
-}
-
-// probeStatusLine renders a compact "status (reason)" body line for a probe
-// that did not return usable rows; coverage lines already carry the same
-// reason, this keeps the section honest inside the body.
-func probeStatusLine(p Probe) string {
-	s := string(p.Status)
-	if p.Reason != nil && *p.Reason != "" {
-		return fmt.Sprintf("%s (%s)", s, *p.Reason)
+	if len(steps) == 0 {
+		if len(commands) == 0 {
+			return nil
+		}
+		_, err := fmt.Fprintln(w, strings.Join(r.nextLines(commands, width, limit), "\n"))
+		return err
 	}
-	return s
-}
-
-// statusReasonLine is probeStatusLine for facts-level statuses whose Reason
-// is a plain string.
-func statusReasonLine(status facts.Status, reason string) string {
-	s := string(status)
-	if reason != "" {
-		return fmt.Sprintf("%s (%s)", s, reason)
+	for _, cmd := range commands {
+		steps = append(steps, Next{Command: cmd})
 	}
-	return s
+	var out strings.Builder
+	out.WriteString("\nNEXT\n")
+	seen := map[string]bool{}
+	for _, step := range steps {
+		cmd := step.Command
+		key := cmd
+		if otherNode(step.Note) {
+			key += "\n" + step.Note
+		} else {
+			full, ok := r.formatNextCommand(cmd)
+			if !ok {
+				continue
+			}
+			cmd, key = full, full
+		}
+		if seen[key] || escapeControl(cmd) != cmd {
+			continue
+		}
+		seen[key] = true
+		writeRawShellNext(&out, palette{}, "  ", cmd, step.Note, width)
+		if len(seen) == limit {
+			break
+		}
+	}
+	if len(seen) == 0 {
+		out.WriteString("  # Preserve the original connection flags. Inspect --json for details.\n")
+	}
+	_, err := io.WriteString(w, out.String())
+	return err
 }
 
 // upstreamProbeRow returns the first inst.upstream row as a column map, or
@@ -133,30 +151,15 @@ func receivedTLI(row map[string]any) string {
 	return ""
 }
 
-// parseWALFileTLI reads the timeline from a WAL file name's first 8 hex
-// digits (e.g. "0000000300000000000000A9" -> 3). Anything shorter, non-hex,
-// or timeline 0 is not a TLI and reports ok=false.
+// Only a complete WAL segment name identifies a timeline.
 func parseWALFileTLI(name string) (uint32, bool) {
-	if len(name) < 8 {
+	var segment [12]byte
+	if len(name) != hex.EncodedLen(len(segment)) {
 		return 0, false
 	}
-	var t uint64
-	for _, c := range name[:8] {
-		var d uint64
-		switch {
-		case c >= '0' && c <= '9':
-			d = uint64(c - '0')
-		case c >= 'a' && c <= 'f':
-			d = uint64(c-'a') + 10
-		case c >= 'A' && c <= 'F':
-			d = uint64(c-'A') + 10
-		default:
-			return 0, false
-		}
-		t = t<<4 | d
-	}
-	if t == 0 || t > 0xFFFFFFFF {
+	if _, err := hex.Decode(segment[:], []byte(name)); err != nil {
 		return 0, false
 	}
-	return uint32(t), true
+	tli := binary.BigEndian.Uint32(segment[:4])
+	return tli, tli != 0
 }

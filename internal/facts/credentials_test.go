@@ -76,3 +76,22 @@ func TestRedactParamsCopiesAndRetainsStructure(t *testing.T) {
 		t.Fatal("boolean reload setting wrongly redacted")
 	}
 }
+
+func TestRedactCredentialFlags(t *testing.T) {
+	for _, flag := range strings.Fields("--password --passwd --pwd --passphrase --secret --token --api-key --api_key --access-key --access_key --secret-key --secret_key --TOKEN") {
+		in := flag + ` 'two words' --token "a\" b" --password TEST_SECRET %p %f`
+		if got := RedactCredentials(in); got != flag+" <redacted> --token <redacted> --password <redacted> %p %f" {
+			t.Errorf("%s: %q", flag, got)
+		}
+	}
+	for _, safe := range []string{
+		"cp -p %p /backup/%f",
+		"mkdir -p /archive && cp -p %p /archive/%f",
+		"ssh -p 22 user@host 'cat > /archive/%f'",
+		"cp --password-file config /tmp/--token name -P 123 --preserve %p",
+	} {
+		if got := RedactCredentials(safe); got != safe {
+			t.Errorf("unexpected redaction for %q: got %q", safe, got)
+		}
+	}
+}

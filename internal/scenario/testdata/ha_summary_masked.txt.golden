@@ -1,0 +1,24 @@
+ha UNKNOWN  primary  kbdiag_ro@local  db=esrep  2026-09-27 21:23:05+08
+UNKNOWN  replication: masked=1
+
+CLUSTER
+  nodes=2  active_primaries=1  local=node1 (primary)
+
+REPLICATION
+  synchronous_standby_names=ANY 1( node2)  synchronous_commit=remote_apply
+  downstreams=1  synchronous_now=? (masked)
+
+SLOTS
+  count=1  inactive=0  largest_slot_span=0 bytes
+
+WAL & ARCHIVE
+  lsn=0/A9128C08  file=0000000300000000000000A9  current_tli=3
+  sys_wal=179 files, 2688 MB  max_wal_size=1024 MB  wal_keep=8192 MB
+  archive_mode=off  .ready=0
+
+NEXT
+  kbdiag ha cluster
+  kbdiag ha repl
+  kbdiag ha slots
+  kbdiag wal
+  kbdiag wal archive

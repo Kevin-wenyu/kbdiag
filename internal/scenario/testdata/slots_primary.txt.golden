@@ -3,6 +3,6 @@ WARN replication slot repmgr_slot_2 is inactive, retaining 0 bytes WAL, xmin 617
   the downstream subscriber/consumer on its own host; downstream address unknown.
 
 SLOTS (1)
-  inactive=1  retained=0 bytes
+  inactive=1  largest_slot_span=0 bytes
   NAME           TYPE      ACTIVE  RETAINED  XMIN  XMIN_AGE  RESTART_LSN
   repmgr_slot_2  physical  no      0 bytes   6178  0         0/A41C55C8

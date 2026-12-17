@@ -13,9 +13,6 @@ NODES
   3   node\x1b[2J3  standby  node1     no      -         -         -
   this node: not identified (no unambiguous repmgr ID, primary_slot_name or recovery-role match)
 
-SYNCHRONOUS
-  synchronous: skipped (this node is not identified in repmgr.nodes, so its repmgr.conf is unknown)
-
 EVENTS (1 of 1)
   latest first; --events-limit 0 shows all collected
   TIME                       NODE  EVENT            OK
@@ -25,4 +22,5 @@ EVENTS (1 of 1)
       xxxxxx
 
 NEXT
-  kbdiag status
+  kbdiag status  # run on each of them: which one is out of recovery
+  kbdiag status  # run on node\x1b[2J3: is it up, and in which role

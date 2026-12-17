@@ -247,20 +247,13 @@ func wrapCommandTokens(firstIndent string, toks []string, contIndent string, wid
 }
 
 func writeWrappedCommentLines(w io.Writer, comment, contPrefix string, width int) {
-	words := strings.Fields(escapeControl(comment))
-	if len(words) == 0 {
+	text := strings.Join(strings.Fields(escapeControl(comment)), " ")
+	if text == "" {
 		return
 	}
-	cur := contPrefix + words[0]
-	for _, word := range words[1:] {
-		if width > 0 && len(cur)+1+len(word) > width {
-			fmt.Fprintln(w, cur)
-			cur = contPrefix + word
-		} else {
-			cur += " " + word
-		}
+	for _, line := range wrapPlainText(text, "", width-displayWidth(contPrefix)) {
+		fmt.Fprintln(w, contPrefix+line)
 	}
-	fmt.Fprintln(w, cur)
 }
 
 func writeNextLine(w io.Writer, pal palette, r *Report, prefix, cmd, comment string, width int) {

@@ -29,15 +29,15 @@ func (v *archiveView) write(r *Report, w io.Writer) error {
 	if err := v.writeQueue(r, w); err != nil {
 		return err
 	}
-	return writeConstitutionNext(w, r, findingsNextCommands(r), width, 4)
+	return writeConstitutionNext(w, r, nil, width, 4)
 }
 
 func (v *archiveView) writeSettings(r *Report, w io.Writer) error {
+	if v.s.Status != facts.StatusOK || len(v.s.Rows) == 0 {
+		return nil
+	}
 	if err := viewSection(w, "SETTINGS"); err != nil {
 		return err
-	}
-	if v.s.Status != facts.StatusOK || len(v.s.Rows) == 0 {
-		return sessionLine(w, "  archive.status: "+statusReasonLine(v.s.Status, v.s.Reason))
 	}
 	a := v.s.Rows[0]
 	mode := fullCell(a.Mode)
@@ -94,15 +94,12 @@ func (v *archiveView) writeQueue(r *Report, w io.Writer) error {
 			return err
 		}
 	}
+	p := r.Data[facts.ArchiveReadyID]
+	if p.Status != facts.StatusOK || len(p.Rows) == 0 {
+		return nil
+	}
 	if err := viewSection(w, "QUEUE"); err != nil {
 		return err
-	}
-	p := r.Data[facts.ArchiveReadyID]
-	if p.Status != facts.StatusOK {
-		return sessionLine(w, "  archive.ready: "+probeStatusLine(p))
-	}
-	if len(p.Rows) == 0 {
-		return sessionLine(w, "  no archive_status row")
 	}
 	row := p.rows()[0]
 	ready, _ := number(row["ready"])

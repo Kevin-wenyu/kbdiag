@@ -9,7 +9,7 @@ WARN replication slot 备库槽备库槽备库槽备库槽备库槽备库槽备�
   inactive, retaining 20 MB WAL. Check the downstream subscriber/consumer on its own host; downstream address unknown.
 
 SLOTS (6)
-  inactive=4  retained=3094 MB
+  inactive=4  largest_slot_span=3072 MB
   NAME=b_logical  TYPE=logical  ACTIVE=no  RETAINED=3072 MB  XMIN=-  CATALOG_XMIN=90  XMIN_AGE=-  RESTART_LSN=0/9
   NAME=备库槽备库槽备库槽备库槽备库槽备库槽备库槽备库槽备库槽备库槽备库槽备库槽备库槽备库槽备库槽 TYPE=physical
     ACTIVE=no RETAINED=20 MB XMIN=- CATALOG_XMIN=- XMIN_AGE=- RESTART_LSN=0/8

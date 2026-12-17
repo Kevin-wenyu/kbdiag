@@ -22,4 +22,4 @@ DOWNSTREAMS
   1 downstream; lag columns are bytes/seconds behind this node's position
 
 NEXT
-  kbdiag ha slots
+  kbdiag ha slots  # run on the primary: is this standby's slot inactive?

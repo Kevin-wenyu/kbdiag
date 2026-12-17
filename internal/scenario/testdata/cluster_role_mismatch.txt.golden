@@ -13,4 +13,4 @@ EVENTS
   No historical events observed
 
 NEXT
-  kbdiag ha repl
+  kbdiag ha repl  # what this node streams to or from

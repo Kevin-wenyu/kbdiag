@@ -36,28 +36,25 @@ func (haSummaryView) write(r *Report, w io.Writer) error {
 		return err
 	}
 
-	commands := findingsNextCommands(r)
 	drilldowns := []string{"kbdiag ha cluster", "kbdiag ha repl", "kbdiag ha slots", "kbdiag wal", "kbdiag wal archive"}
 	if p, ok := r.Data[facts.ClusterNodesID]; ok && r.Context.Database != "esrep" &&
 		p.Status != facts.StatusOK && p.Reason != nil && strings.Contains(*p.Reason, "no repmgr schema") {
 		drilldowns[0] = "kbdiag ha cluster -d esrep"
 	}
-	commands = append(commands, drilldowns...)
-	return writeConstitutionNext(w, r, commands, width, 6)
+	return writeConstitutionNext(w, r, drilldowns, width, 6)
 }
 
 // haSummaryCluster summarizes repmgr's node table in one or two lines.
 func haSummaryCluster(r *Report, w io.Writer) error {
 	p := r.Data[facts.ClusterNodesID]
+	if p.Status != facts.StatusOK && p.Status != facts.StatusNotApplicable {
+		return nil
+	}
 	if err := viewSection(w, "CLUSTER"); err != nil {
 		return err
 	}
 	if p.Status != facts.StatusOK {
-		line := "  cluster.nodes: " + probeStatusLine(p)
-		if p.Status == facts.StatusNotApplicable && p.Reason != nil {
-			line = "  not a repmgr cluster (" + *p.Reason + ")"
-		}
-		return sessionLine(w, line)
+		return sessionLine(w, "  "+clusterUnavailable(r.Context.Database))
 	}
 	rows := p.rows()
 	if len(rows) == 0 {
@@ -91,7 +88,9 @@ func haSummaryCluster(r *Report, w io.Writer) error {
 func haSummaryReplication(r *Report, w io.Writer) error {
 	var lines []string
 	if r.Context.Role == "standby" {
-		if row := upstreamProbeRow(r); row != nil {
+		if row := upstreamProbeRow(r); row != nil && isNil(row["status"]) {
+			lines = append(lines, "upstream: masked")
+		} else if row != nil {
 			upstream := "-"
 			if h, ok := row["sender_host"].(*string); ok && h != nil {
 				upstream = fullCell(h)
@@ -139,7 +138,12 @@ func haSummaryReplication(r *Report, w io.Writer) error {
 					sync++
 				}
 			}
-			lines = append(lines, fmt.Sprintf("downstreams=%d  synchronous_now=%d", len(p.Rows), sync))
+			count := synchronousCount(r, sync)
+			sep := "="
+			if strings.HasPrefix(count, ">=") {
+				sep = ""
+			}
+			lines = append(lines, fmt.Sprintf("downstreams=%d  synchronous_now%s%s", len(p.Rows), sep, count))
 		}
 	}
 	if len(lines) == 0 {
@@ -156,28 +160,19 @@ func haSummaryReplication(r *Report, w io.Writer) error {
 	return nil
 }
 
-// haSummarySlots counts slots and sums the WAL they retain.
+// haSummarySlots reports the largest observed slot span.
 func haSummarySlots(r *Report, w io.Writer) error {
 	p := r.Data[facts.SlotListID]
+	if p.Status != facts.StatusOK {
+		return nil
+	}
 	if err := viewSection(w, "SLOTS"); err != nil {
 		return err
-	}
-	if p.Status != facts.StatusOK {
-		return sessionLine(w, "  slot.list: "+probeStatusLine(p))
 	}
 	if len(p.Rows) == 0 {
 		return sessionLine(w, "  no replication slots")
 	}
-	inactive, retained := 0, int64(0)
-	for _, row := range p.rows() {
-		if b, ok := row["active"].(bool); ok && !b {
-			inactive++
-		}
-		if b, ok := number(row["retained_wal_bytes"]); ok && b > 0 {
-			retained += int64(b)
-		}
-	}
-	return sessionLine(w, fmt.Sprintf("  count=%d  inactive=%d  retained=%s", len(p.Rows), inactive, size(float64(retained))))
+	return sessionLine(w, fmt.Sprintf("  count=%d  %s", len(p.Rows), slotSummary(p)))
 }
 
 // haSummaryWALArchive merges position, sys_wal usage and the archive queue;

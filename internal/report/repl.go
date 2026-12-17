@@ -38,19 +38,20 @@ func (v *replView) write(r *Report, w io.Writer) error {
 	if err = v.writeDownstreams(r, w); err != nil {
 		return err
 	}
-	return writeConstitutionNext(w, r, findingsNextCommands(r), width, 4)
+	return writeConstitutionNext(w, r, nil, width, 4)
 }
 
 // writeUpstream renders inst.upstream as a compact KV block. received_tli is
 // shown only when the server reported it; a masked row shows "masked".
 func (v *replView) writeUpstream(r *Report, w io.Writer) error {
 	p := r.Data[facts.InstUpstreamID]
+	if p.Status != facts.StatusOK {
+		return nil
+	}
 	if err := viewSection(w, "UPSTREAM"); err != nil {
 		return err
 	}
-	if p.Status != facts.StatusOK {
-		return sessionLine(w, "  upstream: "+probeStatusLine(p))
-	}
+
 	row := upstreamProbeRow(r)
 	if row == nil {
 		return sessionLine(w, "  upstream: no WAL receiver row")
@@ -87,12 +88,13 @@ func (v *replView) writeUpstream(r *Report, w io.Writer) error {
 
 func (v *replView) writeReplay(r *Report, w io.Writer) error {
 	p := r.Data[facts.ReplReplayID]
+	if p.Status != facts.StatusOK || len(p.Rows) == 0 {
+		return nil
+	}
 	if err := viewSection(w, "REPLAY"); err != nil {
 		return err
 	}
-	if p.Status != facts.StatusOK {
-		return sessionLine(w, "  replay: "+probeStatusLine(p))
-	}
+
 	for _, row := range p.rows() {
 		replayed := fullCell(row["replay_lsn"])
 		if gap, ok := number(row["replay_gap_bytes"]); ok {
@@ -124,12 +126,13 @@ func (v *replView) writeReplay(r *Report, w io.Writer) error {
 
 func (v *replView) writeSync(r *Report, w io.Writer) error {
 	p := r.Data[facts.ReplSyncID]
+	if p.Status != facts.StatusOK || len(p.Rows) == 0 {
+		return nil
+	}
 	if err := viewSection(w, "SYNC"); err != nil {
 		return err
 	}
-	if p.Status != facts.StatusOK {
-		return sessionLine(w, "  sync: "+probeStatusLine(p))
-	}
+
 	for _, row := range p.rows() {
 		names := ""
 		if s, ok := row["synchronous_standby_names"].(*string); ok && s != nil {
@@ -150,7 +153,7 @@ func (v *replView) writeSync(r *Report, w io.Writer) error {
 			}
 			if ok && need > 0 && v.d.Status == facts.StatusOK {
 				s := rule.SyncStreaming(v.d)
-				line := fmt.Sprint(len(s))
+				line := synchronousCount(r, len(s))
 				if len(s) > 0 {
 					line += " (" + strings.Join(s, ", ") + ")"
 				}
@@ -170,15 +173,11 @@ func (v *replView) writeDownstreams(r *Report, w io.Writer) error {
 	if r.Context.Role == "standby" && v.d.Status == facts.StatusOK && len(v.d.Rows) == 0 {
 		return nil
 	}
+	if v.d.Status != facts.StatusOK {
+		return nil
+	}
 	if err := viewSection(w, "DOWNSTREAMS"); err != nil {
 		return err
-	}
-	if v.d.Status != facts.StatusOK {
-		line := "  downstreams: " + string(v.d.Status)
-		if v.d.Reason != "" {
-			line += " (" + v.d.Reason + ")"
-		}
-		return sessionLine(w, line)
 	}
 	if len(v.d.Rows) == 0 {
 		return sessionLine(w, "  no downstream replicas observed")
@@ -201,4 +200,16 @@ func (v *replView) writeDownstreams(r *Report, w io.Writer) error {
 		return err
 	}
 	return sessionLine(w, fmt.Sprintf("  %s; lag columns are bytes/seconds behind this node's position", plural(len(rows), "downstream", "downstreams")))
+}
+
+func synchronousCount(r *Report, visible int) string {
+	for _, red := range r.Redacted {
+		if red.ProbeID == facts.ReplDownstreamsID && red.Field == "sync_state" && red.RowsAffected > 0 {
+			if red.RowsAffected == len(r.Data[facts.ReplDownstreamsID].Rows) {
+				return "? (masked)"
+			}
+			return fmt.Sprintf(">=%d (partial)", visible)
+		}
+	}
+	return fmt.Sprint(visible)
 }

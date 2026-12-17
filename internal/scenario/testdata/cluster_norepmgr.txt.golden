@@ -1,13 +1,5 @@
 ha cluster OK  primary  system@local  db=test  2026-09-27 21:20:09+08
-
-NODES
-  cluster.nodes: not_applicable (no repmgr schema in database test: not a repmgr cluster, or its metadata is in another
-    database (use -d))
-  Topology unavailable; node reachability is unknown.
-
-EVENTS
-  events: not_applicable (no repmgr schema in database test: not a repmgr cluster, or its metadata is in another
-    database (use -d))
+repmgr metadata unavailable in database test (metadata may be in another database)
 
 NEXT
   kbdiag ha cluster -d esrep

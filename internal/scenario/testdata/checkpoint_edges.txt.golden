@@ -1,11 +1,8 @@
 wal checkpoint UNKNOWN  standby  system@local  2026-09-27 22:50:00+08
 UNKNOWN  last_checkpoint: XX000: boom
 
-LAST RESTARTPOINT
-  restartpoint: error (XX000: boom)
-
 STATISTICS
-  window          : stats_reset unknown; rates unavailable
+  window          : stats_reset unknown
   checkpoints     : 0 timed, 0 requested restartpoint attempts
   write/sync      : 0.00 ms, 0.00 ms
   buffers_written : 0: checkpointer 0 (-), bgwriter 0 (-), backends and others 0 (-)

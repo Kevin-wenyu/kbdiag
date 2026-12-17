@@ -31,5 +31,5 @@ EVENTS (5 of 20)
     reconnected to local node "node2" (ID: 2), marking active
 
 NEXT
-  kbdiag ha repl
-  ps -C repmgrd -o pid,args
+  kbdiag ha repl  # which standbys stream and what synchronous_standby_names says
+  ps -C repmgrd -o pid,args  # repmgrd restores synchronous_standby_names; without it the list stays empty

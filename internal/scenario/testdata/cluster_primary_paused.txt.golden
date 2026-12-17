@@ -32,6 +32,6 @@ EVENTS (5 of 20)
     reconnected to local node "node2" (ID: 2), marking active
 
 NEXT
-  kbdiag status
-  kbdiag ha slots
-  kbdiag ha repl
+  kbdiag status  # run on node2: is it up, is it receiving WAL
+  kbdiag ha slots  # whether its slot here is inactive
+  kbdiag ha repl  # which standbys stream and what synchronous_standby_names says

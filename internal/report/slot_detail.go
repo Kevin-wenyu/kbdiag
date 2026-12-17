@@ -20,17 +20,20 @@ func (r *Report) SetSlotDetail(d facts.SlotDetail) {
 func (v *slotDetailView) write(r *Report, w io.Writer) error {
 	width := termWidth(w)
 	missing := r.missingProbes()
+	if v.d.Status != facts.StatusOK && missing[facts.SlotDetailID] == "" {
+		missing[facts.SlotDetailID] = v.d.Reason
+	}
 	if v.d.Status == facts.StatusOK && len(v.d.Rows) == 0 {
 		missing[facts.SlotDetailID] = fmt.Sprintf("no slot named %s", v.d.Target)
 	}
 	if err := writeConstitutionHeader(w, r, "ha slots", width, missing); err != nil {
 		return err
 	}
+	if v.d.Status != facts.StatusOK {
+		return nil
+	}
 	if err := viewSection(w, "SLOT "+escapeControl(v.d.Target)); err != nil {
 		return err
-	}
-	if v.d.Status != facts.StatusOK {
-		return sessionLine(w, "  slot: "+statusReasonLine(v.d.Status, v.d.Reason))
 	}
 	if len(v.d.Rows) == 0 {
 		return sessionLine(w, "  No matching replication slot observed")
@@ -57,5 +60,5 @@ func (v *slotDetailView) write(r *Report, w io.Writer) error {
 			return err
 		}
 	}
-	return writeConstitutionNext(w, r, findingsNextCommands(r), width, 4)
+	return writeConstitutionNext(w, r, nil, width, 4)
 }

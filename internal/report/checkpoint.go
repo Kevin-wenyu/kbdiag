@@ -52,15 +52,11 @@ func (v *checkpointView) writeLast(w io.Writer, standby bool) error {
 	if standby {
 		title = "LAST RESTARTPOINT"
 	}
+	if v.l.Status != facts.StatusOK || len(v.l.Rows) == 0 {
+		return nil
+	}
 	if err := viewSection(w, title); err != nil {
 		return err
-	}
-	if v.l.Status != facts.StatusOK || len(v.l.Rows) == 0 {
-		what := "checkpoint"
-		if standby {
-			what = "restartpoint"
-		}
-		return sessionLine(w, "  "+what+": "+statusReasonLine(v.l.Status, v.l.Reason))
 	}
 	l := v.l.Rows[0]
 	items := []viewKVItem{}
@@ -93,17 +89,14 @@ func (v *checkpointView) writeLast(w io.Writer, standby bool) error {
 // writeStatistics renders the counter window as aligned KV rows and reports
 // whether the requested>timed / backend_fsyncs condition for a NEXT hint held.
 func (v *checkpointView) writeStatistics(w io.Writer, standby bool) (bool, error) {
+	if v.s.Status != facts.StatusOK || len(v.s.Rows) == 0 {
+		return false, nil
+	}
 	if err := viewSection(w, "STATISTICS"); err != nil {
 		return false, err
 	}
-	if v.s.Status != facts.StatusOK || len(v.s.Rows) == 0 {
-		if err := sessionLine(w, "  statistics: "+statusReasonLine(v.s.Status, v.s.Reason)); err != nil {
-			return false, err
-		}
-		return false, nil
-	}
 	b := v.s.Rows[0]
-	since := "stats_reset unknown; rates unavailable"
+	since := "stats_reset unknown"
 	if b.StatsReset != nil {
 		since = "stats_reset=" + b.StatsReset.Format(time.RFC3339)
 		if b.StatsResetAgeS != nil {
@@ -167,11 +160,11 @@ func (v *checkpointView) writeStatistics(w io.Writer, standby bool) (bool, error
 }
 
 func (v *checkpointView) writeSettings(w io.Writer) error {
+	if v.set.Status != facts.StatusOK || len(v.set.Rows) == 0 {
+		return nil
+	}
 	if err := viewSection(w, "SETTINGS"); err != nil {
 		return err
-	}
-	if v.set.Status != facts.StatusOK || len(v.set.Rows) == 0 {
-		return sessionLine(w, "  checkpoint.settings: "+statusReasonLine(v.set.Status, v.set.Reason))
 	}
 	s := v.set.Rows[0]
 	return writeViewKV(w, []viewKVItem{

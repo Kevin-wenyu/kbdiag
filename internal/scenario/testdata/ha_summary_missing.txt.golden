@@ -2,12 +2,6 @@ ha UNKNOWN  primary  reader@remote  2026-09-27 21:20:09+08
 UNKNOWN archive, archive_queue, cluster, cluster_events, cluster_sync, receiver, replay, replication, slots, sync_repl,
   sys_wal, wal_pos: not collected: total budget exhausted, cancelled, or source unavailable
 
-CLUSTER
-  cluster.nodes: skipped (not collected: total budget exhausted, cancelled, or source unavailable)
-
-SLOTS
-  slot.list: skipped (not collected: total budget exhausted, cancelled, or source unavailable)
-
 NEXT
   kbdiag ha cluster
   kbdiag ha repl
