@@ -451,12 +451,17 @@ func TestSessionText(t *testing.T) {
 	} {
 		t.Run(x.golden, func(t *testing.T) {
 			c := loadCapture(t, x.capture)
-			// Exercise the exact-wait wording of the existing session fixtures.
+			// Rejoin the matching peer capture since the seven public lock columns omit activity.
 			locks := c.lockList(t)
-			for i := range locks.Rows {
-				locks.Rows[i].WaitExact = locks.Rows[i].WaitS != nil
+			activity := c.sessionActivity(t)
+			if x.golden == "session_holder" || x.golden == "session_waiter" {
+				peer := "session_node1_lock_waiter_lowthr"
+				if x.golden == "session_waiter" {
+					peer = "session_node1_lock_holder"
+				}
+				activity.Rows = append(activity.Rows, loadCapture(t, peer).sessionActivity(t).Rows...)
 			}
-			rep, _ := Session(c.context(t), c.sessionActivity(t), locks, SessionOptions{PID: x.pid, Thresholds: x.th})
+			rep, _ := Session(c.context(t), activity, locks, SessionOptions{PID: x.pid, Thresholds: x.th})
 			assertGolden(t, x.golden, rep)
 		})
 	}

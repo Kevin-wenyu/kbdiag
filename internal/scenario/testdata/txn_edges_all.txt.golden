@@ -1,68 +1,42 @@
-txn  WARN  (primary, system@local, 2026-09-26T19:40:48+08:00)
-
-COVERAGE
---------
-  slot.list: skipped (slot horizon not collected)
-  txn.feedback: skipped (replication feedback not collected)
-
-REDACTED
---------
-  session.activity: 1 rows, 12 fields masked (insufficient_privilege: client_addr, client_port, backend_type,
-    backend_age_s, state, xact_age_s, query_age_s, state_age_s, wait_event_type, wait_event, blocking_pids, query)
+txn WARN  primary  system@local  2026-09-26 19:40:48+08
+WARN  session 1 has had a transaction open for 7200s, now active
+WARN  session 2 has had a transaction open for 3600s, now active
+WARN  two-phase transaction g'\x1b1 prepared 3600s ago and not finished, holding back the vacuum horizon
+UNKNOWN  repl_feedback, slots: horizon not collected (older horizon holder may exist)
+UNKNOWN  sessions: masked=1 (older horizon holder may exist)
 
 HORIZON
--------
-  WARN scope=primary_cleanup (observed candidates)
-  oldest_observed_xid : 4294967290
-  user_table_candidate_xid : 4294967290
-  catalog_candidate_xid : -
-
-HOLDERS
--------
-  xid=4294967290 owner scope=user_table backend PID 1 xid (transaction owner)
-  xid=4294967290 snapshot_reference scope=user_table backend PID 2 xmin (snapshot horizon)
-  xid=4294967291 owner scope=user_table 2PC g'\x1b1 (prepared xid owner)
-  xid=4294967295 snapshot_reference scope=user_table backend PID 4 xmin (snapshot horizon)
-  xid=5 owner scope=user_table backend PID 2 xid (transaction owner)
-  xid=10 snapshot_reference scope=user_table backend PID 3 xmin (snapshot horizon)
-
-HORIZON COVERAGE
-----------------
-  coverage=partial; candidates do not prove tuple retention
-  session.activity.details not collected/fully visible; an older horizon holder may exist
-  slot.list not collected/fully visible; an older horizon holder may exist
-  txn.feedback not collected/fully visible; an older horizon holder may exist
+  WARN primary_cleanup  oldest=4294967290 user_table=4294967290 catalog=-
+  xid=4294967290 owner PID 1
+  xid=4294967290 snapshot_reference PID 2
+  xid=4294967291 owner 2PC g'\x1b1
+  xid=4294967295 snapshot_reference PID 4
+  xid=5 owner PID 2
+  xid=10 snapshot_reference PID 3
+  Candidates do not prove tuple retention.
 
 OPEN TRANSACTIONS
------------------
-  open : 4 | hidden/untracked without visible xid : 1
-  PID 1 active xact=2h 0m
-    xid=4294967290 xmin=- app/\u5e93
+  hidden/untracked without visible xid: 1
+  PID 1  active  xact=2h 0m
+    xid=4294967290 xmin=- app@local/库
+      app=报表报表报表报表报表报表报表报表报表报表报表报表报表报表报表报表报表报表报表报表
     sql : update t set x = x + 1
-  PID 2 active xact=1h 0m
-    xid=5 xmin=4294967290 app/\u5e93
+  PID 2  active  xact=1h 0m
+    xid=5 xmin=4294967290 app@local/库
+      app=报表报表报表报表报表报表报表报表报表报表报表报表报表报表报表报表报表报表报表报表
     sql : update t set x = x + 1
-  PID 4 - xact=-
-    xid=- xmin=4294967295 -/-
+  PID 4  -  xact=-
+    xid=- xmin=4294967295  -/- app=-
     sql : -
-  PID 3 active xact=1m 0s
-    xid=- xmin=10 app/\u5e93
+  PID 3  active  xact=1m 0s
+    xid=- xmin=10  app@local/库 app=报表报表报表报表报表报表报表报表报表报表报表报表报表报表报表报表报表报表报表报表
     sql : update t set x = x + 1
 
 PREPARED TRANSACTIONS
----------------------
-  prepared : 1 (check 2PC coordinator before commit/rollback)
-  xid           age  gid      owner/db
-  ----------  -----  -------  --------
-  4294967291  1h 0m  g'\x1b1  app/test
-
-FINDINGS
---------
-  [WARN] txn.long  session 1 has had a transaction open for 7200s, now active
-  [WARN] txn.long  session 2 has had a transaction open for 3600s, now active
-  [WARN] txn.prepared two-phase transaction g'\x1b1 prepared 3600s ago and not finished, holding back the vacuum horizon
+  Check the 2PC coordinator before commit/rollback.
+  xid=4294967291 age=1h 0m gid=g'\x1b1 app/test
 
 NEXT
-----
-  kbdiag session 1  # inspect horizon/transaction
-  kbdiag txn --json  # check 2PC coordinator before commit/rollback
+  kbdiag lock
+  kbdiag session 1
+  kbdiag session 2

@@ -1,79 +1,36 @@
-session  UNKNOWN  (primary, system@local, 2026-09-23T21:40:05+08:00)
-
-REDACTED
---------
-  session.activity: 1 rows, 12 fields masked (insufficient_privilege: client_addr, client_port, backend_type,
-    backend_age_s, state, xact_age_s, query_age_s, state_age_s, wait_event_type, wait_event, blocking_pids, query)
-  session.activity: 1 rows, 6 fields masked (track_activities_off: state, state_age_s, wait_event_type, wait_event,
-    blocking_pids, query)
-
-OVERVIEW
---------
-  connected   : 6 client sessions (not counting kbdiag), 1 walsender, 1 hidden
-  active clients: 2 running (no wait), 0 lock waits, 1 non-lock waits
-  states      : active=3, aborted=1, idle=1, untracked=1, hidden=1
-  wait events : IO=1 (excl. idle Client/Activity)
+session UNKNOWN  primary  system@local  2026-09-23 21:40:05+08
+UNKNOWN  sessions: 1 row (insufficient_privilege), 1 row (track_activities_off)
+clients      6 visible  hidden=1 (excl self)  active=3  idle-in-txn=1  idle=1  other=1
+active_wait  no_wait=2  IO:DataFileRead=1
+other        walsenders=1  background=0
 
 ALL SESSIONS (8)
-----------------
-  PID  APP                  TYPE            STATE     XACT   QUERY  STATE_AGE  WAIT             BLOCK
-  ---  -------------------  --------------  --------  -----  -----  ---------  ---------------  -----
-  10   报表服务             client backend  active    2h 3m  1m 5s  1m 5s      IO:DataFileRead  ?
-    用户/库 | select * from orders where customer_id in (select id from customers) select * from orders where custom...
-  14   长应用名长应用名...  client backend  active    1m 0s  1s     1s         -                ?
-    app/- | select 2
-  12   a\x1b[2Jb            client backend  active    0s     0s     0s         -                ?
-    app/- | select 1;\x1b[31m
-  11   -                    client backend  aborted   0s     -      -          -                ?
-    -/-
-  13   -                    client backend  idle      -      -      -          -                ?
-    app/-
-  15   -                    ?               ?         ?      ?      ?          ?                ?
-    other/- | ?
-  16   -                    client backend  disabled  ?      ?      ?          -                ?
-    app/-
-  17   pg_basebackup        walsender       active    -      -      -          -                ?
-    rep/-
+  PID=10 APP=报表服务 TYPE=client backend STATE=active XACT=2h 3m QUERY=1m 5s STATE_AGE=1m 5s WAIT=IO:DataFileRead
+    BLOCK=-
+    用户@10.0.0.1/库 | select * from orders where customer_id in (select id from customers) select * from orders wher...
+  PID=14
+    APP=长应用名长应用名长应用名长应用名长应用名长应用名长应用名长应用名长应用名长应用名长应用名长应用名长应用名长应用名
+    长应用名长应用名长应用名长应用名长应用名长应用名 TYPE=client backend STATE=active XACT=1m 0s QUERY=1s STATE_AGE=1s
+    WAIT=- BLOCK=-
+    app@local/- | select 2
+  PID=12  APP=a\x1b[2Jb  TYPE=client backend  STATE=active  XACT=0s  QUERY=0s  STATE_AGE=0s  WAIT=-  BLOCK=-
+    app@local/- | select 1;\x1b[31m
+  PID=11  APP=-  TYPE=client backend  STATE=aborted  XACT=0s  QUERY=-  STATE_AGE=-  WAIT=-  BLOCK=-
+    -@local/-
+  PID=13  APP=-  TYPE=client backend  STATE=idle  XACT=-  QUERY=-  STATE_AGE=-  WAIT=-  BLOCK=-
+    app@local/-
+  PID=15  APP=-  TYPE=?  STATE=?  XACT=?  QUERY=?  STATE_AGE=?  WAIT=?  BLOCK=-
+    ? | ?
+  PID=16  APP=-  TYPE=client backend  STATE=disabled  XACT=?  QUERY=?  STATE_AGE=?  WAIT=?  BLOCK=-
+    app@local/- | ?
+  PID=17  APP=pg_basebackup  TYPE=walsender  STATE=active  XACT=-  QUERY=-  STATE_AGE=-  WAIT=-  BLOCK=-
+    rep@local/-
 
 TOP SOURCES (5 GROUPS)
-----------------------
-  row 1
-    COUNT  : 2
-    ACT    : 0
-    TXN    : 0
-    USER   : app
-    DB     : -
-    APP    : -
-    CLIENT : local
-  row 2
-    COUNT  : 1
-    ACT    : 1
-    TXN    : 0
-    USER   : app
-    DB     : -
-    APP    : a\x1b[2Jb
-    CLIENT : local
-  row 3
-    COUNT  : 1
-    ACT    : 1
-    TXN    : 0
-    USER   : app
-    DB     : -
-    APP    : \u957f\u5e94\u7528\u540d\u957f\u5e94\u7528\u540d\u957f\u5e94\u7528\u540d\u957f...
-    CLIENT : local
-  row 4
-    COUNT  : 1
-    ACT    : 1
-    TXN    : 0
-    USER   : \u7528\u6237
-    DB     : \u5e93
-    APP    : \u62a5\u8868\u670d\u52a1
-    CLIENT : 10.0.0.1
-  row 5
-    COUNT  : 1
-    ACT    : 0
-    TXN    : 1
-    USER   : -
-    DB     : -
-    APP    : -
-    CLIENT : local
+  COUNT=2  ACT=0  TXN=0  USER=app  DB=-  APP=-  CLIENT=local
+  COUNT=1  ACT=1  TXN=0  USER=app  DB=-  APP=a\x1b[2Jb  CLIENT=local
+  COUNT=1 ACT=1 TXN=0 USER=app DB=-
+    APP=长应用名长应用名长应用名长应用名长应用名长应用名长应用名长应用名长应用名长应用名长应用名长应用名长应用名长应用名
+    长应用名长应用名长应用名长应用名长应用名长应用名 CLIENT=local
+  COUNT=1  ACT=1  TXN=0  USER=用户  DB=库  APP=报表服务  CLIENT=10.0.0.1
+  COUNT=1  ACT=0  TXN=1  USER=-  DB=-  APP=-  CLIENT=local

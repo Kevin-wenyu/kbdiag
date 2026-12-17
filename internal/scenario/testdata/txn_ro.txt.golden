@@ -1,45 +1,21 @@
-txn  UNKNOWN  (primary, kbdiag_ro@remote, 2026-09-26T19:41:13+08:00)
-
-COVERAGE
---------
-  slot.list: skipped (slot horizon not collected)
-  txn.feedback: skipped (replication feedback not collected)
-
-REDACTED
---------
-  session.activity: 12 rows, 12 fields masked (insufficient_privilege: client_addr, client_port, backend_type,
-    backend_age_s, state, xact_age_s, query_age_s, state_age_s, wait_event_type, wait_event, blocking_pids, query)
+txn UNKNOWN  primary  kbdiag_ro@remote  2026-09-26 19:41:13+08
+UNKNOWN  repl_feedback, slots: horizon not collected (older horizon holder may exist)
+UNKNOWN  sessions: masked=12 (older horizon holder may exist)
 
 HORIZON
--------
-  UNKNOWN scope=primary_cleanup (observed candidates)
-  oldest_observed_xid : 6170
-  user_table_candidate_xid : 6170
-  catalog_candidate_xid : -
-
-HOLDERS
--------
-  xid=6170 owner scope=user_table backend PID 801150 xid (transaction owner)
-  xid=6170 snapshot_reference scope=user_table backend PID 801314 xmin (snapshot horizon)
-
-HORIZON COVERAGE
-----------------
-  coverage=partial; candidates do not prove tuple retention
-  session.activity.details not collected/fully visible; an older horizon holder may exist
-  slot.list not collected/fully visible; an older horizon holder may exist
-  txn.feedback not collected/fully visible; an older horizon holder may exist
+  UNKNOWN primary_cleanup  oldest=6170 user_table=6170 catalog=-
+  xid=6170 owner PID 801150
+  xid=6170 snapshot_reference PID 801314
+  Candidates do not prove tuple retention.
 
 OPEN TRANSACTIONS
------------------
-  open : 2 | hidden/untracked without visible xid : 10
-  PID 801150 ? xact=?
-    xid=6170 xmin=- system/test
+  hidden/untracked without visible xid: 10
+  PID 801150  ?  xact=?
+    xid=6170 xmin=-  ? app=?
     sql : ?
-  PID 801314 ? xact=?
-    xid=- xmin=6170 system/test
+  PID 801314  ?  xact=?
+    xid=- xmin=6170  ? app=?
     sql : ?
-  No prepared transactions observed
 
 NEXT
-----
-  kbdiag session 801150  # inspect horizon/transaction
+  kbdiag session 801150

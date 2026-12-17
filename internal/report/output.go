@@ -36,7 +36,7 @@ func (r *Report) nextLines(commands []string, width, limit int) []string {
 	seen := map[string]bool{}
 	for _, cmd := range commands {
 		full, ok := r.formatNextCommand(cmd)
-		if !ok || seen[full] || escapeControl(full) != full || (limit > 0 && displayWidth(full)+2 > width) {
+		if !ok || seen[full] || escapeControl(full) != full || (r.Command == "status" && displayWidth(full)+2 > width) {
 			continue
 		}
 		seen[full] = true
@@ -71,6 +71,18 @@ func probeLabel(id string) string {
 		return "instance"
 	case "inst.upstream":
 		return "receiver"
+	case facts.TxnFeedbackID:
+		return "repl_feedback"
+	case facts.TxnPreparedID:
+		return "prepared"
+	case facts.TxnHorizonID:
+		return "horizon"
+	case facts.TxnHorizonHoldersID:
+		return "horizon_holders"
+	case facts.TxnTargetID:
+		return "target"
+	case facts.TxnLongID, facts.SessionActivityID:
+		return "sessions"
 	case facts.LockListID:
 		return "locks"
 	case facts.LockListID + ".wait_s":
@@ -209,6 +221,51 @@ func alertLines(alerts []outputAlert, coverage []string, room int) []string {
 			moreParts = append(moreParts, fmt.Sprintf("%d %s", hiddenCov, label))
 		}
 		lines = append(lines, "More  "+strings.Join(moreParts, ", ")+"  (see --json)")
+	}
+	return lines
+}
+
+func viewLine(s string, width int) []string {
+	indent := len(s) - len(strings.TrimLeft(s, " "))
+	return wrapPlainText(escapeControl(s), strings.Repeat(" ", min(indent+2, width/2)), width)
+}
+
+func sessionIdentity(s facts.Session) string {
+	if s.Masked() {
+		return "?"
+	}
+	addr := fullCell(s.ClientAddr)
+	if deref(s.ClientAddr) == "" {
+		if kindOf(s) == kindBackground {
+			return fullCell(s.Usename) + "/" + fullCell(s.Datname)
+		}
+		addr = "local"
+	}
+	return fullCell(s.Usename) + "@" + addr + "/" + fullCell(s.Datname)
+}
+
+func (r *Report) viewHeader(cmd string, width int, missing map[string]string) []string {
+	var info map[string]any
+	if port := r.targetContext().Port; port != 0 {
+		info = map[string]any{"port": port}
+	}
+	lines := viewLine(r.commandHeader(cmd, r.Context.Endpoint, info), width)
+	var alerts []outputAlert
+	for _, level := range []rule.Level{rule.LevelFAIL, rule.LevelWARN} {
+		for _, f := range r.Findings {
+			if f.Level == level {
+				msg := f.Symptom
+				if f.ID == "lock.waiting" && len(f.Evidence) > 0 {
+					if pid, ok := f.Evidence[0].Fields["waiter_pid"].(int32); ok {
+						msg = fmt.Sprintf("PID %d reached the lock wait threshold", pid)
+					}
+				}
+				alerts = append(alerts, outputAlert{level: level, line: string(level) + "  " + msg})
+			}
+		}
+	}
+	for _, s := range append(alertLines(alerts, nil, 6), r.coverageLines(missing)...) {
+		lines = append(lines, viewLine(s, width)...)
 	}
 	return lines
 }

@@ -36,32 +36,27 @@ kbdiag txn --json                       # 查看 txn.target 64 位字符串 XID 
 - **用法错误（`exit=64`）**：`--xid` 与 `--gid` 混用、`--xid` 非正整数或 `--gid=""`。
 - **Owner 与视界隔离及 `txn.feedback` 拓扑限制**：仅挂住 `backend_xmin` / 槽位 `xmin` / `catalog_xmin` 的会话或槽位与真实事务持有者（`backend_xid`/`2PC`）隔离展示，且 `catalog_candidate_xid` 与 `user_table_candidate_xid` 分域计算。在 `repmgr` 带槽拓扑（配置 `primary_slot_name`）下，备库 `hot_standby_feedback` 记录在物理槽 `xmin`（`slot_retainer`），主库 `sys_stat_replication.backend_xmin` 为 `NULL`；仅无槽物理备库产生非空 `backend_xmin`（`feedback_retainer`，已在临时无槽 KES V8 备库实测验证，KES V9 非空 `backend_xmin` 分支仅单元测试验证）。处置 `2PC` 或评估完整清理视界须在主库核查并先向协调者确认最终结果。
 
-## 实测示例（KES V9 主库，80 列）
+## 两阶段事务示例（测试样本）
+
+顶部列出告警和视界采集缺口。缺失的数据源可能藏有更早的持有者。开放事务按权限显示 `user@client/db`、应用名和 SQL。排查两阶段事务时先看 `lock`，再按加引号的 GID 下钻。GID 含非 ASCII 字符或控制字符时，NEXT 省略该下钻命令。
 
 ```text
-txn  OK  (primary, system@local, endpoint=/tmp/.s.KINGBASE.54321,
-    2026-12-07T13:44:56Z)
+txn WARN  primary  system@local  2026-09-26 19:42:53+08
+WARN  two-phase transaction kbdiag_inj_2pc prepared 2s ago and not finished, holding back the vacuum horizon
+UNKNOWN  repl_feedback, slots: horizon not collected (older horizon holder may exist)
 
 HORIZON
--------
-  OK scope=primary_cleanup (observed candidates)
-  oldest_observed_xid : 153022
-  user_table_candidate_xid : 153022
-  catalog_candidate_xid : -
+  WARN primary_cleanup  oldest=6175 user_table=6175 catalog=-
+  xid=6175 owner 2PC kbdiag_inj_2pc
+  Candidates do not prove tuple retention.
 
-HOLDERS
--------
-  xid=153022 slot_retainer scope=user_table slot repmgr_slot_2 xmin
-
-HORIZON COVERAGE
-----------------
-  coverage=complete; candidates do not prove tuple retention
-  No open transactions observed
-  No prepared transactions observed
+PREPARED TRANSACTIONS
+  Check the 2PC coordinator before commit/rollback.
+  xid=6175 age=2s gid=kbdiag_inj_2pc system/test
 
 NEXT
-----
-  kbdiag -h '/tmp' -p 54321 -U 'system' -d 'test' slots  # inspect slot horizon
+  kbdiag lock
+  kbdiag txn --gid 'kbdiag_inj_2pc'
 ```
 
 ## 关联命令

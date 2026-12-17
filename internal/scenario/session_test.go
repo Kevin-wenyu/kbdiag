@@ -34,7 +34,7 @@ func TestSessionReusesPeerActivity(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := out.String()
-	for _, s := range []string{"SESSION 7\n---------", "SQL\n---", "WAITING FOR (1)\n---------------", "BLOCKING (1)\n------------", "HOLDS (1)\n---------", "NEXT\n----", "[2001:db8::7]:54321", "backend     : 1h", "queryid     : 9223372036854775808", "blocked-app", "blocking-app", "reader/db", "  select 1;\n  select 2;", "kbdiag session 9", "kbdiag lock --tree"} {
+	for _, s := range []string{"SESSION 7\n", "SQL\n", "WAITING FOR (1)\n", "BLOCKING (1)\n", "HOLDS (1)\n", "NEXT\n", "[2001:db8::7]:54321", "backend     : 1h", "queryid     : 9223372036854775808", "blocked-app", "blocking-app", "reader@local/db", "  select 1;\n  select 2;", "kbdiag session 9", "kbdiag lock --tree"} {
 		if !strings.Contains(text, s) {
 			t.Errorf("missing %q in:\n%s", s, text)
 		}
@@ -44,7 +44,7 @@ func TestSessionReusesPeerActivity(t *testing.T) {
 		out.Reset()
 		_ = rep.WriteText(&out)
 		for _, line := range strings.Split(out.String(), "\n") {
-			if strings.Contains(line, "blocker_sql") && len(line) > width {
+			if len(line) > width {
 				t.Errorf("summary exceeds width %d: %s", width, line)
 			}
 		}
@@ -58,9 +58,9 @@ func TestSessionPeerVisibilityAndEmptySections(t *testing.T) {
 		known bool
 		want  []string
 	}{
-		{"masked", facts.Session{PID: 8, Usename: str("reader"), Datname: str("db"), ApplicationName: str("app"), Query: str("<insufficient privilege>")}, true, []string{"reader/db", "?"}},
-		{"untracked", facts.Session{PID: 8, State: str("disabled"), Query: str("stale SQL must not appear")}, true, []string{"-/-", "?"}},
-		{"ended", facts.Session{}, false, []string{"?/?", "?"}},
+		{"masked", facts.Session{PID: 8, Usename: str("reader"), Datname: str("db"), ApplicationName: str("app"), Query: str("<insufficient privilege>")}, true, []string{"8    ?    ?", "sql  ?"}},
+		{"untracked", facts.Session{PID: 8, State: str("disabled"), Query: str("stale SQL must not appear")}, true, []string{"8    ?    ?", "sql  ?"}},
+		{"ended", facts.Session{}, false, []string{"8    ?    ?", "sql  ?"}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			a := facts.SessionActivity{Status: facts.StatusOK, Rows: []facts.Session{{PID: 7}}}
@@ -76,7 +76,7 @@ func TestSessionPeerVisibilityAndEmptySections(t *testing.T) {
 					t.Fatalf("peer visibility missing %q:\n%s", w, out.String())
 				}
 			}
-			if strings.Contains(out.String(), "stale SQL") {
+			if strings.Contains(out.String(), "stale SQL") || strings.Contains(out.String(), "reader@") {
 				t.Fatalf("peer visibility leaked stale SQL:\n%s", out.String())
 			}
 			for _, title := range []string{"WAITING FOR (0)", "BLOCKING (0)", "HOLDS (0)", "WAITING FOR (", "HOLDS ("} {

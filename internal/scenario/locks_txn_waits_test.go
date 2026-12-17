@@ -18,15 +18,13 @@ func batch2Body(t *testing.T, rep *report.Report) string {
 		t.Fatal(err)
 	}
 	text := b.String()
-	if rep.Command == "locks" {
+	if rep.Command == "locks" || rep.Command == "txn" {
 		return text
 	}
 	// The shared header/findings are owned by render.go; verify this batch's
 	// hierarchy from its first domain section, including server-originated data.
 	section := "OVERVIEW\n--------"
-	if rep.Command == "txn" {
-		section = "HORIZON\n-------"
-	}
+
 	start := strings.Index(text, section)
 	if start < 0 {
 		t.Fatalf("missing domain summary: %s", text)
@@ -157,11 +155,11 @@ func TestTxnHorizonSources(t *testing.T) {
 		backend, prepared, slot uint64
 		want                    string
 	}{
-		{"backend", 80, 90, 100, "backend PID 7 xmin"},
+		{"backend", 80, 90, 100, "snapshot_reference PID 7"},
 		{"prepared", 100, 80, 90, "2PC pending"},
 		{"slot", 100, 90, 80, "slot logical catalog_xmin"},
 		{"wide xid", 1<<40 + 100, 1<<40 + 90, 1<<40 + 80, "slot logical catalog_xmin"},
-		{"wraparound", 0xfffffff0, 10, 20, "backend PID 7 xmin"},
+		{"wraparound", 0xfffffff0, 10, 20, "snapshot_reference PID 7"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			a := facts.SessionActivity{Status: facts.StatusOK, Rows: []facts.Session{
@@ -172,7 +170,7 @@ func TestTxnHorizonSources(t *testing.T) {
 			slots := facts.SlotList{Status: facts.StatusOK, Rows: []facts.Slot{{Name: "logical", CatalogXmin: &tc.slot}}}
 			r := Txn(facts.Context{}, a, p, TxnOptions{Limit: 1, Slots: &slots, Thresholds: rule.Defaults})
 			text := batch2Body(t, r)
-			requireBatch2(t, text, tc.want, "OPEN TRANSACTIONS\n-----------------", "PREPARED TRANSACTIONS\n---------------------", "NEXT\n----", "kbdiag session 7", "kbdiag ha slots")
+			requireBatch2(t, text, tc.want, "OPEN TRANSACTIONS\n", "PREPARED TRANSACTIONS\n", "NEXT\n", "kbdiag session 7", "kbdiag ha slots")
 			if strings.Contains(text, "incomplete") {
 				t.Errorf("complete snapshot marked partial: %s", text)
 			}
@@ -183,11 +181,13 @@ func TestTxnHorizonSources(t *testing.T) {
 	}
 }
 func TestTxnMissingSlotsIsExplicit(t *testing.T) {
+	t.Setenv("COLUMNS", "120")
 	text := batch2Body(t, Txn(facts.Context{}, facts.SessionActivity{Status: facts.StatusOK}, facts.TxnPrepared{Status: facts.StatusOK}, TxnOptions{}))
-	requireBatch2(t, text, "slot.list not collected", "an older horizon holder may exist")
+	requireBatch2(t, text, "slots", "horizon not collected", "older horizon holder may exist")
 }
 
 func TestTxnPolishAudit(t *testing.T) {
+	t.Setenv("COLUMNS", "120")
 	for _, tc := range []struct {
 		name string
 		rows []facts.Session
@@ -217,11 +217,11 @@ func TestTxnPolishAudit(t *testing.T) {
 			}
 			next := strings.Split(text, "NEXT\n")[1]
 			requireBatch2(t, next, fmt.Sprintf("kbdiag session %d", tc.want))
-			openSec := strings.Split(strings.Split(text, "OPEN TRANSACTIONS\n-----------------")[1], "NEXT\n----")[0]
+			openSec := strings.Split(strings.Split(text, "OPEN TRANSACTIONS\n")[1], "NEXT\n")[0]
 			requireBatch2(t, openSec, fmt.Sprintf("PID %d ", tc.want))
 			if tc.name == "shared xmin with lower PID" {
-				owner := strings.Index(text, "backend PID 90 xid (transaction owner)")
-				snapshot := strings.Index(text, "backend PID 1 xmin (snapshot horizon)")
+				owner := strings.Index(text, "owner PID 90")
+				snapshot := strings.Index(text, "snapshot_reference PID 1")
 				if owner < 0 || snapshot < owner {
 					t.Fatal(text)
 				}
@@ -238,11 +238,11 @@ func TestTxnPolishAudit(t *testing.T) {
 		}
 	})
 
-	t.Run("2PC requires coordinator check and wraps cleanly at 80 and 120 cols", func(t *testing.T) {
+	t.Run("2PC requires coordinator check and wraps cleanly at 60, 80 and 120 cols", func(t *testing.T) {
 		p := facts.TxnPrepared{Status: facts.StatusOK, Rows: []facts.Prepared{{GID: "kb_very_long_prepared_gid_for_width_check", Owner: "system", Database: "test_db", Transaction: 90, AgeS: 3600}}}
 		a := facts.SessionActivity{Status: facts.StatusOK, Rows: []facts.Session{{PID: 42, BackendXID: xid(99), State: str("idle in transaction"), XactAgeS: f64(1200)}}}
 		slots := facts.SlotList{Status: facts.StatusOK}
-		for _, width := range []int{80, 120} {
+		for _, width := range []int{60, 80, 120} {
 			t.Setenv("COLUMNS", fmt.Sprint(width))
 			r := Txn(facts.Context{Version: "KingbaseES V9", Role: "primary", Location: "local", User: "system", Database: "test_db"}, a, p, TxnOptions{Slots: &slots, Thresholds: rule.Defaults})
 			var out bytes.Buffer
@@ -256,7 +256,7 @@ func TestTxnPolishAudit(t *testing.T) {
 				}
 			}
 			norm := strings.Join(strings.Fields(full), " ")
-			requireBatch2(t, norm, "prepared xid owner", "check 2PC coordinator", "before commit/rollback")
+			requireBatch2(t, norm, "owner 2PC", "Check the 2PC coordinator", "before commit/rollback")
 			if strings.Contains(full, "ROLLBACK PREPARED 'kb_") {
 				t.Fatalf("unsafe direct ROLLBACK PREPARED recipe still emitted:\n%s", full)
 			}
@@ -441,7 +441,8 @@ func TestBatch2HierarchyASCIIAndAdaptiveWidth(t *testing.T) {
 				Waits(facts.Context{}, facts.WaitSummary{Status: facts.StatusOK, Rows: []facts.Wait{{State: str("active"), WaitEventType: &long, Sessions: 1, PIDs: []int32{1}}}}),
 			} {
 				text := batch2Body(t, r)
-				if r.Command == "locks" {
+				utf8Text := r.Command == "locks" || r.Command == "txn"
+				if utf8Text {
 					if strings.Contains(text, "\x1b") || !strings.Contains(text, "中文") {
 						t.Fatal(text)
 					}
@@ -452,7 +453,7 @@ func TestBatch2HierarchyASCIIAndAdaptiveWidth(t *testing.T) {
 						t.Errorf("width %d exceeded: %q", width, line)
 					}
 					for _, c := range []byte(line) {
-						if c < 32 || (c > 126 && r.Command != "locks") {
+						if c < 32 || (c > 126 && !utf8Text) {
 							t.Errorf("non ASCII/control byte %x in %q", c, line)
 							break
 						}

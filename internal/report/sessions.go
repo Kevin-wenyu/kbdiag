@@ -36,8 +36,6 @@ type sessionsView struct {
 	opts SessionsViewOptions
 }
 
-// SetSessions makes the text output the hierarchical ASCII sessions layout:
-// [OVERVIEW] -> [BLOCKING] -> [SESSIONS] (compact 2-line rows) -> [TOP SOURCES] -> [NEXT].
 func (r *Report) SetSessions(rows []facts.Session, opts SessionsViewOptions) {
 	r.sessions = &sessionsView{rows: rows, opts: opts}
 }
@@ -64,26 +62,67 @@ func kindOf(s facts.Session) sessionKind {
 }
 
 func (v *sessionsView) write(r *Report, w io.Writer, p Probe) error {
-	if p.Status != "ok" {
-		writeNotOK(w, facts.SessionActivityID, p)
-		return nil
+	if err := r.sessionHeader(w, 0, true); err != nil || p.Status != facts.StatusOK {
+		return err
 	}
 	pal := paletteFor(w)
 	blockingCounts, waitersByBlocker, pcBlocked := directBlockingMap(v.rows)
 
-	v.writeOverview(w, pal, blockingCounts, waitersByBlocker, pcBlocked)
-	v.writeBlockingFocus(w, pal, blockingCounts, waitersByBlocker, pcBlocked)
-	if err := v.writeList(w, pal, blockingCounts, pcBlocked); err != nil {
+	v.writeOverview(w, blockingCounts, waitersByBlocker, pcBlocked)
+	v.writeBlockingFocus(w, blockingCounts, waitersByBlocker, pcBlocked)
+	if err := v.writeList(w, pal, blockingCounts); err != nil {
 		return err
 	}
 	if err := v.writeSources(w, pal); err != nil {
 		return err
 	}
-	if err := writeCompactFindings(w, pal, r.Findings, termWidth(w)); err != nil {
-		return err
+	return v.writeNext(r, w, blockingCounts, pcBlocked)
+}
+
+func sessionLine(w io.Writer, s string) error {
+	_, err := fmt.Fprintln(w, strings.Join(viewLine(s, termWidth(w)), "\n"))
+	return err
+}
+
+func (r *Report) sessionHeader(w io.Writer, pid int32, found bool) error {
+	missing := r.missingProbes()
+	if !found {
+		missing[facts.SessionActivityID] = fmt.Sprintf("PID %d not found (it may have ended)", pid)
 	}
-	v.writeNext(r, w, pal, blockingCounts, pcBlocked)
-	return nil
+	var reasons []string
+	for _, red := range r.Redacted {
+		why := fmt.Sprintf("%s (%s)", plural(red.RowsAffected, "row", "rows"), red.Reason)
+		switch red.ProbeID {
+		case facts.SessionActivityID:
+			// State is redacted once per reason, alongside the other hidden columns.
+			if red.Field == "state" {
+				reasons = append(reasons, why)
+			}
+		case facts.LockListID:
+			delete(missing, red.ProbeID)
+			missing[red.ProbeID+"."+red.Field] = why
+		}
+	}
+	if len(reasons) > 0 {
+		missing[facts.SessionActivityID] = strings.Join(reasons, ", ")
+	}
+	_, err := fmt.Fprintln(w, strings.Join(r.viewHeader("session", termWidth(w), missing), "\n"))
+	return err
+}
+
+func (r *Report) sessionNext(w io.Writer, commands []string) error {
+	for _, f := range r.Findings {
+		for _, n := range f.Next {
+			if n.Command != "" {
+				commands = append(commands, n.Command)
+			}
+		}
+	}
+	if len(commands) == 0 {
+		return nil
+	}
+	_, err := fmt.Fprintln(w, strings.Join(r.nextLines(commands, termWidth(w), 2), "\n"))
+	return err
 }
 
 type groupKey struct {
@@ -117,99 +156,57 @@ func rawGroupKey(s facts.Session) groupKey {
 
 const maxSummaryGroups = 5
 
-func (v *sessionsView) writeOverview(w io.Writer, pal palette, blockingCounts map[int32]int, waitersByBlocker map[int32][]int32, pcBlocked int) {
+func (v *sessionsView) writeOverview(w io.Writer, blockingCounts map[int32]int, waitersByBlocker map[int32][]int32, pcBlocked int) {
 	var n [4]int
-	var active clientActivity
-	stateCounts := map[string]int{}
-	waitCounts := map[string]int{}
-
+	var active, idle, txn, noWait int
+	waits := map[string]int{}
 	for _, s := range v.rows {
 		k := kindOf(s)
 		n[k]++
-		if k == kindClient || k == kindHidden {
-			switch {
-			case s.Masked():
-				stateCounts["hidden"]++
-			case s.Untracked():
-				stateCounts["untracked"]++
-			case s.State == nil:
-				stateCounts["other"]++
-			case *s.State == "active":
-				stateCounts["active"]++
-				if k == kindClient {
-					active.add(s.WaitEventType, 1)
-				}
-			case *s.State == "idle":
-				stateCounts["idle"]++
-			case *s.State == "idle in transaction":
-				stateCounts["idle-in-txn"]++
-			case *s.State == "idle in transaction (aborted)":
-				stateCounts["aborted"]++
-			default:
-				stateCounts["other"]++
+		if k != kindClient {
+			continue
+		}
+		switch deref(s.State) {
+		case "idle":
+			idle++
+		case "idle in transaction", "idle in transaction (aborted)":
+			txn++
+		case "active":
+			active++
+			if deref(s.WaitEventType) == "" {
+				noWait++
+			} else {
+				waits[fullCell(s.WaitEventType)+":"+fullCell(s.WaitEvent)]++
 			}
 		}
-		if isNonIdleWait(s) {
-			waitCounts[*s.WaitEventType]++
-		}
 	}
-
-	var parts []string
-	if n[kindClient] > 0 || n[kindHidden] == 0 {
-		parts = append(parts, plural(n[kindClient], "client session", "client sessions")+" (not counting kbdiag)")
-	}
-	if n[kindWalsender] > 0 {
-		parts = append(parts, plural(n[kindWalsender], "walsender", "walsenders"))
-	}
-	if n[kindBackground] > 0 {
-		parts = append(parts, fmt.Sprintf("%d background", n[kindBackground]))
-	}
+	clients := fmt.Sprintf("%d", n[kindClient])
 	if n[kindHidden] > 0 {
-		parts = append(parts, fmt.Sprintf("%d hidden", n[kindHidden]))
+		if n[kindClient] == 0 {
+			clients = "?"
+		} else {
+			clients += " visible"
+		}
+		clients += fmt.Sprintf("  hidden=%d", n[kindHidden])
 	}
-
-	_ = writeSection(w, pal, "OVERVIEW")
-	fmt.Fprintf(w, "  connected   : %s\n", strings.Join(parts, ", "))
+	summary := "clients      " + clients + " (excl self)"
 	if n[kindClient] > 0 {
-		fmt.Fprintf(w, "  active clients: %s\n", active)
-	}
-
-	if n[kindClient]+n[kindHidden] > 0 {
-		order := []string{"active", "idle-in-txn", "aborted", "idle", "other", "untracked", "hidden"}
-		var sp []string
-		for _, st := range order {
-			if c := stateCounts[st]; c > 0 {
-				item := fmt.Sprintf("%s=%d", st, c)
-				if st == "idle-in-txn" || st == "aborted" {
-					item = pal.yellow(item)
-				}
-				sp = append(sp, item)
-			}
-		}
-		if len(sp) > 0 {
-			fmt.Fprintf(w, "  states      : %s\n", strings.Join(sp, ", "))
+		summary += fmt.Sprintf("  active=%d  idle-in-txn=%d  idle=%d", active, txn, idle)
+		if other := n[kindClient] - active - idle - txn; other > 0 {
+			summary += fmt.Sprintf("  other=%d", other)
 		}
 	}
-	if len(waitCounts) > 0 {
-		wkeys := make([]string, 0, len(waitCounts))
-		for k := range waitCounts {
-			wkeys = append(wkeys, k)
+	_ = sessionLine(w, summary)
+	if active > 0 {
+		var events []string
+		for k, c := range waits {
+			events = append(events, fmt.Sprintf("%s=%d", k, c))
 		}
-		sort.Slice(wkeys, func(i, j int) bool {
-			if waitCounts[wkeys[i]] != waitCounts[wkeys[j]] {
-				return waitCounts[wkeys[i]] > waitCounts[wkeys[j]]
-			}
-			return wkeys[i] < wkeys[j]
-		})
-		var wp []string
-		for _, k := range wkeys {
-			item := fmt.Sprintf("%s=%d", k, waitCounts[k])
-			if k == "Lock" {
-				item = pal.yellow(item)
-			}
-			wp = append(wp, item)
-		}
-		fmt.Fprintf(w, "  wait events : %s (excl. idle Client/Activity)\n", strings.Join(wp, ", "))
+		sort.Strings(events)
+		_ = sessionLine(w, strings.TrimSpace(fmt.Sprintf("active_wait  no_wait=%d  %s", noWait, strings.Join(events, "  "))))
+	}
+	if n[kindWalsender]+n[kindBackground] > 0 {
+		_ = sessionLine(w, fmt.Sprintf("other        walsenders=%d  background=%d", n[kindWalsender], n[kindBackground]))
 	}
 	if len(blockingCounts) > 0 || pcBlocked > 0 || v.opts.BlockersPartial {
 		waiters := map[int32]bool{}
@@ -228,12 +225,12 @@ func (v *sessionsView) writeOverview(w io.Writer, pal palette, blockingCounts ma
 		if v.opts.BlockersPartial {
 			bparts = append(bparts, "blocker lookup partial")
 		}
-		fmt.Fprintf(w, "  blocking    : %s\n", pal.yellow(strings.Join(bparts, "; ")))
-		fmt.Fprintln(w, "                (sessions verdict judges idle-in-txn only)")
+		_ = sessionLine(w, "  blocking    : "+strings.Join(bparts, ", "))
+		_ = sessionLine(w, "  Verdict covers idle-in-txn only.")
 	}
 }
 
-func (v *sessionsView) writeBlockingFocus(w io.Writer, pal palette, blockingCounts map[int32]int, waitersByBlocker map[int32][]int32, pcBlocked int) {
+func (v *sessionsView) writeBlockingFocus(w io.Writer, blockingCounts map[int32]int, waitersByBlocker map[int32][]int32, pcBlocked int) {
 	if len(blockingCounts) == 0 && pcBlocked == 0 && !(v.opts.BlockersPartial && v.opts.BlockersNote != "") {
 		return
 	}
@@ -252,7 +249,7 @@ func (v *sessionsView) writeBlockingFocus(w io.Writer, pal palette, blockingCoun
 		return pids[i] < pids[j]
 	})
 
-	_ = writeSection(w, pal, "BLOCKING FOCUS")
+	fmt.Fprintln(w, "\nBLOCKING FOCUS")
 	for _, pid := range pids {
 		ws := waitersByBlocker[pid]
 		wstrs := make([]string, len(ws))
@@ -264,7 +261,7 @@ func (v *sessionsView) writeBlockingFocus(w io.Writer, pal palette, blockingCoun
 		st := "unknown"
 		age := "-"
 		if ok {
-			app = name(s.ApplicationName)
+			app = fullCell(s.ApplicationName)
 			st = shortState(s)
 			if s.StateAgeS != nil && !s.Masked() && !s.Untracked() {
 				age = duration(*s.StateAgeS)
@@ -275,17 +272,17 @@ func (v *sessionsView) writeBlockingFocus(w io.Writer, pal palette, blockingCoun
 			countLabel = fmt.Sprintf("blocking >=%d", blockingCounts[pid])
 		}
 		line := fmt.Sprintf("  PID %-6d %-18s %-14s (%s) -> %s (%s)",
-			pid, fitWidthSafe(app, 18), st, age, pal.yellow(countLabel), strings.Join(wstrs, ","))
+			pid, app, st, age, countLabel, strings.Join(wstrs, ","))
 		if ok && len(s.BlockingPIDs) > 0 {
 			line += fmt.Sprintf(" [blocked by %s]", formatBlockerPIDs(s.BlockingPIDs))
 		}
-		fmt.Fprintln(w, line)
+		_ = sessionLine(w, line)
 	}
 	if pcBlocked > 0 {
-		fmt.Fprintf(w, "  2PC: %s directly blocked by prepared transaction(s) (run kbdiag txn)\n", plural(pcBlocked, "session is", "sessions are"))
+		_ = sessionLine(w, "  2PC: "+plural(pcBlocked, "session", "sessions")+" directly blocked by prepared transactions")
 	}
 	if v.opts.BlockersPartial && v.opts.BlockersNote != "" {
-		fmt.Fprintf(w, "  note: %s\n", v.opts.BlockersNote)
+		_ = sessionLine(w, "  note: "+v.opts.BlockersNote)
 	}
 }
 
@@ -336,8 +333,8 @@ func (v *sessionsView) writeSources(w io.Writer, pal palette) error {
 		if gi.idleInTxn != gj.idleInTxn {
 			return gi.idleInTxn > gj.idleInTxn
 		}
-		ai := [4]string{name(gi.sample.Usename), name(gi.sample.Datname), name(gi.sample.ApplicationName), clientAddrOnly(gi.sample)}
-		aj := [4]string{name(gj.sample.Usename), name(gj.sample.Datname), name(gj.sample.ApplicationName), clientAddrOnly(gj.sample)}
+		ai := [4]string{fullCell(gi.sample.Usename), fullCell(gi.sample.Datname), fullCell(gi.sample.ApplicationName), clientAddrOnly(gi.sample)}
+		aj := [4]string{fullCell(gj.sample.Usename), fullCell(gj.sample.Datname), fullCell(gj.sample.ApplicationName), clientAddrOnly(gj.sample)}
 		for x := range ai {
 			if ai[x] != aj[x] {
 				return ai[x] < aj[x]
@@ -360,43 +357,27 @@ func (v *sessionsView) writeSources(w io.Writer, pal palette) error {
 		keys = keys[:limit]
 	}
 
-	_ = writeSection(w, pal, fmt.Sprintf("TOP SOURCES (%d groups)", totalGroups))
-	narrow := !v.opts.Wide && termWidth(w) < 100
+	fmt.Fprintf(w, "\nTOP SOURCES (%s)\n", plural(totalGroups, "GROUP", "GROUPS"))
 	rows := make([][]string, len(keys))
 	for i, k := range keys {
 		g := groups[k]
-		u, d, a, cl := name(g.sample.Usename), name(g.sample.Datname), name(g.sample.ApplicationName), clientAddrOnly(g.sample)
-		if narrow {
-			u = fitWidthSafe(u, 10)
-			d = fitWidthSafe(d, 12)
-			a = fitWidthSafe(a, 16)
-			cl = fitWidthSafe(cl, 15)
-		}
+		u, d, a, cl := fullCell(g.sample.Usename), fullCell(g.sample.Datname), fullCell(g.sample.ApplicationName), clientAddrOnly(g.sample)
 		rows[i] = []string{
 			fmt.Sprint(g.total), fmt.Sprint(g.active), fmt.Sprint(g.idleInTxn),
 			u, d, a, cl,
 		}
 	}
-	cols := []TableCol{
-		{Title: "COUNT", Align: AlignRight},
-		{Title: "ACT", Align: AlignRight},
-		{Title: "TXN", Align: AlignRight},
-		{Title: "USER", Align: AlignLeft},
-		{Title: "DB", Align: AlignLeft},
-		{Title: "APP", Align: AlignLeft},
-		{Title: "CLIENT", Align: AlignLeft},
-	}
-	if err := writeAlignedTable(w, "  ", cols, rows, termWidth(w)); err != nil {
+	if err := writeTableWithSublines(w, "  ", pal, []string{"COUNT", "ACT", "TXN", "USER", "DB", "APP", "CLIENT"}, rows, nil); err != nil {
 		return err
 	}
 	if moreGroups > 0 {
-		fmt.Fprintf(w, "  ... %d more groups (%d sessions)\n", moreGroups, moreSessions)
+		return sessionLine(w, fmt.Sprintf("  ... %d more groups (%d sessions)", moreGroups, moreSessions))
 	}
 	return nil
 }
 
-func (v *sessionsView) writeNext(r *Report, w io.Writer, pal palette, blockingCounts map[int32]int, pcBlocked int) {
-	var entries []nextEntry
+func (v *sessionsView) writeNext(r *Report, w io.Writer, blockingCounts map[int32]int, pcBlocked int) error {
+	var commands []string
 	if len(blockingCounts) > 0 || pcBlocked > 0 {
 		// Pick the top direct blocker PID as a concrete drill-down target.
 		topPID := int32(0)
@@ -407,20 +388,15 @@ func (v *sessionsView) writeNext(r *Report, w io.Writer, pal palette, blockingCo
 				topCnt = cnt
 			}
 		}
-		entries = append(entries, nextEntry{Command: "kbdiag lock --tree", Note: "inspect full lock blocking tree"})
+		commands = append(commands, "kbdiag lock --tree")
 		if topPID > 0 {
-			entries = append(entries, nextEntry{Command: fmt.Sprintf("kbdiag session %d", topPID), Note: "inspect top direct blocker"})
+			commands = append(commands, fmt.Sprintf("kbdiag session %d", topPID))
 		}
 		if pcBlocked > 0 {
-			entries = append(entries, nextEntry{Command: "kbdiag txn", Note: "inspect prepared transactions (2PC)"})
+			commands = append(commands, "kbdiag txn")
 		}
 	}
-	for _, f := range r.Findings {
-		for _, n := range f.Next {
-			entries = append(entries, nextEntry{Command: n.Command, SQL: n.SQL, Note: n.Note})
-		}
-	}
-	_ = writeNextSection(w, pal, r, entries, termWidth(w))
+	return r.sessionNext(w, commands)
 }
 
 func isNonIdleWait(s facts.Session) bool {
@@ -568,7 +544,7 @@ func sortSessions(rows []facts.Session, mode string) {
 // writeList renders each matching session as a compact metadata row (keeping
 // well within 100 columns in default mode) followed by an indented ASCII SQL
 // detail line ("  > user/db | sql...") so terminals never wrap into soup.
-func (v *sessionsView) writeList(w io.Writer, pal palette, blockingCounts map[int32]int, pcBlocked int) error {
+func (v *sessionsView) writeList(w io.Writer, pal palette, blockingCounts map[int32]int) error {
 	var shown []facts.Session
 	hidden := 0
 	filtered := v.hasFilter()
@@ -630,9 +606,10 @@ func (v *sessionsView) writeList(w io.Writer, pal palette, blockingCounts map[in
 	if sortMode != "xact" {
 		meta += fmt.Sprintf(", sorted by %s age", sortMode)
 	}
-	_ = writeSection(w, pal, fmt.Sprintf("%s (%s)", section, meta))
+	fmt.Fprintln(w)
+	_ = sessionLine(w, fmt.Sprintf("%s (%s)", section, strings.ToUpper(meta)))
 	if filtered {
-		fmt.Fprintln(w, "  (filters affect text list only; summary, findings, and JSON remain unfiltered)")
+		_ = sessionLine(w, "  Filters affect only the list. Summary, alerts and JSON remain unfiltered.")
 	}
 	if len(shown) == 0 {
 		return nil
@@ -690,10 +667,10 @@ func (v *sessionsView) writeList(w io.Writer, pal palette, blockingCounts map[in
 			return duration(*val)
 		}
 		wait := "-"
-		if s.Masked() {
+		if s.Masked() || s.Untracked() {
 			wait = "?"
 		} else if isNonIdleWait(s) {
-			wait = cell(s.WaitEventType) + ":" + cell(s.WaitEvent)
+			wait = fullCell(s.WaitEventType) + ":" + fullCell(s.WaitEvent)
 		}
 		blockCol := formatLocksCol(s, blockingCounts[s.PID], v.opts.BlockersPartial)
 		stCol := shortState(s)
@@ -701,15 +678,15 @@ func (v *sessionsView) writeList(w io.Writer, pal palette, blockingCounts map[in
 		var row []string
 		switch {
 		case v.opts.Wide:
-			row = []string{fmt.Sprint(s.PID), fitWidthSafe(name(s.ApplicationName), 20), client(s)}
+			row = []string{fmt.Sprint(s.PID), fullCell(s.ApplicationName), client(s)}
 			if v.opts.All {
 				row = append(row, masked(s.BackendType))
 			}
 			qid := "-"
-			if s.Masked() {
+			if s.Masked() || s.Untracked() {
 				qid = "?"
 			} else if s.QueryID != nil && *s.QueryID != "" {
-				qid = *s.QueryID
+				qid = escapeControl(*s.QueryID)
 			}
 			row = append(row, stCol, age(s.XactAgeS), age(s.QueryAgeS), age(s.StateAgeS), age(s.BackendAgeS), wait, blockCol, qid)
 		case narrow:
@@ -719,7 +696,7 @@ func (v *sessionsView) writeList(w io.Writer, pal palette, blockingCounts map[in
 			}
 			row = append(row, stCol, age(s.XactAgeS), age(s.QueryAgeS), wait, blockCol)
 		default:
-			row = []string{fmt.Sprint(s.PID), fitWidthSafe(name(s.ApplicationName), 20)}
+			row = []string{fmt.Sprint(s.PID), fullCell(s.ApplicationName)}
 			if v.opts.All {
 				row = append(row, masked(s.BackendType))
 			}
@@ -727,20 +704,13 @@ func (v *sessionsView) writeList(w io.Writer, pal palette, blockingCounts map[in
 		}
 		mainRows[i] = row
 
-		// Compact secondary line: "    user/db | sql..." (or "    user/db (app) | sql..."
-		// on narrow <=99-col terminals) filling the terminal cleanly without wrapping.
-		var base string
-		if narrow {
-			uName := fitWidthSafe(name(s.Usename), 12)
-			dName := fitWidthSafe(name(s.Datname), 12)
-			appName := fitWidthSafe(name(s.ApplicationName), 18)
-			base = fitWidthSafe(fmt.Sprintf("    %s/%s (%s)", uName, dName, appName), width)
-		} else {
-			base = fmt.Sprintf("    %s/%s", name(s.Usename), name(s.Datname))
+		base := "    " + sessionIdentity(s)
+		if narrow && !s.Masked() && s.ApplicationName != nil {
+			base += " (" + fullCell(s.ApplicationName) + ")"
 		}
 		prefix := base + " | "
 		sql := "-"
-		if s.Masked() {
+		if s.Masked() || s.Untracked() {
 			sql = "?"
 		} else if s.Query != nil && strings.TrimSpace(*s.Query) != "" {
 			oneLine := escapeControl(strings.Join(strings.Fields(*s.Query), " "))
@@ -750,16 +720,12 @@ func (v *sessionsView) writeList(w io.Writer, pal palette, blockingCounts map[in
 			case explicitSQLLen:
 				sql = fitWidthSafe(oneLine, v.opts.SQLLen)
 			default:
-				avail := width - displayWidth(prefix) - 1
-				if avail < 4 {
-					avail = 4
-				}
-				sql = fitWidthSafe(oneLine, avail)
+				sql = fitWidthSafe(oneLine, max(24, width-displayWidth(prefix)))
 			}
 		}
 		if sql != "-" {
 			subLines[i] = prefix + sql
-		} else if v.opts.All || narrow {
+		} else {
 			subLines[i] = base
 		}
 	}
@@ -768,7 +734,7 @@ func (v *sessionsView) writeList(w io.Writer, pal palette, blockingCounts map[in
 		return err
 	}
 	if more > 0 {
-		fmt.Fprintf(w, "  ... %d more rows not shown (use --limit 0 to show all)\n", more)
+		return sessionLine(w, fmt.Sprintf("  ... %d more rows not shown (use --limit 0 to show all)", more))
 	}
 	return nil
 }
@@ -795,22 +761,31 @@ func writeTableWithSublines(w io.Writer, indent string, pal palette, header []st
 		}
 		return strings.TrimRight(b.String(), " ")
 	}
-	if _, err := fmt.Fprintln(w, pal.bold(formatRow(header))); err != nil {
-		return err
+	width := termWidth(w)
+	total := len(indent) + 2*(len(header)-1)
+	for _, n := range widths {
+		total += n
 	}
-	dashes := make([]string, n)
-	for i, cw := range widths {
-		dashes[i] = strings.Repeat("-", cw)
+	aligned := total <= width
+	if aligned {
+		if _, err := fmt.Fprintln(w, pal.bold(formatRow(header))); err != nil {
+			return err
+		}
 	}
-	if _, err := fmt.Fprintln(w, formatRow(dashes)); err != nil {
-		return err
-	}
-	for i, r := range rows {
-		if _, err := fmt.Fprintln(w, formatRow(r)); err != nil {
+	for i, row := range rows {
+		line := formatRow(row)
+		if !aligned {
+			var fields []string
+			for j, value := range row {
+				fields = append(fields, header[j]+"="+value)
+			}
+			line = indent + strings.Join(fields, "  ")
+		}
+		if err := sessionLine(w, line); err != nil {
 			return err
 		}
 		if i < len(subLines) && subLines[i] != "" {
-			if _, err := fmt.Fprintln(w, pal.dim(subLines[i])); err != nil {
+			if err := sessionLine(w, subLines[i]); err != nil {
 				return err
 			}
 		}
@@ -861,14 +836,14 @@ func formatLocksCol(s facts.Session, blocking int, partial bool) string {
 			parts = append(parts, fmt.Sprintf("blocking %d", blocking))
 		}
 	}
-	if s.Masked() || s.Untracked() || s.BlockingPIDs == nil {
+	if deref(s.WaitEventType) == "Lock" && (s.Masked() || s.Untracked() || s.BlockingPIDs == nil) {
 		if len(parts) == 0 {
 			return "?"
 		}
 		parts = append(parts, "by ?")
 		return strings.Join(parts, "; ")
 	}
-	if len(s.BlockingPIDs) > 0 {
+	if deref(s.WaitEventType) == "Lock" && len(s.BlockingPIDs) > 0 {
 		parts = append(parts, "by "+formatBlockerPIDs(s.BlockingPIDs))
 	}
 	if len(parts) == 0 {
@@ -910,7 +885,7 @@ func clientAddrOnly(s facts.Session) string {
 		}
 		return "-"
 	}
-	return cell(s.ClientAddr)
+	return fullCell(s.ClientAddr)
 }
 
 // client is where the session comes from in the wide detail list, including

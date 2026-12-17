@@ -1,43 +1,19 @@
-txn  UNKNOWN  (standby, system@local, 2026-09-26T19:42:15+08:00)
-
-COVERAGE
---------
-  slot.list: skipped (slot horizon not collected)
-  txn.feedback: skipped (replication feedback not collected)
+txn UNKNOWN  standby  system@local  2026-09-26 19:42:15+08
+UNKNOWN  prepared, repl_feedback, slots: horizon not collected (older horizon holder may exist)
 
 HORIZON
--------
-  UNKNOWN scope=primary_cleanup (observed candidates)
-  oldest_observed_xid : 6174
-  user_table_candidate_xid : 6174
-  catalog_candidate_xid : -
-
-HOLDERS
--------
-  xid=6174 snapshot_reference scope=user_table backend PID 420307 xmin (snapshot horizon)
-
-HORIZON COVERAGE
-----------------
-  coverage=partial; candidates do not prove tuple retention
-  txn.prepared not collected/fully visible; an older horizon holder may exist
-  slot.list not collected/fully visible; an older horizon holder may exist
-  txn.feedback not collected/fully visible; an older horizon holder may exist
-  primary.replication_slots not collected/fully visible; an older horizon holder may exist
-  primary.replication_feedback not collected/fully visible; an older horizon holder may exist
+  UNKNOWN primary_cleanup  oldest=6174 user_table=6174 catalog=-
+  xid=6174 snapshot_reference PID 420307
+  Candidates do not prove tuple retention.
 
 OPEN TRANSACTIONS
------------------
-  open : 2 | hidden/untracked without visible xid : 0
-  PID 420307 active xact=7s
-    xid=- xmin=6174 system/test
+  PID 420307  active  xact=7s
+    xid=- xmin=6174  system@local/test app=kbdiag_inj_long_query
     sql : select pg_sleep(3600);
-  PID 420193 idle in transaction xact=10s
-    xid=- xmin=- system/test
+  PID 420193  idle in transaction  xact=10s
+    xid=- xmin=-  system@local/test app=kbdiag_inj_idle_txn
     sql : select 1 as kbdiag_last, pg_sleep(1);
-  txn.prepared: not_applicable
-  > \u5907\u5e93\u770b\u4e0d\u5230\u4e3b\u5e93\u7684\u4e24\u9636\u6bb5\u63d0\u4ea4\u4e8b\u52a1\uff0c\u8bf7\u5728\u4e3b\u
-    5e93\u4e0a\u8fd0\u884c kbdiag txn
+  2PC not applicable: 备库看不到主库的两阶段提交事务，请在主库上运行 kbdiag txn
 
 NEXT
-----
-  kbdiag session 420307  # inspect horizon/transaction
+  kbdiag session 420307

@@ -1,12 +1,7 @@
-session  UNKNOWN  (primary, system@local, 2026-09-26T19:43:20+08:00)
-
-REDACTED
---------
-  session.activity: 1 rows, 6 fields masked (track_activities_off: state, state_age_s, wait_event_type, wait_event,
-    blocking_pids, query)
+session UNKNOWN  primary  system@local  2026-09-26 19:43:20+08
+UNKNOWN  sessions: 1 row (track_activities_off)
 
 SESSION 809073
---------------
   user        : system
   database    : test
   application : kbdiag_inj_untracked
@@ -16,9 +11,8 @@ SESSION 809073
   state       : disabled
   xact        : ?
   query       : ?
-  wait        : -
+  wait        : ?
   xid / xmin  : - / -
 
 SQL
----
-  -
+  ?

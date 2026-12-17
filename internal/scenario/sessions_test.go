@@ -180,7 +180,7 @@ func TestSessionsLimit(t *testing.T) {
 			t.Fatal(err)
 		}
 		out := buf.String()
-		if !strings.Contains(out, "\n      3    3    0  app   test  web  local\n") {
+		if !strings.Contains(out, "\n  3      3    0    app   test  web  local\n") {
 			t.Errorf("limit %d: the summary must count every session:\n%s", x.limit, out)
 		}
 		if n := strings.Count(out, "select 1"); n != x.shown {
@@ -189,7 +189,7 @@ func TestSessionsLimit(t *testing.T) {
 		if got := strings.Contains(out, fmt.Sprintf("... %d more rows not shown (use --limit 0 to show all)", 3-x.shown)); got != x.more {
 			t.Errorf("limit %d: truncation note = %v:\n%s", x.limit, got, out)
 		}
-		if !strings.Contains(out, "ACTIVE & IN-TXN SESSIONS (3)\n----------------------------\n") {
+		if !strings.Contains(out, "ACTIVE & IN-TXN SESSIONS (3)\n") {
 			t.Errorf("limit %d: header must count every not-idle session:\n%s", x.limit, out)
 		}
 	}
@@ -278,7 +278,7 @@ func TestSessionsPolishFeatures(t *testing.T) {
 		t.Fatal(err)
 	}
 	out := buf.String()
-	for _, want := range []string{"blocking 1", "by 10", "update orders set x = 1", "SORTED BY QUERY AGE", "BLOCKING FOCUS\n--------------", "NEXT\n----"} {
+	for _, want := range []string{"blocking 1", "by 10", "update orders set x = 1", "SORTED BY QUERY AGE", "BLOCKING FOCUS\n", "NEXT\n"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("missing %q in:\n%s", want, out)
 		}
@@ -293,7 +293,7 @@ func TestSessionsPolishFeatures(t *testing.T) {
 	if err := rep.WriteText(&buf); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(buf.String(), "MATCHING SESSIONS (USER=APP) (2)\n--------------------------------\n") {
+	if !strings.Contains(buf.String(), "MATCHING SESSIONS (user=app) (2)\n") {
 		t.Errorf("hidden session of another user leaked into --session-user app header:\n%s", buf.String())
 	}
 
@@ -355,5 +355,51 @@ func TestSessionsPolishFeatures(t *testing.T) {
 		if len(line) > 80 {
 			t.Errorf("session finding exceeds 80 cols (%d): %q", len(line), line)
 		}
+	}
+}
+
+func TestSessionPeerContextNarrow(t *testing.T) {
+	t.Setenv("COLUMNS", "60")
+	c := facts.Context{Endpoint: "db.example.org:54321", Host: "db.example.org", Port: 54321, User: "reader", Database: "sales"}
+	l := facts.LockList{Status: facts.StatusOK, Rows: []facts.Lock{
+		{PID: i32(41001), Granted: true, Locktype: "relation", Relation: str("public.订单"), Mode: "AccessExclusiveLock", User: str("上游"), ClientAddr: str("10.0.0.10"), App: str("结算"), Query: str("select 1")},
+		{PID: i32(41002), Locktype: "relation", Relation: str("public.订单"), Mode: "AccessShareLock", WaitS: f64(16), BlockedBy: []int32{41001}, User: str("用户"), ClientAddr: str("2001:db8::abcd"), App: str("报表"), Query: str("select '中文\x1b\u202e'")},
+	}}
+	for _, tc := range []struct {
+		pid  int32
+		want []string
+	}{
+		{41001, []string{"BLOCKING", "41002", "用户@2001:db8::abcd", "报表", "中文\\x1b\\u202e"}},
+		{41002, []string{"WAITING FOR", "41001", "上游@10.0.0.10", "结算", "select 1", "-h 'db.example.org' -p 54321 -U 'reader' -d 'sales' session 41001"}},
+	} {
+		a := facts.SessionActivity{Status: facts.StatusOK, Rows: []facts.Session{{PID: tc.pid, BackendType: str("client backend")}}}
+		r, _ := Session(c, a, l, SessionOptions{PID: tc.pid, Thresholds: rule.Defaults})
+		var b bytes.Buffer
+		if err := r.WriteText(&b); err != nil {
+			t.Fatal(err)
+		}
+		out := strings.Join(strings.Fields(strings.ReplaceAll(b.String(), "\\\n", " ")), " ")
+		requireBatch2(t, out, tc.want...)
+		requireBatch2(t, out, "<=16s (est.)", "public.订单", "NEXT")
+		if strings.ContainsAny(out, "\x1b\u202e") || strings.Contains(out, "--------") {
+			t.Fatal(out)
+		}
+		if tc.pid == 41002 && len(r.Data[facts.LockListID].Rows) != 1 {
+			t.Fatal("peer leaked into JSON")
+		}
+	}
+}
+
+func TestSessionActivitySourceAndBlock(t *testing.T) {
+	t.Setenv("COLUMNS", "60")
+	s := facts.Session{PID: 1234567, BackendType: str("client backend"), Usename: str("用户"), Datname: str("订单"), ClientAddr: str("2001:db8::feed"), ApplicationName: str("应用"), State: str("active"), WaitEventType: str("IO"), WaitEvent: str("Read"), Query: str("select '账单'")}
+	r := Sessions(facts.Context{}, facts.SessionActivity{Status: facts.StatusOK, Rows: []facts.Session{s}}, SessionsOptions{})
+	var b bytes.Buffer
+	if err := r.WriteText(&b); err != nil {
+		t.Fatal(err)
+	}
+	requireBatch2(t, b.String(), "1234567", "用户@2001:db8::feed/订单", "应用", "账单", "IO:Read=1")
+	if strings.Contains(b.String(), "?") || strings.Contains(b.String(), "non-lock waits") {
+		t.Fatal(b.String())
 	}
 }

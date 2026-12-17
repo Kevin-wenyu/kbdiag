@@ -1,34 +1,9 @@
-txn  UNKNOWN  (primary, system@local, 2026-09-26T19:43:17+08:00)
-
-COVERAGE
---------
-  slot.list: skipped (slot horizon not collected)
-  txn.feedback: skipped (replication feedback not collected)
-
-REDACTED
---------
-  session.activity: 1 rows, 6 fields masked (track_activities_off: state, state_age_s, wait_event_type, wait_event,
-    blocking_pids, query)
+txn UNKNOWN  primary  system@local  2026-09-26 19:43:17+08
+UNKNOWN  repl_feedback, slots: horizon not collected (older horizon holder may exist)
+UNKNOWN  sessions: masked=1 (older horizon holder may exist)
 
 HORIZON
--------
-  UNKNOWN scope=primary_cleanup (observed candidates)
-  oldest_observed_xid : -
-  user_table_candidate_xid : -
-  catalog_candidate_xid : -
-
-HOLDERS
--------
-  none observed
-
-HORIZON COVERAGE
-----------------
-  coverage=partial; candidates do not prove tuple retention
-  session.activity.details not collected/fully visible; an older horizon holder may exist
-  slot.list not collected/fully visible; an older horizon holder may exist
-  txn.feedback not collected/fully visible; an older horizon holder may exist
+  UNKNOWN primary_cleanup  oldest=- user_table=- catalog=-
 
 OPEN TRANSACTIONS
------------------
-  open : 0 | hidden/untracked without visible xid : 1
-  No prepared transactions observed
+  hidden/untracked without visible xid: 1

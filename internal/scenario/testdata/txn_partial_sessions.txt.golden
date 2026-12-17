@@ -1,38 +1,16 @@
-txn  UNKNOWN  (primary, system@local, 2026-09-26T19:40:48+08:00)
-
-COVERAGE
---------
-  session.activity: skipped (track_activities=off)
-  slot.list: skipped (slot horizon not collected)
-  txn.feedback: skipped (replication feedback not collected)
+txn UNKNOWN  primary  system@local  2026-09-26 19:40:48+08
+UNKNOWN  repl_feedback, slots: horizon not collected (older horizon holder may exist)
+UNKNOWN  sessions: track_activities=off (older horizon holder may exist)
 
 HORIZON
--------
-  UNKNOWN scope=primary_cleanup (observed candidates)
-  oldest_observed_xid : 100
-  user_table_candidate_xid : 100
-  catalog_candidate_xid : -
-
-HOLDERS
--------
-  xid=100 owner scope=user_table 2PC g (prepared xid owner)
-
-HORIZON COVERAGE
-----------------
-  coverage=partial; candidates do not prove tuple retention
-  session.activity not collected/fully visible; an older horizon holder may exist
-  slot.list not collected/fully visible; an older horizon holder may exist
-  txn.feedback not collected/fully visible; an older horizon holder may exist
-  session.activity: skipped
-  > track_activities=off
+  UNKNOWN primary_cleanup  oldest=100 user_table=100 catalog=-
+  xid=100 owner 2PC g
+  Candidates do not prove tuple retention.
 
 PREPARED TRANSACTIONS
----------------------
-  prepared : 1 (check 2PC coordinator before commit/rollback)
-  xid  age  gid  owner/db
-  ---  ---  ---  --------
-  100   5s  g    app/test
+  Check the 2PC coordinator before commit/rollback.
+  xid=100 age=5s gid=g app/test
 
 NEXT
-----
-  kbdiag txn --json  # check 2PC coordinator before commit/rollback
+  kbdiag lock
+  kbdiag txn --gid 'g'
