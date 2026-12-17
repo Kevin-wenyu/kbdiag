@@ -127,7 +127,7 @@ func TestStatusUpstream(t *testing.T) {
 			LastMsgAgeS: age, WALReceiverTimeoutS: timeout}}}
 	}
 	up := func(status *string) facts.InstUpstream { return upAt(status, f64(8), f64(30)) }
-	stuck := "the standby's WAL receiver shows streaming, but nothing has come from the primary for 1m 35s, longer than wal_receiver_timeout (30s), after which a working receiver reconnects: it is stuck (stopped or blocked), so it is not receiving WAL: if the primary fails now, no standby can take over"
+	stuck := "WAL receiver stale: last_msg=1m 35s > wal_receiver_timeout=30s. Primary-to-standby gap unknown."
 	cases := []struct {
 		name    string
 		u       facts.InstUpstream
@@ -137,11 +137,11 @@ func TestStatusUpstream(t *testing.T) {
 	}{
 		{"streaming", up(str("streaming")), VerdictOK, "", nil},
 		{"no walreceiver", facts.InstUpstream{Status: facts.StatusOK}, VerdictWARN,
-			"the standby has no WAL receiver and is not receiving WAL from the primary: if the primary fails now, no standby can take over", nil},
+			"no WAL receiver on this standby. Primary-to-standby gap unknown.", nil},
 		{"stopping", up(str("stopping")), VerdictWARN,
-			"the standby's WAL receiver is stopping, not streaming, so it is not receiving WAL from the primary: if the primary fails now, no standby can take over", "stopping"},
+			"WAL receiver state=stopping on this standby. Primary-to-standby gap unknown.", "stopping"},
 		{"starting", up(str("starting")), VerdictWARN,
-			"the standby's WAL receiver is starting, not streaming, so it is not receiving WAL from the primary: if the primary fails now, no standby can take over", "starting"},
+			"WAL receiver state=starting on this standby. Primary-to-standby gap unknown.", "starting"},
 		{"stuck receiver", upAt(str("streaming"), f64(95), f64(30)), VerdictWARN, stuck, "streaming"},
 		// a quiet primary: the receiver asks for a reply at half the timeout
 		{"quiet primary", upAt(str("streaming"), f64(16), f64(30)), VerdictOK, "", nil},

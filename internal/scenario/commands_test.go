@@ -310,8 +310,8 @@ func TestStatusRedacted(t *testing.T) {
 		fields = append(fields, x.ProbeID+"."+x.Field)
 	}
 	want := []string{"inst.databases.size_bytes", "inst.downstreams.state", "inst.downstreams.sync_state"}
-	if rep.Verdict != rule.VerdictOK || !reflect.DeepEqual(fields, want) {
-		t.Errorf("verdict=%s redacted=%v, want OK %v", rep.Verdict, fields, want)
+	if rep.Verdict != rule.VerdictUNKNOWN || !reflect.DeepEqual(fields, want) {
+		t.Errorf("verdict=%s redacted=%v, want UNKNOWN %v", rep.Verdict, fields, want)
 	}
 	c.Role = "standby"
 	rep = statusReport(c, i, facts.InstDatabases{Status: facts.StatusOK}, facts.InstDownstreams{Status: facts.StatusOK},

@@ -74,21 +74,52 @@ func TestStatusVitalSignals(t *testing.T) {
 					t.Fatalf("wide line: %s", line)
 				}
 			}
-			for _, want := range []string{"oracle", "INSTANCE\n--------", "REPLICATION\n-----------", "STORAGE\n-------", "3 clients, 1 background/workers", "2 lock waits, 0 non-lock waits", "idle-in-txn", "replay_lag", "2048 bytes"} {
+			for _, want := range []string{"database_mode=oracle", "3 (excl self)", "active=2", "Lock=2", "idle-in-txn=1", "replay_gap=2048 B"} {
 				if !strings.Contains(text.String(), want) {
 					t.Errorf("missing %s:\n%s", want, text.String())
 				}
 			}
 			if tc.disk.Status == facts.StatusNotApplicable {
-				for _, want := range []string{"data_disk", "unavailable (remote connection)", "local disk was not inspected"} {
+				for _, want := range []string{"data_disk", "n/a (remote connection)"} {
 					if !strings.Contains(text.String(), want) {
 						t.Error(text.String())
 					}
 				}
 			}
-			if tc.masked && (len(rep.Redacted) != 3 || !strings.Contains(text.String(), "COVERAGE\n--------") || !strings.Contains(text.String(), "inst.disk:") || !strings.Contains(text.String(), "REDACTED\n--------") || !strings.Contains(text.String(), "wait.summary: 3 rows, 3 fields masked") || !strings.Contains(text.String(), "masked/redacted")) {
+			if tc.masked && (len(rep.Redacted) != 3 || !strings.Contains(text.String(), "wait.summary masked=3")) {
+				t.Error(text.String())
+			}
+			if strings.Count(text.String(), "\n") > 22 || strings.Contains(text.String(), "--------") || strings.Contains(text.String(), "NEXT") != (tc.want != rule.VerdictOK) {
 				t.Error(text.String())
 			}
 		})
+	}
+}
+
+func TestStatusBudgetCountsAndMissingSizes(t *testing.T) {
+	c, i, d, n, u, disk := statusFacts("primary")
+	for j := range d.Rows {
+		d.Rows[j].SizeBytes = nil
+	}
+	r := statusReport(c, i, d, n, u, disk)
+	r.SetStatusActivity([]facts.Wait{
+		{State: str("active"), Clients: 9}, {State: str("active"), Clients: 10, WaitEventType: str("Lock"), WaitEvent: str("transactionid")},
+		{State: str("active"), Clients: 2, WaitEventType: str("Lock"), WaitEvent: str("relation")},
+		{State: str("idle in transaction"), Clients: 3}, {State: str("idle"), Clients: 55}, {State: str("idle in transaction (aborted)"), Clients: 1},
+	})
+	var b bytes.Buffer
+	r.WriteText(&b)
+	for _, s := range []string{"size=unknown (0/5 visible)", "80 (excl self)  active=21  idle-in-txn=3  idle=55  other=1", "no_wait=9  Lock=12  top=Lock:transactionid (10/12)"} {
+		if !strings.Contains(b.String(), s) {
+			t.Fatal(b.String())
+		}
+	}
+	for j := 0; j < 30; j++ {
+		r.AddProbe(strings.Repeat("p", j+1), facts.StatusError, "failed", nil, nil, 0)
+	}
+	b.Reset()
+	r.WriteText(&b)
+	if !strings.Contains(b.String(), "incomplete probes") || strings.Count(b.String(), "\n") > 22 {
+		t.Fatal(b.String())
 	}
 }

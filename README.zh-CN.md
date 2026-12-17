@@ -29,7 +29,7 @@ CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o kbdiag ./cmd/kbdiag
 将二进制拷至数据库主机，以 `kingbase` 系统用户直接运行（默认走本机 `/tmp/.s.KINGBASE.54321` socket）：
 
 ```bash
-./kbdiag status                                                       # 登机第一眼：角色、连接、延迟、本机磁盘
+./kbdiag status                                                       # 登机第一眼：角色、连接（含自身）、客户端活动（不含自身）、复制延迟、本机磁盘
 ./kbdiag lock --tree                                                  # 阻塞等待链与源头持锁者
 ./kbdiag object partition -d app sales.trade --tree --bounds          # 无锁复合分区树与分区边界
 ./kbdiag wal retention                                                # 复制槽、归档积压与 WAL 保留原因

@@ -28,17 +28,16 @@ func (r *Report) WriteText(w io.Writer) error { return r.WriteTextAt(w, "") }
 // WriteTextAt adds a credential-free transport target to text only. The JSON
 // context and stable operation ID remain independent of the CLI route.
 func (r *Report) WriteTextAt(w io.Writer, endpoint string) error {
+	if r.Command == "status" && r.layout == nil {
+		return r.writeStatus(w, endpoint)
+	}
 	if err := writeTextHeader(r, w, endpoint); err != nil {
 		return err
 	}
 	switch r.Command {
 	case "wal.retention", "space.db", "space.tablespace", "repl", "slots", "cluster", "wal", "archive", "checkpoint", "vacuum", "freeze", "params", "license", "status", "space", "progress", "seq", "ha.summary", "maint.summary", "inst.summary":
-		statusReady := r.Command == "status"
-		if statusReady || r.layout != nil || r.slots != nil || strings.HasSuffix(r.Command, ".summary") {
+		if r.layout != nil || r.slots != nil || strings.HasSuffix(r.Command, ".summary") {
 			text := *r
-			if statusReady && text.layout == nil {
-				text.layout = func(r *Report, w io.Writer) error { return r.writeStatus(w) }
-			}
 			return renderDomainBody(&text, w)
 		}
 	}
@@ -70,8 +69,6 @@ func (r *Report) WriteTextAt(w io.Writer, endpoint string) error {
 		bodyErr = r.locks.write(r, w, r.Data[facts.LockListID])
 	case r.layout != nil:
 		bodyErr = r.layout(r, w)
-	case r.Command == "status":
-		bodyErr = r.writeStatus(w)
 	default:
 		bodyErr = r.writeTables(w)
 	}

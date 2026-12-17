@@ -37,6 +37,26 @@
 5. **一个阈值一个来源**：同一指标在所有命令里用同一个阈值配置（修 GAP-6）。
 6. **对自身影响可控**：只占 1 个连接；每条 SQL 有语句超时；不跑全表扫描级的重查询，重查询必须显式开关。
 
+### 全工具文本输出宪法
+
+1. 先说明实例身份和问题定性，再给可核对的证据和下一步验证命令（NEXT）。
+2. 字段沿用数据库原生名称和值，结论用直白的英文说明对 DBA 的影响。
+3. 正常项压缩，异常项展开证据，缺测显式说明原因，保留已确认的告警。
+4. 按 80 列终端设计。连接和会话计数标明是否包含诊断连接（incl self / excl self）。
+5. 只读且如实报告观测边界。没有 `waitstart` 就不伪造等待起点，估算标明上界。未观测到等待不能证明正在使用 CPU，单节点异常不能证明集群无法接管。
+
+### 默认文本验收标准（先在 `status` 落地）
+
+- V1 去掉章节装饰横线。
+- V2 相邻内容块最多隔一个空行。
+- V3 简单项用键值，复杂的多行数据用带表头的表格。
+- V4 前三行能看到最高级别告警。
+- V5 概览正常最多 15 行，异常最多 22 行，空行计入。
+- V6 80 列零折行，无颜色也能识别状态和严重程度。
+- V7 复杂列表首屏先给摘要、总数和最严重项，明细随后展示。
+
+`status` 的连接占用包含诊断连接。活动快照来自 `wait.summary`，排除诊断连接，后台进程不计入 clients。状态可见时，clients 按 `state` 互斥分为 `active`、`idle in transaction`、`idle` 和 `other`（含 `idle in transaction (aborted)`、`fastpath function call`）。仅将 active 按 `no_wait` 和原生 `wait_event_type` 细分，分项之和等于 active。遮蔽或缺测时不能把未知状态填成零。
+
 ## 4. 命令模型
 
 ### 当前 2.4.x CLI（6 个帮助分组，12 个可见规范命令）
@@ -76,14 +96,14 @@ JSON 的 `Report.Command`、probe_id、finding.id 与 evidence 契约保持兼�
 | `locks` | 谁挡的人最多、它持有什么锁；谁在等锁、直接被谁挡住（一层）、等了多久。文本先列挡路者（按挡住的会话数排），再列等锁的会话（等得最久的在前）；JSON 不变 | `lock.list` | 正常 |
 | `txn` | 谁压着 vacuum 视界（最老的 xid/xmin 和持有者）、开着的事务、未结束的 2PC；长事务和 2PC 都只报 WARN（2026-09-26 起不再 FAIL） | `session.activity`、`txn.prepared` | 2PC 部分 `not_applicable`，提示去主库查 |
 | `waits` | 此刻在干活的会话在等什么（按等待事件和状态汇总，人多的在前）；idle 会话、空闲的后台进程（`Activity` 类等待）、在跑但没有等待事件的后台进程和看不到状态的会话只计数；后台进程卡在真正的等待上照样列出。没有判定，看不全时 UNKNOWN；JSON 不变 | `wait.summary` | 正常 |
-| `status` | 刚登上实例时的基本盘：身份（短版本号、数据目录、端口）、角色和复制（主库列出每个备库，备库看上游在不在收 WAL）、启动时间、连接数/可用数、各库大小、数据目录所在磁盘。只判两条：普通用户已经连不上（`inst.connections` FAIL），备库没在收 WAL（`inst.upstream` WARN：没有接收进程、状态不是 streaming，或 last_msg 超过 `wal_receiver_timeout`）；没有参数 | `inst.info`、`inst.downstreams`、`inst.upstream`、`inst.databases`、`inst.disk` | 主库上 `inst.upstream` 为 `not_applicable`；远程运行时 `inst.disk` 为 `not_applicable` |
+| `status` | 刚登上实例时的基本盘：身份（短版本号、数据目录、端口）、角色和复制（主库列出每个备库，备库看上游在不在收 WAL）、启动时间、连接数/可用数、各库大小、数据目录所在磁盘。v0.1 只判两条：普通用户已经连不上（`inst.connections` FAIL），备库 WAL 接收异常（`inst.upstream` WARN：没有接收进程、状态不是 streaming，或 last_msg 超过 `wal_receiver_timeout`）；没有参数 | `inst.info`、`inst.downstreams`、`inst.upstream`、`inst.databases`、`inst.disk` | 主库上 `inst.upstream` 为 `not_applicable`；远程运行时 `inst.disk` 为 `not_applicable` |
 | `slots` | 复制槽是否活跃、保留多少 WAL、xmin（逻辑槽的 catalog_xmin）是否压着视界；不活跃的排前面、保留 WAL 多的排前面；不活跃报 WARN（2026-09-26 起不再 FAIL）；JSON 除 evidence 加了 `catalog_xmin` 外不变 | `slot.list` | 正常；WAL 保留量改用 `sys_last_wal_replay_lsn()` 计算 |
 | `space`（v0.2） | 空间账：数据目录、`sys_wal`、各表空间目录所在的文件系统（同一文件系统合并成一行，本机运行才有）；WAL 目录的文件数和大小，对照 `max_wal_size` 和 `wal_keep_segments`，超出两者时指向 slots、archive；各库大小；各表空间位置和大小。只判一条（用户 2026-09-27 定）：数据目录或 WAL 目录所在文件系统的可用空间不到一个 WAL 段（`space.disk_full` FAIL，每个文件系统一条）；其余只展示，有 probe 没采到或大小看不到时 UNKNOWN（kbdiag_ro 采不到 `space.wal`，拿不到段大小，这条也就不判；远程运行读不到盘，同样 UNKNOWN；某个表空间读不到时数据目录和 WAL 照判） | `space.disk`、`space.wal`、`inst.databases`、`space.tablespaces` | 正常；远程运行时 `space.disk` 为 `not_applicable` |
 | `freeze`（v0.2） | 离事务号回卷还有多远：每个库的 xid/multixact 年龄对照 `autovacuum_freeze_max_age`（WARN）和回卷停止线（FAIL，服务器拒绝分配新 xid 或 multixact；PG12 内核的 xid 停止线是回卷线前 100 万，multixact 前 100，KES V8R6 相同），当前库最老的表（`relfrozenxid = 0` 的不算，大小按 relpages 估算）；next 指向 `txn`、`-d <库> freeze` 和 `VACUUM (FREEZE)`。`--limit` 只裁表 | `freeze.databases`、`freeze.tables`、`freeze.limits` | 正常（年龄和主库相同）；VACUUM 要到主库上跑 |
 | `vacuum`（v0.2） | 当前库死元组最多的表、各自的 autovacuum 触发线（`threshold + scale_factor × reltuples`，表级 reloptions 覆盖）和是否已过线，最近 vacuum/autovacuum 多久前；正在跑的 vacuum；`autovacuum`、`track_counts` 开关。只报两种没人清的情况：开关关了（`vacuum.disabled`），表级关了 autovacuum 又过了线（`vacuum.table_disabled`），都是 WARN；过线而 autovacuum 开着的只标 due。`--limit` 只裁表 | `vacuum.tables`、`vacuum.progress`、`vacuum.settings` | `vacuum.tables`、`vacuum.progress` 为 `not_applicable`（统计是节点本地的，autovacuum 不在备库跑），不判定 |
 | `archive`（v0.2） | 归档在不在正常工作：`archive_mode`、`archive_command`、`archive_timeout`，归档进程的成功/失败次数和各自最后一个 WAL、多久以前，`archive_status` 下 `.ready`/`.done` 的个数和最老的 `.ready` 等了多久。最后一次失败晚于最后一次成功（或从没成功过而有失败时间）报 WARN（`archive.failing`）；`archive_mode=off`、`archive_command` 为空不报；next 指向 `space` 和服务器日志 | `archive.status`、`archive.ready` | 正常；`archive_mode=on` 的备库不归档，不判定（只有 always 才判） |
 | `params`（v0.2） | 哪些参数不是默认值、在哪设的（文件和行号；来源不含 default、override 和本连接自己的 client/session；等着重启的不管来源都列，原来是默认值的改了之后来源仍是 default），先列等着重启才生效的（服务器的 `pending_restart`，每个报一条 WARN `params.pending_restart`）；看不到来源文件的账号也看不到超级用户专属参数，没有 finding 时 UNKNOWN。没有参数 | `params.changed` | 正常 |
-| `repl`（v0.2） | 从本节点看复制。主库：`synchronous_standby_names` 要几个、服务器现在算几个同步候选（`sync_state` 为 sync/quorum），每个下游的状态、同步状态、sent/flushed/replayed 落后本节点多少字节、replay_lag、上次回复多久前；备库：上游（复用 `inst.upstream`）、收到和回放的 LSN、差多少、最近回放的事务多久前、回放是否暂停，以及级联的下游。WARN 三条：同步候选不够数（`repl.sync_short`，repmgr 的 quorum 模式会在约 2 秒内把同步降成异步，提交不卡（2026-09-28 实证），所以不报 FAIL；OK 不代表提交在流动，候选不确认时只看得到 replay_lag 在涨）、回放暂停（`repl.replay_paused`）、备库没在收 WAL（`inst.upstream`，含接收进程卡住：last_msg 超过 `wal_receiver_timeout`）；延迟只展示（没有客观线） | `repl.downstreams`、`repl.sync`、`repl.replay`、`inst.upstream` | 备库上 `repl.sync` 为 `not_applicable`；主库上 `repl.replay`、`inst.upstream` 为 `not_applicable` |
+| `repl`（v0.2） | 从本节点看复制。主库：`synchronous_standby_names` 要几个、服务器现在算几个同步候选（`sync_state` 为 sync/quorum），每个下游的状态、同步状态、sent/flushed/replayed 落后本节点多少字节、replay_lag、上次回复多久前；备库：上游（复用 `inst.upstream`）、收到和回放的 LSN、差多少、最近回放的事务多久前、回放是否暂停，以及级联的下游。WARN 三条：同步候选不够数（`repl.sync_short`，repmgr 的 quorum 模式会在约 2 秒内把同步降成异步，提交不卡（2026-09-28 实证），所以不报 FAIL；OK 不代表提交在流动，候选不确认时只看得到 replay_lag 在涨）、回放暂停（`repl.replay_paused`）、备库 WAL 接收异常（`inst.upstream`，含消息超时：last_msg 超过 `wal_receiver_timeout`）；延迟只展示（没有客观线） | `repl.downstreams`、`repl.sync`、`repl.replay`、`inst.upstream` | 备库上 `repl.sync` 为 `not_applicable`；主库上 `repl.replay`、`inst.upstream` 为 `not_applicable` |
 | `cluster`（v0.2） | repmgr 眼里的集群：节点、类型、上游、active、优先级、槽，标出本节点（repmgr 的 `get_local_node_id()` 给的节点，或槽名等于本实例的 `primary_slot_name`），最近 20 条 repmgr 事件；和数据库自己的看法对照。WARN 四条：多于一个 active 的 primary（`cluster.primaries`）、repmgr 标了 inactive 的节点（`cluster.inactive`）、本节点的类型和恢复角色不一致（`cluster.role_mismatch`）、主库上 repmgr 说跟着本节点的 active 备库没挂上来（`cluster.detached`）；主库上本节点 repmgr.conf 的 `synchronous` 是 sync/quorum/all 而 `synchronous_standby_names` 是空的（`cluster.sync_degraded`，repmgrd 在同步备库离开时会这样降级，只在本机运行时读文件，读不到时 UNKNOWN，远程运行也是，即使 repmgr 配的是 async）。节点能不能连上看不到（只连一个库）。没给 `-d` 时连 `esrep` 库（没有这个库就连默认库，连得上实例但 `esrep` 拒绝时也连默认库、元数据记 skipped）；当前库没有 repmgr schema 时 `not_applicable`，显式给了 `-d` 时是 skipped（UNKNOWN）；认不出本节点时 UNKNOWN | `cluster.nodes`、`cluster.events`、`inst.downstreams` | 正常（备库的元数据是复制过来的；witness 的由 repmgrd 拷过去）；`cluster.detached` 只在主库上判 |
 | `top-objects`（v0.2） | 当前库最大的表（含分区表、物化视图；总大小 = 堆 + 索引 + TOAST，三部分分列，给估算行数）和最大的索引（TOAST 的索引算在 TOAST 里，不单列）。只展示，不判；默认目录估算不逐对象加锁；`--exact` 每个列表只精确测量至多 50 个估算候选。`--limit` 两个列表各自裁 | `object.tables`、`object.indexes` | 正常（大小是本地文件；unlogged 表在备库上只有 init 分支，读成 0） |
 | `table <name>`（v0.2） | 一张表的全貌：大小（堆、索引、TOAST）、估算和实际的活/死元组、xid/multixact 年龄、reloptions；vacuum 和 analyze（触发线、最近手工/自动各多久前、次数、自上次 analyze 的修改数）；自统计重置以来的访问（顺序/索引扫描、写入、块的读和命中）；索引（大小、扫描次数、主键/唯一/无效、定义）。判定复用 freeze（`freeze.table_age`）和 vacuum（`vacuum.table_disabled`、`vacuum.disabled`）的规则，不另立。名字按 SQL 规则解析（`to_regclass`，不带引号的折成小写，按 search_path 找）；找不到或不是表时 UNKNOWN（退出码 3），stderr 写明；空名字是用法错误（64） | `table.info`、`table.size`、`table.stats`、`table.indexes`、`freeze.limits`、`vacuum.settings` | `table.stats` 为 `not_applicable`（统计是节点本地的），索引扫描次数为 NULL；年龄照判 |
@@ -113,7 +133,7 @@ JSON 的 `Report.Command`、probe_id、finding.id 与 evidence 契约保持兼�
 | `conn` | `summary` / `idle-txn` | 连接数快满了吗？谁占的？谁开了事务不提交？ | DS-01~04 |
 | `lock` | `chain` / `ddl` / `deadlock` | 谁堵了谁（完整多级链）？DDL 被谁卡住？最近有没有死锁？ | DS-05~09（修 GAP-1/2/3） |
 | `sql` | `slow` / `top` / `temp` | 现在在跑的慢 SQL？历史 Top SQL？谁在写临时文件？ | DS-10/11/15（修 GAP-4） |
-| `wait` | `summary` | 实例整体在等什么（IO/锁/LWLock/CPU）？ | DS-12/13/14 |
+| `wait` | `summary` | 实例整体在等什么（IO/锁/LWLock/未观测到等待）？ | DS-12/13/14 |
 | `host` | `load` | 主机 CPU/内存/磁盘 IO 现在忙不忙（仅本机运行时） | DS-13/14（修 GAP-8） |
 | `vacuum` | `bloat` / `stalled` / `freeze` | 哪些表/索引膨胀？autovacuum 为什么没清？冻结还有多少余量？ | DS-17~19 |
 | `wal` | `growth` | WAL 为什么在涨（归档失败/复制槽/大事务）？ | DS-16/22 |
@@ -362,6 +382,8 @@ Report
 
 #### 示例：status
 
+以下主备 JSON 样例保留历史字段子集。当前 `status` 还返回 `license.info`、`repl.replay`、`wait.summary` 和 `repl.downstreams`，判定还覆盖授权、本地磁盘、回放暂停和活动可见性。
+
 node1（主库），2026-09-26 18:28 实采（chronicle/2026-09-26.md）。`inst.info.version` 是短版本号，完整的 `version()` 不再输出；`usable_connections` = `max_connections - superuser_reserved_connections`；`inst.downstreams` 每个备库一行，`sync_state` 保留原值（repmgr 下是 `quorum`）；`inst.disk` 的 `used_bytes + avail_bytes` 小于 `total_bytes`，差值是给 root 保留的块，和 df 一致。文本输出另有排版（大小、时长换成人能读的单位），JSON 保留字节和秒。
 
 ```json
@@ -466,17 +488,17 @@ node2（备库），同一次采集。`inst.upstream` 没有 repmgr 节点名，
 }
 ```
 
-备库不收 WAL 时（没有接收进程），findings 为：
+备库未观测到 WAL 接收进程时，findings 为：
 
 ```text
 {"id": "inst.upstream", "level": "WARN",
- "symptom": "the standby has no WAL receiver and is not receiving WAL from the primary: if the primary fails now, no standby can take over",
+ "symptom": "no WAL receiver on this standby. Primary-to-standby gap unknown.",
  "evidence": [{"probe_id": "inst.upstream", "fields": {"status": null}}],
  "cause": null,
- "next": [{"kind": "verify", "command": "kbdiag slots", "note": "run on the primary: is this standby's slot inactive?"}]}
+ "next": [{"kind": "verify", "command": "kbdiag ha slots", "note": "run on the primary: is this standby's slot inactive?"}]}
 ```
 
-有接收进程但状态不是 `streaming` 时，symptom 写出状态，evidence 字段为 `status`、`sender_host`、`sender_port`、`slot_name`。状态是 `streaming` 但 `last_msg_age_s` 超过 `wal_receiver_timeout_s`（接收进程卡住，比如被 SIGSTOP）时，evidence 字段另加 `last_msg_age_s`、`wal_receiver_timeout_s`。`inst.connections`（FAIL）的 evidence 字段为 `connections`、`max_connections`、`superuser_reserved_connections`。
+有接收进程但状态不是 `streaming` 时，symptom 写出状态，evidence 字段为 `status`、`sender_host`、`sender_port`、`slot_name`。状态是 `streaming` 但 `last_msg_age_s` 超过 `wal_receiver_timeout_s`时，evidence 字段另加 `last_msg_age_s`、`wal_receiver_timeout_s`。`inst.connections`（FAIL）的 evidence 字段为 `connections`、`max_connections`、`superuser_reserved_connections`。
 
 #### 示例：slots
 

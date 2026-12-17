@@ -21,43 +21,38 @@ kbdiag status --json                            # JSON 输出
 
 | 参数 | 说明 |
 |---|---|
-| `-h <host>` | 主机地址或 Unix socket 目录（默认 `/tmp`）；远程 TCP 跳过本机磁盘并在 `COVERAGE` 注明 |
+| `-h <host>` | 主机地址或 Unix socket 目录（默认 `/tmp`）；远程 TCP 跳过本机磁盘 |
 | `-p <port>`、`-d <db>`、`-U <user>` | 端口（默认 `54321`）、库（`test`）与用户名（`system`） |
 | `status sample --duration <d>` | 有界增量负载采样（`1s..60s`，默认 `10s`）：WAL 生成/回放速率、`sys_stat_database` 增量与每秒等待事件采样（`profile.window`、`profile.db_delta`、`profile.waits`） |
-| `--json` | 输出结构化 JSON（`inst.info`、`inst.downstreams`、`inst.upstream`、`inst.databases`、`inst.disk`） |
+| `--json` | 输出结构化 JSON（`inst.info`、`inst.downstreams`、`inst.upstream`、`inst.databases`、`inst.disk`、`license.info`、`wait.summary`、`repl.downstreams`、`repl.replay`） |
 
 ## 判定与输出解读
 
 - **`FAIL`（`exit=2`）**：普通用户连接耗尽、本机数据盘已用 `>= 95%` 或授权已过期。
-- **`WARN`（`exit=1`）**：本机数据盘 `>= 90%`、授权剩余 `<= 30` 天，或备库 WAL receiver 缺失/断开/回放暂停。
-- **`UNKNOWN`（`exit=3`）**：探针失败或字段被遮蔽；非监控账号看不到他人会话时通过 `REDACTED` 明确标出，不伪报 `0` 活跃。
-- **备库视角**：`REPLICATION` 展示上游地址、槽位名、WAL 回放状态（`active`/`paused`）与回放延迟。
+- **`WARN`（`exit=1`）**：本机数据盘 `>= 90%`、授权剩余 `<= 30` 天，或备库 WAL receiver 缺失、非 streaming、消息超时或回放暂停。
+- **`UNKNOWN`（`exit=3`）**：探针失败或字段被遮蔽；非监控账号看不到他人会话时通过 `UNKNOWN` 明确标出，不伪报 `0` 活跃。
+- **备库视角**：`receiver` 展示上游信息，`replay` 展示回放是否暂停及本机已接收与已回放 WAL 之间的字节差。
 
-## 实测示例（KES V9 主库）
+## 如何核对会话数
+
+连接占用包含 kbdiag 自身（incl self）。活动快照排除自身（excl self），只把客户端计入 clients。状态可见时，每个客户端只计一次，分为 `active`、`idle in transaction`、`idle` 和 `other`。后者包括 `idle in transaction (aborted)` 和 `fastpath function call`。
+
+只对 `active` 按原生 `wait_event_type` 和 `no_wait` 细分，合计等于 active。`no_wait` 表示采样时未见等待事件，不能据此判断 CPU 占用。用 `kbdiag session waits` 查看事件明细。
+
+备库接收异常只反映这台备库的观测。到主库执行 `kbdiag ha repl` 核对其他下游，再判断是否有备库可接管。
+
+## 示例（KES V8R6 主库）
 
 ```text
-status  OK  (KingbaseES V009R002C016, primary, oracle, system@local,
-    endpoint=/tmp/.s.KINGBASE.54321, 2026-12-06T12:20:44Z)
+status OK  primary  system@local:54321  2026-09-26 18:28:09+08
+KES V008R006C009B0014  up=5d20h  license=permanent
+data_dir     /home/kingbase/cluster/install/kingbase/data
 
-INSTANCE
---------
-  uptime      : 4h 35m  (since 2026-12-06 07:45:31)
-  data_dir    : /data/kingbase/data  (port 54321)
-  connections : 24 / 97  (max 100, reserved 3)
-  activity    : 6 active, 6 waiting, 3 idle-in-txn
-  license     : 168d remaining
-
-REPLICATION
------------
-  downstreams : 1
-  name   address      state      sync   replay_lag
-  -----  -----------  ---------  -----  ----------
-  node2  10.10.10.22  streaming  async     0 bytes
-
-STORAGE
--------
-  databases   : 7, total 26 GB  (largest: oneta_demo 26 GB)
-  data_disk   : 31 GB / 128 GB used (24%), 97 GB free
+connections  6/97 ordinary limit (incl self)  max=100 reserved=3
+clients      0 (excl self)
+replication  node2  streaming  quorum  replay_gap=0 B
+data_disk    7% used  185 GB avail
+databases    5  total=382 MB
 ```
 
 ## 关联命令

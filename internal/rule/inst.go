@@ -75,7 +75,7 @@ func upstream(u facts.InstUpstream) (f Finding, found, unknown bool) {
 		return Finding{
 			ID:       "inst.upstream",
 			Level:    LevelWARN,
-			Symptom:  "the standby has no WAL receiver and is not receiving WAL from the primary: if the primary fails now, no standby can take over",
+			Symptom:  "no WAL receiver on this standby. Primary-to-standby gap unknown.",
 			Evidence: []Evidence{{ProbeID: facts.InstUpstreamID, Fields: map[string]any{"status": nil}}},
 			Next:     next,
 		}, true, false
@@ -91,7 +91,7 @@ func upstream(u facts.InstUpstream) (f Finding, found, unknown bool) {
 			return Finding{
 				ID:    "inst.upstream",
 				Level: LevelWARN,
-				Symptom: fmt.Sprintf("the standby's WAL receiver shows streaming, but nothing has come from the primary for %s, longer than wal_receiver_timeout (%s), after which a working receiver reconnects: it is stuck (stopped or blocked), so it is not receiving WAL: if the primary fails now, no standby can take over",
+				Symptom: fmt.Sprintf("WAL receiver stale: last_msg=%s > wal_receiver_timeout=%s. Primary-to-standby gap unknown.",
 					units.Duration(*x.LastMsgAgeS), units.Duration(*x.WALReceiverTimeoutS)),
 				Evidence: []Evidence{{ProbeID: facts.InstUpstreamID, Fields: map[string]any{
 					"status": *x.Status, "sender_host": x.SenderHost, "sender_port": x.SenderPort, "slot_name": x.SlotName,
@@ -103,7 +103,7 @@ func upstream(u facts.InstUpstream) (f Finding, found, unknown bool) {
 		return Finding{
 			ID:      "inst.upstream",
 			Level:   LevelWARN,
-			Symptom: fmt.Sprintf("the standby's WAL receiver is %s, not streaming, so it is not receiving WAL from the primary: if the primary fails now, no standby can take over", *x.Status),
+			Symptom: fmt.Sprintf("WAL receiver state=%s on this standby. Primary-to-standby gap unknown.", *x.Status),
 			Evidence: []Evidence{{ProbeID: facts.InstUpstreamID, Fields: map[string]any{
 				"status": *x.Status, "sender_host": x.SenderHost, "sender_port": x.SenderPort, "slot_name": x.SlotName,
 			}}},

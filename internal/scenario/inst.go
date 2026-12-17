@@ -23,7 +23,7 @@ func Status(c facts.Context, i facts.InstInfo, d facts.InstDatabases, down facts
 		n.Rows = append(n.Rows, facts.Downstream{ApplicationName: row.ApplicationName, ClientAddr: row.ClientAddr, State: row.State, SyncState: row.SyncState})
 	}
 	na := facts.StatusNotApplicable
-	rep := report.New("status", c, rule.Merge(rule.Status(i, d, n, u), rule.StatusDisk(disk), rule.License(license), rule.Waits(waits),
+	rep := report.New("status", c, rule.Merge(rule.Display(len(d.Redacted())+len(n.Redacted()) > 0), rule.Status(i, d, n, u), rule.StatusDisk(disk), rule.License(license), rule.Waits(waits),
 		rule.Repl(facts.ReplDownstreams{Status: na}, facts.ReplSync{Status: na}, facts.InstUpstream{Status: na}, replay)))
 	rep.AddProbe(facts.InstInfoID, i.Status, i.Reason, facts.InfoColumns, rows(i.Rows), 0)
 	rep.AddProbe(facts.InstDatabasesID, d.Status, d.Reason, facts.DatabaseColumns, rows(d.Rows), 0)

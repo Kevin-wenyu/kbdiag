@@ -619,7 +619,7 @@ from sys_stat_replication`)
 			if limit <= 0 || age <= limit {
 				t.Errorf("evidence = %v", ev)
 			}
-			if out, _ := kbdiagText(t, nil, "status"); !strings.Contains(out, "it is stuck") {
+			if out, _ := kbdiagText(t, nil, "status"); !strings.Contains(out, "WAL receiver stale") || !strings.Contains(out, "Primary-to-standby gap unknown") {
 				t.Errorf("text does not say the receiver is stuck:\n%s", out)
 			}
 		})

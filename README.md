@@ -29,7 +29,7 @@ CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o kbdiag ./cmd/kbdiag
 Copy `kbdiag` to the database host and run as the `kingbase` OS user (local `/tmp/.s.KINGBASE.54321` socket by default):
 
 ```bash
-./kbdiag status                                                       # first look: role, connections, lag, local disk
+./kbdiag status                                                       # first look: role, connections (incl self), client activity (excl self), lag, local disk
 ./kbdiag lock --tree                                                  # blocking chains and root blockers
 ./kbdiag object partition -d app sales.trade --tree --bounds          # lock-free composite partition tree & bounds
 ./kbdiag wal retention                                                # slots, archive backlog, and WAL retention
