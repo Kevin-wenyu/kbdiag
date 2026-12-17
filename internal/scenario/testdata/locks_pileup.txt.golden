@@ -1,40 +1,22 @@
-lock  WARN  (primary, system@local, db=, 2026-09-26T19:40:48+08:00)
+lock WARN  primary  system@local  2026-09-26 19:40:48+08
+WARN  PID 100  state=idle in transaction  xact=3m3s  holds AccessExclusiveLock on public.orders  blocks=3  longest 2m
+WARN  DDL queue pileup: PID 101 waiting AccessExclusiveLock on public.orders blocks 2 downstream sessions
+UNKNOWN  wait_time: 1 waiting row masked (insufficient_privilege)
+SUMMARY  5 waiting sessions  5 lock requests  2 root blockers  1 unprobed
 
-REDACTED
---------
-  lock.list.wait_s: 1 rows (insufficient_privilege)
+ROOT BLOCKERS
+  PID 100  state=idle in transaction  xact=3m3s  alice@10.0.0.8  app=订单服务  blocks=3
+    holds  public.orders (AccessExclusiveLock)
+    sql    LOCK TABLE public.orders IN ACCESS EXCLUSIVE MODE
+    +- PID 101 [DDL queue predecessor]  AccessExclusiveLock on public.orders  waited 2m
+    +- PID 102  AccessShareLock on public.orders  waited <=30s (est.) (also blocked by PID 101)
+    +- PID 103  AccessShareLock on public.orders  waited ? (masked) (also blocked by PID 101)
+  PID 2PC  blocks=1
+    holds  public.长表名 (ShareLock)
 
-OVERVIEW
---------
-  chains  : ungranted requests (non-lock waits excluded)
-  partial : blocker lookup PID budget=50 (1 unprobed; missing edges may hide root holders/cycles)
-  waiting : 5 sessions, 5 lock requests
-
-BLOCKERS
---------
-  PID 100 [root holder] (blocks 3 sessions)
-    holds : public.orders AccessExclusiveLock
-  PID 2PC [root holder] (blocks 1 sessions)
-    holds : public.\u957f\u8868\u540d ShareLock
-  PID 101 [waiting blocker] (blocks 2 sessions)
-    holds : queued ahead for public.orders RowExclusiveLock
-
-WAITING
--------
-  PID 101 waited 2m 0s by 100
-    lock : RowExclusiveLock public.orders
-  PID 102 waited 30s by 100,101
-    lock : AccessShareLock public.orders
-  PID 105 waited 5s by ? (unprobed)
-    lock : ShareLock transactionid
-  ... 2 more requests (--limit 0)
-
-FINDINGS
---------
-  [WARN] lock.waiting  session 101 has waited 120s for RowExclusiveLock on public.orders, blocked by 100
-  [WARN] lock.waiting  session 102 has waited 30s for AccessShareLock on public.orders, blocked by 100, 101
+  ... 2 more waiters (--limit 0)
 
 NEXT
-----
-  kbdiag session 100  # inspect blocker (3 waiters)
-  kbdiag txn  # inspect prepared blocker (2PC)
+  kbdiag session 100
+  kbdiag txn
+  kbdiag lock --tree

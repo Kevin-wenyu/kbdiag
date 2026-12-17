@@ -1,6 +1,2 @@
-lock  OK  (primary, system@local, db=, 2026-09-26T19:40:48+08:00)
-
-OVERVIEW
---------
-  chains : ungranted requests (non-lock waits excluded)
-  No lock waits observed
+lock OK  primary  system@local  2026-09-26 19:40:48+08
+No lock waits observed.

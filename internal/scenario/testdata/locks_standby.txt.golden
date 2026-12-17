@@ -1,25 +1,12 @@
-lock  WARN  (standby, system@local, db=, 2026-09-26T19:42:43+08:00)
+lock WARN  standby  system@local  2026-09-26 19:42:43+08
+WARN  PID 422846  state=?  holds ExclusiveLock on advisory  blocks=1  longest <=13s (est.)
+SUMMARY  1 waiting session  1 lock request  1 root blocker
 
-OVERVIEW
---------
-  chains  : ungranted requests (non-lock waits excluded)
-  waiting : 1 sessions, 1 lock requests
-
-BLOCKERS
---------
-  PID 422846 [root holder] (blocks 1 sessions)
-    holds : advisory ExclusiveLock
-
-WAITING
--------
-  PID 422855 waited 13s by 422846
-    lock : ExclusiveLock advisory
-
-FINDINGS
---------
-  [WARN] lock.waiting  session 422855 has waited 13s for advisory lock, blocked by 422846
+ROOT BLOCKERS
+  PID 422846  state=?  blocks=1
+    holds  advisory (ExclusiveLock)
+    +- PID 422855  ExclusiveLock on advisory  waited <=13s (est.)
 
 NEXT
-----
-  kbdiag session 422846  # inspect blocker (1 waiter)
-  kbdiag lock --tree  # inspect full blocking chain
+  kbdiag session 422846
+  kbdiag lock --tree

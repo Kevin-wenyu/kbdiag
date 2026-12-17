@@ -31,6 +31,9 @@ func (r *Report) WriteTextAt(w io.Writer, endpoint string) error {
 	if r.Command == "status" && r.layout == nil {
 		return r.writeStatus(w, endpoint)
 	}
+	if r.locks != nil {
+		return r.locks.write(r, w, endpoint)
+	}
 	if err := writeTextHeader(r, w, endpoint); err != nil {
 		return err
 	}
@@ -47,10 +50,6 @@ func (r *Report) WriteTextAt(w io.Writer, endpoint string) error {
 	}
 	pal := paletteFor(w)
 	width := termWidth(w)
-	if r.locks != nil && (r.locks.opts.FilterPID != 0 || r.locks.opts.FilterTable != "") {
-		_ = writeSection(w, pal, "GLOBAL FINDINGS")
-		writeWrappedLine(w, pal, "  Verdict and findings cover all collected locks; focus filters only the chain below.", "    ", "")
-	}
 	// Render body sections first, then unified FINDINGS and NEXT (except legacy
 	// custom layouts that handle their own NEXT/FINDINGS internally).
 	var bodyErr error
@@ -65,8 +64,6 @@ func (r *Report) WriteTextAt(w io.Writer, endpoint string) error {
 		bodyErr = r.txn.write(r, w)
 	case r.session != nil:
 		bodyErr = r.session.write(r, w)
-	case r.locks != nil:
-		bodyErr = r.locks.write(r, w, r.Data[facts.LockListID])
 	case r.layout != nil:
 		bodyErr = r.layout(r, w)
 	default:
@@ -75,9 +72,9 @@ func (r *Report) WriteTextAt(w io.Writer, endpoint string) error {
 	if bodyErr != nil {
 		return bodyErr
 	}
-	// Legacy locks/sessions/txn/obj/table/top/sql.show emit their own NEXT or
+	// Legacy sessions/txn/obj/table/top/sql.show emit their own NEXT or
 	// embed findings; standalone table/default reports render unified FINDINGS + NEXT here.
-	if r.sessions == nil && r.slots == nil && r.waits == nil && r.txn == nil && r.session == nil && r.locks == nil && r.layout == nil && r.Command != "status" {
+	if r.sessions == nil && r.slots == nil && r.waits == nil && r.txn == nil && r.session == nil && r.layout == nil && r.Command != "status" {
 		if err := writeCompactFindings(w, pal, r.Findings, width); err != nil {
 			return err
 		}

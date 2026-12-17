@@ -53,6 +53,12 @@ with target_locks as materialized (
 )
 `
 
+const lockActivityColumns = `
+       a.state::text,
+       case when a.query is distinct from '<insufficient privilege>' and a.xact_start is not null
+            then extract(epoch from now() - a.xact_start)::float8 end as xact_age_s,
+       a.wait_event_type::text, a.wait_event::text, a.client_addr::text, a.backend_type::text,`
+
 const lockListSQLBase = lockBlockingCTE + `
 select l.pid,
        l.locktype,
@@ -69,7 +75,8 @@ select l.pid,
             else null end as blocked_by,
        coalesce(a.query = '<insufficient privilege>', false) as masked,
        a.usename::text, a.application_name::text, left(a.query, 240),
-       (select px.gid::text from sys_prepared_xacts px where px.transaction = l.transactionid limit 1) as gid, l.transactionid::text,
+       (select px.gid::text from sys_prepared_xacts px where px.transaction = l.transactionid limit 1) as gid, l.transactionid::text,` + lockActivityColumns + `
+       false as wait_exact,
        (select count(*) > 50 from candidates) as edges_partial
 from selected_locks l
 left join blocking b on b.pid = l.pid
@@ -102,7 +109,8 @@ select l.pid,
             else null end as blocked_by,
        coalesce(a.query = '<insufficient privilege>', false) as masked,
        a.usename::text, a.application_name::text, left(a.query, 240),
-       (select px.gid::text from sys_prepared_xacts px where px.transaction = l.transactionid limit 1) as gid, l.transactionid::text,
+       (select px.gid::text from sys_prepared_xacts px where px.transaction = l.transactionid limit 1) as gid, l.transactionid::text,` + lockActivityColumns + `
+       l.waitstart is not null as wait_exact,
        (select count(*) > 50 from candidates) as edges_partial
 from selected_locks l
 left join blocking b on b.pid = l.pid
@@ -131,7 +139,9 @@ func LockList(ctx context.Context, x *pgx.Conn, c facts.Context, targetPID ...in
 	edgesPartial := false
 	st, reason, out := collectArgsMeta(ctx, x, facts.LockListID, variant, q, []any{target}, func(r pgx.CollectableRow) (facts.Lock, error) {
 		var l facts.Lock
-		err := r.Scan(&l.PID, &l.Locktype, &l.Relation, &l.Mode, &l.Granted, &l.WaitS, &l.BlockedBy, &l.Masked, &l.User, &l.App, &l.Query, &l.GID, &l.XID, &edgesPartial)
+		err := r.Scan(&l.PID, &l.Locktype, &l.Relation, &l.Mode, &l.Granted, &l.WaitS, &l.BlockedBy, &l.Masked,
+			&l.User, &l.App, &l.Query, &l.GID, &l.XID,
+			&l.State, &l.XactAgeS, &l.WaitEventType, &l.WaitEvent, &l.ClientAddr, &l.BackendType, &l.WaitExact, &edgesPartial)
 		return l, err
 	})
 	result := facts.LockList{Status: st, Reason: reason, Rows: out, WaitEstimated: !c.Caps.HasLockWaitStart}

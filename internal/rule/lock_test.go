@@ -88,6 +88,7 @@ func TestLockWaitingContent(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
+			c.in.WaitExact = true
 			f := Locks(locks(c.in), lth).Findings[0]
 			if f.Symptom != c.symptom {
 				t.Errorf("symptom = %q, want %q", f.Symptom, c.symptom)
@@ -156,10 +157,17 @@ func TestLocksDuplicateBlockers(t *testing.T) {
 
 func TestLocksWaitEstimated(t *testing.T) {
 	l := facts.LockList{Status: facts.StatusOK, WaitEstimated: true, Rows: []facts.Lock{
-		{PID: i32(5), Locktype: "relation", Relation: str("public.t"), Mode: "AccessShareLock", WaitS: f64(15), BlockedBy: []int32{4}},
+		{PID: i32(5), Locktype: "relation", Relation: str("public.t"), Mode: "AccessShareLock", WaitExact: true, WaitS: f64(15), BlockedBy: []int32{4}},
 	}}
 	r := Locks(l, Defaults)
 	if len(r.Findings) != 1 || !strings.Contains(r.Findings[0].Symptom, "<= 15s (est. from state_change)") {
 		t.Fatalf("expected estimated wait symptom, got: %+v", r.Findings)
+	}
+}
+
+func TestLockWaitStartFallback(t *testing.T) {
+	got := Locks(locks(waiter(3, 15)), lth).Findings[0].Symptom
+	if !strings.Contains(got, "<= 15s (est. from state_change)") {
+		t.Fatal(got)
 	}
 }

@@ -15,65 +15,52 @@ kbdiag lock                       # 阻塞者与等待队列汇总
 kbdiag lock --tree                # 阻塞层级树与 DDL 前置请求
 kbdiag lock 91815                 # 聚焦展示与 PID 91815 相连的链
 kbdiag lock --table public.orders # 聚焦展示涉及目标表的阻塞链
-kbdiag lock --tree --limit 100    # 调整等待行展示上限（0 不限制）
+kbdiag lock --tree --limit 100    # 调整等待 PID 展示上限（0 不限制）
 ```
 
 ## 常用参数
 
 | 参数 | 说明 |
 |---|---|
-| `--tree` | 输出阻塞层级树并标出 `[DDL queue predecessor]` |
+| `--tree` | 展开等待者身份和可见 SQL，保留 DDL 队列标记 |
 | `--table <name>` | 按表筛选展示的阻塞链（仅解析当前库或共享对象名） |
 | `--lock-wait-warn <秒>` | 触发 `WARN` 的等锁阈值（默认 `10` 秒） |
-| `--limit <N>` | 限制展示等待行数（`0` 不限）；全局阻塞关系采集上限为 50 个等待 PID |
+| `--limit <N>` | 限制展示等待 PID 数（`0` 不限）；全局阻塞关系采集上限为 50 个等待 PID |
 
 ## 判定与输出解读
 
-- **`WARN`（`exit=1`）**：等锁时长达到 `--lock-wait-warn`（默认 `10` 秒），包括被未提交两阶段提交（`2PC`）长期阻塞的场景。
-- **`UNKNOWN`（`exit=3`）**：非监控账号看不到他人等锁时长时返回 `UNKNOWN`；注意 `lock <pid>` 与 `--table` 仅在采集后筛选输出与 `NEXT`，`FINDINGS` 仍按全实例判定，且不突破全局 50 等待 PID 的采边上限。`lock --tree` 中未采边节点（`BlockedBy == nil`）会明确标为 `[blocker unprobed]`（若自身还挡住下游等待者则标 `[root holder; blocker unprobed]`），严格区分于快照已采但无阻塞者的 `[no visible blocker at snapshot]`。
-- **V8R6 与 V9 差异**：无 `sys_locks.waitstart` 的版本按 `state_change` 显示上界估算 `<=Ns (est.)`。
+没有锁等待时只显示实例首行与 `No lock waits observed.`。有等待时先看告警和 `SUMMARY`，再沿 `ROOT BLOCKERS` 检查持锁者状态、事务年龄、应用和 SQL。`blocks` 统计所有可达的下游会话，同一 PID 只算一次。
 
-## 实测示例（KES V9 主库，`--tree`）
+- 等待达到阈值时返回 WARN（1）。仅当至少一个下游等待者达到阈值时，才在摘要前显示对应的 DDL 队列或 2PC 告警。未达阈值时仍可在正文查看阻塞链。无法关联预备事务时显示 `gid=?`，用 `kbdiag txn` 核对。
+- 仅 V9 非空 `waitstart` 提供精确时长。V8R6 和 V9 空起点回退到 `state_change`，`<=2m (est.)` 表示估计上界。遮蔽的时长显示 `? (masked)`，不展示被遮蔽的事务年龄或 SQL。
+- `UNPROBED WAITERS` 表示未查询阻塞关系。已查询但未发现阻塞者的 PID 单独标记。证据不完整且没有已确认告警时返回 UNKNOWN（3）。
+- 多个父节点共享的等待者只在影响最大的父节点下展开。环路在 `[cycle -> PID …]` 处停止。PID 与表名筛选取连通分量交集，判定仍覆盖全部已采集请求。跨库对象显示为库名和 OID，按 `NEXT` 切库核对表名。
+
+## 示例（测试夹具，`--limit 3`）
 
 ```text
-lock  WARN  (primary, system@local, endpoint=/tmp/.s.KINGBASE.54321,
-    db=kbdiag_lab_shop, 2026-12-06T12:20:44Z)
+lock WARN  primary  system@local  2026-09-26 19:40:48+08
+WARN  PID 100  state=idle in transaction  xact=3m3s  holds AccessExclusiveLock on public.orders  blocks=3  longest 2m
+WARN  DDL queue pileup: PID 101 waiting AccessExclusiveLock on public.orders blocks 2 downstream sessions
+UNKNOWN  wait_time: 1 waiting row masked (insufficient_privilege)
+SUMMARY  5 waiting sessions  5 lock requests  2 root blockers  1 unprobed
 
-OVERVIEW
---------
-  waiting : 6 sessions, 6 lock requests
+ROOT BLOCKERS
+  PID 100  state=idle in transaction  xact=3m3s  alice@10.0.0.8  app=订单服务  blocks=3
+    holds  public.orders (AccessExclusiveLock)
+    sql    LOCK TABLE public.orders IN ACCESS EXCLUSIVE MODE
+    +- PID 101 [DDL queue predecessor]  AccessExclusiveLock on public.orders  waited 2m
+    +- PID 102  AccessShareLock on public.orders  waited <=30s (est.) (also blocked by PID 101)
+    +- PID 103  AccessShareLock on public.orders  waited ? (masked) (also blocked by PID 101)
+  PID 2PC  blocks=1
+    holds  public.长表名 (ShareLock)
 
-BLOCKING TREE
--------------
-  PID 2PC [root holder]
-    holds : transactionid xid=77390 ExclusiveLock gid=kbdiag_lab_2pc_shop
-  +- PID 62630
-      waits : ShareLock on transactionid xid=77390 (9m 28s)
-      session : user=kbdiag_lab_settle app=settle-2pc
-      sql : UPDATE account_ledger SET balance_cents = balance_cents +...
-  PID 62620 [root holder]
-    holds : public.orders AccessShareLock
-    session : user=kbdiag_lab_bi app=bi-export
-    sql : SELECT count(*) FROM orders WHERE id <= 100
-  +- PID 62626 [DDL queue predecessor]
-      holds : queued ahead for public.orders AccessExclusiveLock
-      session : user=system app=flyway-migrate
-      sql : ALTER TABLE orders ADD COLUMN IF NOT EXISTS kbdiag_lab_co...
-    +- PID 62629,62631,62633,62634 (4 sessions)
-        waits : AccessShareLock on public.orders (9m 28s)
-        session : user=kbdiag_lab_order app=order-api
-        sql : SELECT total_cents FROM orders WHERE id = 1
-
-FINDINGS
---------
-  [WARN] lock.waiting  session 62626 has waited 568s for AccessExclusiveLock on public.orders, blocked by 62620
-  ...
+  ... 2 more waiters (--limit 0)
 
 NEXT
-----
-  kbdiag -h '/tmp' -p 54321 -U 'system' -d 'kbdiag_lab_shop' session 62620  # inspect blocker (1 waiter)
-  kbdiag -h '/tmp' -p 54321 -U 'system' -d 'kbdiag_lab_shop' session 62626  # inspect blocker (4 waiters)
-  kbdiag -h '/tmp' -p 54321 -U 'system' -d 'kbdiag_lab_shop' txn  # inspect prepared blocker (2PC)
+  kbdiag session 100
+  kbdiag txn
+  kbdiag lock --tree
 ```
 
 ## 关联命令

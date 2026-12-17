@@ -57,3 +57,13 @@ func TestLockSQLPrioritizesTargetBeforeBudgets(t *testing.T) {
 		}
 	}
 }
+
+func TestLockSQLActivity(t *testing.T) {
+	for q, source := range map[string]string{lockListSQLBase: "false as wait_exact", lockListSQLWaitStart: "l.waitstart is not null as wait_exact"} {
+		for _, part := range []string{source, "a.state::text", "a.query is distinct from '<insufficient privilege>' and a.xact_start is not null", "extract(epoch from now() - a.xact_start)::float8 end as xact_age_s", "a.wait_event_type::text", "a.wait_event::text", "a.client_addr::text", "a.backend_type::text"} {
+			if !strings.Contains(q, part) {
+				t.Errorf("missing %q", part)
+			}
+		}
+	}
+}

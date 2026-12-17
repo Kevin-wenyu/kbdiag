@@ -38,10 +38,10 @@ func TestLockTreeDistinguishesUnprobedFromEmptyAndUnprobedHolders(t *testing.T) 
 	}
 	out := buf.String()
 	for _, want := range []string{
-		"PID 10 [root holder]",
+		"PID 10  state=",
 		"PID 30 [blocker unprobed]",
 		"PID 40 [no visible blocker at snapshot]",
-		"PID 50 [root holder; blocker unprobed]",
+		"PID 50 [blocker unprobed]",
 	} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("missing %q in lock tree output:\n%s", want, out)
@@ -52,7 +52,8 @@ func TestLockTreeDistinguishesUnprobedFromEmptyAndUnprobedHolders(t *testing.T) 
 	}
 }
 
-func TestLockTreeCoalescesOnlyEquivalentLeafSiblingsExplicitPIDs(t *testing.T) {
+func TestLockTreeShowsEachLeafPIDAndWait(t *testing.T) {
+	t.Setenv("COLUMNS", "")
 	u, a, q := "appuser", "worker", "UPDATE orders SET status = 'paid' WHERE id = $1"
 	otherQ := "SELECT count(*) FROM orders"
 	rel := "public.orders"
@@ -75,16 +76,12 @@ func TestLockTreeCoalescesOnlyEquivalentLeafSiblingsExplicitPIDs(t *testing.T) {
 		t.Fatal(err)
 	}
 	out := buf.String()
-	if !strings.Contains(out, "PID 50454,50456,50457,50458 (4 sessions)") {
-		t.Fatalf("expected explicit comma-separated coalesced PID list, got:\n%s", out)
+	for _, want := range []string{"PID 50454  AccessShareLock on public.orders  waited <=4s (est.)", "PID 50456  AccessShareLock on public.orders  waited <=6s (est.)", "PID 50457", "PID 50458", "PID 50459", otherQ} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("missing %s: %s", want, out)
+		}
 	}
-	if strings.Contains(out, "50454..50458") {
-		t.Fatalf("must not use '..' range for non-contiguous PIDs:\n%s", out)
-	}
-	if !strings.Contains(out, "waited 4s..6s") && !strings.Contains(out, "(4s..6s)") {
-		t.Fatalf("expected wait-age range 4s..6s in coalesced leaf:\n%s", out)
-	}
-	if !strings.Contains(out, "PID 50459") || !strings.Contains(out, otherQ) {
-		t.Fatalf("non-equivalent sibling 50459 missing or merged:\n%s", out)
+	if strings.Contains(out, "50455") {
+		t.Fatal(out)
 	}
 }

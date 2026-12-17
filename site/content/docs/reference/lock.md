@@ -22,58 +22,45 @@ kbdiag lock --tree --limit 100    # raise waiter display cap (0 for all)
 
 | Option | Effect |
 |---|---|
-| `--tree` | Render blocking hierarchy and highlight `[DDL queue predecessor]` nodes |
+| `--tree` | Expand waiter identities and visible SQL within the chain |
 | `--table <name>` | Filter displayed chains to one relation (resolved within current database) |
 | `--lock-wait-warn <sec>` | Wait duration threshold for `WARN` (default `10`s) |
-| `--limit <N>` | Cap rendered waiter rows (`0` unlimited); blocker edge lookup samples up to 50 global waiting PIDs |
+| `--limit <N>` | Cap rendered waiting PIDs (`0` unlimited); blocker edge lookup samples up to 50 global waiting PIDs |
 
-## Verdict & Reading Output
+## Verdict and output
 
-- **`WARN` (`exit=1`)**: Waiting lock duration `>= --lock-wait-warn` (default `10`s), including waits blocked by an uncommitted prepared transaction (`2PC`).
-- **`UNKNOWN` (`exit=3`)**: Non-monitoring users unable to read wait times see `UNKNOWN`; probe collection caps blocker edge lookups at 50 waiting PIDs globally (`--table` and `<pid>` filter display after collection without expanding the 50-PID global edge budget). In `lock --tree`, nodes beyond the edge budget (`BlockedBy == nil`) are labeled `[blocker unprobed]` (or `[root holder; blocker unprobed]` if they also block downstream waiters) rather than `[no visible blocker at snapshot]`.
-- **V8R6 vs V9**: Versions lacking `sys_locks.waitstart` estimate upper-bound waits as `<=Ns (est.)` from `state_change`.
+A clean snapshot shows the instance header and `No lock waits observed.` Otherwise, read the alerts and `SUMMARY`, then inspect the state, transaction age, application and SQL under `ROOT BLOCKERS`. The `blocks` count includes each downstream session once.
 
-## Example (KES V9 Primary, `--tree`)
+- A wait at or above the threshold yields WARN (1). A DDL queue or 2PC warning appears above the summary only when at least one downstream waiter reaches the threshold. The chain remains visible below the threshold. If the GID is unavailable, check `gid=?` with `kbdiag txn`.
+- Only a non-null V9 `waitstart` gives an exact duration. V8R6 and V9 rows without a start use `state_change`. Read `<=2m (est.)` as an estimated upper bound. Hidden durations appear as `? (masked)`. Masked transaction ages and SQL are omitted.
+- `UNPROBED WAITERS` groups PIDs whose blockers were never queried. A completed lookup with no visible blocker has a separate label. Incomplete evidence yields UNKNOWN (3) unless a warning is confirmed.
+- A shared waiter expands once under the parent affecting the most sessions. Cycles stop at `[cycle -> PID …]`. PID and table filters intersect connected components. The verdict covers all collected requests. For a remote database name followed by an OID, use `NEXT` to resolve the relation in that database.
+
+## Example (test fixture, `--limit 3`)
 
 ```text
-lock  WARN  (primary, system@local, endpoint=/tmp/.s.KINGBASE.54321,
-    db=kbdiag_lab_shop, 2026-12-06T12:20:44Z)
+lock WARN  primary  system@local  2026-09-26 19:40:48+08
+WARN  PID 100  state=idle in transaction  xact=3m3s  holds AccessExclusiveLock on public.orders  blocks=3  longest 2m
+WARN  DDL queue pileup: PID 101 waiting AccessExclusiveLock on public.orders blocks 2 downstream sessions
+UNKNOWN  wait_time: 1 waiting row masked (insufficient_privilege)
+SUMMARY  5 waiting sessions  5 lock requests  2 root blockers  1 unprobed
 
-OVERVIEW
---------
-  waiting : 6 sessions, 6 lock requests
+ROOT BLOCKERS
+  PID 100  state=idle in transaction  xact=3m3s  alice@10.0.0.8  app=订单服务  blocks=3
+    holds  public.orders (AccessExclusiveLock)
+    sql    LOCK TABLE public.orders IN ACCESS EXCLUSIVE MODE
+    +- PID 101 [DDL queue predecessor]  AccessExclusiveLock on public.orders  waited 2m
+    +- PID 102  AccessShareLock on public.orders  waited <=30s (est.) (also blocked by PID 101)
+    +- PID 103  AccessShareLock on public.orders  waited ? (masked) (also blocked by PID 101)
+  PID 2PC  blocks=1
+    holds  public.长表名 (ShareLock)
 
-BLOCKING TREE
--------------
-  PID 2PC [root holder]
-    holds : transactionid xid=77390 ExclusiveLock gid=kbdiag_lab_2pc_shop
-  +- PID 62630
-      waits : ShareLock on transactionid xid=77390 (9m 28s)
-      session : user=kbdiag_lab_settle app=settle-2pc
-      sql : UPDATE account_ledger SET balance_cents = balance_cents +...
-  PID 62620 [root holder]
-    holds : public.orders AccessShareLock
-    session : user=kbdiag_lab_bi app=bi-export
-    sql : SELECT count(*) FROM orders WHERE id <= 100
-  +- PID 62626 [DDL queue predecessor]
-      holds : queued ahead for public.orders AccessExclusiveLock
-      session : user=system app=flyway-migrate
-      sql : ALTER TABLE orders ADD COLUMN IF NOT EXISTS kbdiag_lab_co...
-    +- PID 62629,62631,62633,62634 (4 sessions)
-        waits : AccessShareLock on public.orders (9m 28s)
-        session : user=kbdiag_lab_order app=order-api
-        sql : SELECT total_cents FROM orders WHERE id = 1
-
-FINDINGS
---------
-  [WARN] lock.waiting  session 62626 has waited 568s for AccessExclusiveLock on public.orders, blocked by 62620
-  ...
+  ... 2 more waiters (--limit 0)
 
 NEXT
-----
-  kbdiag -h '/tmp' -p 54321 -U 'system' -d 'kbdiag_lab_shop' session 62620  # inspect blocker (1 waiter)
-  kbdiag -h '/tmp' -p 54321 -U 'system' -d 'kbdiag_lab_shop' session 62626  # inspect blocker (4 waiters)
-  kbdiag -h '/tmp' -p 54321 -U 'system' -d 'kbdiag_lab_shop' txn  # inspect prepared blocker (2PC)
+  kbdiag session 100
+  kbdiag txn
+  kbdiag lock --tree
 ```
 
 ## Related Commands

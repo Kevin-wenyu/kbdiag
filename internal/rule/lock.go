@@ -30,7 +30,7 @@ func Locks(l facts.LockList, th Thresholds) Result {
 		if *x.WaitS < th.LockWaitWarnS {
 			continue
 		}
-		fs = append(fs, lockWaiting(x, l.WaitEstimated))
+		fs = append(fs, lockWaiting(x, l.WaitEstimated || !x.WaitExact))
 	}
 	return Result{Verdict: verdictOf(fs, unknown), Findings: fs}
 }
