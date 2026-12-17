@@ -1,22 +1,20 @@
-sql top  OK  (primary, system@local, db=, 2026-09-27T21:20:09+08:00)
+sql top OK  primary  system@local  2026-09-27 21:20:09+08
 
 STATEMENTS
-----------
-  8 profiles, by blocks read from outside shared buffers; cumulative since last reset (time unknown); read/temp in
-  blocks
-  scope: instance-wide across all databases (no --sql-db/--sql-user filter; header shows connection db)
-  track=none: retained profiles were collected earlier or under other role/database settings
-  queryid=- user=app database=prod\x1b[2J
-  total=1h 2m share=99.9% calls=1000000 mean=3.70 ms rows=1000000 read=9000000 temp=0
-  sql=select *\x0a  from   big\u202e where id = $1
-  queryid=1480111386685905898 user=system database=test
-  total=1.75 s share=0.0% calls=1 mean=1.75 s rows=200000 read=2 temp=342
-  sql=insert into public.kbdiag_inj_top select g, md5(g::text) from generate_series($1,$2) g
-  queryid=226523537386975777 user=system database=test
-  total=74 ms share=0.0% calls=1 mean=74 ms rows=0 read=1 temp=0
-  sql=create table public.kbdiag_inj_top(id int, v text)
+  8 profiles by blocks read from outside shared buffers; cumulative since last reset (time unknown); read/temp in blocks
+  scope: instance-wide across all databases (header shows connection db)
+  track=none: retained profiles may predate disabled collection or reflect other settings.
+  QUERYID               TOTAL  SHARE  CALLS     MEAN      MAX    HIT%    BLKS/C   READ  TEMP  USER@DB
+  -                     1h 2m  99.9%  1e+06  3.70 ms  12.00 s    0.0%         9  9e+06     0  app@prod\x1b[2J
+    rows=1000000
+    sql: select *\x0a  from   big\u202e where id = $1
+  1480111386685905898  1.75 s   0.0%      1   1.75 s   1.75 s  100.0%  2.03e+05      2   342  system@test
+    rows=200000
+    sql: insert into public.kbdiag_inj_top select g, md5(g::text) from generate_series($1,$2) g
+  226523537386975777    74 ms   0.0%      1    74 ms    74 ms   99.8%       515      1     0  system@test
+    rows=0
+    sql: create table public.kbdiag_inj_top(id int, v text)
   5 more profiles; use --limit 0 to show all
 
 NEXT
-----
-  kbdiag sql show --id=1480111386685905898 --sql-db='test' --sql-user='system'  # inspect statement profile
+  kbdiag sql show --id=1480111386685905898 --sql-db='test' --sql-user='system'

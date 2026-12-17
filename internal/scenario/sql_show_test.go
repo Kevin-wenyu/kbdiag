@@ -26,7 +26,9 @@ func TestSQLShowSignedIdentity(t *testing.T) {
 			r := SQLShow(c, s, SQLShowOptions{QueryID: id})
 			for _, probe := range r.Data {
 				for _, row := range probe.Rows {
-					if len(row) != len(probe.Columns) { t.Fatalf("column contract mismatch: %+v", probe) }
+					if len(row) != len(probe.Columns) {
+						t.Fatalf("column contract mismatch: %+v", probe)
+					}
 				}
 			}
 			if r.Command != "sql.show" || len(r.Data[facts.SQLShowID].Rows) != 3 {
@@ -146,38 +148,41 @@ func TestSQLShowUnavailableAndEmpty(t *testing.T) {
 	}
 }
 
-func TestSQLDiagnosticWidthAndASCII(t *testing.T) {
-	t.Setenv("COLUMNS", "40")
+func TestSQLDiagnosticWidthAndUTF8(t *testing.T) {
 	p := sqlProfile(-1, 1, 2, "app", "reader")
-	q := "select " + strings.Repeat("长\x1b[2J", 50)
-	p.Query = &q
-	r := SQLShow(facts.Context{}, facts.SQLShow{Status: facts.StatusOK, Rows: []facts.SQLProfile{p}}, SQLShowOptions{QueryID: -1})
-	var b bytes.Buffer
-	if err := r.WriteText(&b); err != nil {
-		t.Fatal(err)
-	}
-	// Shared command headers predate the adaptive diagnostic body.
-	for n, line := range strings.Split(b.String(), "\n") {
-		if n > 0 && len(line) > 40 {
-			t.Fatalf("line exceeds width: %q", line)
+	p.Query = str("select '甲  乙'\x1b" + strings.Repeat("长", 100))
+	p.SharedBlksHit, p.SharedBlksRead = math.MaxInt64, math.MaxInt64
+	p.Rows = 18
+	r := SQLShow(facts.Context{Caps: facts.Capabilities{HasActivityQueryID: true}}, facts.SQLShow{Status: facts.StatusError, Reason: "timeout", Rows: []facts.SQLProfile{p}, ActiveStatus: facts.StatusOK, Active: []facts.SQLActive{{PID: 9, QueryID: -1, QueryAgeS: f64(-1)}}}, SQLShowOptions{QueryID: -1})
+	for _, width := range []int{40, 60, 80, 100, 120, 160} {
+		t.Setenv("COLUMNS", fmt.Sprint(width))
+		text := adversarialText(t, r)
+		for _, want := range []string{"partial", "甲  乙", `\x1b`, "50.0%", "rows/call=2", "clock skew", "CPU"} {
+			if !strings.Contains(text, want) {
+				t.Fatal(want, text)
+			}
 		}
-		for _, ch := range line {
-			if ch > 127 || ch == 27 {
-				t.Fatalf("unsafe text: %q", line)
+		for _, line := range strings.Split(text, "\n") {
+			if textWidth(line) > width || strings.Contains(line, "\x1b") {
+				t.Fatal(width, line)
 			}
 		}
 	}
-	b.Reset()
+	r = SQLShow(facts.Context{}, facts.SQLShow{Status: facts.StatusOK, Rows: []facts.SQLProfile{p}}, SQLShowOptions{QueryID: -1})
+	var b bytes.Buffer
 	if err := r.WriteJSON(&b); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(b.String(), "长") {
-		t.Fatal("JSON text was changed")
+	before := b.String()
+	_ = adversarialText(t, r)
+	b.Reset()
+	if err := r.WriteJSON(&b); err != nil || before != b.String() || !strings.Contains(b.String(), "长") {
+		t.Fatal(err, b.String())
 	}
 }
 
 func TestSQLShowGoldens(t *testing.T) {
-	t.Setenv("COLUMNS", "120")
+	t.Setenv("COLUMNS", "")
 	c := v02Context("primary", "system", "local")
 	c.Caps.HasActivityQueryID = true
 	t.Run("found", func(t *testing.T) {
@@ -193,4 +198,16 @@ func TestSQLShowGoldens(t *testing.T) {
 		s := facts.SQLShow{Status: facts.StatusOK, ActiveStatus: facts.StatusOK}
 		assertGolden(t, "sql_show_missing", SQLShow(c, s, SQLShowOptions{QueryID: -999}))
 	})
+}
+
+func TestSQLShowMaskedAndScopedFallback(t *testing.T) {
+	t.Setenv("COLUMNS", "")
+	p := sqlProfile(3, 5, 7, "app", "reader")
+	p.Query = str("<insufficient privilege>")
+	s := facts.SQLShow{Status: facts.StatusOK, Rows: []facts.SQLProfile{p}, ActiveStatus: facts.StatusOK}
+	r := SQLShow(facts.Context{Caps: facts.Capabilities{HasActivityQueryID: true}}, s, SQLShowOptions{QueryID: 3, SQLDB: "app", SQLUser: "reader"})
+	text := adversarialText(t, r)
+	if strings.Contains(text, "<insufficient privilege>") || !strings.Contains(text, "sql        : ?") || !strings.Contains(text, "sql top --sql-db='app' --sql-user='reader'") {
+		t.Fatal(text)
+	}
 }

@@ -37,6 +37,9 @@ func count(n *big.Int) string {
 // 1.75 s, then the two-unit durations past a minute.
 // The unit is picked after rounding, so 0.9996 s reads 1.00 s, not 1000 ms.
 func execTime(s float64) string {
+	if s < 0 || math.IsNaN(s) || math.IsInf(s, 0) {
+		return "-"
+	}
 	ms := math.Round(s*1e5) / 100 // to 0.01 ms
 	switch {
 	case math.Round(s*100)/100 >= 60:

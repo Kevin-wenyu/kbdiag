@@ -105,6 +105,9 @@ func New(command string, c facts.Context, r rule.Result) *Report {
 		Findings: []Finding{},
 		Redacted: []Redacted{},
 	}
+	if command == "inst.summary" {
+		rep.constitution = RenderInstSummary
+	}
 	if command == "maint.summary" {
 		rep.constitution = RenderMaintSummary
 	}

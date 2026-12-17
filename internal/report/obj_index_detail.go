@@ -114,7 +114,7 @@ func writeDefinition(w io.Writer, indent, def string, width int) error {
 				}
 				break
 			}
-			if r == ' ' && i > 0 && def[i-1] != ' ' {
+			if r == ' ' && i > 0 && def[i-1] != ' ' && (i+1 == len(def) || def[i+1] != ' ') {
 				space = i
 			}
 		}

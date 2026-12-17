@@ -1,313 +1,131 @@
-server params  UNKNOWN  (KingbaseES V008R006C009B0014, primary,
-    kbdiag_ro@remote, 2026-09-27T21:20:09+08:00)
+server params UNKNOWN  primary  kbdiag_ro@remote  2026-09-27 21:20:09+08
+UNKNOWN  parameters: masked=59
 
-REDACTED
---------
-  params.changed: 59 rows, 2 fields masked (insufficient_privilege: sourcefile, sourceline)
-
-PENDING RESTART
----------------
-  count : 0
-
-CHANGED
--------
-  count : 59 parameters not at their default (sources other than default, override and this connection)
-  this connection sets application_name, default_transaction_read_only, lock_timeout and statement_timeout itself, so
-    their configured values are not shown; per-role and per-database settings show only for this role and database
-  row 1
-    name    : archive_command
-    setting : export TZ=Asia/Shanghai;/home/kingbase/cluster/install/kingbase/bin/sys_rman --config
-              /rman/kbbr_repo/sys_rman.conf --stanza=kingbase archive-push %p
-    source  : configuration file
-    file    : ?
-  row 2
-    name    : archive_mode
-    setting : always
-    source  : configuration file
-    file    : ?
-  row 3
-    name    : control_file_copy
-    setting : /home/kingbase/cluster/install/kingbase/copy_file
-    source  : configuration file
-    file    : ?
-  row 4
-    name    : DateStyle
-    setting : ISO, MDY
-    source  : configuration file
-    file    : ?
-  row 5
-    name    : default_text_search_config
-    setting : pg_catalog.english
-    source  : configuration file
-    file    : ?
-  row 6
-    name    : dynamic_shared_memory_type
-    setting : posix
-    source  : configuration file
-    file    : ?
-  row 7
-    name    : fsync
-    setting : on
-    source  : configuration file
-    file    : ?
-  row 8
-    name    : full_page_writes
-    setting : on
-    source  : configuration file
-    file    : ?
-  row 9
-    name    : hot_standby
-    setting : on
-    source  : configuration file
-    file    : ?
-  row 10
-    name    : hot_standby_feedback
-    setting : on
-    source  : configuration file
-    file    : ?
-  row 11
-    name    : lc_messages
-    setting : C
-    source  : configuration file
-    file    : ?
-  row 12
-    name    : lc_monetary
-    setting : en_US.UTF-8
-    source  : configuration file
-    file    : ?
-  row 13
-    name    : lc_numeric
-    setting : en_US.UTF-8
-    source  : configuration file
-    file    : ?
-  row 14
-    name    : lc_time
-    setting : en_US.UTF-8
-    source  : configuration file
-    file    : ?
-  row 15
-    name    : listen_addresses
-    setting : *
-    source  : configuration file
-    file    : ?
-  row 16
-    name    : log_autovacuum_min_duration
-    setting : 0 ms
-    source  : configuration file
-    file    : ?
-  row 17
-    name    : log_checkpoints
-    setting : on
-    source  : configuration file
-    file    : ?
-  row 18
-    name    : log_connections
-    setting : on
-    source  : configuration file
-    file    : ?
-  row 19
-    name    : log_destination
-    setting : stderr
-    source  : configuration file
-    file    : ?
-  row 20
-    name    : log_disconnections
-    setting : on
-    source  : configuration file
-    file    : ?
-  row 21
-    name    : logging_collector
-    setting : on
-    source  : configuration file
-    file    : ?
-  row 22
-    name    : log_line_prefix
-    setting : %t [%p]: [%l-1] [%x] user=%u,db=%d,app=%a,client=%h
-    source  : configuration file
-    file    : ?
-  row 23
-    name    : log_lock_waits
-    setting : on
-    source  : configuration file
-    file    : ?
-  row 24
-    name    : log_min_duration_statement
-    setting : 1000 ms
-    source  : configuration file
-    file    : ?
-  row 25
-    name    : log_replication_commands
-    setting : on
-    source  : configuration file
-    file    : ?
-  row 26
-    name    : log_rotation_age
-    setting : 1440 min
-    source  : configuration file
-    file    : ?
-  row 27
-    name    : log_statement
-    setting : ddl
-    source  : configuration file
-    file    : ?
-  row 28
-    name    : log_temp_files
-    setting : 0 bytes
-    source  : configuration file
-    file    : ?
-  row 29
-    name    : log_timezone
-    setting : Asia/Shanghai
-    source  : configuration file
-    file    : ?
-  row 30
-    name    : log_truncate_on_rotation
-    setting : on
-    source  : configuration file
-    file    : ?
-  row 31
-    name    : max_connections
-    setting : 100
-    source  : configuration file
-    file    : ?
-  row 32
-    name    : max_prepared_transactions
-    setting : 100
-    source  : configuration file
-    file    : ?
-  row 33
-    name    : max_replication_slots
-    setting : 32
-    source  : configuration file
-    file    : ?
-  row 34
-    name    : max_stack_depth
-    setting : 3072 kB
-    source  : configuration file
-    file    : ?
-  row 35
-    name    : max_wal_senders
-    setting : 32
-    source  : configuration file
-    file    : ?
-  row 36
-    name    : max_wal_size
-    setting : 1024 MB
-    source  : configuration file
-    file    : ?
-  row 37
-    name    : min_wal_size
-    setting : 80 MB
-    source  : configuration file
-    file    : ?
-  row 38
-    name    : ora_input_emptystr_isnull
-    setting : on
-    source  : configuration file
-    file    : ?
-  row 39
-    name    : ora_integer_div_returnfloat
-    setting : on
-    source  : configuration file
-    file    : ?
-  row 40
-    name    : password_encryption
-    setting : scram-sha-256
-    source  : configuration file
-    file    : ?
-  row 41
-    name    : port
-    setting : 54321
-    source  : configuration file
-    file    : ?
-  row 42
-    name    : primary_slot_name
-    setting : repmgr_slot_1
-    source  : configuration file
-    file    : ?
-  row 43
-    name    : shared_buffers
-    setting : 512 MB
-    source  : configuration file
-    file    : ?
-  row 44
-    name    : synchronous_commit
-    setting : remote_apply
-    source  : configuration file
-    file    : ?
-  row 45
-    name    : synchronous_standby_names
-    setting : ANY 1( node2)
-    source  : configuration file
-    file    : ?
-  row 46
-    name    : sys_stat_statements.track
-    setting : none
-    source  : configuration file
-    file    : ?
-  row 47
-    name    : tcp_keepalives_count
-    setting : 0
-    source  : configuration file
-    file    : ?
-  row 48
-    name    : tcp_keepalives_idle
-    setting : 0 s
-    source  : configuration file
-    file    : ?
-  row 49
-    name    : tcp_keepalives_interval
-    setting : 0 s
-    source  : configuration file
-    file    : ?
-  row 50
-    name    : tcp_user_timeout
-    setting : 0 ms
-    source  : configuration file
-    file    : ?
-  row 51
-    name    : TimeZone
-    setting : PRC
-    source  : configuration file
-    file    : ?
-  row 52
-    name    : track_real_stats
-    setting : on
-    source  : configuration file
-    file    : ?
-  row 53
-    name    : wal_compression
-    setting : on
-    source  : configuration file
-    file    : ?
-  row 54
-    name    : wal_keep_segments
-    setting : 512
-    source  : configuration file
-    file    : ?
-  row 55
-    name    : wal_level
-    setting : replica
-    source  : configuration file
-    file    : ?
-  row 56
-    name    : wal_log_hints
-    setting : on
-    source  : configuration file
-    file    : ?
-  row 57
-    name    : wal_receiver_status_interval
-    setting : 2 s
-    source  : configuration file
-    file    : ?
-  row 58
-    name    : wal_receiver_timeout
-    setting : 30000 ms
-    source  : configuration file
-    file    : ?
-  row 59
-    name    : wal_sender_timeout
-    setting : 30000 ms
-    source  : configuration file
-    file    : ?
-  only the parameters this account may read: superuser-only ones are not listed
+PARAMETERS  changed=59  pending_restart=0
+  Non-default settings visible to this role and database. Session overrides hide configured application_name,
+    default_transaction_read_only, lock_timeout and statement_timeout.
+  NAME                          SOURCE              FILE  PENDING
+  archive_command               configuration file  ?     false
+    setting=export TZ=Asia/Shanghai;/home/kingbase/cluster/install/kingbase/bin/sys_rman --config
+      /rman/kbbr_repo/sys_rman.conf --stanza=kingbase archive-push %p context=sighup boot_val=- reset_val=export
+      TZ=Asia/Shanghai;/home/kingbase/cluster/install/kingbase/bin/sys_rman --config /rman/kbbr_repo/sys_rman.conf
+      --stanza=kingbase archive-push %p
+  archive_mode                  configuration file  ?     false
+    setting=always  context=kingbase  boot_val=off  reset_val=always
+  control_file_copy             configuration file  ?     false
+    setting=/home/kingbase/cluster/install/kingbase/copy_file context=kingbase boot_val=-
+      reset_val=/home/kingbase/cluster/install/kingbase/copy_file
+  DateStyle                     configuration file  ?     false
+    setting=ISO, MDY  context=user  boot_val=ISO, MDY  reset_val=ISO, MDY
+  default_text_search_config    configuration file  ?     false
+    setting=pg_catalog.english  context=user  boot_val=pg_catalog.simple  reset_val=pg_catalog.english
+  dynamic_shared_memory_type    configuration file  ?     false
+    setting=posix  context=kingbase  boot_val=posix  reset_val=posix
+  fsync                         configuration file  ?     false
+    setting=on  context=sighup  boot_val=on  reset_val=on
+  full_page_writes              configuration file  ?     false
+    setting=on  context=sighup  boot_val=on  reset_val=on
+  hot_standby                   configuration file  ?     false
+    setting=on  context=kingbase  boot_val=on  reset_val=on
+  hot_standby_feedback          configuration file  ?     false
+    setting=on  context=sighup  boot_val=off  reset_val=on
+  lc_messages                   configuration file  ?     false
+    setting=C  context=superuser  boot_val=''  reset_val=C
+  lc_monetary                   configuration file  ?     false
+    setting=en_US.UTF-8  context=user  boot_val=C  reset_val=en_US.UTF-8
+  lc_numeric                    configuration file  ?     false
+    setting=en_US.UTF-8  context=user  boot_val=C  reset_val=en_US.UTF-8
+  lc_time                       configuration file  ?     false
+    setting=en_US.UTF-8  context=user  boot_val=C  reset_val=en_US.UTF-8
+  listen_addresses              configuration file  ?     false
+    setting=*  context=kingbase  boot_val=localhost  reset_val=*
+  log_autovacuum_min_duration   configuration file  ?     false
+    setting=0 ms  context=sighup  boot_val=-1  reset_val=0
+  log_checkpoints               configuration file  ?     false
+    setting=on  context=sighup  boot_val=off  reset_val=on
+  log_connections               configuration file  ?     false
+    setting=on  context=superuser-backend  boot_val=off  reset_val=on
+  log_destination               configuration file  ?     false
+    setting=stderr  context=sighup  boot_val=stderr  reset_val=stderr
+  log_disconnections            configuration file  ?     false
+    setting=on  context=superuser-backend  boot_val=off  reset_val=on
+  logging_collector             configuration file  ?     false
+    setting=on  context=kingbase  boot_val=off  reset_val=on
+  log_line_prefix               configuration file  ?     false
+    setting=%t [%p]: [%l-1] [%x] user=%u,db=%d,app=%a,client=%h context=sighup boot_val=%m [%p] reset_val=%t [%p]:
+      [%l-1] [%x] user=%u,db=%d,app=%a,client=%h
+  log_lock_waits                configuration file  ?     false
+    setting=on  context=superuser  boot_val=off  reset_val=on
+  log_min_duration_statement    configuration file  ?     false
+    setting=1000 ms  context=superuser  boot_val=-1  reset_val=1000
+  log_replication_commands      configuration file  ?     false
+    setting=on  context=superuser  boot_val=off  reset_val=on
+  log_rotation_age              configuration file  ?     false
+    setting=1440 min  context=sighup  boot_val=1440  reset_val=1440
+  log_statement                 configuration file  ?     false
+    setting=ddl  context=superuser  boot_val=none  reset_val=ddl
+  log_temp_files                configuration file  ?     false
+    setting=0 bytes  context=superuser  boot_val=-1  reset_val=0
+  log_timezone                  configuration file  ?     false
+    setting=Asia/Shanghai  context=sighup  boot_val=GMT  reset_val=Asia/Shanghai
+  log_truncate_on_rotation      configuration file  ?     false
+    setting=on  context=sighup  boot_val=off  reset_val=on
+  max_connections               configuration file  ?     false
+    setting=100  context=kingbase  boot_val=100  reset_val=100
+  max_prepared_transactions     configuration file  ?     false
+    setting=100  context=kingbase  boot_val=0  reset_val=100
+  max_replication_slots         configuration file  ?     false
+    setting=32  context=kingbase  boot_val=10  reset_val=32
+  max_stack_depth               configuration file  ?     false
+    setting=3072 kB  context=superuser  boot_val=500  reset_val=3072
+  max_wal_senders               configuration file  ?     false
+    setting=32  context=kingbase  boot_val=10  reset_val=32
+  max_wal_size                  configuration file  ?     false
+    setting=1024 MB  context=sighup  boot_val=1024  reset_val=1024
+  min_wal_size                  configuration file  ?     false
+    setting=80 MB  context=sighup  boot_val=80  reset_val=80
+  ora_input_emptystr_isnull     configuration file  ?     false
+    setting=on  context=user  boot_val=on  reset_val=on
+  ora_integer_div_returnfloat   configuration file  ?     false
+    setting=on  context=user  boot_val=on  reset_val=on
+  password_encryption           configuration file  ?     false
+    setting=scram-sha-256  context=user  boot_val=md5  reset_val=scram-sha-256
+  port                          configuration file  ?     false
+    setting=54321  context=kingbase  boot_val=54321  reset_val=54321
+  primary_slot_name             configuration file  ?     false
+    setting=repmgr_slot_1  context=kingbase  boot_val=''  reset_val=repmgr_slot_1
+  shared_buffers                configuration file  ?     false
+    setting=512 MB  context=kingbase  boot_val=1024  reset_val=65536
+  synchronous_commit            configuration file  ?     false
+    setting=remote_apply  context=user  boot_val=on  reset_val=remote_apply
+  synchronous_standby_names     configuration file  ?     false
+    setting=ANY 1( node2)  context=sighup  boot_val=''  reset_val=ANY 1( node2)
+  sys_stat_statements.track     configuration file  ?     false
+    setting=none  context=superuser  boot_val=none  reset_val=none
+  tcp_keepalives_count          configuration file  ?     false
+    setting=0  context=user  boot_val=0  reset_val=3
+  tcp_keepalives_idle           configuration file  ?     false
+    setting=0 s  context=user  boot_val=0  reset_val=2
+  tcp_keepalives_interval       configuration file  ?     false
+    setting=0 s  context=user  boot_val=0  reset_val=2
+  tcp_user_timeout              configuration file  ?     false
+    setting=0 ms  context=user  boot_val=0  reset_val=9000
+  TimeZone                      configuration file  ?     false
+    setting=PRC  context=user  boot_val=GMT  reset_val=PRC
+  track_real_stats              configuration file  ?     false
+    setting=on  context=superuser  boot_val=off  reset_val=on
+  wal_compression               configuration file  ?     false
+    setting=on  context=superuser  boot_val=off  reset_val=on
+  wal_keep_segments             configuration file  ?     false
+    setting=512  context=sighup  boot_val=0  reset_val=512
+  wal_level                     configuration file  ?     false
+    setting=replica  context=sighup  boot_val=replica  reset_val=replica
+  wal_log_hints                 configuration file  ?     false
+    setting=on  context=kingbase  boot_val=off  reset_val=on
+  wal_receiver_status_interval  configuration file  ?     false
+    setting=2 s  context=sighup  boot_val=2  reset_val=2
+  wal_receiver_timeout          configuration file  ?     false
+    setting=30000 ms  context=sighup  boot_val=60000  reset_val=30000
+  wal_sender_timeout            configuration file  ?     false
+    setting=30000 ms  context=user  boot_val=60000  reset_val=30000
+  Limited privileges. Superuser-only parameters or source locations may be hidden.

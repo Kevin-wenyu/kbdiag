@@ -22,7 +22,7 @@ func writeConstitutionHeader(w io.Writer, r *Report, cmd string, width int, miss
 	for _, id := range []string{facts.ReplReplayID, facts.ReplSyncID,
 		facts.WALPositionID, facts.SpaceWALID, facts.ArchiveStatusID, facts.ArchiveReadyID,
 		facts.CheckpointLastID, facts.CheckpointStatsID, facts.CheckpointSettingsID,
-		facts.VacuumSettingsID, facts.FreezeLimitsID, "maint.scope",
+		facts.InstInfoID, facts.LicenseInfoID, facts.VacuumSettingsID, facts.FreezeLimitsID, "maint.scope",
 	} {
 		if p := r.Data[id]; p.Status == facts.StatusOK && len(p.Rows) == 0 {
 			missing[id] = "no row returned"

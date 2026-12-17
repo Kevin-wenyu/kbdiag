@@ -16,7 +16,7 @@ func (r *Report) commandHeader(cmd, endpoint string, info map[string]any) string
 	}
 	if endpoint == "" || strings.HasPrefix(endpoint, "/tmp/.s.KINGBASE.") {
 		endpoint = c.Location
-		if port, ok := strings.CutPrefix(c.Endpoint, "/tmp/.s.KINGBASE."); ok && r.Command == "check" {
+		if port, ok := strings.CutPrefix(c.Endpoint, "/tmp/.s.KINGBASE."); ok && info["port"] == nil {
 			endpoint += ":" + port
 		} else if info["port"] != nil {
 			endpoint += ":" + cell(info["port"])
@@ -61,6 +61,16 @@ type outputAlert struct {
 
 func probeLabel(id string) string {
 	switch id {
+	case facts.SQLTopID:
+		return "statements"
+	case facts.SQLShowID:
+		return "sql_profile"
+	case facts.SQLShowActiveID:
+		return "active_sessions"
+	case facts.ParamsChangedID:
+		return "parameters"
+	case "inst.identity":
+		return "identity"
 	case CheckDomainsID:
 		return "domains"
 	case "inst.downstreams", "repl.downstreams":
@@ -198,7 +208,7 @@ func (r *Report) missingProbes() map[string]string {
 				reason = "missing relation metadata"
 			}
 			switch r.Command {
-			case "check", "profile", "progress", "waits", "maint.summary", "vacuum", "freeze", "space", "space.db", "space.tablespace", "obj.summary", "obj.tables", "obj.indexes", "obj.partition", "table", "seq":
+			case "top", "sql.show", "inst.summary", "params", "license", "check", "profile", "progress", "waits", "maint.summary", "vacuum", "freeze", "space", "space.db", "space.tablespace", "obj.summary", "obj.tables", "obj.indexes", "obj.partition", "table", "seq":
 			// These views rely on the header for the full failure reason.
 			default:
 				if strings.HasPrefix(reason, "insufficient_privilege:") {
@@ -212,6 +222,9 @@ func (r *Report) missingProbes() map[string]string {
 	type probeReason struct{ probe, reason string }
 	redByReason := map[probeReason]int{}
 	for _, red := range r.Redacted {
+		if red.ProbeID == facts.ParamsChangedID && red.RowsAffected == 0 && missing[red.ProbeID] == "" {
+			missing[red.ProbeID] = "limited privileges (superuser-only parameters hidden)"
+		}
 		k := probeReason{red.ProbeID, red.Reason}
 		if red.RowsAffected > redByReason[k] {
 			redByReason[k] = red.RowsAffected
@@ -222,7 +235,11 @@ func (r *Report) missingProbes() map[string]string {
 		redTotals[k.probe] += n
 	}
 	for id, n := range redTotals {
-		missing[id] = fmt.Sprintf("masked=%d", n)
+		msg := fmt.Sprintf("masked=%d", n)
+		if why := missing[id]; why != "" {
+			msg = why + "; " + msg
+		}
+		missing[id] = msg
 	}
 	return missing
 }

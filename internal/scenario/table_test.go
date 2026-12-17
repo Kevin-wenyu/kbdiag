@@ -175,7 +175,7 @@ func TestTableAndTopNarrowHierarchy(t *testing.T) {
 			t.Errorf("over width: %q", line)
 		}
 	}
-	if !strings.Contains(b.String(), "queryid=") || !strings.Contains(b.String(), "NEXT\n----") {
+	if !strings.Contains(b.String(), "QUERYID\n  1\n") || !strings.Contains(b.String(), "NEXT\n") {
 		t.Fatal(b.String())
 	}
 }

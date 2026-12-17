@@ -259,7 +259,7 @@ func TestParams(t *testing.T) {
 				t.Errorf("findings=%v exit=%d", got, code)
 			}
 			out, _ := kbdiagText(t, nil, "params")
-			if !strings.Contains(out, "\npending restart: 1\n") || !textRow(out, "max_files_per_process") {
+			if !strings.Contains(out, "pending_restart=1\n") || !(textRow(out, "max_files_per_process") || strings.Contains(out, "NAME=max_files_per_process ")) {
 				t.Errorf("text:\n%s", out)
 			}
 		})

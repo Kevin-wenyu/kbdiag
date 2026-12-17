@@ -21,7 +21,11 @@ func TestAdversarialCLIEndpointRoutingPreservesJSON(t *testing.T) {
 			if err := write(r, false, &text, "/tmp/.s.KINGBASE.54322"); err != nil {
 				t.Fatal(err)
 			}
-			if !strings.Contains(text.String(), "endpoint=/tmp/.s.KINGBASE.54322") {
+			target := "endpoint=/tmp/.s.KINGBASE.54322"
+			if command == "inst.summary" {
+				target = "system@local:54322"
+			}
+			if !strings.Contains(text.String(), target) {
 				t.Fatalf("endpoint lost for %s: %s", command, text.String())
 			}
 			if err := write(r, true, &after); err != nil {

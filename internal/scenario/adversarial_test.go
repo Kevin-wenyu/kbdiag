@@ -42,8 +42,8 @@ func TestAdversarialConcreteNextAndEmptyTargets(t *testing.T) {
 			}{
 				{ObjTables(c, tables, ObjTablesOptions{}), `kbdiag -h '/tmp' -U 'system' -d 'test' object table '"KbAdv-Mix"."Ord-Item 1"'`},
 				{ObjIndexes(c, indexes, ObjIndexesOptions{}), `kbdiag -h '/tmp' -U 'system' -d 'test' object table '"KbAdv-Mix"."Ord-Item 1"'`},
-				{Top(c, top, TopOptions{By: "time"}), "kbdiag sql show --id=-42 --sql-db='test' --sql-user='system'"},
-				{SQLShow(c, show, SQLShowOptions{QueryID: -42}), "kbdiag session 123"},
+				{Top(c, top, TopOptions{By: "time"}), "kbdiag -h '/tmp' -U 'system' -d 'test' sql show --id=-42 --sql-db='test' --sql-user='system'"},
+				{SQLShow(c, show, SQLShowOptions{QueryID: -42}), "kbdiag -h '/tmp' -U 'system' -d 'test' session 123"},
 			} {
 				text := adversarialText(t, tc.r)
 				for _, bad := range []string{"<name>", "<pid>", "<queryid>"} {
@@ -58,7 +58,7 @@ func TestAdversarialConcreteNextAndEmptyTargets(t *testing.T) {
 		})
 	}
 	text := adversarialText(t, Top(c, facts.SQLTop{Status: facts.StatusOK, Rows: []facts.Statement{{}}}, TopOptions{}))
-	if strings.Contains(text, "kbdiag sql show") {
+	if strings.Contains(text, "sql show --id=") {
 		t.Fatal("NULL queryid offered as target")
 	}
 }

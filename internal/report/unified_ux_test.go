@@ -20,7 +20,21 @@ func TestUnifiedDomainCoverageAndCleanOutput(t *testing.T) {
 			t.Run(op+"/"+string(status), func(t *testing.T) {
 				r := New(op, facts.Context{Role: "primary", User: "reader", Location: "local", CollectedAt: time.Unix(0, 0)}, rule.Result{Verdict: rule.VerdictOK})
 				r.AddProbe("test.probe", status, "coverage unavailable", []string{}, [][]any{}, 0)
-				r.layout = func(_ *Report, w io.Writer) error { _, err := fmt.Fprintln(w, "\nevidence: observed"); return err }
+				switch op {
+				case "check":
+					r.SetCheck()
+				case "top":
+					r.SetTop(facts.SQLTop{Status: status}, "time", 0)
+				case "sql.show":
+					r.SetSQLShow(facts.SQLShow{Status: status, ActiveStatus: status}, facts.SQLShowOptions{})
+				case "params":
+					r.SetParams(facts.ParamsChanged{Status: status})
+				case "license":
+					r.SetLicense(facts.LicenseInfo{Status: status})
+				case "inst.summary":
+				default:
+					r.layout = func(_ *Report, w io.Writer) error { _, err := fmt.Fprintln(w, "\nevidence: observed"); return err }
+				}
 				var before, after, out bytes.Buffer
 				r.WriteJSON(&before)
 				if err := r.WriteTextAt(&out, "db:54321"); err != nil {
@@ -31,13 +45,21 @@ func TestUnifiedDomainCoverageAndCleanOutput(t *testing.T) {
 					t.Fatal("text changed JSON")
 				}
 				text := out.String()
-				if !strings.HasPrefix(text, displayCommandLabel(op)+"  OK  (") {
+				prefix := displayCommandLabel(op) + "  OK  ("
+				if r.constitution != nil {
+					prefix = displayCommandLabel(op) + " OK  "
+				}
+				if !strings.HasPrefix(text, prefix) {
 					t.Fatal(text)
 				}
 				if strings.Contains(text, "Repeat this command") || strings.Contains(text, "No WARN/FAIL") || strings.Contains(text, "FINDINGS\n--------") {
 					t.Fatal(text)
 				}
-				if status != facts.StatusOK {
+				if status != facts.StatusOK && r.constitution != nil {
+					if !strings.Contains(strings.Split(text, "\n\n")[0], "UNKNOWN  test.probe: coverage unavailable") {
+						t.Fatal(text)
+					}
+				} else if status != facts.StatusOK {
 					i := strings.Index(text, "COVERAGE\n--------")
 					if i < 0 || i > strings.Index(text, "observed") {
 						t.Fatal(text)
@@ -295,5 +317,22 @@ func TestMaintSQLWhitespace(t *testing.T) {
 	writeRawSQLNext(&b, "  ", `VACUUM "sales"."orders  archive"`, "inspect on the primary after checking the horizon", 32)
 	if !strings.Contains(b.String(), "orders  archive") {
 		t.Fatal(b.String())
+	}
+}
+
+type profileWriter struct{ bytes.Buffer }
+
+func (w *profileWriter) Write(p []byte) (int, error) {
+	if bytes.Contains(p, []byte("identity")) {
+		return 0, io.ErrClosedPipe
+	}
+	return w.Buffer.Write(p)
+}
+
+func TestSQLShowProfileWriteError(t *testing.T) {
+	r := New("sql.show", facts.Context{}, rule.Result{Verdict: rule.VerdictOK})
+	r.SetSQLShow(facts.SQLShow{Status: facts.StatusOK, Rows: []facts.SQLProfile{{}}}, facts.SQLShowOptions{})
+	if err := RenderSQLShow(&profileWriter{}, r); err != io.ErrClosedPipe {
+		t.Fatalf("profile write error: %v", err)
 	}
 }

@@ -10,68 +10,87 @@ import (
 	"github.com/Kevin-wenyu/kbdiag/internal/facts"
 )
 
-// paramsView is the params text layout (plan 2026-09-27 appendix B.5): the
-// parameters waiting for a restart first, then everything someone set.
 type paramsView struct{ p facts.ParamsChanged }
 
 func (r *Report) SetParams(p facts.ParamsChanged) {
-	p = facts.RedactParams(p)
-	v := &paramsView{p: p}
-	r.layout = func(r *Report, w io.Writer) error { return v.write(w) }
+	v := paramsView{p: facts.RedactParams(p)}
+	r.constitution = func(r *Report, w io.Writer) error {
+		if err := writeConstitutionHeader(w, r, "server params", termWidth(w), r.missingProbes()); err != nil {
+			return err
+		}
+		if err := v.write(w); err != nil {
+			return err
+		}
+		if len(v.p.Redacted()) > 0 {
+			if err := sessionLine(w, "  Limited privileges. Superuser-only parameters or source locations may be hidden."); err != nil {
+				return err
+			}
+		}
+		var steps []Next
+		for _, f := range r.Findings {
+			for _, n := range f.Next {
+				if n.Kind == "verify" && n.SQL != "" {
+					steps = append(steps, n)
+				}
+			}
+		}
+		if len(steps) == 0 {
+			return nil
+		}
+		return writeNextSteps(w, r, steps, termWidth(w), 0)
+	}
 }
 
 func (v *paramsView) write(w io.Writer) error {
-	if v.p.Status != facts.StatusOK {
-		writeNotOKAs(w, "changed", v.p.Status, v.p.Reason)
-		return nil
+	p := v.p
+	if p.Status != facts.StatusOK {
+		return viewSection(w, "PARAMETERS  unavailable")
 	}
-	if v.p.Named && len(v.p.Rows) == 1 {
-		x := v.p.Rows[0]
-		fmt.Fprintln(w, "\nparameter (diagnostic session)")
-		writeKV(w, 0, [][2]string{{"name", escapeControl(x.Name)}, {"setting", namedSetting(x.Setting, layoutWidth(w))}, {"unit", cell(x.Unit)}, {"source", escapeControl(x.Source)}, {"file", paramFile(x)}, {"pending_restart", strconv.FormatBool(x.PendingRestart)}})
-		return nil
-	}
-	var pending [][]string
-	for _, x := range v.p.Rows {
-		if x.PendingRestart {
-			pending = append(pending, []string{escapeControl(x.Name), paramDisplay(x), paramFile(x)})
-		}
-	}
-	fmt.Fprintln(w, "\npending restart")
-	writeKV(w, 0, [][2]string{{"count", fmt.Sprint(len(pending))}})
-	if len(pending) > 0 {
-		cols := []TableCol{
-			{Title: "name", Align: AlignLeft},
-			{Title: "running", Align: AlignLeft},
-			{Title: "file", Align: AlignLeft},
-		}
-		if err := writeAlignedTable(w, "  ", cols, pending, layoutWidth(w)); err != nil {
+	if p.Named && len(p.Rows) == 1 {
+		x := p.Rows[0]
+		if err := viewSection(w, "PARAMETER (diagnostic session)"); err != nil {
 			return err
 		}
-	}
-	fmt.Fprintln(w, "\nchanged")
-	writeKV(w, 0, [][2]string{{"count", fmt.Sprintf("%d parameters not at their default (sources other than default, override and this connection)", len(v.p.Rows))}})
-	fmt.Fprintln(w, "  this connection sets application_name, default_transaction_read_only, lock_timeout and statement_timeout itself, so their configured values are not shown; per-role and per-database settings show only for this role and database")
-	if len(v.p.Rows) == 0 {
-		return nil
-	}
-	var rows [][]string
-	for _, x := range v.p.Rows {
-		rows = append(rows, []string{escapeControl(x.Name), paramDisplay(x), escapeControl(x.Source), paramFile(x)})
-	}
-	cols := []TableCol{
-		{Title: "name", Align: AlignLeft},
-		{Title: "setting", Align: AlignLeft},
-		{Title: "source", Align: AlignLeft},
-		{Title: "file", Align: AlignLeft},
-	}
-	if err := writeAlignedTable(w, "  ", cols, rows, layoutWidth(w)); err != nil {
+		if err := writeViewKV(w, []viewKVItem{
+			{"name", x.Name}, {"unit", fullCell(x.Unit)},
+			{"source", x.Source}, {"file", paramFile(x)}, {"context", x.Context},
+			{"boot_val", paramValue(x.BootVal)}, {"reset_val", paramValue(x.ResetVal)},
+			{"pending_restart", strconv.FormatBool(x.PendingRestart)},
+		}); err != nil {
+			return err
+		}
+		// Keep quoted fragments intact, including significant spaces.
+		_, err := fmt.Fprintf(w, "  %-15s : %s\n", "setting", namedSetting(x.Setting, termWidth(w)))
 		return err
 	}
-	if len(v.p.Redacted()) > 0 {
-		fmt.Fprintln(w, "  only the parameters this account may read: superuser-only ones are not listed")
+	var rows [][]string
+	var notes []string
+	pending := 0
+	for _, x := range p.Rows {
+		if x.PendingRestart {
+			pending++
+		}
+		rows = append(rows, []string{escapeControl(x.Name), paramDisplay(x), escapeControl(x.Source), paramFile(x), strconv.FormatBool(x.PendingRestart)})
+		notes = append(notes, fmt.Sprintf("    context=%s  boot_val=%s  reset_val=%s", escapeControl(x.Context), paramValue(x.BootVal), paramValue(x.ResetVal)))
 	}
-	return nil
+	if err := viewSection(w, fmt.Sprintf("PARAMETERS  changed=%d  pending_restart=%d", len(rows), pending)); err != nil {
+		return err
+	}
+	if err := sessionLine(w, "  Non-default settings visible to this role and database. Session overrides hide configured application_name, default_transaction_read_only, lock_timeout and statement_timeout."); err != nil {
+		return err
+	}
+	if len(rows) == 0 {
+		return nil
+	}
+	headers := []string{"NAME", "SETTING", "SOURCE", "FILE", "PENDING"}
+	if !tableFitsWidth("  ", headers, rows, termWidth(w)) {
+		headers = []string{"NAME", "SOURCE", "FILE", "PENDING"}
+		for i, row := range rows {
+			notes[i] = "    setting=" + row[1] + "  " + strings.TrimSpace(notes[i])
+			rows[i] = []string{row[0], row[2], row[3], row[4]}
+		}
+	}
+	return writeTableWithSublines(w, "  ", paletteFor(w), headers, rows, notes)
 }
 
 // paramFile is file:line, the file's base name (they sit in data_directory);

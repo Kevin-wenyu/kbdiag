@@ -1,32 +1,29 @@
-sql top  UNKNOWN  (primary, kbdiag_ro@remote, db=, 2026-09-27T21:20:09+08:00)
-
-REDACTED
---------
-  sql.top: 7 rows, 2 fields masked (insufficient_privilege: query, queryid)
+sql top UNKNOWN  primary  kbdiag_ro@remote  2026-09-27 21:20:09+08
+UNKNOWN  statements: masked=7
 
 STATEMENTS
-----------
-  7 profiles, by total execution time; cumulative since last reset (time unknown); read/temp in blocks
-  scope: instance-wide across all databases (no --sql-db/--sql-user filter; header shows connection db)
-  track=none: retained profiles were collected earlier or under other role/database settings
-  queryid=- user=system database=test
-  total=1.75 s share=59.4% calls=1 mean=1.75 s rows=200000 read=2 temp=342
-  sql=?
-  queryid=- user=system database=test
-  total=503 ms share=17.0% calls=1 mean=503 ms rows=1 read=0 temp=0
-  sql=?
-  queryid=- user=system database=test
-  total=395 ms share=13.4% calls=1 mean=395 ms rows=1 read=0 temp=347
-  sql=?
-  queryid=- user=system database=test
-  total=218 ms share=7.4% calls=2 mean=109 ms rows=2 read=0 temp=0
-  sql=?
-  queryid=- user=system database=test
-  total=74 ms share=2.5% calls=1 mean=74 ms rows=0 read=1 temp=0
-  sql=?
-  queryid=- user=system database=test
-  total=6.56 ms share=0.2% calls=1 mean=6.56 ms rows=0 read=0 temp=0
-  sql=?
-  queryid=- user=system database=test
-  total=0.09 ms share=0.0% calls=1 mean=0.09 ms rows=0 read=0 temp=0
-  sql=?
+  7 profiles by total execution time; cumulative since last reset (time unknown); read/temp in blocks
+  scope: instance-wide across all databases (header shows connection db)
+  track=none: retained profiles may predate disabled collection or reflect other settings.
+  QUERYID    TOTAL  SHARE  CALLS     MEAN      MAX    HIT%    BLKS/C  READ  TEMP  USER@DB
+  ?         1.75 s  59.4%      1   1.75 s   1.75 s  100.0%  2.03e+05     2   342  system@test
+    rows=200000
+    sql: ?
+  ?         503 ms  17.0%      1   503 ms   503 ms  100.0%        33     0     0  system@test
+    rows=1
+    sql: ?
+  ?         395 ms  13.4%      1   395 ms   395 ms  100.0%  5.09e+03     0   347  system@test
+    rows=1
+    sql: ?
+  ?         218 ms   7.4%      2   109 ms   120 ms  100.0%   1.7e+03     0     0  system@test
+    rows=2
+    sql: ?
+  ?          74 ms   2.5%      1    74 ms    74 ms   99.8%       515     1     0  system@test
+    rows=0
+    sql: ?
+  ?        6.56 ms   0.2%      1  6.56 ms  6.56 ms  100.0%       344     0     0  system@test
+    rows=0
+    sql: ?
+  ?        0.09 ms   0.0%      1  0.09 ms  0.09 ms       -         0     0     0  system@test
+    rows=0
+    sql: ?

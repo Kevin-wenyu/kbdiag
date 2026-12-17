@@ -82,6 +82,9 @@ func TestParamsTwoFindingsLongValueRestrictedAnd80Cols(t *testing.T) {
 		t.Fatal(err)
 	}
 	out := buf.String()
+	if strings.Contains(out, "ALTER SYSTEM SET") || !strings.Contains(out, "boot_val") || !strings.Contains(out, "reset_val") {
+		t.Fatal(out)
+	}
 	joined := strings.NewReplacer("\n    ", "", "\n  ", "").Replace(out)
 	if !strings.Contains(joined, "plugin_epsilon_tail_marker") {
 		t.Errorf("long value tail clipped in:\n%s", out)
@@ -96,6 +99,9 @@ func TestParamsTwoFindingsLongValueRestrictedAnd80Cols(t *testing.T) {
 	}
 
 	restrictedRep := Params(v02Context("primary", "kbdiag_ro", "local"), facts.ParamsChanged{Status: facts.StatusOK, Restricted: true})
+	if text := adversarialText(t, restrictedRep); !strings.Contains(text, "limited privileges") || strings.Contains(text, "masked=0") {
+		t.Fatal(text)
+	}
 	if restrictedRep.Verdict != rule.VerdictUNKNOWN || len(restrictedRep.Redacted) == 0 {
 		t.Errorf("expected UNKNOWN + Redacted for restricted empty params, got verdict=%s redacted=%+v", restrictedRep.Verdict, restrictedRep.Redacted)
 	}

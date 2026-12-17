@@ -1,6 +1,7 @@
 package scenario
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -164,4 +165,29 @@ func TestTopTrackNoneScoped(t *testing.T) {
 			t.Fatalf("probe status=%s rows=%d, want ok and 0 rows", rep.Data[facts.SQLTopID].Status, len(rep.Data[facts.SQLTopID].Rows))
 		}
 	})
+}
+
+func TestTopWidthsAndFilteredShare(t *testing.T) {
+	rows := []facts.Statement{
+		{QueryID: i64(-9223372036854775808), Datname: str("app"), TotalExecS: 3, Calls: 2, Rows: 17, SharedBlksHit: 9, SharedBlksRead: 1, Query: str("select '甲  乙'\x1b" + strings.Repeat("中", 100))},
+		{Datname: str("app"), TotalExecS: 1}, {Datname: str("other"), TotalExecS: 100},
+	}
+	r := Top(facts.Context{}, facts.SQLTop{Status: facts.StatusOK, Rows: rows}, TopOptions{By: "time", Limit: 1, SQLDB: "app"})
+	for _, width := range []int{40, 60, 80, 100, 120, 160} {
+		t.Setenv("COLUMNS", fmt.Sprint(width))
+		text := adversarialText(t, r)
+		for _, want := range []string{"sql top OK", "-9223372036854775808", "75.0%", "90.0%", "rows=17", "甲  乙", `\x1b`, "--sql-db='app'"} {
+			if !strings.Contains(text, want) {
+				t.Fatalf("missing %s: %s", want, text)
+			}
+		}
+		if strings.Contains(text, "--sql-user=") || strings.Contains(text, "\x1b") {
+			t.Fatal(text)
+		}
+		for _, line := range strings.Split(text, "\n") {
+			if textWidth(line) > width {
+				t.Fatal(width, line)
+			}
+		}
+	}
 }

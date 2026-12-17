@@ -1,10 +1,7 @@
-sql top  UNKNOWN  (primary, system@local, db=, 2026-09-27T21:20:09+08:00)
-
-COVERAGE
---------
-  sql.top: skipped (sys_stat_statements.track=none: statements are not being collected; set it to top or all)
+sql top UNKNOWN  primary  system@local  2026-09-27 21:20:09+08
+UNKNOWN  statements: sys_stat_statements.track=none: statements are not being collected; set it to top or all
 
 STATEMENTS
-----------
-  0 profiles, by total execution time; cumulative since last reset (time unknown); read/temp in blocks
+  0 profiles by total execution time; cumulative since last reset (time unknown); read/temp in blocks
+  scope: instance-wide across all databases (header shows connection db)
   skipped: sys_stat_statements.track=none: statements are not being collected; set it to top or all
