@@ -1,6 +1,7 @@
 maint freeze FAIL  primary  system@local  2026-09-27 21:20:09+08
 FAIL database template0 is 2146483652 xids old, at or past the stop limit 2146483647: the server refuses new transaction
   IDs or multixacts, so writes fail
+  Cause: template0 has datallowconn=false; autovacuum freezes it automatically, or use single-user mode if stalled
 FAIL database bad\x1b[31m is 2147483647 xids old, at or past the stop limit 2146483647 and 2147483647 multixacts old, at
   or past the stop limit 2147483547: the server refuses new transaction IDs or multixacts, so writes fail
 UNKNOWN  freeze_limits: XX000: boom
@@ -9,12 +10,12 @@ UNKNOWN  freeze_tables: timeout 57014: canceling statement due to statement time
 LIMITS
   freeze_max_age      : ?
   mxid_freeze_max_age : ?
-  stop_limit          : 32-bit XID: 2146483647
+  stop_limit          : ?
 
 DATABASES (2)  instance-wide
   DATABASE        XID AGE  MAX%  TO MAX    MXID AGE  TO STOP
-  bad\x1b[31m  2147483647     ?       ?  2147483647        0
-  template0    2146483652     ?       ?           0        0
+  bad\x1b[31m  2147483647     ?       ?  2147483647        ?
+  template0    2146483652     ?       ?           0        ?
 
 TABLES
   Current database, schemas=all (use --schema to narrow)

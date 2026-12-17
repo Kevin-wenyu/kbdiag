@@ -14,7 +14,8 @@ import (
 
 type Report struct {
 	clusterEventsLimit *int
-	xid64              bool
+	xidBytes           int
+	maintScope         maintScope
 	Command            string           `json:"command"`
 	Verdict            rule.Verdict     `json:"verdict"`
 	Context            Context          `json:"context"`
@@ -86,7 +87,7 @@ type Redacted struct {
 
 func New(command string, c facts.Context, r rule.Result) *Report {
 	rep := &Report{
-		xid64:      c.Caps.Is64BitXID(),
+		xidBytes:   c.Caps.XIDBytes,
 		connTarget: c,
 		Command:    command,
 		Verdict:    r.Verdict,

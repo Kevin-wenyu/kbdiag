@@ -87,6 +87,13 @@ func TestFreezeTextEdges(t *testing.T) {
 	}}
 	rep := Freeze(v02Context("primary", "system", "local"), d, facts.FreezeTables{Status: facts.StatusSkipped, Reason: "timeout 57014: canceling statement due to statement timeout"},
 		facts.FreezeLimits{Status: facts.StatusError, Reason: "XX000: boom"}, FreezeOptions{Limit: 20})
+	var out bytes.Buffer
+	if err := rep.WriteText(&out); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(strings.Join(strings.Fields(out.String()), " "), "template0 has datallowconn=false; autovacuum freezes it automatically, or use single-user mode if stalled") {
+		t.Error("missing freeze cause")
+	}
 	assertGolden(t, "freeze_edges", rep)
 	if rep.Verdict != rule.VerdictFAIL || len(rep.Findings) != 2 {
 		t.Errorf("verdict=%s findings=%d", rep.Verdict, len(rep.Findings))

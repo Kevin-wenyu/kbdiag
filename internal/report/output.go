@@ -342,7 +342,11 @@ func (r *Report) viewHeader(cmd string, width int, missing map[string]string) []
 						msg = fmt.Sprintf("PID %d reached the lock wait threshold", pid)
 					}
 				}
-				alerts = append(alerts, outputAlert{level: level, line: string(level) + "  " + msg})
+				a := outputAlert{level: level, line: string(level) + "  " + msg}
+				if cause := deref(f.Cause); cause != "" {
+					a.note = "  Cause: " + cause
+				}
+				alerts = append(alerts, a)
 			}
 		}
 	}

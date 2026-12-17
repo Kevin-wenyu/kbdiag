@@ -86,7 +86,7 @@ func (v *waitsView) write(r *Report, w io.Writer) error {
 		return identifierCell(a.State) < identifierCell(b.State)
 	})
 	unknown := hidden + untracked
-	summary := fmt.Sprintf("%d sessions", busy)
+	summary := plural(busy, "session", "sessions")
 	if unknown > 0 {
 		summary = fmt.Sprintf("%d visible (%d unknown: masked or untracked)", busy, unknown)
 	}

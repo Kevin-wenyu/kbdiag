@@ -56,7 +56,7 @@ func writeObjOverview(w io.Writer, r *Report, cmd, title, scope string) error {
 }
 
 func deadPercent(live, dead *int64) string {
-	if live != nil && dead != nil {
+	if live != nil && dead != nil && *live >= 0 && *dead >= 0 {
 		if total := float64(*live) + float64(*dead); total > 0 {
 			return fmt.Sprintf("%.1f%%", float64(*dead)*100/total)
 		}

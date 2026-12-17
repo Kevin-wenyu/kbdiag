@@ -31,7 +31,7 @@ func RenderMaintSummary(r *Report, w io.Writer) error {
 	limits := r.Data[facts.FreezeLimitsID].firstRow()
 	maxAge, _ := limits["autovacuum_freeze_max_age"].(int64)
 	mxMax, _ := limits["autovacuum_multixact_freeze_max_age"].(int64)
-	freeze := freezeLimitItems(limits, r.xid64 || maxAge > facts.XIDStopAge)
+	freeze := freezeLimitItems(limits, r.freezeBits(limits))
 	highAge := false
 	for _, src := range []struct{ id, key, name string }{
 		{facts.FreezeDatabasesID, "oldest_db", "datname"},
@@ -65,12 +65,16 @@ func RenderMaintSummary(r *Report, w io.Writer) error {
 	if err := maintCheckpoint(w, r); err != nil {
 		return err
 	}
-	db := r.viewDBArg()
-	next := []string{"kbdiag maint vacuum" + db, "kbdiag maint freeze" + db, "kbdiag wal checkpoint"}
+	var next []string
+	if scope, safe := objScopeArgs(r.maintScope.schemas, r.maintScope.allSchemas); safe {
+		args := r.viewDBArg() + scope
+		next = append(next, "kbdiag maint vacuum"+args, "kbdiag maint freeze"+args)
+	}
+	next = append(next, "kbdiag wal checkpoint")
 	if due || highAge {
 		next = append(next, "kbdiag txn")
 	}
-	return writeConstitutionNext(w, r, next, width, 0)
+	return writeConstitutionNext(w, r, next, width, 6)
 }
 
 func (p Probe) firstRow() map[string]any {

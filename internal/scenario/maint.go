@@ -80,6 +80,7 @@ func MaintSummary(c facts.Context, d MaintSummaryData, o MaintSummaryOptions) *r
 		Vacuum(c, d.VacuumTables, d.Progress, d.Settings, VacuumOptions{Limit: o.Limit}),
 		Freeze(c, d.Databases, d.Tables, d.Limits, FreezeOptions{Limit: o.Limit}),
 		Checkpoint(c, d.CheckpointStats, d.CheckpointLast, d.CheckpointSettings))
+	out.SetMaintScope(schemas, o.AllSchemas)
 	scope := strings.Join(schemas, ", ")
 	if o.AllSchemas {
 		scope = "all schemas"

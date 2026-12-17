@@ -133,10 +133,10 @@ func tableFitsWidth(indent string, headers []string, rows [][]string, width int)
 			for len(widths) <= i {
 				widths = append(widths, 0)
 			}
-			widths[i] = max(widths[i], len(domainASCII(s)))
+			widths[i] = max(widths[i], displayWidth(escapeControl(s)))
 		}
 	}
-	total := len(indent) + max(0, len(widths)-1)*2
+	total := displayWidth(escapeControl(indent)) + max(0, len(widths)-1)*2
 	for _, n := range widths {
 		total += n
 	}

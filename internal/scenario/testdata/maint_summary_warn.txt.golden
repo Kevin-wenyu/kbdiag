@@ -35,6 +35,4 @@ NEXT
   kbdiag -d archive freeze  # its oldest tables
   VACUUM (FREEZE, VERBOSE) <table>
     # connected to database archive, oldest tables first; requires table owner or superuser
-  kbdiag maint vacuum
-  kbdiag maint freeze
-  kbdiag wal checkpoint
+  kbdiag maint vacuum --schema 'public'

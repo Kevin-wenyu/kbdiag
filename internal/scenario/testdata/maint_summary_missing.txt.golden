@@ -10,9 +10,9 @@ FREEZE
   db-level freeze is instance-wide
   freeze_max_age      : ?
   mxid_freeze_max_age : ?
-  stop_limit          : 32-bit XID: 2146483647
+  stop_limit          : ?
 
 NEXT
-  kbdiag maint vacuum
-  kbdiag maint freeze
+  kbdiag maint vacuum --schema 'public' --schema 'sales'
+  kbdiag maint freeze --schema 'public' --schema 'sales'
   kbdiag wal checkpoint

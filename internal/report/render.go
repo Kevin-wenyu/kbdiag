@@ -51,7 +51,7 @@ func (r *Report) WriteTextAt(w io.Writer, endpoint string) error {
 		return err
 	}
 	switch r.Command {
-	case "wal.retention", "space.db", "space.tablespace", "repl", "slots", "cluster", "wal", "archive", "checkpoint", "vacuum", "freeze", "params", "license", "status", "space", "seq", "ha.summary", "inst.summary":
+	case "wal.retention", "space.db", "space.tablespace", "repl", "slots", "cluster", "wal", "archive", "checkpoint", "params", "license", "status", "space", "seq", "ha.summary", "inst.summary":
 		if r.layout != nil || r.slots != nil || strings.HasSuffix(r.Command, ".summary") {
 			text := *r
 			return renderDomainBody(&text, w)

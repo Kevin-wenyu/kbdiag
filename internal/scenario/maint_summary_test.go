@@ -132,11 +132,11 @@ func TestMaintDashboard(t *testing.T) {
 		if err := report.RenderMaintSummary(r, &direct); err != nil || direct.String() != out.String() {
 			t.Fatal(err, direct.String())
 		}
-		wants := []string{"\nVACUUM\n", "schemas=public", "top_dead", "public.orders", "\nFREEZE\n", "db-level freeze is instance-wide", "oldest_db", "oldest_table", "public.events", "\nCHECKPOINT\n", "checkpoint_tli=3", "timed=1309", "requested=0", "max_wal_size", "\nNEXT\n", "kbdiag maint vacuum", "kbdiag maint freeze", "kbdiag wal checkpoint"}
+		wants := []string{"\nVACUUM\n", "schemas=public", "top_dead", "public.orders", "\nFREEZE\n", "db-level freeze is instance-wide", "oldest_db", "oldest_table", "public.events", "\nCHECKPOINT\n", "checkpoint_tli=3", "timed=1309", "requested=0", "max_wal_size", "\nNEXT\n", "kbdiag maint vacuum"}
 		if warning {
 			wants = append(wants, "maint WARN", "archive", "due=1", "table_disabled=1", "VACUUM ", "kbdiag txn")
 		} else {
-			wants = append(wants, "maint OK", "due=0", "table_disabled=0")
+			wants = append(wants, "kbdiag maint freeze", "kbdiag wal checkpoint", "maint OK", "due=0", "table_disabled=0")
 		}
 		for _, want := range wants {
 			if !strings.Contains(out.String(), want) {
@@ -168,6 +168,62 @@ func TestMaintDashboardNarrow(t *testing.T) {
 			}
 		} else if !strings.Contains(text, "shown") || !strings.Contains(text, "kbdiag txn") {
 			t.Fatal(text)
+		}
+	}
+}
+
+func TestMaintNextScope(t *testing.T) {
+	t.Setenv("COLUMNS", "120")
+	c := facts.Context{Endpoint: "localhost:54321", Database: "test", Port: 54321}
+	for _, tc := range []struct {
+		o    MaintSummaryOptions
+		want string
+	}{
+		{MaintSummaryOptions{Schemas: []string{"sales, east", "ops"}}, " --schema 'sales, east' --schema 'ops'"},
+		{MaintSummaryOptions{}, " --schema 'public'"},
+		{MaintSummaryOptions{AllSchemas: true}, " --all-schemas"},
+		{MaintSummaryOptions{Schemas: []string{"unsafe\nname"}}, ""},
+	} {
+		var out bytes.Buffer
+		if err := MaintSummary(c, MaintSummaryData{}, tc.o).WriteText(&out); err != nil {
+			t.Fatal(err)
+		}
+		for _, leaf := range []string{"vacuum", "freeze"} {
+			cmd := "maint " + leaf
+			if tc.want == "" {
+				if strings.Contains(out.String(), cmd) {
+					t.Error(out.String())
+				}
+				continue
+			}
+			if !strings.Contains(out.String(), "-d 'test' "+cmd+tc.want) {
+				t.Error(out.String())
+			}
+		}
+	}
+}
+
+func TestMaintStopLimit(t *testing.T) {
+	for _, tc := range []struct {
+		size int
+		age  int64
+		want string
+	}{
+		{0, 0, "?"}, {4, 0, "32-bit XID"}, {8, 0, "64-bit XID"}, {0, facts.XIDStopAge, "32-bit XID"}, {4, facts.XIDStopAge + 1, "64-bit XID"},
+	} {
+		c := facts.Context{Caps: facts.Capabilities{XIDBytes: tc.size}}
+		d := MaintSummaryData{Limits: facts.FreezeLimits{Status: facts.StatusSkipped}}
+		if tc.age > 0 {
+			d.Limits = facts.FreezeLimits{Status: facts.StatusOK, Rows: []facts.FreezeLimit{{FreezeMaxAge: tc.age}}}
+		}
+		for _, r := range []*report.Report{MaintSummary(c, d, MaintSummaryOptions{}), Freeze(c, d.Databases, d.Tables, d.Limits, FreezeOptions{})} {
+			var out bytes.Buffer
+			if err := r.WriteText(&out); err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(strings.Join(strings.Fields(out.String()), " "), "stop_limit : "+tc.want) {
+				t.Errorf("%s size=%d age=%d: %s", r.Command, tc.size, tc.age, out.String())
+			}
 		}
 	}
 }

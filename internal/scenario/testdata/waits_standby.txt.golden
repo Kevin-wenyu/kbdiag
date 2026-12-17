@@ -1,7 +1,7 @@
 session waits OK  standby  system@local  2026-09-26 19:42:37+08
 
 ACTIVE / WAITING
-  active/waiting : 1 sessions
+  active/waiting : 1 session
   WAIT_EVENT     SESSIONS  STATE   PIDS
   Lock:advisory         1  active  422855
 

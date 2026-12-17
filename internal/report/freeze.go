@@ -10,15 +10,28 @@ import (
 	"github.com/Kevin-wenyu/kbdiag/internal/facts"
 )
 
-type freezeView struct {
+type maintScope struct {
 	schemas    []string
 	allSchemas bool
-	is64BitXID bool
 }
 
-func freezeLimitItems(row map[string]any, is64Bit bool) []viewKVItem {
-	stop := fmt.Sprintf("32-bit XID: %d", facts.XIDStopAge)
-	if is64Bit {
+func (r *Report) freezeBits(limits map[string]any) int {
+	maxAge, _ := limits["autovacuum_freeze_max_age"].(int64)
+	if r.xidBytes >= 8 || maxAge > facts.XIDStopAge {
+		return 64
+	}
+	if r.xidBytes == 4 || limits != nil {
+		return 32
+	}
+	return 0
+}
+
+func freezeLimitItems(row map[string]any, bits int) []viewKVItem {
+	stop := "?"
+	switch bits {
+	case 32:
+		stop = fmt.Sprintf("32-bit XID: %d", facts.XIDStopAge)
+	case 64:
 		stop = "64-bit XID: not applicable"
 	}
 	return []viewKVItem{
@@ -35,7 +48,8 @@ func freezeAge(v any) string {
 	return "?"
 }
 
-func (v *freezeView) write(r *Report, w io.Writer) error {
+func writeFreeze(r *Report, w io.Writer) error {
+	v := r.maintScope
 	width := termWidth(w)
 	missing := r.missingProbes()
 	limits := r.Data[facts.FreezeLimitsID].firstRow()
@@ -46,8 +60,8 @@ func (v *freezeView) write(r *Report, w io.Writer) error {
 		return err
 	}
 	maxAge, _ := limits["autovacuum_freeze_max_age"].(int64)
-	is64Bit := v.is64BitXID || maxAge > facts.XIDStopAge
-	if err := writeViewKV(w, freezeLimitItems(limits, is64Bit)); err != nil {
+	bits := r.freezeBits(limits)
+	if err := writeViewKV(w, freezeLimitItems(limits, bits)); err != nil {
 		return err
 	}
 	if p := r.Data[facts.FreezeDatabasesID]; p.Status == facts.StatusOK {
@@ -79,10 +93,10 @@ func (v *freezeView) write(r *Report, w io.Writer) error {
 				of = fmt.Sprintf("%.0f%%", math.Floor(float64(age)*100/float64(maxAge)))
 			}
 			left := "?"
-			if ok {
+			if ok && bits == 32 {
 				left = fmt.Sprint(max(0, facts.XIDStopAge-age))
 			}
-			if is64Bit {
+			if bits == 64 {
 				left = "-"
 			}
 			rows = append(rows, []string{identifierCell(row["datname"]), freezeAge(row["xid_age"]), of, margin, freezeAge(row["mxid_age"]), left})
