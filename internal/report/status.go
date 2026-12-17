@@ -266,13 +266,19 @@ func (r *Report) statusReplication(width int) []string {
 		value := shortSize(gap)
 		if missing > 0 {
 			value = fmt.Sprintf("unknown (%d missing)", missing)
-		} else if maxLagS > 0 {
-			value += " (lag " + shortAge(maxLagS) + ")"
+		}
+		lagField := ""
+		if maxLagS > 0 {
+			if maskedCount > 0 {
+				lagField = "  visible_max_replay_lag=" + shortAge(maxLagS)
+			} else {
+				lagField = "  max_replay_lag=" + shortAge(maxLagS)
+			}
 		}
 		if maskedCount > 0 {
-			lines = append(lines, fmt.Sprintf("replication  streaming=%d/%d  masked=%d%s  visible_max_replay_gap=%s", streaming, visible, maskedCount, sync, value))
+			lines = append(lines, fmt.Sprintf("replication  streaming=%d/%d  masked=%d%s  visible_max_replay_gap=%s%s", streaming, visible, maskedCount, sync, value, lagField))
 		} else {
-			lines = append(lines, fmt.Sprintf("replication  streaming=%d/%d%s  max_replay_gap=%s", streaming, len(rows), sync, value))
+			lines = append(lines, fmt.Sprintf("replication  streaming=%d/%d%s  max_replay_gap=%s%s", streaming, len(rows), sync, value, lagField))
 		}
 	}
 	return lines

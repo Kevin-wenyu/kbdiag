@@ -2,7 +2,6 @@ package scenario
 
 import (
 	"bytes"
-	"fmt"
 	"reflect"
 	"strings"
 	"testing"
@@ -246,16 +245,15 @@ func TestStatusReplicationIPAndMasking(t *testing.T) {
 		"             node3  192.168.105.12  streaming  quorum  replay_gap=12 MB (lag 4s)",
 	)
 
-	// 4 standbys (>3): summary line.
-	var four []facts.Replica
-	for k := 1; k <= 4; k++ {
-		four = append(four, facts.Replica{
-			ApplicationName: str(fmt.Sprintf("node%d", k+1)), ClientAddr: str(fmt.Sprintf("192.168.105.%d", 10+k)),
-			State: str("streaming"), SyncState: str("quorum"), ReplayLagBytes: i64(int64(k) << 20), ReplayLagS: f64(float64(k)),
-		})
+	// 4 standbys (>3): summary line with independent byte-gap and time-lag maxima from different replicas.
+	four := []facts.Replica{
+		{ApplicationName: str("node2"), ClientAddr: str("192.168.105.11"), State: str("streaming"), SyncState: str("quorum"), ReplayLagBytes: i64(12 << 20), ReplayLagS: f64(1)},
+		{ApplicationName: str("node3"), ClientAddr: str("192.168.105.12"), State: str("streaming"), SyncState: str("quorum"), ReplayLagBytes: i64(2 << 20), ReplayLagS: f64(15)},
+		{ApplicationName: str("node4"), ClientAddr: str("192.168.105.13"), State: str("streaming"), SyncState: str("quorum"), ReplayLagBytes: i64(1 << 20), ReplayLagS: f64(2)},
+		{ApplicationName: str("node5"), ClientAddr: str("192.168.105.14"), State: str("streaming"), SyncState: str("quorum"), ReplayLagBytes: i64(0), ReplayLagS: f64(0)},
 	}
 	signalText(t, makeRep(facts.ReplDownstreams{Status: facts.StatusOK, Rows: four}), rule.VerdictOK,
-		"replication  streaming=4/4  sync=4/1  max_replay_gap=4096 kB (lag 4s)",
+		"replication  streaming=4/4  sync=4/1  max_replay_gap=12 MB  max_replay_lag=15s",
 	)
 
 	// 4 standbys all masked: must report unknown (masked), never streaming=0/4.
