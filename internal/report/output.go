@@ -36,11 +36,11 @@ func (r *Report) nextLines(commands []string, width, limit int) []string {
 	seen := map[string]bool{}
 	for _, cmd := range commands {
 		full, ok := r.formatNextCommand(cmd)
-		if !ok || seen[full] || escapeControl(full) != full || displayWidth(full)+2 > width {
+		if !ok || seen[full] || escapeControl(full) != full || (limit > 0 && displayWidth(full)+2 > width) {
 			continue
 		}
 		seen[full] = true
-		out = append(out, "  "+full)
+		out = append(out, wrapShellTokens("  ", full, "    ", width)...)
 		if len(seen) == limit {
 			break
 		}
@@ -71,6 +71,12 @@ func probeLabel(id string) string {
 		return "instance"
 	case "inst.upstream":
 		return "receiver"
+	case facts.LockListID:
+		return "locks"
+	case facts.LockListID + ".wait_s":
+		return "wait_time"
+	case facts.LockListID + ".blocked_by":
+		return "blockers"
 	case "wait.summary":
 		return "clients"
 	case facts.StatusLockWaitID:

@@ -280,7 +280,7 @@ Report
 
 #### 示例：locks
 
-`lock` 注入：holder 持 AccessExclusiveLock，waiter 在等。只显示一层直接阻塞者，多级链是 v0.2 以后的 `locks --tree`。每个等锁超过阈值的会话各出一条 `lock.waiting`；表里只列等锁的行，以及挡路会话在同一对象上持有的锁。
+`lock` 注入：holder 持 AccessExclusiveLock，waiter 在等。JSON 记录直接阻塞者，文本按这些边展开多级链。每个等锁超过阈值的会话各出一条 `lock.waiting`；表里只列等锁的行，以及挡路会话在同一对象上持有的锁。
 
 ```json
 {
@@ -379,6 +379,14 @@ Report
   ]
 }
 ```
+
+#### v2.5 lock 文本契约
+
+- 首行使用 `lock <VERDICT>  <role>  <user>@<endpoint>[  db=<db>]  <timestamp>`。无等待且采集正常时第二行是 `No lock waits observed.`。采集失败显示原因。
+- 告警先于 `SUMMARY`。根阻塞者按去重后的下游会话数、最长可见等待排序。等待中的 AccessExclusiveLock 挡住同对象上的后续请求时提示 DDL 队列，PID 0 提示 2PC，无法关联的 GID 写作 `?`。这些文本提示不改变阈值、判定和退出码。
+- `ROOT BLOCKERS` 展示状态、可见事务时长、非普通后台类型、用户与来源、应用、持锁对象和可见 SQL。子节点按 PID 展示各请求与时长。`--tree` 补充等待者身份与 SQL。多父节点只在影响最大的父节点展开，列出其他父节点。环路标记回边并终止。未探测的等待者单列，与已探测但无可见阻塞者区分。
+- `--limit` 限制文本展示的等待 PID 数，0 不限。PID 和 `--table` 按连通分量取交集，判定仍覆盖采集全域。跨库 `db.oid` 提供保留连接参数的 `lock -d db`。中文可见，控制字符转义。
+- 仅非空 `waitstart` 给出精确时长。V8R6 和 V9 空起点逐行标 `<=… (est.)`，表示来自 `state_change` 的估计上界。被遮蔽的时间显示 `? (masked)`，隐藏事务时长与 SQL。JSON 保持 `locks`、`lock.list` 七列及 `lock.waiting` 证据结构，估算依据写入 symptom。
 
 #### v2.5 status 文本示例
 

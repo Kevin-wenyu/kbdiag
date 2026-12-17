@@ -68,7 +68,7 @@ func lockFacts(wait float64) facts.LockList {
 	return facts.LockList{Status: facts.StatusOK, Rows: []facts.Lock{
 		{PID: i32(236153), Locktype: "relation", Relation: rel, Mode: "AccessExclusiveLock", Granted: true},
 		{PID: i32(236153), Locktype: "virtualxid", Mode: "ExclusiveLock", Granted: true},
-		{PID: i32(236155), Locktype: "relation", Relation: rel, Mode: "AccessShareLock", WaitS: f64(wait), BlockedBy: []int32{236153}},
+		{PID: i32(236155), Locktype: "relation", Relation: rel, Mode: "AccessShareLock", WaitS: f64(wait), WaitExact: true, BlockedBy: []int32{236153}},
 		{PID: i32(236155), Locktype: "virtualxid", Mode: "ExclusiveLock", Granted: true},
 		{PID: i32(3000), Locktype: "relation", Relation: str("public.other"), Mode: "RowExclusiveLock", Granted: true},
 	}}
@@ -370,6 +370,12 @@ func TestLocksText(t *testing.T) {
 	} {
 		t.Run(x.golden, func(t *testing.T) {
 			c, l := locksCapture(t, x.capture)
+			// The seven captured columns omit activity visibility. Simulate a masked holder too.
+			if x.golden == "locks_ro" {
+				for i := range l.Rows {
+					l.Rows[i].Masked = true
+				}
+			}
 			if x.golden == "locks_prepared" {
 				l.Rows = append(l.Rows, facts.Lock{Locktype: "relation", Relation: str("public.kbdiag_inj_2pc"), Mode: "RowExclusiveLock", Granted: true})
 			}
@@ -408,9 +414,9 @@ func TestLocksPileUp(t *testing.T) {
 	c, _ := locksCapture(t, "locks_node1_clean")
 	rel, other := str("public.orders"), str("public.长表名")
 	l := facts.LockList{Status: facts.StatusOK, Rows: []facts.Lock{
-		{PID: i32(100), Locktype: "relation", Relation: rel, Mode: "AccessExclusiveLock", Granted: true},
+		{PID: i32(100), Locktype: "relation", Relation: rel, Mode: "AccessExclusiveLock", Granted: true, State: str("idle in transaction"), XactAgeS: f64(183), User: str("alice"), ClientAddr: str("10.0.0.8"), App: str("订单服务"), Query: str("LOCK TABLE public.orders IN ACCESS EXCLUSIVE MODE")},
 		{PID: i32(100), Locktype: "virtualxid", Mode: "ExclusiveLock", Granted: true},
-		{PID: i32(101), Locktype: "relation", Relation: rel, Mode: "RowExclusiveLock", WaitS: f64(120.4), BlockedBy: []int32{100}},
+		{PID: i32(101), Locktype: "relation", Relation: rel, Mode: "AccessExclusiveLock", WaitExact: true, WaitS: f64(120.4), BlockedBy: []int32{100}},
 		{PID: i32(102), Locktype: "relation", Relation: rel, Mode: "AccessShareLock", WaitS: f64(30), BlockedBy: []int32{100, 101, 100}}, // parallel worker
 		{PID: i32(103), Locktype: "relation", Relation: rel, Mode: "AccessShareLock", Masked: true, BlockedBy: []int32{100, 101}},
 		{Locktype: "relation", Relation: other, Mode: "ShareLock", Granted: true},
@@ -445,7 +451,12 @@ func TestSessionText(t *testing.T) {
 	} {
 		t.Run(x.golden, func(t *testing.T) {
 			c := loadCapture(t, x.capture)
-			rep, _ := Session(c.context(t), c.sessionActivity(t), c.lockList(t), SessionOptions{PID: x.pid, Thresholds: x.th})
+			// Exercise the exact-wait wording of the existing session fixtures.
+			locks := c.lockList(t)
+			for i := range locks.Rows {
+				locks.Rows[i].WaitExact = locks.Rows[i].WaitS != nil
+			}
+			rep, _ := Session(c.context(t), c.sessionActivity(t), locks, SessionOptions{PID: x.pid, Thresholds: x.th})
 			assertGolden(t, x.golden, rep)
 		})
 	}

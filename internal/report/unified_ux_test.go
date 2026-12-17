@@ -108,7 +108,7 @@ func TestLockBlockerIdentityRedactionAndPreparedGID(t *testing.T) {
 		if masked && strings.Contains(out.String(), query) {
 			t.Fatal("masked SQL leaked")
 		}
-		if !masked && (!strings.Contains(out.String(), "user=alice app=batch") || !strings.Contains(out.String(), query)) {
+		if !masked && (!strings.Contains(out.String(), "alice  app=batch") || !strings.Contains(out.String(), query)) {
 			t.Fatal(out.String())
 		}
 	}

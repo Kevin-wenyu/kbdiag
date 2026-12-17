@@ -707,11 +707,11 @@
       1
     ],
     "assert_contains": [
-      "BLOCKING TREE",
-      "[root holder]",
+      "ROOT BLOCKERS",
+      "DDL queue pileup",
       "[DDL queue predecessor]",
       "public.orders",
-      "waits :"
+      "waited "
     ],
     "purpose": "Require a real holder, queued DDL and waiters.",
     "purpose_zh": "验证真实持锁者、DDL 队列及下游等待者。",

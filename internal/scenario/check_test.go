@@ -460,7 +460,7 @@ func TestCheckGoldens(t *testing.T) {
 	t.Run("warn_fail", func(t *testing.T) {
 		d := healthyCheck()
 		d.License.Rows[0].ValidDays = i64(-1)
-		d.Locks.Rows = []facts.Lock{{PID: i32(7), Locktype: "relation", Relation: str("public.orders"), Mode: "AccessExclusiveLock", WaitS: f64(25), BlockedBy: []int32{8}}}
+		d.Locks.Rows = []facts.Lock{{PID: i32(7), Locktype: "relation", Relation: str("public.orders"), Mode: "AccessExclusiveLock", WaitS: f64(25), WaitExact: true, BlockedBy: []int32{8}}}
 		assertGolden(t, "check_warn_fail", Check(c, d, rule.Defaults))
 	})
 	t.Run("partial_unknown", func(t *testing.T) {

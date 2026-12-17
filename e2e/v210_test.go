@@ -73,7 +73,7 @@ func TestV210Chain1LockWaits(t *testing.T) {
 		}
 
 		treeText, tcode := kbdiagText(t, nil, "lock", "--tree", "--lock-wait-warn=1")
-		if tcode != 1 || !strings.Contains(treeText, "[BLOCKING TREE]") || !strings.Contains(treeText, "PID "+holder) {
+		if tcode != 1 || !strings.Contains(treeText, "ROOT BLOCKERS") || !strings.Contains(treeText, "PID "+holder) {
 			t.Fatalf("lock --tree unexpected (code=%d):\n%s", tcode, treeText)
 		}
 
@@ -157,7 +157,7 @@ func TestV210Chain1LockWaits(t *testing.T) {
 			t.Fatalf("stale lock sessions left before recovery check: %s", got)
 		}
 		recText, recCode := kbdiagText(t, nil, "lock", "--tree", "--lock-wait-warn=1")
-		if recCode != 0 || !strings.Contains(recText, "No lock waits observed") || strings.Contains(recText, "[BLOCKING TREE]") {
+		if recCode != 0 || !strings.Contains(recText, "No lock waits observed") || strings.Contains(recText, "ROOT BLOCKERS") {
 			t.Fatalf("post-release lock --tree = code=%d, want 0 and empty waits:\n%s", recCode, recText)
 		}
 		recJSON, recJSONCode := kbdiag(t, nil, "lock", "--tree", "--lock-wait-warn=1")
