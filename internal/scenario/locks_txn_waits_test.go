@@ -17,19 +17,7 @@ func batch2Body(t *testing.T, rep *report.Report) string {
 	if err := rep.WriteText(&b); err != nil {
 		t.Fatal(err)
 	}
-	text := b.String()
-	if rep.Command == "locks" || rep.Command == "txn" {
-		return text
-	}
-	// The shared header/findings are owned by render.go; verify this batch's
-	// hierarchy from its first domain section, including server-originated data.
-	section := "OVERVIEW\n--------"
-
-	start := strings.Index(text, section)
-	if start < 0 {
-		t.Fatalf("missing domain summary: %s", text)
-	}
-	return text[start:]
+	return b.String()
 }
 func batch2Lock(pid int32, rel, mode string, blockers ...int32) facts.Lock {
 	return facts.Lock{PID: i32(pid), Locktype: "relation", Relation: str(rel), Mode: mode, WaitS: f64(30), BlockedBy: blockers}
@@ -284,8 +272,8 @@ func TestWaitsSeparateCountedOnly(t *testing.T) {
 		{Sessions: 2, Masked: 2, PIDs: []int32{40, 41}},
 	}
 	text := batch2Body(t, Waits(facts.Context{}, facts.WaitSummary{Status: facts.StatusOK, Rows: rows}))
-	requireBatch2(t, text, "active/waiting : 2 visible (3 unknown: masked or untracked)", "ACTIVE / WAITING\n----------------", "Lock:relation", "7 8", "COUNTED ONLY\n------------", "4 idle", "3 background", "2 hidden", "1 untracked", "NEXT\n----", "kbdiag session 7", "kbdiag lock --tree")
-	active := strings.Split(strings.Split(text, "ACTIVE / WAITING\n----------------")[1], "COUNTED ONLY\n------------")[0]
+	requireBatch2(t, text, "active/waiting : 2 visible (3 unknown: masked or untracked)", "ACTIVE / WAITING\n", "Lock:relation", "7 8", "COUNTED ONLY\n", "4 idle", "3 background", "2 hidden", "1 untracked", "NEXT\n", "kbdiag session 7", "kbdiag lock --tree")
+	active := strings.Split(strings.Split(text, "ACTIVE / WAITING\n")[1], "COUNTED ONLY\n")[0]
 	if strings.Contains(active, "10") || strings.Contains(active, "20") || strings.Contains(active, "40") {
 		t.Errorf("counted-only PIDs leaked: %s", active)
 	}
@@ -430,7 +418,7 @@ func TestLocksAuditEnhancements(t *testing.T) {
 		}
 	})
 }
-func TestBatch2HierarchyASCIIAndAdaptiveWidth(t *testing.T) {
+func TestBatch2HierarchyUTF8AndAdaptiveWidth(t *testing.T) {
 	for _, width := range []int{40, 80, 120} {
 		t.Run(fmt.Sprint(width), func(t *testing.T) {
 			t.Setenv("COLUMNS", fmt.Sprint(width))
@@ -441,20 +429,17 @@ func TestBatch2HierarchyASCIIAndAdaptiveWidth(t *testing.T) {
 				Waits(facts.Context{}, facts.WaitSummary{Status: facts.StatusOK, Rows: []facts.Wait{{State: str("active"), WaitEventType: &long, Sessions: 1, PIDs: []int32{1}}}}),
 			} {
 				text := batch2Body(t, r)
-				utf8Text := r.Command == "locks" || r.Command == "txn"
-				if utf8Text {
-					if strings.Contains(text, "\x1b") || !strings.Contains(text, "中文") {
-						t.Fatal(text)
-					}
+				if strings.Contains(text, "\x1b") || !strings.Contains(text, "中文") {
+					t.Fatal(text)
 				}
 				for _, line := range strings.Split(text, "\n") {
-					cols := len(line) - 2*strings.Count(line, "中文")
+					cols := textWidth(line)
 					if cols > width {
 						t.Errorf("width %d exceeded: %q", width, line)
 					}
 					for _, c := range []byte(line) {
-						if c < 32 || (c > 126 && !utf8Text) {
-							t.Errorf("non ASCII/control byte %x in %q", c, line)
+						if c < 32 || c == 127 {
+							t.Errorf("control byte %x in %q", c, line)
 							break
 						}
 					}

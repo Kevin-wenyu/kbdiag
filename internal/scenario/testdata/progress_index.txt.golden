@@ -1,8 +1,6 @@
-session progress  OK  (primary, system@local, db=, 2026-09-27T21:20:09+08:00)
+session progress OK  primary  system@local  2026-09-27 21:20:09+08
 
 RUNNING
--------
   count : 1
-  pid      command       database  relation  phase                                           progress  running
-  -------  ------------  --------  --------  ------------------------------  ------------------------  -------
+      PID  COMMAND       DATABASE  RELATION  PHASE                                           PROGRESS  RUNNING
   1190380  CREATE INDEX  test      orders    building index: scanning table  1038 / 7896 blocks (13%)       4s

@@ -89,7 +89,17 @@ func probeLabel(id string) string {
 		return "wait_time"
 	case facts.LockListID + ".blocked_by":
 		return "blockers"
-	case "wait.summary":
+	case facts.ProfileWindowID:
+		return "window"
+	case facts.ProfileDBDeltaID:
+		return "database_delta"
+	case facts.ProfileWaitsID:
+		return "wait_samples"
+	case facts.ProgressListID:
+		return "operations"
+	case facts.ProgressCheckpointID:
+		return "checkpoint_progress"
+	case facts.WaitSummaryID:
 		return "clients"
 	case facts.StatusLockWaitID:
 		return "lock_wait"
@@ -184,7 +194,7 @@ func (r *Report) missingProbes() map[string]string {
 				reason = "missing relation metadata"
 			}
 			switch r.Command {
-			case "maint.summary", "vacuum", "freeze", "space", "space.db", "space.tablespace", "obj.summary", "obj.tables", "obj.indexes", "obj.partition", "table", "seq":
+			case "profile", "progress", "waits", "maint.summary", "vacuum", "freeze", "space", "space.db", "space.tablespace", "obj.summary", "obj.tables", "obj.indexes", "obj.partition", "table", "seq":
 			// These views rely on the header for the full failure reason.
 			default:
 				if strings.HasPrefix(reason, "insufficient_privilege:") {

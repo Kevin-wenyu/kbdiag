@@ -11,14 +11,15 @@ import (
 
 // SetProfile attaches the minimalist aligned profile delta renderer.
 func (r *Report) SetProfile(eval rule.ProfileEvaluation) {
-	r.layout = func(r *Report, w io.Writer) error { return writeProfile(r, w, eval) }
+	r.constitution = func(r *Report, w io.Writer) error { return writeProfile(r, w, eval) }
 }
 
 func writeProfile(r *Report, w io.Writer, eval rule.ProfileEvaluation) error {
-	pal := paletteFor(w)
 	width := termWidth(w)
-
-	if err := writeSection(w, pal, "WINDOW"); err != nil {
+	if err := writeConstitutionHeader(w, r, "status sample", width, r.missingProbes()); err != nil {
+		return err
+	}
+	if err := viewSection(w, "WINDOW"); err != nil {
 		return err
 	}
 	win := eval.Window
@@ -48,46 +49,42 @@ func writeProfile(r *Report, w io.Writer, eval rule.ProfileEvaluation) error {
 	setStr := fmt.Sprintf("track_activities=%s, track_counts=%s, track_io_timing=%s",
 		orDashStr(win.TrackActivities), orDashStr(win.TrackCounts), orDashStr(win.TrackIOTiming))
 
-	if err := writeKVBlock(w, "  ", []kvItem{
+	if err := writeViewKV(w, []viewKVItem{
 		{Key: "window", Value: durStr},
 		{Key: "wal", Value: walStr},
 		{Key: "settings", Value: setStr},
-	}, width); err != nil {
+	}); err != nil {
 		return err
 	}
 
 	// Database deltas (all databases, includes diagnostic sampling queries).
-	if err := writeSection(w, pal, "DATABASE DELTA (all databases, includes diagnostic queries)"); err != nil {
+	if err := viewSection(w, "DATABASE DELTA"); err != nil {
+		return err
+	}
+	if err := writeViewKV(w, []viewKVItem{{"scope", "all databases, includes diagnostic queries"}}); err != nil {
 		return err
 	}
 	if eval.DBStatus != facts.StatusOK {
-		_ = writeKVBlock(w, "  ", []kvItem{{Key: "status", Value: string(eval.DBStatus)}, {Key: "reason", Value: eval.DBReason}}, width)
-	} else if len(eval.DBDeltas) == 0 {
-		fmt.Fprintln(w, "  No database counters observed")
-	} else {
-		cols := []TableCol{
-			{Title: "database", Align: AlignLeft},
-			{Title: "valid", Align: AlignLeft},
-			{Title: "conn/pk", Align: AlignRight},
-			{Title: "commit/s", Align: AlignRight},
-			{Title: "rollbk", Align: AlignRight},
-			{Title: "hit%", Align: AlignRight},
-			{Title: "temp", Align: AlignRight},
-			{Title: "deadlk", Align: AlignRight},
-			{Title: "io_time", Align: AlignRight},
+		if err := writeViewKV(w, []viewKVItem{{Key: "status", Value: string(eval.DBStatus)}}); err != nil {
+			return err
 		}
+	} else if len(eval.DBDeltas) == 0 {
+		if err := sessionLine(w, "  No database counters observed"); err != nil {
+			return err
+		}
+	} else {
 		var rows [][]string
 		for _, d := range eval.DBDeltas {
 			valid := "yes"
 			if !d.Valid {
 				valid = "no"
 				if d.InvalidReason != nil {
-					valid += " (" + *d.InvalidReason + ")"
+					valid += " (" + escapeControl(*d.InvalidReason) + ")"
 				}
 			}
 			connStr := fmt.Sprintf("%s/%s", optInt64(d.NumBackends), optInt64(d.PeakBackends))
 			if !d.Valid {
-				rows = append(rows, []string{d.Datname, valid, connStr, "-", "-", "-", "-", "-", "-"})
+				rows = append(rows, []string{escapeControl(d.Datname), valid, connStr, "-", "-", "-", "-", "-", "-"})
 				continue
 			}
 			cps := "-"
@@ -118,7 +115,7 @@ func writeProfile(r *Report, w io.Writer, eval rule.ProfileEvaluation) error {
 				ioStr = fmt.Sprintf("%.2fs", tot)
 			}
 			rows = append(rows, []string{
-				d.Datname,
+				escapeControl(d.Datname),
 				valid,
 				connStr,
 				cps,
@@ -129,37 +126,41 @@ func writeProfile(r *Report, w io.Writer, eval rule.ProfileEvaluation) error {
 				ioStr,
 			})
 		}
-		if err := writeAlignedTable(w, "  ", cols, rows, width); err != nil {
+		if err := writeTableWithSublines(w, "  ", paletteFor(w),
+			[]string{"DATABASE", "VALID", "CONN/PK", "COMMIT/S", "ROLLBK", "HIT%", "TEMP", "DEADLK", "IO_TIME"}, rows, nil,
+			AlignLeft, AlignLeft, AlignRight, AlignRight, AlignRight, AlignRight, AlignRight, AlignRight, AlignRight); err != nil {
 			return err
 		}
 	}
 
 	// Wait samples (instance-wide, excluding self).
-	if err := writeSection(w, pal, "WAIT SAMPLES (instance-wide, excl. self)"); err != nil {
+	if err := viewSection(w, "WAIT SAMPLES"); err != nil {
+		return err
+	}
+	if err := writeViewKV(w, []viewKVItem{{"scope", "instance-wide, excl. self"}}); err != nil {
 		return err
 	}
 	if eval.WaitsStatus != facts.StatusOK {
-		_ = writeKVBlock(w, "  ", []kvItem{{Key: "status", Value: string(eval.WaitsStatus)}, {Key: "reason", Value: eval.WaitsReason}}, width)
+		if err := writeViewKV(w, []viewKVItem{{Key: "status", Value: string(eval.WaitsStatus)}}); err != nil {
+			return err
+		}
 	} else {
 		if len(eval.Waits) == 0 {
 			if eval.MaskedWaitObs > 0 || eval.UntrackedWaitObs > 0 {
-				fmt.Fprintln(w, "  No visible active/waiting observations (unknown sessions observed)")
+				if err := sessionLine(w, "  No visible active/waiting observations (unknown sessions observed)"); err != nil {
+					return err
+				}
 			} else {
-				fmt.Fprintln(w, "  No active or waiting session observations recorded")
+				if err := sessionLine(w, "  No active or waiting session observations recorded"); err != nil {
+					return err
+				}
 			}
 		} else {
-			cols := []TableCol{
-				{Title: "wait_event", Align: AlignLeft},
-				{Title: "state", Align: AlignLeft},
-				{Title: "observations", Align: AlignRight},
-				{Title: "peak", Align: AlignRight},
-				{Title: "max_age", Align: AlignRight},
-			}
 			var rows [][]string
 			for _, g := range eval.Waits {
 				evt := "(no wait event)"
 				if g.WaitEventType != nil {
-					evt = cell(g.WaitEventType) + ":" + cell(g.WaitEvent)
+					evt = identifierCell(g.WaitEventType) + ":" + identifierCell(g.WaitEvent)
 				}
 				ageStr := "-"
 				if g.MaxWaitAgeS != nil {
@@ -167,53 +168,46 @@ func writeProfile(r *Report, w io.Writer, eval rule.ProfileEvaluation) error {
 				}
 				rows = append(rows, []string{
 					evt,
-					cell(g.State),
+					identifierCell(g.State),
 					fmt.Sprint(g.SampleObservations),
 					fmt.Sprint(g.PeakSessions),
 					ageStr,
 				})
 			}
-			if err := writeAlignedTable(w, "  ", cols, rows, width); err != nil {
+			if err := writeTableWithSublines(w, "  ", paletteFor(w),
+				[]string{"WAIT_EVENT", "STATE", "OBSERVATIONS", "PEAK", "MAX_AGE"}, rows, nil,
+				AlignLeft, AlignLeft, AlignRight, AlignRight, AlignRight); err != nil {
 				return err
 			}
 		}
-		var obsParts []string
-		if eval.IdleWaitObs > 0 {
-			obsParts = append(obsParts, fmt.Sprintf("%d idle", eval.IdleWaitObs))
-		}
-		if eval.BackgroundWaitObs > 0 {
-			obsParts = append(obsParts, fmt.Sprintf("%d background", eval.BackgroundWaitObs))
-		}
-		if eval.MaskedWaitObs > 0 {
-			obsParts = append(obsParts, fmt.Sprintf("%d masked", eval.MaskedWaitObs))
-		}
-		if eval.UntrackedWaitObs > 0 {
-			obsParts = append(obsParts, fmt.Sprintf("%d untracked", eval.UntrackedWaitObs))
-		}
-		if eval.FailedWaitSamples > 0 {
-			obsParts = append(obsParts, fmt.Sprintf("%d failed samples", eval.FailedWaitSamples))
-		}
-		if len(obsParts) > 0 {
-			_ = writeKVBlock(w, "  ", []kvItem{{Key: "counted_only", Value: strings.Join(obsParts, ", ")}}, width)
+	}
+	var obsParts []string
+	if eval.IdleWaitObs > 0 {
+		obsParts = append(obsParts, fmt.Sprintf("%d idle", eval.IdleWaitObs))
+	}
+	if eval.BackgroundWaitObs > 0 {
+		obsParts = append(obsParts, fmt.Sprintf("%d background", eval.BackgroundWaitObs))
+	}
+	if eval.MaskedWaitObs > 0 {
+		obsParts = append(obsParts, fmt.Sprintf("%d masked", eval.MaskedWaitObs))
+	}
+	if eval.UntrackedWaitObs > 0 {
+		obsParts = append(obsParts, fmt.Sprintf("%d untracked", eval.UntrackedWaitObs))
+	}
+	if eval.FailedWaitSamples > 0 {
+		obsParts = append(obsParts, fmt.Sprintf("%d failed samples", eval.FailedWaitSamples))
+	}
+	if len(obsParts) > 0 {
+		if err := writeViewKV(w, []viewKVItem{{Key: "counted_only", Value: strings.Join(obsParts, ", ")}}); err != nil {
+			return err
 		}
 	}
 
-	if err := writeCompactFindings(w, pal, r.Findings, width); err != nil {
-		return err
+	var next []string
+	if len(eval.Waits) > 0 {
+		next = []string{"kbdiag session", "kbdiag sql top"}
 	}
-	var next []nextEntry
-	for _, f := range r.Findings {
-		for _, n := range f.Next {
-			next = append(next, nextEntry{Command: n.Command, SQL: n.SQL, Note: n.Note})
-		}
-	}
-	if len(next) == 0 && len(eval.Waits) > 0 {
-		next = append(next,
-			nextEntry{Command: "kbdiag session", Note: "inspect live sessions"},
-			nextEntry{Command: "kbdiag sql top", Note: "inspect cumulative SQL workload"},
-		)
-	}
-	return writeNextSection(w, pal, r, next, width)
+	return writeConstitutionNext(w, r, next, width, 4)
 }
 
 func optInt64(v *int64) string {

@@ -15,17 +15,21 @@ import (
 // loop, and background processes are counted separately.
 type waitsView struct{ summary facts.WaitSummary }
 
-func (r *Report) SetWaits(w facts.WaitSummary) { r.waits = &waitsView{summary: w} }
+func (r *Report) SetWaits(w facts.WaitSummary) { r.constitution = (&waitsView{summary: w}).write }
 
 // maxPIDs caps the pid list of one group; --json has them all.
 const maxPIDs = 10
 
 func (v *waitsView) write(r *Report, w io.Writer) error {
-	pal := paletteFor(w)
-	diagnosticSection(w, pal, "OVERVIEW")
+	width := termWidth(w)
+	if err := writeConstitutionHeader(w, r, "session waits", width, r.missingProbes()); err != nil {
+		return err
+	}
 	if v.summary.Status != facts.StatusOK {
-		diagnosticStatus(w, facts.WaitSummaryID, v.summary.Status, v.summary.Reason)
-		return nil
+		return writeConstitutionNext(w, r, nil, width, 4)
+	}
+	if err := viewSection(w, "ACTIVE / WAITING"); err != nil {
+		return err
 	}
 	var shown []facts.Wait
 	busy, idle, walsender, background, hidden, untracked := 0, 0, 0, 0, 0, 0
@@ -79,22 +83,18 @@ func (v *waitsView) write(r *Report, w io.Writer) error {
 		if waitLabel(a) != waitLabel(b) {
 			return waitLabel(a) < waitLabel(b)
 		}
-		return cell(a.State) < cell(b.State)
+		return identifierCell(a.State) < identifierCell(b.State)
 	})
 	unknown := hidden + untracked
+	summary := fmt.Sprintf("%d sessions", busy)
 	if unknown > 0 {
-		diagnosticLine(w, pal, fmt.Sprintf("  active/waiting : %d visible (%d unknown: masked or untracked)", busy, unknown), "")
-	} else {
-		diagnosticLine(w, pal, fmt.Sprintf("  active/waiting : %d sessions", busy), "")
+		summary = fmt.Sprintf("%d visible (%d unknown: masked or untracked)", busy, unknown)
+	}
+	if err := writeViewKV(w, []viewKVItem{{"active/waiting", summary}}); err != nil {
+		return err
 	}
 	if len(shown) > 0 {
-		diagnosticSection(w, pal, "ACTIVE / WAITING")
-		cols := []TableCol{
-			{Title: "wait_event", Align: AlignLeft},
-			{Title: "sessions", Align: AlignRight},
-			{Title: "state", Align: AlignLeft},
-			{Title: "pids", Align: AlignLeft},
-		}
+
 		var rows [][]string
 		for _, g := range shown {
 			rows = append(rows, []string{
@@ -104,13 +104,19 @@ func (v *waitsView) write(r *Report, w io.Writer) error {
 				pidList(g.PIDs),
 			})
 		}
-		if err := writeAlignedTable(w, "  ", cols, rows, termWidth(w)); err != nil {
+		if err := writeTableWithSublines(w, "  ", paletteFor(w),
+			[]string{"WAIT_EVENT", "SESSIONS", "STATE", "PIDS"}, rows, nil,
+			AlignLeft, AlignRight, AlignLeft, AlignLeft); err != nil {
 			return err
 		}
 	} else if unknown > 0 {
-		diagnosticLine(w, pal, fmt.Sprintf("  No visible active or waiting sessions (%d hidden/untracked; state unknown)", unknown), "2")
+		if err := sessionLine(w, fmt.Sprintf("  No visible active or waiting sessions (%d hidden/untracked; state unknown)", unknown)); err != nil {
+			return err
+		}
 	} else {
-		diagnosticLine(w, pal, "  No active or waiting sessions observed", "2")
+		if err := sessionLine(w, "  No active or waiting sessions observed"); err != nil {
+			return err
+		}
 	}
 	var parts []string
 	if idle > 0 {
@@ -130,49 +136,44 @@ func (v *waitsView) write(r *Report, w io.Writer) error {
 		parts = append(parts, fmt.Sprintf("%d untracked (state unknown)", untracked))
 	}
 	if len(parts) > 0 {
-		diagnosticSection(w, pal, "COUNTED ONLY")
+		if err := viewSection(w, "COUNTED ONLY"); err != nil {
+			return err
+		}
 		for _, part := range parts {
-			diagnosticLine(w, pal, "  - "+part, "2")
+			if err := sessionLine(w, "  - "+part); err != nil {
+				return err
+			}
 		}
 	}
 
-	width := termWidth(w)
-	if err := writeCompactFindings(w, pal, r.Findings, width); err != nil {
-		return err
-	}
-	var nextEntries []nextEntry
+	var next []string
 	for _, g := range shown {
 		if len(g.PIDs) > 0 && g.Masked == 0 {
-			nextEntries = append(nextEntries, nextEntry{Command: fmt.Sprintf("kbdiag session %d", g.PIDs[0]), Note: "inspect session"})
-			for _, group := range shown {
-				if group.WaitEventType != nil && *group.WaitEventType == "Lock" {
-					nextEntries = append(nextEntries, nextEntry{Command: "kbdiag lock --tree", Note: "inspect lock queues"})
-					break
-				}
-			}
+			next = append(next, fmt.Sprintf("kbdiag session %d", g.PIDs[0]))
 			break
 		}
 	}
-	for _, f := range r.Findings {
-		for _, n := range f.Next {
-			nextEntries = append(nextEntries, nextEntry{Command: n.Command, SQL: n.SQL, Note: n.Note})
+	for _, g := range shown {
+		if g.WaitEventType != nil && *g.WaitEventType == "Lock" {
+			next = append(next, "kbdiag lock --tree")
+			break
 		}
 	}
-	return writeNextSection(w, pal, r, nextEntries, width)
+	return writeConstitutionNext(w, r, next, width, 4)
 }
 
 func waitStateLabel(g facts.Wait) string {
 	rest := g.Sessions - g.Masked
 	if len(g.Walsenders) > 0 && len(g.Walsenders) == rest {
 		if g.State != nil {
-			return cell(g.State) + " (walsender)"
+			return identifierCell(g.State) + " (walsender)"
 		}
 		return "(walsender)"
 	}
 	if g.State == nil {
 		return "(background)"
 	}
-	return cell(g.State)
+	return identifierCell(g.State)
 }
 
 func isActive(g facts.Wait) bool { return g.State != nil && *g.State == "active" }
@@ -182,7 +183,7 @@ func isActive(g facts.Wait) bool { return g.State != nil && *g.State == "active"
 func waitLabel(g facts.Wait) string {
 	switch {
 	case g.WaitEventType != nil:
-		return cell(g.WaitEventType) + ":" + cell(g.WaitEvent)
+		return identifierCell(g.WaitEventType) + ":" + identifierCell(g.WaitEvent)
 	case isActive(g) || (g.State != nil && *g.State == "fastpath function call"):
 		return "(running)"
 	}

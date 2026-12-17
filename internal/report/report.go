@@ -28,7 +28,6 @@ type Report struct {
 	locks          *locksView
 	session        *sessionView
 	txn            *txnView
-	waits          *waitsView
 	slots          *slotsView
 	statusActivity []facts.Wait
 	layout         func(*Report, io.Writer) error // the v0.2 commands' text layouts

@@ -1,22 +1,15 @@
-session waits  OK  (primary, system@local, 2026-09-26T21:19:31+08:00)
-
-OVERVIEW
---------
-  active/waiting : 2 sessions
+session waits OK  primary  system@local  2026-09-26 21:19:31+08
 
 ACTIVE / WAITING
-----------------
-  wait_event         sessions  state                pids
-  -----------------  --------  -------------------  ------
+  active/waiting : 2 sessions
+  WAIT_EVENT         SESSIONS  STATE                PIDS
   Lock:relation             1  active               843597
   Client:ClientRead         1  idle in transaction  843588
 
 COUNTED ONLY
-------------
   - 3 idle
   - 8 background
 
 NEXT
-----
-  kbdiag session 843597  # inspect session
-  kbdiag lock --tree  # inspect lock queues
+  kbdiag session 843597
+  kbdiag lock --tree

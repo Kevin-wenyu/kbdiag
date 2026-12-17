@@ -1,17 +1,8 @@
-session progress  UNKNOWN  (primary, system@local, db=,
-    2026-09-27T21:20:09+08:00)
-
-COVERAGE
---------
-  progress.checkpoint: error (42846: cannot cast type bigint to timestamp with time zone)
-
-CHECKPOINT
-----------
-  error  (42846: cannot cast type bigint to timestamp with time zone)
+session progress UNKNOWN  primary  system@local  2026-09-27 21:20:09+08
+UNKNOWN  checkpoint_progress: 42846: cannot cast type bigint to timestamp with time zone
 
 RUNNING
--------
+  coverage : incomplete coverage
   count : 1
-  pid  command  database  relation  phase                    progress  running
-  ---  -------  --------  --------  -------------  ------------------  -------
-  1    VACUUM   test      t         scanning heap  1 / 2 blocks (50%)        ?
+  PID  COMMAND  DATABASE  RELATION  PHASE                    PROGRESS  RUNNING
+    1  VACUUM   test      t         scanning heap  1 / 2 blocks (50%)        ?

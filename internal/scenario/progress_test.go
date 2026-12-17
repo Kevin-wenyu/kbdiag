@@ -97,7 +97,7 @@ func TestProgressNarrow80Cols(t *testing.T) {
 		t.Fatal(err)
 	}
 	out := buf.String()
-	for _, want := range []string{"pid      : 94308", "CREATE INDEX CONCURRENTLY", "1 waiting txns", "kbdiag lock"} {
+	for _, want := range []string{"PID=94308", "CREATE INDEX CONCURRENTLY", "1 waiting txns", "kbdiag lock"} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("missing %q in narrow progress output:\n%s", want, out)
 		}

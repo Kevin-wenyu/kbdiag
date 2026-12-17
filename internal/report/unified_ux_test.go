@@ -15,7 +15,7 @@ import (
 
 func TestUnifiedDomainCoverageAndCleanOutput(t *testing.T) {
 	t.Setenv("COLUMNS", "80")
-	for _, op := range []string{"status", "progress", "wal", "checkpoint", "repl", "slots", "cluster", "params", "license", "ha.summary", "inst.summary", "sessions", "locks", "txn", "waits", "top", "sql.show", "obj.summary", "check"} {
+	for _, op := range []string{"status", "wal", "checkpoint", "repl", "slots", "cluster", "params", "license", "ha.summary", "inst.summary", "sessions", "locks", "txn", "top", "sql.show", "obj.summary", "check"} {
 		for _, status := range []facts.Status{facts.StatusOK, facts.StatusSkipped, facts.StatusError} {
 			t.Run(op+"/"+string(status), func(t *testing.T) {
 				r := New(op, facts.Context{Role: "primary", User: "reader", Location: "local", CollectedAt: time.Unix(0, 0)}, rule.Result{Verdict: rule.VerdictOK})

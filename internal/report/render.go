@@ -51,7 +51,7 @@ func (r *Report) WriteTextAt(w io.Writer, endpoint string) error {
 		return err
 	}
 	switch r.Command {
-	case "wal.retention", "space.db", "space.tablespace", "repl", "slots", "cluster", "wal", "archive", "checkpoint", "vacuum", "freeze", "params", "license", "status", "space", "progress", "seq", "ha.summary", "inst.summary":
+	case "wal.retention", "space.db", "space.tablespace", "repl", "slots", "cluster", "wal", "archive", "checkpoint", "vacuum", "freeze", "params", "license", "status", "space", "seq", "ha.summary", "inst.summary":
 		if r.layout != nil || r.slots != nil || strings.HasSuffix(r.Command, ".summary") {
 			text := *r
 			return renderDomainBody(&text, w)
@@ -71,8 +71,6 @@ func (r *Report) WriteTextAt(w io.Writer, endpoint string) error {
 		bodyErr = r.sessions.write(r, w, r.Data[facts.SessionActivityID])
 	case r.slots != nil:
 		bodyErr = r.slots.write(r, w)
-	case r.waits != nil:
-		bodyErr = r.waits.write(r, w)
 	case r.txn != nil:
 		bodyErr = r.txn.write(r, w)
 	case r.session != nil:
@@ -87,7 +85,7 @@ func (r *Report) WriteTextAt(w io.Writer, endpoint string) error {
 	}
 	// Legacy sessions/txn/obj/table/top/sql.show emit their own NEXT or
 	// embed findings; standalone table/default reports render unified FINDINGS + NEXT here.
-	if r.sessions == nil && r.slots == nil && r.waits == nil && r.txn == nil && r.session == nil && r.layout == nil && r.Command != "status" {
+	if r.sessions == nil && r.slots == nil && r.txn == nil && r.session == nil && r.layout == nil && r.Command != "status" {
 		if err := writeCompactFindings(w, pal, r.Findings, width); err != nil {
 			return err
 		}

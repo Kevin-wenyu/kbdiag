@@ -68,7 +68,7 @@ func TestProfileEdgeCasesAndContract(t *testing.T) {
 			t.Fatal(err)
 		}
 		text := out.String()
-		for _, want := range []string{"status sample  UNKNOWN", "WINDOW", "DATABASE DELTA", "WAIT SAMPLES", "1024 kB generated", "stats_reset changed"} {
+		for _, want := range []string{"status sample UNKNOWN", "WINDOW", "DATABASE DELTA", "WAIT SAMPLES", "1024 kB generated", "stats_reset changed"} {
 			if !strings.Contains(text, want) {
 				t.Fatalf("missing %q in:\n%s", want, text)
 			}
@@ -188,7 +188,7 @@ func TestProfileEdgeCasesAndContract(t *testing.T) {
 			t.Fatal(err)
 		}
 		text := out.String()
-		for _, want := range []string{"status sample  WARN", "REDACTED\n--------", "FINDINGS\n--------", "profile.deadlocks", "profile.temp_spill", "profile.lock_waits", "1.50s"} {
+		for _, want := range []string{"status sample WARN", "masked=3", "2 deadlock(s)", "temporary file spill", "lock waits observed", "1.50s"} {
 			if !strings.Contains(text, want) {
 				t.Fatalf("missing %q in:\n%s", want, text)
 			}
