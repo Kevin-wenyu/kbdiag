@@ -32,6 +32,9 @@ type Report struct {
 	slots          *slotsView
 	statusActivity []facts.Wait
 	layout         func(*Report, io.Writer) error // the v0.2 commands' text layouts
+	// constitution renders the whole v2.5 text output (header, sections,
+	// NEXT) for the ha/wal domain commands; when set it owns WriteTextAt.
+	constitution func(*Report, io.Writer) error
 }
 
 type Context struct {
@@ -112,7 +115,9 @@ func New(command string, c facts.Context, r rule.Result) *Report {
 				out.Symptom += ". Check the downstream subscriber/consumer on its own host; downstream address unknown."
 				continue
 			}
-			n.Command = withConnectionTarget(n.Command, c)
+			if (command != "repl" && command != "cluster") || !otherNode(n.Note) {
+				n.Command = withConnectionTarget(n.Command, c)
+			}
 			out.Next = append(out.Next, Next(n))
 		}
 		rep.Findings = append(rep.Findings, out)

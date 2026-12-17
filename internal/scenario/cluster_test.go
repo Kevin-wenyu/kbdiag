@@ -159,10 +159,10 @@ func TestClusterNarrow80ColsAndNextHints(t *testing.T) {
 	}
 	text := buf.String()
 	for _, want := range []string{
-		"repmgr.conf               : quorum",
-		"name     : primary-db-node-01",
-		"event   : child_node_reconnect",
-		"ok      : yes",
+		"repmgr.conf : quorum",
+		"NAME=primary-db-node-01",
+		"child_node_reconnect",
+		"standby node \"node2\"",
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("missing %q in:\n%s", want, text)
@@ -218,7 +218,7 @@ func TestClusterNarrow80ColsAndNextHints(t *testing.T) {
 	if err := noRepmgr.WriteText(&buf); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(buf.String(), "NEXT\n----\n  kbdiag ha cluster -d esrep  # connect to the repmgr metadata database") {
+	if !strings.Contains(buf.String(), "NEXT\n  kbdiag ha cluster -d esrep") {
 		t.Errorf("missing no-repmgr next hint in:\n%s", buf.String())
 	}
 
@@ -231,7 +231,7 @@ func TestClusterNarrow80ColsAndNextHints(t *testing.T) {
 	if err := ro.WriteText(&buf); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(buf.String(), "NEXT\n----\n  kbdiag ha cluster -U system  # or grant USAGE/SELECT on schema repmgr") {
+	if !strings.Contains(buf.String(), "NEXT\n  kbdiag ha cluster -U system") {
 		t.Errorf("missing ro next hint in:\n%s", buf.String())
 	}
 }

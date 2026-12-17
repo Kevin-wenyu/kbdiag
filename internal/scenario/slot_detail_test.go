@@ -67,7 +67,7 @@ func TestSlotDetailScenario(t *testing.T) {
 			if err := r.WriteText(&b); err != nil {
 				t.Fatal(err)
 			}
-			if !strings.Contains(b.String(), "SLOT DETAIL\n-----------") {
+			if !strings.Contains(b.String(), "SLOT physical") {
 				t.Fatalf("detail layout bypassed: %s", b.String())
 			}
 			if tt.name == "v8" && !strings.Contains(b.String(), "wal_status") && !strings.Contains(b.String(), "unavailable on this server version") {

@@ -1,76 +1,19 @@
-ha slots  WARN  (primary, system@local, 2026-09-26T19:40:48+08:00)
+ha slots WARN  primary  system@local  2026-09-26 19:40:48+08
+WARN replication slot b_logical is inactive, retaining 3072 MB WAL, catalog_xmin 90 holding back the system catalogs'
+  horizon. Check the downstream subscriber/consumer on its own host; downstream address unknown.
+WARN replication slot d_ahead is inactive, retaining 0 bytes WAL. Check the downstream subscriber/consumer on its own
+  host; downstream address unknown.
+WARN replication slot c_never_used is inactive, retaining no WAL. Check the downstream subscriber/consumer on its own
+  host; downstream address unknown.
+WARN replication slot 备库槽备库槽备库槽备库槽备库槽备库槽备库槽备库槽备库槽备库槽备库槽备库槽备库槽备库槽备库槽 is
+  inactive, retaining 20 MB WAL. Check the downstream subscriber/consumer on its own host; downstream address unknown.
 
-SLOTS
------
-  count : 6
-  row 1
-    name         : b_logical
-    type         : logical
-    active       : no
-    retained     : 3072 MB
-    xmin         : -
-    catalog xmin : 90
-    xmin age     : -
-    restart_lsn  : 0/9
-  row 2
-    name :
-                   \u5907\u5e93\u69fd\u5907\u5e93\u69fd\u5907\u5e93\u69fd\u5907\u5e93\u69fd\u5907\u5e93\u69fd\u5907\u5e9
-                   3\u69fd\u5907\u5e93\u69fd\u5907\u5e93\u69fd\u5907\u5e93\u69fd\u5907\u5e93\u69fd\u5907\u5e93\u69fd\u59
-                   07\u5e93\u69fd\u5907\u5e93\u69fd\u5907\u5e93\u69fd\u5907\u5e93\u69fd
-    type         : physical
-    active       : no
-    retained     : 20 MB
-    xmin         : -
-    catalog xmin : -
-    xmin age     : -
-    restart_lsn  : 0/8
-  row 3
-    name         : d_ahead
-    type         : physical
-    active       : no
-    retained     : 0 bytes
-    xmin         : -
-    catalog xmin : -
-    xmin age     : -
-    restart_lsn  : 0/7
-  row 4
-    name         : c_never_used
-    type         : physical
-    active       : no
-    retained     : -
-    xmin         : -
-    catalog xmin : -
-    xmin age     : -
-    restart_lsn  : -
-  row 5
-    name         : a_active
-    type         : physical
-    active       : yes (pid 10)
-    retained     : 1024 kB
-    xmin         : 100
-    catalog xmin : -
-    xmin age     : 5
-    restart_lsn  : 0/10
-  row 6
-    name         : f_tie
-    type         : physical
-    active       : yes
-    retained     : 1024 kB
-    xmin         : -
-    catalog xmin : -
-    xmin age     : -
-    restart_lsn  : -
-
-FINDINGS
---------
-  [WARN] slot.inactive replication slot b_logical is inactive, retaining 3072 MB WAL, catalog_xmin 90 holding back the
-    system catalogs' horizon. Check the downstream subscriber/consumer on its own host; downstream address unknown.
-  [WARN] slot.inactive replication slot d_ahead is inactive, retaining 0 bytes WAL. Check the downstream
-    subscriber/consumer on its own host; downstream address unknown.
-  [WARN] slot.inactive replication slot c_never_used is inactive, retaining no WAL. Check the downstream
-    subscriber/consumer on its own host; downstream address unknown.
-  [WARN] slot.inactive replication slot
-    \u5907\u5e93\u69fd\u5907\u5e93\u69fd\u5907\u5e93\u69fd\u5907\u5e93\u69fd\u5907\u5e93\u69fd\u5907\u5e93\u69fd\u5907\u
-    5e93\u69fd\u5907\u5e93\u69fd\u5907\u5e93\u69fd\u5907\u5e93\u69fd\u5907\u5e93\u69fd\u5907\u5e93\u69fd\u5907\u5e93\u69
-    fd\u5907\u5e93\u69fd\u5907\u5e93\u69fd is inactive, retaining 20 MB WAL. Check the downstream subscriber/consumer on
-    its own host; downstream address unknown.
+SLOTS (6)
+  inactive=4  largest_slot_span=3072 MB
+  NAME=b_logical  TYPE=logical  ACTIVE=no  RETAINED=3072 MB  XMIN=-  CATALOG_XMIN=90  XMIN_AGE=-  RESTART_LSN=0/9
+  NAME=备库槽备库槽备库槽备库槽备库槽备库槽备库槽备库槽备库槽备库槽备库槽备库槽备库槽备库槽备库槽 TYPE=physical
+    ACTIVE=no RETAINED=20 MB XMIN=- CATALOG_XMIN=- XMIN_AGE=- RESTART_LSN=0/8
+  NAME=d_ahead  TYPE=physical  ACTIVE=no  RETAINED=0 bytes  XMIN=-  CATALOG_XMIN=-  XMIN_AGE=-  RESTART_LSN=0/7
+  NAME=c_never_used  TYPE=physical  ACTIVE=no  RETAINED=-  XMIN=-  CATALOG_XMIN=-  XMIN_AGE=-  RESTART_LSN=-
+  NAME=a_active TYPE=physical ACTIVE=yes (pid 10) RETAINED=1024 kB XMIN=100 CATALOG_XMIN=- XMIN_AGE=5 RESTART_LSN=0/10
+  NAME=f_tie  TYPE=physical  ACTIVE=yes  RETAINED=1024 kB  XMIN=-  CATALOG_XMIN=-  XMIN_AGE=-  RESTART_LSN=-

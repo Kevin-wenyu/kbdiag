@@ -1,33 +1,25 @@
-ha repl  WARN  (standby, system@local, 2026-09-27T21:20:09+08:00)
+ha repl WARN  standby  system@local  2026-09-27 21:20:09+08
+WARN  WAL receiver stale: last_msg=1m 35s > wal_receiver_timeout=30s. Primary-to-standby gap unknown.
+WARN WAL replay is paused on this standby (sys_wal_replay_pause()): queries still run, but it falls further behind, and
+  a failover would first have to replay everything received
 
 UPSTREAM
---------
-  status   : streaming
-  upstream : 10.0.0.1:54321
-  slot     : repmgr_slot_2
-  last_msg : 1m 35s ago
+  status       : streaming
+  upstream     : 10.0.0.1:54321
+  slot         : repmgr_slot_2
+  last_msg     : 1m 35s ago  (older than wal_receiver_timeout)
+  received_tli : -
 
 REPLAY
-------
-  received                  : 0/C0000000
-  replayed                  : 0/10000000  (3072 MB received, not replayed yet)
-  last replayed transaction : 10m 0s ago (age, not transport lag)
-  paused                    : yes
+  received      : 0/C0000000
+  replayed      : 0/10000000  (3072 MB received, not replayed yet)
+  last_replayed : 10m 0s ago (age, not transport lag)
+  paused        : yes
 
 DOWNSTREAMS
------------
-  count : 1 (bytes behind this node's current WAL position)
-  name   address  state      sync      sent  flushed  replayed  replay lag  last reply
-  -----  -------  ---------  -----  -------  -------  --------  ----------  ----------
-  node3  -        streaming  async  0 bytes  0 bytes   0 bytes           -           -
-
-FINDINGS
---------
-  [WARN] inst.upstream  WAL receiver stale: last_msg=1m 35s > wal_receiver_timeout=30s. Primary-to-standby gap unknown.
-  [WARN] repl.replay_paused WAL replay is paused on this standby (sys_wal_replay_pause()): queries still run, but it
-    falls further behind, and a failover would first have to replay everything received
+  NAME   ADDRESS  STATE      SYNC   SENT     FLUSHED  REPLAYED  REPLAY_LAG  LAST_REPLY
+  node3  -        streaming  async  0 bytes  0 bytes  0 bytes   -           -
+  1 downstream; lag columns are bytes/seconds behind this node's position
 
 NEXT
-----
   kbdiag ha slots  # run on the primary: is this standby's slot inactive?
-  SELECT sys_wal_replay_resume()  # unless replay was paused on purpose

@@ -61,7 +61,12 @@ func replFacts(t *testing.T, node, scene string) (facts.Context, facts.ReplDowns
 		for _, m := range loadKsql(t, "repl_"+node+"_sys_receiver"+scene).rows {
 			port := int32(*kI64(t, m["sender_port"]))
 			age := kTime(t, m["now"]).Sub(*kTime(t, m["last_msg_receipt_time"])).Seconds()
-			u.Rows = append(u.Rows, facts.Upstream{Status: m["status"], SenderHost: m["sender_host"], SenderPort: &port, SlotName: m["slot_name"], LastMsgAgeS: &age})
+			var tli *int32
+			if n := kI64OrNil(m["received_tli"]); n != nil {
+				v := int32(*n)
+				tli = &v
+			}
+			u.Rows = append(u.Rows, facts.Upstream{Status: m["status"], SenderHost: m["sender_host"], SenderPort: &port, SlotName: m["slot_name"], LastMsgAgeS: &age, ReceivedTLI: tli})
 		}
 		gap := int64(0)
 		if *lsn["receive_lsn"] != *lsn["replay_lsn"] {
@@ -153,7 +158,7 @@ func TestReplNarrow80ColsCompactDownstreamsAndRedacted(t *testing.T) {
 		t.Fatal(err)
 	}
 	out := buf.String()
-	for _, want := range []string{"REDACTED\n--------", "repl.downstreams.sync_state", "name       : node2", "address    : 192.168.105.11", "state      : streaming", "sync       : quorum", "sent       : 0 bytes"} {
+	for _, want := range []string{"UNKNOWN  replication: masked=1", "NAME=node2", "ADDRESS=192.168.105.11", "STATE=streaming", "SYNC=quorum", "SENT=0 bytes"} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("missing %q in narrow repl output:\n%s", want, out)
 		}

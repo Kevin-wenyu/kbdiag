@@ -37,7 +37,7 @@ func renderDomainBody(r *Report, w io.Writer) error {
 	var err error
 	switch {
 	case r.slots != nil:
-		err = r.slots.write(&body)
+		err = r.slots.write(r, &body)
 	case r.layout != nil:
 		err = r.layout(r, &body)
 	default:

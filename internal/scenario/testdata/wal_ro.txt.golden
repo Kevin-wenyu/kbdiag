@@ -1,21 +1,12 @@
-wal  UNKNOWN  (primary, kbdiag_ro@remote, 2026-09-27T21:20:09+08:00)
-
-COVERAGE
---------
-  archive.ready: skipped (insufficient_privilege 42501: permission denied for function sys_ls_archive_statusdir)
-  space.wal: skipped (insufficient_privilege 42501: permission denied for function sys_ls_waldir)
+wal UNKNOWN  primary  kbdiag_ro@remote  2026-09-27 21:20:09+08
+UNKNOWN  archive_queue: insufficient_privilege 42501: permission denied for function sys_ls_archive_statusdir
+UNKNOWN  sys_wal: insufficient_privilege 42501: permission denied for function sys_ls_waldir
 
 POSITION
---------
   lsn  : 0/A9128C08
-  file : 0000000300000000000000A9
+  file : 0000000300000000000000A9  current_tli=3
 
-SYS_WAL
--------
-  skipped  (insufficient_privilege 42501: permission denied for function sys_ls_waldir)
-
-WHAT KEEPS WAL HERE
--------------------
-  Slot ranges and pending archives can overlap. Do not sum them or add them to disk usage.
+RETENTION
+  Slot spans and pending archives can overlap; do not sum them or add them to disk usage.
   slots     : none
   archiving : ? (skipped)

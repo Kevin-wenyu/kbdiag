@@ -487,7 +487,7 @@ node1（主库），2026-09-26 18:28 实采（chronicle/2026-09-26.md）。`inst
     "inst.upstream": {
       "status": "not_applicable",
       "reason": "primary",
-      "columns": ["status", "sender_host", "sender_port", "slot_name", "last_msg_age_s", "wal_receiver_timeout_s"],
+      "columns": ["status", "sender_host", "sender_port", "slot_name", "last_msg_age_s", "wal_receiver_timeout_s", "received_tli"],
       "rows": [],
       "truncated": 0
     },
@@ -533,8 +533,8 @@ node2（备库），同一次采集。`inst.upstream` 没有 repmgr 节点名，
     "inst.upstream": {
       "status": "ok",
       "reason": null,
-      "columns": ["status", "sender_host", "sender_port", "slot_name", "last_msg_age_s", "wal_receiver_timeout_s"],
-      "rows": [["streaming", "192.168.105.10", 54321, "repmgr_slot_2", 8.0, 30.0]],
+      "columns": ["status", "sender_host", "sender_port", "slot_name", "last_msg_age_s", "wal_receiver_timeout_s", "received_tli"],
+      "rows": [["streaming", "192.168.105.10", 54321, "repmgr_slot_2", 8.0, 30.0, 3]],
       "truncated": 0
     },
     "inst.downstreams": {

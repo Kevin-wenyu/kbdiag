@@ -12,16 +12,17 @@ import (
 func TestSetSlotDetailLayoutOnly(t *testing.T) {
 	r := &Report{}
 	r.SetSlotDetail(facts.SlotDetail{Status: facts.StatusOK, Target: "slot", Rows: []facts.SlotDetailRow{{Name: "slot", Type: "physical", Active: true}}})
-	if r.slots != nil || r.layout == nil {
-		t.Fatal("detail must only set layout")
+	if r.slots != nil || r.constitution == nil {
+		t.Fatal("detail must only set the constitution layout")
 	}
 	var b bytes.Buffer
-	if err := r.layout(r, &b); err != nil {
+	if err := r.constitution(r, &b); err != nil {
 		t.Fatal(err)
 	}
-	const want = "\nSLOT DETAIL\n-----------\n  target=slot\n  slot_name           : slot\n  plugin              : -\n  slot_type           : physical\n  database            : -\n  temporary           : false\n  active              : true\n  active_pid          : -\n  xmin                : -\n  catalog_xmin        : -\n  xmin_age            : -\n  restart_lsn         : -\n  confirmed_flush_lsn : -\n  retained_wal_bytes  : -\n  wal_status          : unavailable on this server version\n"
-	if b.String() != want {
-		t.Fatalf("want %q\ngot %q", want, b.String())
+	for _, want := range []string{"ha slots", "SLOT slot", "slot_name", "physical", "wal_status"} {
+		if !strings.Contains(b.String(), want) {
+			t.Fatalf("output missing %q:\n%s", want, b.String())
+		}
 	}
 }
 
@@ -37,7 +38,7 @@ func TestSlotDetailLayoutStates(t *testing.T) {
 		r := &Report{}
 		r.SetSlotDetail(tt.d)
 		var b bytes.Buffer
-		if err := r.layout(r, &b); err != nil {
+		if err := r.constitution(r, &b); err != nil {
 			t.Fatal(err)
 		}
 		if !strings.Contains(b.String(), tt.want) {
@@ -54,7 +55,7 @@ func TestSlotDetailWriterFailure(t *testing.T) {
 	for _, st := range []facts.Status{facts.StatusOK, facts.StatusSkipped} {
 		r := &Report{}
 		r.SetSlotDetail(facts.SlotDetail{Status: st})
-		if err := r.layout(r, slotDetailFailWriter{}); !errors.Is(err, io.ErrClosedPipe) {
+		if err := r.constitution(r, slotDetailFailWriter{}); !errors.Is(err, io.ErrClosedPipe) {
 			t.Fatalf("got %v", err)
 		}
 	}
@@ -66,7 +67,7 @@ func TestSlotDetailEscapesAndWraps(t *testing.T) {
 	r := &Report{}
 	r.SetSlotDetail(facts.SlotDetail{Status: facts.StatusOK, Target: name, Rows: []facts.SlotDetailRow{{Name: name}}})
 	var b bytes.Buffer
-	if err := r.layout(r, &b); err != nil {
+	if err := r.constitution(r, &b); err != nil {
 		t.Fatal(err)
 	}
 	if strings.ContainsRune(b.String(), '\x1b') {

@@ -7,8 +7,9 @@ import (
 	"github.com/Kevin-wenyu/kbdiag/internal/facts"
 )
 
-// walView is the wal text layout (plan 2026-09-27 appendix B.14): where
-// WAL is, how much sys_wal holds, then everything that keeps it here.
+// walView is the wal / wal retention text layout (v2.5 constitution): the
+// current position with its timeline, sys_wal usage and limits in one block,
+// then what keeps WAL here (slots and pending archives, never summed).
 type walView struct {
 	p facts.WALPosition
 	w facts.SpaceWAL
@@ -18,54 +19,95 @@ type walView struct {
 
 func (r *Report) SetWAL(p facts.WALPosition, w facts.SpaceWAL, s facts.SlotList, a facts.ArchiveReady) {
 	v := &walView{p: p, w: w, s: s, a: a}
-	r.layout = func(r *Report, w io.Writer) error { return v.write(r, w) }
+	r.constitution = v.write
 }
 
 func (v *walView) write(r *Report, w io.Writer) error {
+	width := termWidth(w)
+	label := "wal"
+	if r.Command == "wal.retention" {
+		label = "wal retention"
+	}
+	if err := writeConstitutionHeader(w, r, label, width, r.missingProbes()); err != nil {
+		return err
+	}
+	if err := v.writePosition(w); err != nil {
+		return err
+	}
+	if err := v.writeSysWAL(w); err != nil {
+		return err
+	}
+	commands, err := v.writeRetention(r, w)
+	if err != nil {
+		return err
+	}
+	return writeConstitutionNext(w, r, commands, width, 4)
+}
+
+func (v *walView) writePosition(w io.Writer) error {
 	if v.p.Status != facts.StatusOK || len(v.p.Rows) == 0 {
-		writeNotOKAs(w, "position", v.p.Status, v.p.Reason)
-	} else {
-		p := v.p.Rows[0]
-		lsn := "lsn"
-		if p.InRecovery {
-			lsn = "replayed" // a standby has no insert position
-		}
-		kv := [][2]string{{lsn, cell(p.LSN)}}
-		if p.WALFile != nil {
-			kv = append(kv, [2]string{"file", escapeControl(*p.WALFile)})
-		}
-		fmt.Fprintln(w, "\nposition")
-		writeKV(w, 0, kv)
+		return nil
 	}
+	if err := viewSection(w, "POSITION"); err != nil {
+		return err
+	}
+	p := v.p.Rows[0]
+	lsnKey := "lsn"
+	if p.InRecovery {
+		lsnKey = "replayed" // a standby has no insert position
+	}
+	items := []viewKVItem{{Key: lsnKey, Value: fullCell(p.LSN)}}
+	if p.WALFile != nil {
+		value := fullCell(*p.WALFile)
+		if tli, ok := parseWALFileTLI(*p.WALFile); ok {
+			value += fmt.Sprintf("  current_tli=%d", tli)
+		}
+		items = append(items, viewKVItem{Key: "file", Value: value})
+	}
+	return writeViewKV(w, items)
+}
+
+func (v *walView) writeSysWAL(w io.Writer) error {
 	if v.w.Status != facts.StatusOK || len(v.w.Rows) == 0 {
-		writeNotOKAs(w, "sys_wal", v.w.Status, v.w.Reason)
-	} else {
-		x := v.w.Rows[0]
-		fmt.Fprintln(w, "\nsys_wal")
-		writeKV(w, 0, [][2]string{{"usage", fmt.Sprintf("%s, %s", plural(int(x.Files), "file", "files"), size(float64(x.Bytes)))}})
+		return nil
 	}
-	var kv [][2]string
-	if v.w.Status == facts.StatusOK && len(v.w.Rows) > 0 {
-		x := v.w.Rows[0]
-		if x.MaxWALSizeBytes != nil {
-			kv = append(kv, [2]string{"max_wal_size", size(float64(*x.MaxWALSizeBytes))})
-		}
-		if x.WALKeepBytes != nil {
-			keep := size(float64(*x.WALKeepBytes))
-			if x.WALSegmentBytes != nil && *x.WALSegmentBytes > 0 {
-				keep += fmt.Sprintf("  (%d x %s)", *x.WALKeepBytes / *x.WALSegmentBytes, size(float64(*x.WALSegmentBytes)))
-			}
-			kv = append(kv, [2]string{"wal_keep_segments", keep})
-		}
+	if err := viewSection(w, "SYS_WAL"); err != nil {
+		return err
 	}
-	var hasSlots bool
-	var hasInactiveSlot bool
+	x := v.w.Rows[0]
+	items := []viewKVItem{{Key: "usage", Value: fmt.Sprintf("%s, %s", plural(int(x.Files), "file", "files"), size(float64(x.Bytes)))}}
+	if x.MaxWALSizeBytes != nil {
+		items = append(items, viewKVItem{Key: "max_wal_size", Value: size(float64(*x.MaxWALSizeBytes))})
+	}
+	if x.WALKeepBytes != nil {
+		keep := size(float64(*x.WALKeepBytes))
+		if x.WALSegmentBytes != nil && *x.WALSegmentBytes > 0 {
+			keep += fmt.Sprintf("  (%d x %s)", *x.WALKeepBytes / *x.WALSegmentBytes, size(float64(*x.WALSegmentBytes)))
+		}
+		items = append(items, viewKVItem{Key: "wal_keep_segments", Value: keep})
+	}
+	return writeViewKV(w, items)
+}
+
+// writeRetention renders the retention block and returns its NEXT commands.
+func (v *walView) writeRetention(r *Report, w io.Writer) ([]string, error) {
+	if v.s.Status != facts.StatusOK && (v.a.Status != facts.StatusOK || len(v.a.Rows) == 0) {
+		return nil, nil
+	}
+	if err := viewSection(w, "RETENTION"); err != nil {
+		return nil, err
+	}
+	if err := sessionLine(w, "  Slot spans and pending archives can overlap; do not sum them or add them to disk usage."); err != nil {
+		return nil, err
+	}
+	var kv []viewKVItem
+	var commands []string
+	hasInactiveSlot := false
 	if v.s.Status != facts.StatusOK {
-		kv = append(kv, [2]string{"slots", "? (" + string(v.s.Status) + ")"})
+		kv = append(kv, viewKVItem{Key: "slots", Value: "? (" + string(v.s.Status) + ")"})
 	} else if len(v.s.Rows) == 0 {
-		kv = append(kv, [2]string{"slots", "none"})
+		kv = append(kv, viewKVItem{Key: "slots", Value: "none"})
 	} else {
-		hasSlots = true
 		for _, s := range v.s.Rows {
 			if !s.Active {
 				hasInactiveSlot = true
@@ -77,9 +119,36 @@ func (v *walView) write(r *Report, w io.Writer) error {
 	if v.a.Status == facts.StatusOK && len(v.a.Rows) > 0 {
 		readyWaiting = v.a.Rows[0].Ready
 		line := fmt.Sprintf("%d .ready %s waiting", readyWaiting, map[bool]string{true: "file", false: "files"}[readyWaiting == 1])
-		kv = append(kv, [2]string{"archiving", line})
-	} else {
-		kv = append(kv, [2]string{"archiving", "? (" + string(v.a.Status) + ")"})
+		if readyWaiting > 0 && v.a.Rows[0].OldestReadyAgeS != nil {
+			line += "  (oldest " + duration(*v.a.Rows[0].OldestReadyAgeS) + ")"
+		}
+		kv = append(kv, viewKVItem{Key: "archiving", Value: line})
+	} else if v.a.Status != facts.StatusOK {
+		kv = append(kv, viewKVItem{Key: "archiving", Value: "? (" + string(v.a.Status) + ")"})
+	}
+	if err := writeViewKV(w, kv); err != nil {
+		return nil, err
+	}
+	if v.s.Status == facts.StatusOK && len(v.s.Rows) > 0 {
+		if err := sessionLine(w, fmt.Sprintf("  slots (%d):", len(v.s.Rows))); err != nil {
+			return nil, err
+		}
+		var rows [][]string
+		for _, s := range v.s.Rows {
+			kept := "-"
+			if s.RetainedWALBytes != nil {
+				kept = size(max(0, float64(*s.RetainedWALBytes)))
+			}
+			state := "active"
+			if !s.Active {
+				state = "inactive"
+			}
+			rows = append(rows, []string{fullCell(s.Name), state, kept, fullCell(s.RestartLSN)})
+		}
+		if err := writeTableWithSublines(w, "    ", paletteFor(w),
+			[]string{"SLOT", "STATE", "RETAINED", "RESTART_LSN"}, rows, nil); err != nil {
+			return nil, err
+		}
 	}
 	if r.Command == "wal.retention" {
 		var largest *facts.Slot
@@ -90,50 +159,21 @@ func (v *walView) write(r *Report, w io.Writer) error {
 			}
 		}
 		if largest != nil {
-			kv = append(kv, [2]string{"largest slot span", escapeControl(largest.Name) + " " + size(float64(max(0, *largest.RetainedWALBytes)))})
+			if err := sessionLine(w, "  largest slot span: "+fullCell(largest.Name)+" "+size(float64(max(0, *largest.RetainedWALBytes)))); err != nil {
+				return nil, err
+			}
 		}
 		if readyWaiting > 0 && v.a.Rows[0].OldestReadyAgeS != nil {
-			kv = append(kv, [2]string{"oldest ready", ago(v.a.Rows[0].OldestReadyAgeS)})
+			if err := sessionLine(w, "  oldest .ready file: "+ago(v.a.Rows[0].OldestReadyAgeS)); err != nil {
+				return nil, err
+			}
 		}
 	}
-	fmt.Fprintln(w, "\nwhat keeps WAL here\n  Slot ranges and pending archives can overlap. Do not sum them or add them to disk usage.")
-	writeKV(w, 0, kv)
-	if hasSlots {
-		fmt.Fprintf(w, "  slots (%d):\n", len(v.s.Rows))
-		for _, s := range v.s.Rows {
-			kept := "-"
-			if s.RetainedWALBytes != nil {
-				kept = size(max(0, float64(*s.RetainedWALBytes)))
-			}
-			state := "active"
-			if !s.Active {
-				state = "inactive"
-			}
-			fmt.Fprintf(w, "    %s: %s (%s), restart LSN %s\n", escapeControl(s.Name), kept, state, cell(s.RestartLSN))
-		}
-	}
-	var nextLines [][2]string
 	if hasInactiveSlot {
-		nextLines = append(nextLines, [2]string{"kbdiag ha slots", "inspect inactive replication slot retaining WAL"})
+		commands = append(commands, "kbdiag ha slots")
 	}
 	if readyWaiting > 0 {
-		nextLines = append(nextLines, [2]string{"kbdiag wal archive", "inspect pending .ready WAL archive files"})
+		commands = append(commands, "kbdiag wal archive")
 	}
-	if len(nextLines) > 0 {
-		cmd, _ := r.formatNextCommand(nextLines[0][0])
-		if cmd == "" {
-			fmt.Fprintln(w, "next: # target database name contains unsupported characters; inspect raw identifiers with --json")
-		} else {
-			fmt.Fprintf(w, "next: %s  # %s\n", cmd, nextLines[0][1])
-		}
-		for _, n := range nextLines[1:] {
-			cmd, _ := r.formatNextCommand(n[0])
-			if cmd == "" {
-				fmt.Fprintln(w, "  # target database name contains unsupported characters; inspect raw identifiers with --json")
-			} else {
-				fmt.Fprintf(w, "  %s  # %s\n", cmd, n[1])
-			}
-		}
-	}
-	return nil
+	return commands, nil
 }

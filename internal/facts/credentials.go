@@ -8,10 +8,11 @@ import (
 )
 
 var (
-	uriToken               = regexp.MustCompile(`[a-zA-Z][a-zA-Z0-9+.-]*://(?:[^\s"'/?]+@)?[^\s"';|&` + "`" + `?]+(?:\?[^\s"';|` + "`" + `]+)?`)
-	credentialURI          = regexp.MustCompile(`([a-zA-Z][a-zA-Z0-9+.-]*://[^\s/:@]*:)[^\s/"']+(@)`)
-	credentialKey          = regexp.MustCompile(`(?i)^[a-z0-9_]*(?:password|passwd|pwd|passphrase|secret|token|api_key|access_key|secret_key)$`)
-	credentialAssignPrefix = regexp.MustCompile(`(?i)\b[a-z0-9_]*(?:password|passwd|pwd|passphrase|secret|token|api_key|access_key|secret_key)\s*=\s*`)
+	uriToken         = regexp.MustCompile(`[a-zA-Z][a-zA-Z0-9+.-]*://(?:[^\s"'/?]+@)?[^\s"';|&` + "`" + `?]+(?:\?[^\s"';|` + "`" + `]+)?`)
+	credentialURI    = regexp.MustCompile(`([a-zA-Z][a-zA-Z0-9+.-]*://[^\s/:@]*:)[^\s/"']+(@)`)
+	credentialKey    = regexp.MustCompile(`(?i)^[a-z0-9_]*(?:password|passwd|pwd|passphrase|secret|token|api_key|access_key|secret_key)$`)
+	credentialPrefix = regexp.MustCompile(`(?i)\b[a-z0-9_]*(?:password|passwd|pwd|passphrase|secret|token|api_key|access_key|secret_key)\s*=\s*` +
+		`|(?:^|[\s'"])--(?:password|passwd|pwd|passphrase|secret|token|api[-_]key|access[-_]key|secret[-_]key)(?:\s*=\s*|\s+)`)
 )
 
 // RedactCredentials preserves connection/command structure, replacing credential values.
@@ -20,21 +21,21 @@ func RedactCredentials(s string) string {
 	var outerQuote byte
 	for pos := 0; pos < len(s); {
 		rest := s[pos:]
-		assign := credentialAssignPrefix.FindStringIndex(rest)
+		match := credentialPrefix.FindStringIndex(rest)
 		uri := uriToken.FindStringIndex(rest)
 		switch {
-		case assign == nil && uri == nil:
+		case match == nil && uri == nil:
 			b.WriteString(rest)
 			pos = len(s)
-		case assign != nil && (uri == nil || assign[0] <= uri[0]):
-			prefix := rest[:assign[1]]
+		case match != nil && (uri == nil || match[0] <= uri[0]):
+			prefix := rest[:match[1]]
 			b.WriteString(prefix)
 			outerQuote = advanceOuterQuote(outerQuote, prefix)
-			vlen := scanCredentialValue(rest[assign[1]:], outerQuote)
+			vlen := scanCredentialValue(rest[match[1]:], outerQuote)
 			if vlen > 0 {
 				b.WriteString("<redacted>")
 			}
-			pos += assign[1] + vlen
+			pos += match[1] + vlen
 		default:
 			lead := rest[:uri[0]]
 			b.WriteString(lead)
