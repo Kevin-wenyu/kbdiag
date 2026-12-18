@@ -8,16 +8,17 @@ Every `kbdiag` command emits a consistent evidence model in text, JSON (`--json`
 
 ## Verdict precedence and exit codes {#verdict-exit}
 
-Verdicts follow strict precedence: **`FAIL > WARN > UNKNOWN > OK`**.
+Verdicts generally follow **`FAIL > WARN > UNKNOWN > OK`** for confirmed operational findings, and **automation scripts must always read top-level `verdict` and the process exit code** rather than inferring overall status from the highest `findings[].level`.
 
-- Confirmed `FAIL` or `WARN` findings are **never** hidden by partial coverage gaps in the same report.
-- Any `skipped` or `error` probe, permission redaction, or budget truncation triggers `UNKNOWN` whenever no `FAIL`/`WARN` exists.
+- Confirmed `FAIL` or `WARN` operational findings are **never** hidden by partial coverage gaps in the same report.
+- Certain coverage-degradation scenarios (such as partial `--exact` measurement on `object` or `object index --unused` on a standby) intentionally attach an explanatory `WARN` finding while setting the top-level `verdict` to `UNKNOWN` (unless another confirmed finding elevates it).
+- Any `skipped` or `error` probe, permission redaction, or budget truncation triggers `UNKNOWN` whenever no confirmed `FAIL`/`WARN` supersedes it.
 - `not_applicable` means a probe does not apply to the node's role or transport (for example, `sys_stat_wal_receiver` on a primary) and does **not** by itself cause `UNKNOWN` — unless a domain still lacks required evidence (such as `disk` over remote TCP in `check`).
 
 | Exit code | State | Trigger conditions |
 |---|---|---|
 | `0` | `OK` | Verdict is `OK`, or `--help` / `--version` ran successfully. |
-| `1` | `WARN` | Verdict is `WARN` (at least one `WARN` finding, zero `FAIL`). |
+| `1` | `WARN` | Top-level `verdict` is `WARN` (confirmed `WARN` without `FAIL`; note that some coverage-warning findings still yield top-level `UNKNOWN` -> exit `3`). |
 | `2` | `FAIL` | Verdict is `FAIL` (at least one `FAIL` finding). |
 | `3` | `UNKNOWN` | Verdict is `UNKNOWN`, `conn.Identify` failed, stdout write failed, `--html` file write failed, or password prompt was canceled / timed out. |
 | `64` | Usage error | Unknown command or flag, out-of-range argument, invalid env port, invalid config, or `-W` without an interactive TTY. |
@@ -64,7 +65,7 @@ Non-null array recording permission-masked or tracking-disabled evidence (`probe
 ## HTML offline report & privacy boundaries (`check --html`) {#html-report}
 
 - **Zero-JS & strict CSP**: static single-file HTML with `default-src 'none'; style-src 'unsafe-inline'; img-src 'none'; script-src 'none'`.
-- **Atomic `0600` write**: rejects empty paths, existing symlinks, and directories (`lstat` before create and before rename), writes a temporary file in the target directory, applies `0600`, and atomically renames into place.
+- **Atomic `0600` write**: passing an empty `--html=""` on the CLI skips writing HTML; the underlying HTML writer rejects empty paths, existing symlinks, and directories (`lstat` before create and before rename), writes a temporary file in the target directory, applies `0600`, and atomically renames into place.
 - **SQL redaction by default**: SQL columns (`query`, `sql`, `query_text`, `sql_text`, `query_string`, `sql_statement`, `statement`, `statement_text`) in probes and finding evidence are replaced with `<redacted>`.
 - **`--html-raw-sql`**: includes SQL text in the HTML file while **still** redacting credentials, URI passwords, sensitive query params, `--password`/`secret`/`token`/`api_key` values, and private GUC values.
 - **Standalone `--html-raw-sql` without `--html <file>`**: produces no HTML file (ignored).

@@ -61,7 +61,7 @@ KINGBASE_PASSWORD='<secret>' kbdiag -h 10.0.0.12 -p 54321 -U kbdiag_ro -d test c
 请勿将明文密码写入命令行参数或提交到脚本仓库。`--debug` 绝不输出密码或 DSN。
 {{< /tab >}}
 {{< tab label=".pgpass / PGPASSFILE" value="pgpass" >}}
-未传 `-W` 且未设置密码环境变量时，`kbdiag` 自动读取 `~/.pgpass`（或 `PGPASSFILE` 指定的文件，权限需为 `0600`）：
+未传 `-W` 且未设置密码环境变量时，`kbdiag` 自动读取 `~/.pgpass`（或 `PGPASSFILE` 指定的文件；出于安全建议将文件权限设为 `0600`，但底层 `pgpassfile` 读取实现本身不强制校验 `0600` 权限位）：
 
 ```text
 # hostname:port:database:username:password
@@ -110,7 +110,7 @@ Hint: local KES socket candidates (unverified): 54322, 54323 (specify -p <port>)
 > [!WARNING] 不支持 SCRAM-SM3 国密认证
 > 当前版本 `kbdiag` 未内置 `SCRAM-SM3` 国密线协议认证。若目标实例强制要求 `SCRAM-SM3`，连接将返回退出码 `69` 并输出明确提示。请为只读诊断账号配置 `MD5` / `SCRAM-SHA-256`，或在合规前提下通过本机 Unix 套接字使用 `peer` / `trust` 认证。
 
-- **信号取消（`SIGINT` / `SIGTERM`）**：按 Ctrl+C 或发送 `SIGTERM` 会立即取消在途 SQL、密码输入、本机 `statfs`/文件读取以及 `status sample` 采样循环，并以退出码 `3`（`UNKNOWN`）干净退出（采样命令会保留已完成的样本）。
+- **信号取消（`SIGINT` / `SIGTERM`）**：按 Ctrl+C 或发送 `SIGTERM` 会通过上下文取消在途诊断工作（在途 SQL、密码输入、本机 `statfs`/文件读取与 `status sample` 采样循环，采样命令保留已完成样本）。最终退出码取决于中断所处阶段与已取得证据，而非统一返回 `3`：`-W` 密码提示中断返回 `3`，`conn.Open` 建连阶段中断返回 `69`，`conn.Identify` 失败返回 `3`，进入采集/报告阶段后按报告判定与错误处理规则返回。
 
 ## 下一步 {#next}
 

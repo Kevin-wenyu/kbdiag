@@ -8,16 +8,17 @@ weight: 10
 
 ## 判定优先级与 6 个退出码 {#verdict-exit}
 
-综合结论严格遵循优先级：**`FAIL > WARN > UNKNOWN > OK`**。
+对已确认的业务/运行告警，结论遵循 **`FAIL > WARN > UNKNOWN > OK`**；但**自动化脚本必须直接读取顶层 `verdict` 与进程退出码**，不能按 `findings[].level` 的最大值反推总体结论。
 
-- 同一份报告中，已确认的 `FAIL` 或 `WARN` **绝不会**被局部采集缺口掩盖。
-- 当没有 `FAIL`/`WARN` 时，只要存在任意 `skipped`/`error` 探针、权限遮蔽或预算截断，结论就强制降级为 `UNKNOWN`，绝不假装 `OK`。
+- 同一份报告中，已确认的 `FAIL` 或 `WARN` 告警**绝不会**被局部采集缺口掩盖。
+- 部分覆盖降级场景（例如 `object` 精确测量不完整，或备库执行 `object index --unused`）会附带说明性的 `WARN` finding，但顶层 `verdict` 仍为 `UNKNOWN`（除非同报告中还确认了其他告警）。
+- 当没有已确认告警覆盖时，只要存在任意 `skipped`/`error` 探针、权限遮蔽或预算截断，结论就会降级为 `UNKNOWN`，绝不假装 `OK`。
 - `not_applicable` 表示探针不适用于当前角色或连接方式（如主库查 `sys_stat_wal_receiver`），本身不触发 `UNKNOWN`；但如果某域因此缺少必需证据（如远程 TCP 执行 `check` 缺少本机 `disk`），该域仍会判为 `UNKNOWN`。
 
 | 退出码 | 状态 | 触发条件 |
 |---|---|---|
 | `0` | `OK` | 结论为 `OK`，或正常输出 `--help` / `--version`。 |
-| `1` | `WARN` | 结论为 `WARN`（至少 1 项 `WARN`，无 `FAIL`）。 |
+| `1` | `WARN` | 顶层 `verdict` 为 `WARN`（存在已确认 `WARN` 且无 `FAIL`；注意部分覆盖降级类 `WARN` finding 仍对应顶层 `UNKNOWN` -> 退出码 `3`）。 |
 | `2` | `FAIL` | 结论为 `FAIL`（至少 1 项 `FAIL`）。 |
 | `3` | `UNKNOWN` | 结论为 `UNKNOWN`、`conn.Identify` 失败、标准输出写入失败、`--html` 落盘失败，或密码提示被取消/超时。 |
 | `64` | 用法错误 | 未知命令或参数、参数值越界、环境变量端口非法、配置校验失败，或在非 TTY 环境使用 `-W`。 |
@@ -42,13 +43,13 @@ kbdiag check --json
 目标上下文：`version`、`database_mode`（可选）、`role`（`"primary"` | `"standby"`）、`location`（`"local"` | `"remote"`）、`user`、`database`（可选）、`endpoint`（可选）与 `collected_at`（RFC3339，精确到秒）。
 {{< /field >}}
 {{< field name="data" type="map<string, Probe>" required=true >}}
-按 `probe_id` 组织的原始证据。每个 `Probe` 含 `status`（`"ok"` | `"skipped"` | `"error"` | `"not_applicable"`）、`reason`（`string | null`）、`columns`（非空 `string[]`）、`rows`（非空 `any[][]`，`status != "ok"` 时恒为 `[]`）、`truncated`（因 `--limit` 省略的行数）与可选 `meta`（`object`）。
+按 `probe_id` 组织的原始证据。每个 `Probe` 含 `status`（`"ok"` | `"skipped"` | `"error"` | `"not_applicable"`）、`reason`（`string | null`）、`columns`（始终为 `string[]` 数组，可为空 `[]`，不返回 `null`）、`rows`（始终为 `any[][]` 数组，可为空 `[]`，不返回 `null`，且 `status != "ok"` 时恒为 `[]`）、`truncated`（因 `--limit` 省略的行数）与可选 `meta`（`object`）。
 {{< /field >}}
 {{< field name="findings" type="Finding[]" required=true >}}
-非空告警数组。每项 `Finding` 含 `id`、`level`（`"OK"` | `"WARN"` | `"FAIL"`）、`symptom`、`evidence`（`{probe_id, fields}[]`）、`cause`（`string | null`）与 `next`（`{kind, command?, sql?, note}[]`）。
+告警列表，始终为数组（可为空 `[]`，不返回 `null`）。每项 `Finding` 含 `id`、`level`（`"OK"` | `"WARN"` | `"FAIL"`）、`symptom`、`evidence`（`{probe_id, fields}[]`）、`cause`（`string | null`）与 `next`（`{kind, command?, sql?, note}[]`）。
 {{< /field >}}
 {{< field name="redacted" type="Redacted[]" required=true >}}
-非空遮蔽记录数组（`probe_id`、`field`、`reason`、`rows_affected`），记录权限遮蔽或跟踪关闭导致的字段缺失，与 HTML 的 SQL 脱敏彼此独立。
+遮蔽记录列表，始终为数组（可为空 `[]`，不返回 `null`；字段为 `probe_id`、`field`、`reason`、`rows_affected`），记录权限遮蔽或跟踪关闭导致的字段缺失，与 HTML 的 SQL 脱敏彼此独立。
 {{< /field >}}
 {{< /fields >}}
 
@@ -64,7 +65,7 @@ kbdiag check --json
 ## HTML 离线报告与隐私边界（`check --html`） {#html-report}
 
 - **零 JS 与严格 CSP**：纯静态单文件 HTML，CSP 为 `default-src 'none'; style-src 'unsafe-inline'; img-src 'none'; script-src 'none'`。
-- **原子 `0600` 落盘**：拒绝空路径、已存在的符号链接和目录（创建前与重命名前均执行 `lstat`），先在目标目录写临时文件并设为 `0600`，再原子重命名。
+- **原子 `0600` 落盘**：CLI 传入空 `--html=""` 时会跳过写文件；底层 HTML 写入函数会拒绝空路径、已存在的符号链接和目录（创建前与重命名前均执行 `lstat`），先在目标目录写临时文件并设为 `0600`，再原子重命名。
 - **默认 SQL 脱敏**：探针与告警证据中的 SQL 列（`query`、`sql`、`query_text`、`sql_text`、`query_string`、`sql_statement`、`statement`、`statement_text`）默认替换为 `<redacted>`。
 - **`--html-raw-sql`**：在 HTML 中保留原始 SQL 文本，但**仍然强制脱敏**凭据、URI 密码、敏感查询参数、`password`/`secret`/`token`/`api_key` 键值以及敏感 GUC 参数值。
 - **单独传 `--html-raw-sql` 不写 HTML**：未同时提供 `--html <file>` 时不会生成任何 HTML 文件。

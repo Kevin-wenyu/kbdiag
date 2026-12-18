@@ -61,7 +61,7 @@ KINGBASE_PASSWORD='<secret>' kbdiag -h 10.0.0.12 -p 54321 -U kbdiag_ro -d test c
 Never place passwords in command-line arguments or commit them into scripts. `--debug` never prints passwords or DSNs.
 {{< /tab >}}
 {{< tab label=".pgpass / PGPASSFILE" value="pgpass" >}}
-When neither `-W` nor a password environment variable is provided, `kbdiag` resolves credentials through `~/.pgpass` (or the file pointed to by `PGPASSFILE`, with `0600` permissions):
+When neither `-W` nor a password environment variable is provided, `kbdiag` resolves credentials through `~/.pgpass` (or the file pointed to by `PGPASSFILE`; `0600` permissions are strongly recommended for security, though the underlying `pgpassfile` reader does not itself enforce the `0600` mode bit):
 
 ```text
 # hostname:port:database:username:password
@@ -110,7 +110,7 @@ This hint is strictly bounded by all six conditions:
 > [!WARNING] SCRAM-SM3 is not supported
 > This build of `kbdiag` does not include the national-cryptography `SCRAM-SM3` wire authentication protocol. Connecting to an instance that requires `SCRAM-SM3` fails with exit code `69` and prints explicit guidance. Configure MD5 or SCRAM-SHA-256 for the dedicated read-only diagnostic account, or use local `peer` / `trust` over Unix socket where policy permits.
 
-- **Signal cancellation (`SIGINT` / `SIGTERM`)**: Pressing Ctrl+C or sending `SIGTERM` cancels in-flight SQL queries, password prompts, local `statfs`/file reads, and `status sample` loops. Interrupted commands exit cleanly with code `3` (`UNKNOWN`) and preserve already-completed samples where applicable.
+- **Signal cancellation (`SIGINT` / `SIGTERM`)**: Pressing Ctrl+C or sending `SIGTERM` cancels in-flight diagnostic work via context (active SQL queries, password prompts, local `statfs`/file reads, and `status sample` loops, preserving already-completed samples where applicable). The final exit code depends on the interrupted stage and collected evidence rather than always returning `3`: interrupting the `-W` password prompt returns `3`, interrupting during `conn.Open` returns `69`, `conn.Identify` failure returns `3`, and interrupting after entering collection/reporting follows the report verdict and error-handling rules.
 
 ## Next steps {#next}
 
