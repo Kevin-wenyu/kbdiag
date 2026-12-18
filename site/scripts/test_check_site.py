@@ -736,6 +736,39 @@ class ReconciliationTests(unittest.TestCase):
                     module.compute_coverage_gaps(root, self.MANIFEST_PATH, module.CASES_PATH),
                 )
 
+            # (h) Four-backtick `text` fence is NOT shell (no validation/coverage), while four-backtick `bash {linenos=true}` IS shell
+            ha_no_events = ha_en_orig.replace('--events-limit 5', '')
+            ha_card.write_text(
+                ha_no_events + '\n````text\nkbdiag ha cluster -d esrep --events-limit 5\n````\n',
+                encoding='utf-8',
+            )
+            self.assertEqual(module.validate_examples_and_format(root, self.MANIFEST_PATH, module.CASES_PATH), [])
+            self.assertIn(
+                'l3_flag:en:kbdiag ha cluster:--events-limit',
+                module.compute_coverage_gaps(root, self.MANIFEST_PATH, module.CASES_PATH),
+            )
+            ha_card.write_text(
+                ha_no_events + '\n````bash {linenos=true}\nkbdiag ha cluster -d esrep --events-limit 5\n````\n',
+                encoding='utf-8',
+            )
+            self.assertEqual(module.validate_examples_and_format(root, self.MANIFEST_PATH, module.CASES_PATH), [])
+            self.assertNotIn(
+                'l3_flag:en:kbdiag ha cluster:--events-limit',
+                module.compute_coverage_gaps(root, self.MANIFEST_PATH, module.CASES_PATH),
+            )
+
+            # (i) Multiline shell continuation inside quotes and outside quotes is valid and earns coverage
+            ha_card.write_text(
+                ha_no_events
+                + '\n```bash\nkbdiag ha cluster \\\n  -d "es\\\nrep" \\\n  --events-limit 5\n```\n',
+                encoding='utf-8',
+            )
+            self.assertEqual(module.validate_examples_and_format(root, self.MANIFEST_PATH, module.CASES_PATH), [])
+            self.assertNotIn(
+                'l3_flag:en:kbdiag ha cluster:--events-limit',
+                module.compute_coverage_gaps(root, self.MANIFEST_PATH, module.CASES_PATH),
+            )
+
             # Verify P2-01 exact planned L2 playbook slugs
             self.assertEqual(
                 module.PLANNED_L2_PLAYBOOKS,

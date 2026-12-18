@@ -401,6 +401,7 @@ def _resolve_flag_token(fl, short_flags):
     return None
 
 
+_FENCE_OPEN_RE = re.compile(r'^(`{3,}|~{3,})(.*)$')
 _ANGLE_PLACEHOLDER_PREFIX_RE = re.compile(r'^<[A-Za-z][A-Za-z0-9_./| -]*>')
 _SHELL_REDIR_OP_RE = re.compile(r'^(?:(?:\d+)?(?:>>|>&|<&|<>|>\||<<-?|>|<)|&>>?)')
 _ENV_ASSIGN_RE = re.compile(r'^[A-Za-z_][A-Za-z0-9_]*=')
@@ -412,6 +413,82 @@ def _fence_lang(info_str):
     """Extract normalized primary language from a Markdown fence info string (e.g. 'bash {linenos=true}' -> 'bash')."""
     m = re.match(r'^([A-Za-z0-9_+-]+)', info_str.strip())
     return m.group(1).lower() if m else ''
+
+
+def _parse_fence_open(stripped):
+    """Return (fence_char, fence_len, fence_lang) if stripped opens a CommonMark fenced block, else None."""
+    m = _FENCE_OPEN_RE.match(stripped)
+    if not m:
+        return None
+    marker, info = m.group(1), m.group(2)
+    fchar = marker[0]
+    if fchar == '`' and '`' in info:
+        return None
+    return fchar, len(marker), _fence_lang(info)
+
+
+def _is_fence_close(stripped, fence_char, fence_len):
+    """Return True if stripped closes a fenced block opened with (fence_char, fence_len)."""
+    return len(stripped) >= fence_len and set(stripped) == {fence_char}
+
+
+def _iter_shell_fence_commands(fence_lines):
+    """Assemble logical shell commands from (lineno, line) pairs, honoring quotes and backslash-newline continuations."""
+    buf = []
+    start_lineno = None
+    quote = None
+    for lineno, line in fence_lines:
+        if start_lineno is None:
+            start_lineno = lineno
+        i = 0
+        n = len(line)
+        continued = False
+        in_comment = False
+        while i < n:
+            ch = line[i]
+            if quote == "'":
+                if ch == "'":
+                    quote = None
+                i += 1
+            elif quote == '"':
+                if ch == '\\':
+                    if i + 1 == n:
+                        continued = True
+                        break
+                    i += 2
+                    continue
+                if ch == '"':
+                    quote = None
+                i += 1
+            else:
+                if ch == '#' and (i == 0 or line[i - 1].isspace()):
+                    in_comment = True
+                    break
+                if ch == '\\':
+                    if i + 1 == n:
+                        continued = True
+                        break
+                    i += 2
+                    continue
+                if ch in ("'", '"'):
+                    quote = ch
+                i += 1
+        if continued and not in_comment:
+            buf.append(line[:-1])
+            continue
+        buf.append(line)
+        if quote is not None:
+            buf.append('\n')
+            continue
+        cmd = ''.join(buf).strip()
+        if cmd:
+            yield start_lineno, cmd
+        buf = []
+        start_lineno = None
+    if buf:
+        cmd = ''.join(buf).strip()
+        if cmd:
+            yield start_lineno, cmd
 
 
 def _split_shell_segments(line):
@@ -564,10 +641,9 @@ def _extract_command_argv(seg):
 
 
 def _extract_kbdiag_segments(raw_line):
-    """Extract all (segment_text, argv, parse_err) triples whose command word is kbdiag from a shell line."""
-    line = raw_line.split('\n', 1)[0]
+    """Extract all (segment_text, argv, parse_err) triples whose command word is kbdiag from a logical shell command."""
     found = []
-    for seg in _split_shell_segments(line):
+    for seg in _split_shell_segments(raw_line):
         argv, parse_err = _extract_command_argv(seg)
         if argv and _KBDIAG_BIN_RE.fullmatch(argv[0]):
             found.append((seg, argv, parse_err))
@@ -901,16 +977,31 @@ def validate_examples_and_format(repo_root, manifest_path=MANIFEST_PATH, cases_p
             errors.append(f'{rel}: contains legacy "verify: kbdiag" prefix')
 
         in_fence = False
+        fence_char = ''
+        fence_len = 0
         fence_lang = ''
+        fence_lines = []
         for lineno, line in enumerate(text.splitlines(), 1):
             stripped = line.strip()
-            if stripped.startswith('```'):
-                if not in_fence:
+            if not in_fence:
+                opened = _parse_fence_open(stripped)
+                if opened is not None:
                     in_fence = True
-                    fence_lang = _fence_lang(stripped[3:])
-                else:
-                    in_fence = False
-                    fence_lang = ''
+                    fence_char, fence_len, fence_lang = opened
+                    fence_lines = []
+                    continue
+            elif _is_fence_close(stripped, fence_char, fence_len):
+                if fence_lang in _SHELL_FENCE_LANGS:
+                    for cmd_lineno, cmd_text in _iter_shell_fence_commands(fence_lines):
+                        if 'kbdiag' in cmd_text:
+                            err = _validate_cli_invocation(cmd_text, cli_spec, f'{rel}:{cmd_lineno}')
+                            if err:
+                                errors.append(err)
+                in_fence = False
+                fence_char = ''
+                fence_len = 0
+                fence_lang = ''
+                fence_lines = []
                 continue
             if in_fence:
                 if fence_lang in ('', 'text'):
@@ -918,10 +1009,7 @@ def validate_examples_and_format(repo_root, manifest_path=MANIFEST_PATH, cases_p
                         errors.append(f'{rel}:{lineno}: legacy bracket section header in example output: {stripped}')
                     elif re.match(r'^(?:inst\.summary|params|archive)\s+(?:OK|WARN|FAIL|UNKNOWN)\b', line):
                         errors.append(f'{rel}:{lineno}: legacy command name in example header: {stripped}')
-                if fence_lang in _SHELL_FENCE_LANGS and 'kbdiag' in line:
-                    err = _validate_cli_invocation(line, cli_spec, f'{rel}:{lineno}')
-                    if err:
-                        errors.append(err)
+                fence_lines.append((lineno, line))
             else:
                 if is_matrix:
                     mrow = MATRIX_ROW_RE.match(stripped)
@@ -960,6 +1048,12 @@ def validate_examples_and_format(repo_root, manifest_path=MANIFEST_PATH, cases_p
                         err = _validate_cli_invocation(token, cli_spec, f'{rel}:{lineno}')
                         if err:
                             errors.append(err)
+        if in_fence and fence_lang in _SHELL_FENCE_LANGS:
+            for cmd_lineno, cmd_text in _iter_shell_fence_commands(fence_lines):
+                if 'kbdiag' in cmd_text:
+                    err = _validate_cli_invocation(cmd_text, cli_spec, f'{rel}:{cmd_lineno}')
+                    if err:
+                        errors.append(err)
 
     return errors
 
@@ -1080,55 +1174,8 @@ def _extract_card_coverage(card_text, top_cmd, cli_spec):
     short_flags = cli_spec['short_flags']
     family_root = f'kbdiag {top_cmd}'
     sub_children = children.get(family_root, {})
-    in_fence = False
-    fence_lang = ''
-    for line in card_text.splitlines():
-        s = line.strip()
-        if s.startswith('```'):
-            if not in_fence:
-                in_fence = True
-                fence_lang = _fence_lang(s[3:])
-            else:
-                in_fence = False
-                fence_lang = ''
-            continue
-        cands = []
-        if in_fence:
-            if fence_lang in _SHELL_FENCE_LANGS and 'kbdiag' in line:
-                cands.append(line)
-        else:
-            scoped_row = SCOPED_FLAG_ROW_RE.match(s)
-            if scoped_row and LONG_FLAG_TOKEN_RE.fullmatch(scoped_row.group(2)):
-                rpath, rfl = scoped_row.group(1), scoped_row.group(2)
-                if rpath in entries and not entries[rpath]['hidden']:
-                    paths.add(rpath)
-                    if rfl[2:] in entries[rpath]['flags']:
-                        pairs.add((rpath, rfl))
-            else:
-                # Only credit prose when a coordinated route list explicitly binds to a flag
-                # (e.g. "Only `vacuum` and `freeze` take `--limit`"), supporting child, family, and full canonical spellings.
-                for pm in PROSE_ROUTE_FLAG_RE.finditer(line):
-                    route_list_str, flag_list_str = pm.group(1), pm.group(2)
-                    flags_in_clause = [f.strip() for f in re.findall(r'`(--[a-z0-9][a-z0-9-]*)`', flag_list_str)]
-                    for sp in (x.strip() for x in re.findall(r'`([^`\n]+)`', route_list_str)):
-                        rpath = None
-                        if sp in sub_children:
-                            rpath = sub_children[sp]
-                        elif sp.startswith(f'{top_cmd} ') and f'kbdiag {sp}' in entries:
-                            rpath = f'kbdiag {sp}'
-                        elif sp.startswith(f'kbdiag {top_cmd}') and sp in entries:
-                            rpath = sp
-                        if rpath and not entries[rpath]['hidden']:
-                            for fl in flags_in_clause:
-                                if fl[2:] in entries[rpath]['flags']:
-                                    pairs.add((rpath, fl))
-            for span in re.findall(r'`([^`\n]+)`', line):
-                tok = span.strip()
-                if 'kbdiag' in tok:
-                    cands.append(tok)
-                elif tok.startswith(f'{top_cmd} ') and f'kbdiag {tok}' in entries and not entries[f'kbdiag {tok}']['hidden']:
-                    paths.add(f'kbdiag {tok}')
-        for raw_line in cands:
+    def _credit_cands(cands_list):
+        for raw_line in cands_list:
             for seg, argv, parse_err in _extract_kbdiag_segments(raw_line):
                 # Invalid examples must never earn route or flag coverage credit.
                 if parse_err or _validate_single_cli_invocation_argv(argv, seg, cli_spec, 'coverage', allow_hidden=False) is not None:
@@ -1163,6 +1210,68 @@ def _extract_card_coverage(card_text, top_cmd, cli_spec):
                     for fl in used:
                         if fl[2:] in entries[cur]['flags']:
                             pairs.add((cur, fl))
+
+    in_fence = False
+    fence_char = ''
+    fence_len = 0
+    fence_lang = ''
+    fence_lines = []
+    for lineno, line in enumerate(card_text.splitlines(), 1):
+        s = line.strip()
+        if not in_fence:
+            opened = _parse_fence_open(s)
+            if opened is not None:
+                in_fence = True
+                fence_char, fence_len, fence_lang = opened
+                fence_lines = []
+                continue
+        elif _is_fence_close(s, fence_char, fence_len):
+            if fence_lang in _SHELL_FENCE_LANGS:
+                _credit_cands([cmd_text for _, cmd_text in _iter_shell_fence_commands(fence_lines) if 'kbdiag' in cmd_text])
+            in_fence = False
+            fence_char = ''
+            fence_len = 0
+            fence_lang = ''
+            fence_lines = []
+            continue
+        else:
+            fence_lines.append((lineno, line))
+            continue
+        cands = []
+        scoped_row = SCOPED_FLAG_ROW_RE.match(s)
+        if scoped_row and LONG_FLAG_TOKEN_RE.fullmatch(scoped_row.group(2)):
+            rpath, rfl = scoped_row.group(1), scoped_row.group(2)
+            if rpath in entries and not entries[rpath]['hidden']:
+                paths.add(rpath)
+                if rfl[2:] in entries[rpath]['flags']:
+                    pairs.add((rpath, rfl))
+        else:
+            # Only credit prose when a coordinated route list explicitly binds to a flag
+            # (e.g. "Only `vacuum` and `freeze` take `--limit`"), supporting child, family, and full canonical spellings.
+            for pm in PROSE_ROUTE_FLAG_RE.finditer(line):
+                route_list_str, flag_list_str = pm.group(1), pm.group(2)
+                flags_in_clause = [f.strip() for f in re.findall(r'`(--[a-z0-9][a-z0-9-]*)`', flag_list_str)]
+                for sp in (x.strip() for x in re.findall(r'`([^`\n]+)`', route_list_str)):
+                    rpath = None
+                    if sp in sub_children:
+                        rpath = sub_children[sp]
+                    elif sp.startswith(f'{top_cmd} ') and f'kbdiag {sp}' in entries:
+                        rpath = f'kbdiag {sp}'
+                    elif sp.startswith(f'kbdiag {top_cmd}') and sp in entries:
+                        rpath = sp
+                    if rpath and not entries[rpath]['hidden']:
+                        for fl in flags_in_clause:
+                            if fl[2:] in entries[rpath]['flags']:
+                                pairs.add((rpath, fl))
+        for span in re.findall(r'`([^`\n]+)`', line):
+            tok = span.strip()
+            if 'kbdiag' in tok:
+                cands.append(tok)
+            elif tok.startswith(f'{top_cmd} ') and f'kbdiag {tok}' in entries and not entries[f'kbdiag {tok}']['hidden']:
+                paths.add(f'kbdiag {tok}')
+        _credit_cands(cands)
+    if in_fence and fence_lang in _SHELL_FENCE_LANGS:
+        _credit_cands([cmd_text for _, cmd_text in _iter_shell_fence_commands(fence_lines) if 'kbdiag' in cmd_text])
     return paths, pairs
 
 
