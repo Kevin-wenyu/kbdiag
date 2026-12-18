@@ -408,6 +408,12 @@ _KBDIAG_BIN_RE = re.compile(r'^(?:~/|\./)?kbdiag$')
 _SHELL_FENCE_LANGS = frozenset({'', 'bash', 'sh', 'shell', 'zsh', 'console'})
 
 
+def _fence_lang(info_str):
+    """Extract normalized primary language from a Markdown fence info string (e.g. 'bash {linenos=true}' -> 'bash')."""
+    m = re.match(r'^([A-Za-z0-9_+-]+)', info_str.strip())
+    return m.group(1).lower() if m else ''
+
+
 def _split_shell_segments(line):
     """Split a shell command line on &&, ||, ;, | outside quotes and unquoted backslash escapes."""
     segs = []
@@ -509,13 +515,15 @@ def _read_shell_word(seg, i):
         else:
             buf.append(ch)
             i += 1
-    return ''.join(buf), i, saw_quote
+    parse_err = f'unterminated quote {quote!r}' if quote is not None else None
+    return ''.join(buf), i, saw_quote, parse_err
 
 
 def _extract_command_argv(seg):
     """Tokenize a single shell command segment, stripping only unquoted redirections and leading env vars."""
     s = re.sub(r'^\s*\$\s+', '', seg).strip()
     argv = []
+    parse_err = None
     i = 0
     n = len(s)
     skip_next_word = False
@@ -528,32 +536,41 @@ def _extract_command_argv(seg):
         if not (s[i] == '<' and _ANGLE_PLACEHOLDER_PREFIX_RE.match(s[i:])):
             rm = _SHELL_REDIR_OP_RE.match(s[i:])
             if rm:
+                if skip_next_word and parse_err is None:
+                    parse_err = 'redirection missing target'
                 i += rm.end()
                 if i < n and not s[i].isspace():
-                    _, i, _ = _read_shell_word(s, i)
+                    target, i, saw_q, werr = _read_shell_word(s, i)
+                    if werr and parse_err is None:
+                        parse_err = werr
+                    if not target and not saw_q and parse_err is None:
+                        parse_err = f'redirection {rm.group(0)!r} missing target'
                 else:
                     skip_next_word = True
                 continue
-        word, i, saw_quote = _read_shell_word(s, i)
-        # Handle unquoted fd prefix immediately before redirection (e.g., 2>/dev/null where word='2' shouldn't happen due to rm above).
+        word, i, saw_quote, werr = _read_shell_word(s, i)
+        if werr and parse_err is None:
+            parse_err = werr
         if skip_next_word:
             skip_next_word = False
             continue
         if word or saw_quote:
             argv.append(word)
+    if skip_next_word and parse_err is None:
+        parse_err = 'redirection missing target'
     while argv and _ENV_ASSIGN_RE.match(argv[0]):
         argv.pop(0)
-    return argv
+    return argv, parse_err
 
 
 def _extract_kbdiag_segments(raw_line):
-    """Extract all (segment_text, argv) pairs whose command word is kbdiag from a shell line."""
+    """Extract all (segment_text, argv, parse_err) triples whose command word is kbdiag from a shell line."""
     line = raw_line.split('\n', 1)[0]
     found = []
     for seg in _split_shell_segments(line):
-        argv = _extract_command_argv(seg)
+        argv, parse_err = _extract_command_argv(seg)
         if argv and _KBDIAG_BIN_RE.fullmatch(argv[0]):
-            found.append((seg, argv))
+            found.append((seg, argv, parse_err))
     return found
 
 
@@ -806,7 +823,9 @@ def _validate_single_cli_invocation_argv(argv, raw_cmd, cli_spec, source_label, 
 
 def _validate_cli_invocation(raw_cmd, cli_spec, source_label, allow_hidden=False):
     """Validate every 'kbdiag ...' command segment in a single or compound shell command line."""
-    for seg, argv in _extract_kbdiag_segments(raw_cmd):
+    for seg, argv, parse_err in _extract_kbdiag_segments(raw_cmd):
+        if parse_err:
+            return f'{source_label}: shell syntax error ({parse_err}) in {seg!r}'
         err = _validate_single_cli_invocation_argv(argv, seg, cli_spec, source_label, allow_hidden=allow_hidden)
         if err:
             return err
@@ -888,7 +907,7 @@ def validate_examples_and_format(repo_root, manifest_path=MANIFEST_PATH, cases_p
             if stripped.startswith('```'):
                 if not in_fence:
                     in_fence = True
-                    fence_lang = stripped[3:].strip().lower()
+                    fence_lang = _fence_lang(stripped[3:])
                 else:
                     in_fence = False
                     fence_lang = ''
@@ -1068,7 +1087,7 @@ def _extract_card_coverage(card_text, top_cmd, cli_spec):
         if s.startswith('```'):
             if not in_fence:
                 in_fence = True
-                fence_lang = s[3:].strip().lower()
+                fence_lang = _fence_lang(s[3:])
             else:
                 in_fence = False
                 fence_lang = ''
@@ -1110,9 +1129,9 @@ def _extract_card_coverage(card_text, top_cmd, cli_spec):
                 elif tok.startswith(f'{top_cmd} ') and f'kbdiag {tok}' in entries and not entries[f'kbdiag {tok}']['hidden']:
                     paths.add(f'kbdiag {tok}')
         for raw_line in cands:
-            for seg, argv in _extract_kbdiag_segments(raw_line):
+            for seg, argv, parse_err in _extract_kbdiag_segments(raw_line):
                 # Invalid examples must never earn route or flag coverage credit.
-                if _validate_single_cli_invocation_argv(argv, seg, cli_spec, 'coverage', allow_hidden=False) is not None:
+                if parse_err or _validate_single_cli_invocation_argv(argv, seg, cli_spec, 'coverage', allow_hidden=False) is not None:
                     continue
                 toks = argv[1:]
                 cur = 'kbdiag'

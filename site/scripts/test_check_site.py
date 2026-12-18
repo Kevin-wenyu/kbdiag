@@ -502,6 +502,10 @@ class ReconciliationTests(unittest.TestCase):
             "kbdiag txn --gid='a > b' --bogus",
             r'kbdiag txn --gid=order\;42 --bogus',
             r'kbdiag txn --gid=order\|42 --bogus',
+            # Unterminated quotes and targetless redirections must be rejected
+            "kbdiag check --json='true",
+            'kbdiag check --json >',
+            'kbdiag check --json > > out.json',
         ]
         for cmd in must_reject:
             with self.subTest(reject=cmd):
@@ -610,6 +614,7 @@ class ReconciliationTests(unittest.TestCase):
             bad_desc_errors = module.validate_examples_and_format(root, self.MANIFEST_PATH, module.CASES_PATH)
             self.assertTrue(any('---sql-db' in e for e in bad_desc_errors))
             self.assertTrue(any('nonsense' in e for e in bad_desc_errors))
+            sql_card.write_text((self.REPO_ROOT / 'content/docs/reference/sql.md').read_text(encoding='utf-8'), encoding='utf-8')
 
             # 2e. Prose route-flag binding handles full canonical routes, distributive adverbs, and multi-flag lists without crediting unrelated siblings.
             cli_spec = module._build_cli_spec(json.loads(self.MANIFEST_PATH.read_text(encoding='utf-8')))
@@ -691,6 +696,45 @@ class ReconciliationTests(unittest.TestCase):
                 'l3_flag:en:kbdiag ha cluster:--events-limit',
                 module.compute_coverage_gaps(root, self.MANIFEST_PATH, module.CASES_PATH),
             )
+
+            # (f) Annotated shell fences (`bash {linenos=true}`) must be validated AND earn coverage when valid
+            ha_annotated_ok = ha_en_orig.replace('```bash', '```bash {linenos=true}')
+            ha_card.write_text(ha_annotated_ok, encoding='utf-8')
+            self.assertEqual(module.validate_examples_and_format(root, self.MANIFEST_PATH, module.CASES_PATH), [])
+            self.assertNotIn(
+                'l3_flag:en:kbdiag ha cluster:--events-limit',
+                module.compute_coverage_gaps(root, self.MANIFEST_PATH, module.CASES_PATH),
+            )
+            ha_annotated_bad = ha_annotated_ok.replace(
+                'kbdiag ha cluster -d esrep --events-limit 5',
+                'kbdiag ha cluster -d esrep --events-limit 5 --bogus',
+            )
+            ha_card.write_text(ha_annotated_bad, encoding='utf-8')
+            self.assertTrue(
+                any('--bogus' in e for e in module.validate_examples_and_format(root, self.MANIFEST_PATH, module.CASES_PATH))
+            )
+            self.assertIn(
+                'l3_flag:en:kbdiag ha cluster:--events-limit',
+                module.compute_coverage_gaps(root, self.MANIFEST_PATH, module.CASES_PATH),
+            )
+
+            # (g) Unterminated quotes and targetless redirections must fail validation AND earn NO coverage credit
+            for bad_line in (
+                "kbdiag ha cluster -d 'esrep --events-limit 5",
+                'kbdiag ha cluster -d esrep --events-limit 5 >',
+            ):
+                ha_card.write_text(
+                    ha_en_orig.replace('kbdiag ha cluster -d esrep --events-limit 5', bad_line),
+                    encoding='utf-8',
+                )
+                self.assertTrue(
+                    any('shell syntax error' in e for e in module.validate_examples_and_format(root, self.MANIFEST_PATH, module.CASES_PATH)),
+                    f'expected syntax error for {bad_line!r}',
+                )
+                self.assertIn(
+                    'l3_flag:en:kbdiag ha cluster:--events-limit',
+                    module.compute_coverage_gaps(root, self.MANIFEST_PATH, module.CASES_PATH),
+                )
 
             # Verify P2-01 exact planned L2 playbook slugs
             self.assertEqual(
