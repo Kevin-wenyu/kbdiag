@@ -8,7 +8,7 @@ Use this playbook when standby replay falls behind, streaming replication discon
 
 ## Symptoms & prerequisites {#symptoms}
 
-- **Typical symptoms**: rising replication lag, WAL receiver not `streaming`, inactive replication slots, `active_primaries > 1`, or recent `repmgr` failover/switchover events.
+- **Typical symptoms**: rising replication lag, WAL receiver not `streaming`, inactive replication slots, `active_primaries > 1` in HA summary / `cluster.primaries` (`WARN`) in `ha cluster`, or recent `repmgr` failover/switchover events.
 - **Role awareness**: run `kbdiag ha` on **both** the primary and standby whenever possible—the primary exposes `sys_stat_replication` and slots, while the standby exposes `sys_stat_wal_receiver` (`status`, `last_msg_age_s`, `wal_receiver_timeout_s`) and replay LSN (`sys_last_wal_replay_lsn()`).
 - **Important boundaries**:
   - `kbdiag` sets **no universal byte or second lag threshold**; evaluate reported send/flush/replay lag against your application RPO/RTO SLA.
@@ -20,8 +20,8 @@ Use this playbook when standby replay falls behind, streaming replication discon
 ```mermaid
 flowchart TD
   A["Step 1: kbdiag ha (primary & standby)"] --> B{"Node role & stream state?"}
-  B -- "Primary: sender lagging or missing" --> C["Step 2: kbdiag ha repl & ha slots"]
-  B -- "Standby: not streaming / timeout" --> D["Step 3: kbdiag ha repl & wal archive"]
+  B -- "Primary: sender lagging or missing" --> C["Step 2: kbdiag ha repl & kbdiag ha slots"]
+  B -- "Standby: not streaming / timeout" --> D["Step 3: kbdiag ha repl & kbdiag wal archive"]
   C --> E["Step 4: kbdiag ha cluster --events-limit 20"]
   D --> E
   E --> F["Step 5: Verify directly on peer node before any HA action"]
@@ -40,6 +40,7 @@ Start with `kbdiag ha` (equivalent to `kbdiag ha summary`) to confirm node role,
 ```bash
 kbdiag ha
 kbdiag ha repl
+kbdiag ha repl --json
 ```
 {{< /tab >}}
 {{< tab label="On standby" value="standby" >}}
@@ -50,7 +51,7 @@ kbdiag -h <host> -p <port> ha repl
 {{< /tab >}}
 {{< /tabs >}}
 
-- On the primary, inspect `state`, `sync_state`, `sent_lsn`, `write_lsn`, `flush_lsn`, and `replay_lsn` to see whether lag is network/send-bound (primary → standby) or apply/replay-bound (standby replay conflict or I/O).
+- On the primary, the default `kbdiag ha repl` text table displays `state`, `sync_state`, and lag columns (`SENT` / `FLUSHED` / `REPLAYED`) to distinguish send/network lag (primary → standby) from apply/replay lag (standby replay conflict or I/O). To inspect raw LSN positions (`sent_lsn`, `write_lsn`, `flush_lsn`, `replay_lsn`), run `kbdiag ha repl --json`.
 - On the standby, check `sys_stat_wal_receiver.status` (must be `streaming`), `last_msg_age_s`, and `wal_receiver_timeout_s`.
 
 ### Inspect replication slots and WAL retention
@@ -77,7 +78,7 @@ kbdiag ha cluster --events-limit 20
 
 - `kbdiag ha cluster` connects to `esrep` by default unless you pass `-d <db>` explicitly on the CLI.
 - Up to `20` recent events are collected (`--events-limit` defaults to `5`; pass `--events-limit 0` to display all collected events up to the 20-event cap).
-- If `active_primaries > 1`, `kbdiag` warns immediately of potential split-brain—verify each node's actual role (`kbdiag status`) before allowing writes.
+- For multi-primary detection, distinguish the `active_primaries` count reported in `kbdiag ha` summary from the `cluster.primaries` (`WARN`) finding raised by `kbdiag ha cluster` when multiple active primaries appear in `repmgr` metadata; in either case, connect directly to every node and run `kbdiag status` to verify each node's actual role before allowing writes.
 - A node marked `active = false` in `repmgr.nodes` does **not** by itself prove the database instance is down (it can be stale metadata or a paused `repmgrd`); verify the node directly with `kbdiag status`.
 
 ### Check WAL archiving and standby recovery continuity
@@ -103,7 +104,7 @@ kbdiag server params --name hot_standby_feedback
 |---|---|---|
 | Standby replay lag increasing while `streaming` | Check standby waits (`kbdiag session waits`), replay rate (`kbdiag status sample --duration 10s`), and long read queries causing replay conflicts | Offload conflicting long standby reads, tune `max_standby_streaming_delay`, or check standby disk I/O |
 | WAL receiver stopped / disconnected | Check primary reachability, `kbdiag wal archive`, and `kbdiag ha slots` | Repair network/auth/archive gap; if required WAL was already recycled on primary, rebuild standby (`repmgr standby clone` / `sys_basebackup`) |
-| `active_primaries > 1` in `ha cluster` | Connect directly to every candidate node with `kbdiag status` and `kbdiag ha` | Fence the stale primary immediately and reconcile split-brain manually per cluster DR runbook |
+| Multi-primary (`active_primaries > 1` in `ha` / `cluster.primaries` `WARN` in `ha cluster`) | Connect directly to every candidate node with `kbdiag status` and `kbdiag ha` to verify actual roles | Fence the stale primary immediately and reconcile split-brain manually per cluster DR runbook |
 | Inactive slot filling disk | Confirm downstream consumer status via `kbdiag ha slots` and `kbdiag space` | Reconnect consumer or manually drop obsolete slot on primary after approving rebuild |
 
 ## Related command manuals {#related}

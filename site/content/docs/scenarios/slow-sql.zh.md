@@ -19,12 +19,12 @@ weight: 20
 
 ```mermaid
 flowchart TD
-  A["步骤 1：kbdiag status 与 session waits"] --> B{"当前主导等待类型？"}
+  A["步骤 1：kbdiag status 与 kbdiag session waits"] --> B{"当前主导等待类型？"}
   B -- "Lock 等待" --> C["转入 锁等待与阻塞链 剧本"]
   B -- "维护阶段" --> D["查看 kbdiag session progress"]
   B -- "CPU / IO / IPC / 无明显锁" --> E["步骤 2：kbdiag sql top --by=time"]
-  E --> F["步骤 3：kbdiag sql show --id=有符号整数"]
-  F --> G["步骤 4：kbdiag object table --catalog-only"]
+  E --> F["步骤 3：kbdiag sql show --id=-42"]
+  F --> G["步骤 4：kbdiag object table public.orders --catalog-only"]
 ```
 
 ## 逐步诊断与判读 {#steps}
@@ -78,12 +78,14 @@ kbdiag sql show -- -42
 定位到核心业务表后，核对行数估算、死元组与索引健康状态。
 
 ```bash
-kbdiag object table public.orders --catalog-only
-kbdiag object index --invalid --all-schemas
+kbdiag -d <db> object table public.orders --catalog-only
+kbdiag -d <db> object index --invalid --all-schemas --limit 0
 ```
 
+- 排查对象时务必用 `-d <db>` 连接目标业务库；拉取全量无效索引需显式加 `--limit 0`（默认 `--limit=20` 会同时截断文本与 JSON 输出），并核对是否存在采集覆盖缺口（`redacted[]` / `UNKNOWN`）。
+
 > [!WARNING] 具名单表查询的锁边界
-> 不加 `--catalog-only` 时，具名 `kbdiag object table public.orders` 默认会执行精确大小与索引定义查询，可能申请 `AccessShareLock`（受 `lock_timeout = 500ms` 保护）。在 DDL 并发或锁紧张期间，优先加 `--catalog-only` 仅查系统目录估算。
+> 不加 `--catalog-only` 时，具名 `kbdiag object table public.orders` 默认会执行精确大小与索引定义查询，可能申请 `AccessShareLock`（受 `lock_timeout = 500ms` 保护）。在 DDL 并发或锁紧张期间，优先加 `--catalog-only` 跳过目标表的精确大小与索引定义 `AccessShareLock` 探针、改用系统目录估算（仍受系统目录访问与 `lock_timeout = 500ms` 约束）。
 
 {{% /steps %}}
 
@@ -97,7 +99,7 @@ kbdiag object index --invalid --all-schemas
 | 单表 `mean` 或 `shared_blks_read` 偏高 | 用 `kbdiag object table <name> --catalog-only` 与 `kbdiag maint vacuum` 核对统计与索引 | 在 `ksql` 中先用纯 `EXPLAIN`（写语句避免 `ANALYZE`），确认是否需要 `ANALYZE` 或择机执行 `CREATE INDEX CONCURRENTLY` |
 | `sql top --by=temp` 临时文件溢出高 | 用 `kbdiag space` 查磁盘余量，用 `kbdiag server params --name work_mem` 查配置 | 先优化排序/哈希关联语句；调大 `work_mem` 优先按角色/会话控制（并发每个排序/哈希算子独立占用） |
 | 高 `calls` + 极低 `mean` | 用 `kbdiag session` 结合 `application_name` 与用户定位调用方 | 从应用侧治理 N+1 查询、批量合并或加缓存，而非单条微调 SQL |
-| 发现无效索引 | 用 `kbdiag object index --invalid --all-schemas` 拉全量清单 | 在维护窗口人工重建或清理无效索引 |
+| 发现无效索引 | 在目标库运行 `kbdiag -d <db> object index --invalid --all-schemas --limit 0` 拉全量清单（默认 `--limit=20` 会截断文本与 JSON）并核对采集覆盖缺口 | 在维护窗口人工重建或清理无效索引 |
 
 ## 相关命令手册 {#related}
 

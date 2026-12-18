@@ -8,7 +8,7 @@ weight: 30
 
 ## 适用症状与前置边界 {#symptoms}
 
-- **典型症状**：主机磁盘告警（`status` 本地阈值 `>= 90%` WARN / `>= 95%` FAIL）、`space.disk_full`（可用空间不足 1 个 WAL 段判 `FAIL`）、`sys_wal/` 持续暴涨或表空间告急。
+- **典型症状**：主机磁盘告警（`status` 本地阈值 `>= 90%` WARN / `>= 95%` FAIL）、`space.disk_full`（仅对 `data_directory` 与 `wal` 所在文件系统且 WAL 段大小采集成功时，可用空间不足 1 个 WAL 段判 `FAIL`）、`sys_wal/` 持续暴涨或独立表空间告急。
 - **本地套接字前提**：排查磁盘余量时请尽量在数据库本机通过 Unix 套接字（`/tmp/.s.KINGBASE.<port>`）运行 `kbdiag space`。通过 TCP（哪怕是 `localhost`、`127.0.0.1` 或 `::1`）均视为 `remote`，无法采集本机 `statfs`，磁盘探测记为 `not_applicable`，`kbdiag space` 将返回 `UNKNOWN`（退出码 `3`）。
 - **目录权限与备库边界**：
   - `wal archive` 与 `wal retention` 通过数据库目录函数读取 `sys_wal/` 与 `sys_wal/archive_status/`；账号权限不足时对应探针降级为 `UNKNOWN`。
@@ -19,10 +19,10 @@ weight: 30
 ```mermaid
 flowchart TD
   A["步骤 1：本机套接字运行 kbdiag space"] --> B{"空间主要消耗在何处？"}
-  B -- "sys_wal 持续增长" --> C["步骤 2：kbdiag wal archive 与 wal checkpoint"]
-  C --> D["步骤 3：kbdiag wal retention 与 ha slots"]
-  B -- "数据目录 / 表空间增长" --> E["步骤 4：kbdiag space db 与 space tablespace"]
-  E --> F["步骤 5：用 -d 切库运行 kbdiag object table --by size"]
+  B -- "sys_wal 持续增长" --> C["步骤 2：kbdiag wal archive 与 kbdiag wal checkpoint"]
+  C --> D["步骤 3：kbdiag wal retention 与 kbdiag ha slots"]
+  B -- "数据目录 / 表空间增长" --> E["步骤 4：kbdiag space db 与 kbdiag space tablespace"]
+  E --> F["步骤 5：kbdiag -d appdb object table --by size"]
 ```
 
 ## 逐步诊断与判读 {#steps}
@@ -39,9 +39,9 @@ kbdiag space db --limit 20
 kbdiag space tablespace --limit 20
 ```
 
-- 当挂载点剩余空间不足单个 WAL 段大小时，`kbdiag space` 立即判 `space.disk_full`（`FAIL`，退出码 `2`）。
+- `space.disk_full`（`FAIL`，退出码 `2`）**仅对 `data_directory` 与 `wal` 所在文件系统**，且在 WAL 段大小采集成功、剩余空间不足 1 个 WAL 段时判定；独立表空间所在文件系统**不会**直接触发该项 `FAIL`，需人工另行核查其挂载点容量。
 - 本地套接字运行 `kbdiag status` 时，磁盘使用率 `>= 90%` 报 `WARN`，`>= 95%` 报 `FAIL`。
-- 先分清告警落在 `sys_wal` 所在分区，还是数据目录 / 独立表空间所在分区。
+- 先分清告警落在 `sys_wal` 所在分区、`data_directory` 分区，还是独立表空间所在分区。
 
 ### 检查 WAL 归档与检查点压力
 

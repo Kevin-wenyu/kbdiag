@@ -15,17 +15,17 @@ Use this playbook when dead tuples accumulate, autovacuum lags behind write work
   - **Database-level freeze age is always instance-wide**: passing `--schema` narrows only the per-table list, never database `datfrozenxid` / `datminmxid` assessment.
 - **Version & semantic boundaries**:
   - **Dead tuples ≠ physical bloat**: `maint vacuum` reports dead-tuple backlog and autovacuum lag from `sys_stat_user_tables`, not actual on-disk free-space fragmentation.
-  - **V8R6 vs V9R2 XID width**: KES V8R6 uses 32-bit XIDs and can hit 32-bit wraparound stop limits (`FAIL`); KES V9R2 uses 64-bit XIDs (parsed as `uint64`), so V9R2 does not emit the 32-bit wraparound stop `FAIL`, while multixact age and dead-tuple bloat still require attention.
+  - **V8R6 vs V9R2 XID width & WARN vs FAIL**: distinguish early-warning `WARN` (reaching the applicable autovacuum freeze-age threshold, leaving a safety window to schedule `VACUUM (FREEZE)`) from the 32-bit XID/MXID stop limit `FAIL` (where the instance refuses new write transactions and requires immediate KES wraparound emergency recovery). KES V8R6 uses 32-bit XIDs and can hit the 32-bit stop-write `FAIL`; 64-bit XID environments (KES V9R2, parsed as `uint64`) do **not** apply the 32-bit XID stop-write `FAIL`, though multixact age and dead-tuple backlog still require monitoring.
 
 ## Decision workflow {#workflow}
 
 ```mermaid
 flowchart TD
-  A["Step 1: kbdiag maint"] --> B["Step 2: kbdiag maint vacuum --all-schemas & maint freeze"]
+  A["Step 1: kbdiag maint"] --> B["Step 2: kbdiag maint vacuum --all-schemas & kbdiag maint freeze"]
   B --> C["Step 3: kbdiag session progress"]
-  C --> D["Step 4: kbdiag txn (find horizon pins)"]
-  D --> E{"Horizon pinned by txn / 2PC / slot?"}
-  E -- "Yes" --> F["Resolve horizon holder first, then vacuum"]
+  C --> D["Step 4: kbdiag txn (inspect HORIZON)"]
+  D --> E{"Relevant horizon pinned by txn / 2PC / slot?"}
+  E -- "Yes" --> F["Address holder & verify horizon advances"]
   E -- "No" --> G["Step 5: kbdiag object table --by dead & tune autovacuum"]
 ```
 
@@ -44,7 +44,7 @@ kbdiag maint freeze --limit 20
 ```
 
 - Check both **table-level** dead-tuple backlog / freeze age and **database-level** `datfrozenxid` / `datminmxid` age.
-- On V8R6, treat database or table freeze age nearing wraparound limits as an immediate priority.
+- Distinguish early warning (`WARN`: applicable autovacuum freeze-age threshold reached) from the 32-bit XID/MXID stop-write limit (`FAIL`: new write transactions refused—enter KES wraparound emergency procedures immediately; 64-bit XID environments do not apply the 32-bit stop-write `FAIL`).
 
 ### Check whether vacuum is already running
 
@@ -58,16 +58,21 @@ kbdiag session progress
 - Its verdict depends on probe success and phase-field privilege masking: when both progress probes succeed without masking and return zero rows, `kbdiag session progress` returns `OK` (nothing is currently running—not an error).
 - If a vacuum worker is running for hours on one huge table, inspect its PID with `kbdiag session <pid>` to see whether it is I/O-throttled (`VacuumDelay`) or blocked on a lock.
 
-### Find what is pinning the cleanup horizon
+### Inspect cleanup horizons and candidate holders
 
-Autovacuum cannot reclaim dead tuples newer than the oldest global `xmin` horizon. Always run `kbdiag txn` and `kbdiag ha slots` before launching manual `VACUUM`—running `VACUUM` while a horizon pin remains wastes I/O without freeing space.
+Dead tuples newer than an active cleanup horizon cannot be reclaimed until that horizon advances. Run `kbdiag txn` and `kbdiag ha slots` before launching manual `VACUUM` so you know which horizon is held back and whether any candidate holder actually affects the target user table.
 
 ```bash
 kbdiag txn
 kbdiag ha slots
 ```
 
-- Inspect `HORIZON` / `HOLDERS` in `kbdiag txn` for:
+- Read the `HORIZON` section in `kbdiag txn` carefully across all four signals:
+  - **`oldest`**: oldest XID across all observed horizon sources.
+  - **`user_table`**: horizon affecting normal user-table dead-tuple cleanup.
+  - **`catalog`**: horizon affecting system-catalog cleanup (for example, logical slots holding `catalog_xmin`).
+  - **`coverage`**: whether all horizon inputs (sessions, 2PC, slots, `repl_feedback`) were collected completely; missing inputs degrade to `UNKNOWN` because an older uncollected holder may exist.
+- **Candidate holders do not by themselves prove user-table dead tuples cannot be reclaimed** (for instance, a candidate that pins only the `catalog` horizon does not block ordinary user-table cleanup). Review listed candidates across:
   1. Long-running active or `idle in transaction` sessions holding `backend_xmin`.
   2. Orphaned `2PC` prepared transactions (visible on primary only).
   3. Inactive or lagging replication slots with old `xmin` / `catalog_xmin`, or standbys holding back `xmin` via `hot_standby_feedback = on`.
@@ -98,7 +103,8 @@ kbdiag server params --name autovacuum
 | Confirmed bottleneck | Safe read-only verification | Manual DBA remediation (outside `kbdiag`) |
 |---|---|---|
 | Old `xmin` / `2PC` / slot blocking cleanup | Confirm holder via `kbdiag txn` and `kbdiag ha slots` | Clear the root holder first (commit/rollback/terminate with owner approval, or address lagging slot), then let autovacuum catch up |
-| High freeze age on V8R6 (or multixact pressure) | Re-check `kbdiag maint freeze` and `kbdiag session progress` | Run manual `VACUUM (FREEZE, VERBOSE) <table>` (non-exclusive lock) during low load; raise `autovacuum_freeze_max_age` / cost limit only after careful review |
+| Freeze-age `WARN` (autovacuum freeze threshold reached) | Re-check `kbdiag maint freeze` and `kbdiag session progress` | Schedule non-blocking `VACUUM (FREEZE, VERBOSE) <table>` during the remaining safety window; tune vacuum cost/throttling parameters only after careful review |
+| 32-bit XID/MXID stop-write `FAIL` (V8R6 / 32-bit XID; new writes refused) | Confirm failing databases/tables via `kbdiag maint freeze` | Enter KES wraparound emergency recovery procedures immediately (single-user/maintenance freeze recovery per vendor runbook); 64-bit XID environments do not apply the 32-bit XID stop-write `FAIL` |
 | Autovacuum too slow on high-churn hot tables | Check `kbdiag maint vacuum --all-schemas` and `kbdiag server params --name autovacuum` | Tune per-table `autovacuum_vacuum_scale_factor` / `autovacuum_vacuum_cost_limit` manually on the primary |
 | Severe physical bloat needing space return to OS | Confirm table & index footprint via `kbdiag object table --by size` and `kbdiag space` | Plan a maintenance-window online rewrite tool or controlled `VACUUM FULL` / partition drop after validating free disk space |
 

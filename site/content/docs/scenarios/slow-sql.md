@@ -19,12 +19,12 @@ Use this playbook when response latency spikes, CPU or buffer read pressure clim
 
 ```mermaid
 flowchart TD
-  A["Step 1: kbdiag status & session waits"] --> B{"Dominant live wait?"}
+  A["Step 1: kbdiag status & kbdiag session waits"] --> B{"Dominant live wait?"}
   B -- "Lock wait" --> C["Switch to Lock waits playbook"]
   B -- "Maintenance phase" --> D["Check kbdiag session progress"]
   B -- "CPU / IO / IPC / none" --> E["Step 2: kbdiag sql top --by=time"]
-  E --> F["Step 3: kbdiag sql show --id=SIGNED_INT64"]
-  F --> G["Step 4: kbdiag object table --catalog-only"]
+  E --> F["Step 3: kbdiag sql show --id=-42"]
+  F --> G["Step 4: kbdiag object table public.orders --catalog-only"]
 ```
 
 ## Step-by-step diagnosis {#steps}
@@ -78,12 +78,14 @@ kbdiag sql show -- -42
 When a slow query points to a specific table, inspect its estimated row count, dead tuples, and indexes.
 
 ```bash
-kbdiag object table public.orders --catalog-only
-kbdiag object index --invalid --all-schemas
+kbdiag -d <db> object table public.orders --catalog-only
+kbdiag -d <db> object index --invalid --all-schemas --limit 0
 ```
 
+- Pass `-d <db>` to target the business database, and add `--limit 0` whenever you want the complete invalid-index list (the default `--limit=20` truncates both text and JSON output); always check whether any collection coverage gaps (`redacted[]` / `UNKNOWN`) were reported.
+
 > [!WARNING] Lock boundary on named object inspection
-> By default, `kbdiag object table public.orders` (without `--catalog-only`) runs exact relation size and index definition queries that acquire `AccessShareLock` (bounded by `lock_timeout = 500ms`). During heavy DDL contention, add `--catalog-only` first so you read catalog estimates without taking relation locks.
+> By default, `kbdiag object table public.orders` (without `--catalog-only`) runs exact relation-size and index-definition queries that acquire `AccessShareLock` (bounded by `lock_timeout = 500ms`). During heavy DDL contention, add `--catalog-only` first to skip those target-table `AccessShareLock` probes and rely on catalog estimates (still subject to catalog access and `lock_timeout = 500ms`, not a promise of zero locks of any kind).
 
 {{% /steps %}}
 
@@ -97,7 +99,7 @@ kbdiag object index --invalid --all-schemas
 | High `mean` / `shared_blks_read` on a table | Check table stats and indexes via `kbdiag object table <name> --catalog-only` and `kbdiag maint vacuum` | Run read-only `EXPLAIN` (not `ANALYZE` on writes) in `ksql`, refresh stale stats (`ANALYZE`), or schedule `CREATE INDEX CONCURRENTLY` |
 | High `temp` spill in `sql top --by=temp` | Check disk headroom with `kbdiag space` and `work_mem` via `kbdiag server params --name work_mem` | Optimize sort/hash queries first; tune `work_mem` cautiously per role/session (multiplies per concurrent sort/hash node) |
 | High `calls` with low `mean` | Confirm caller distribution via `kbdiag session` (`application_name`, `user`) | Fix N+1 loops, add batching or application caching instead of micro-tuning SQL |
-| Invalid index discovered | Confirm full scope via `kbdiag object index --invalid --all-schemas` | Rebuild or drop invalid indexes manually during an approved window |
+| Invalid index discovered | Confirm full list in the target database via `kbdiag -d <db> object index --invalid --all-schemas --limit 0` (default `--limit=20` truncates text and JSON) and verify no coverage gaps | Rebuild or drop invalid indexes manually during an approved window |
 
 ## Related command manuals {#related}
 

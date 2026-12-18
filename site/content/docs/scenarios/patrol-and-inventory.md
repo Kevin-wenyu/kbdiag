@@ -25,8 +25,8 @@ flowchart TD
   A["Step 1: kbdiag check --json --html ./patrol.html"] --> B{"Top-level verdict?"}
   B -- "FAIL / WARN" --> C["Pivot to matching incident playbook"]
   B -- "OK / UNKNOWN (review gaps)" --> D["Step 2: kbdiag status sample --duration 10s"]
-  D --> E["Step 3: kbdiag server & server license (every node)"]
-  E --> F["Step 4: kbdiag space & kbdiag object inventory"]
+  D --> E["Step 3: kbdiag server & kbdiag server license (every node)"]
+  E --> F["Step 4: kbdiag space & kbdiag object"]
 ```
 
 ## Step-by-step patrol & inventory {#steps}
@@ -42,8 +42,8 @@ kbdiag check
 kbdiag check --json --html ./patrol.html
 ```
 
-- `--html` writes a zero-JavaScript, CSP-hardened static report atomically with `0600` permissions; SQL text is redacted by default (`--html-raw-sql` includes SQL text while still redacting credentials and secret GUCs; passing `--html-raw-sql` alone without `--html` writes no file; HTML write failures return exit `3`).
-- `check`'s `indexes` domain fetches a single invalid-index witness (`LIMIT 1`); if flagged, enumerate all invalid indexes with `kbdiag object index --invalid --all-schemas`.
+- `--html` writes a zero-JavaScript static HTML report declaring Content-Security-Policy via a `<meta>` tag, saved atomically with `0600` permissions; SQL text is redacted by default (`--html-raw-sql` includes SQL text while still redacting credentials and secret GUCs; passing `--html-raw-sql` alone without `--html` writes no file; HTML write failures return exit `3`).
+- `check`'s `indexes` domain fetches a single invalid-index witness (`LIMIT 1`); if flagged, switch to the target database and run `kbdiag -d <db> object index --invalid --all-schemas --limit 0` to enumerate the full invalid-index list (the default `--limit=20` truncates both text and JSON output), and inspect any reported coverage gaps.
 - Inspect `NEXT` carefully: it can contain **both** manual fix suggestions (such as `SELECT sys_reload_license(...)`) and read-only verification SQL—`kbdiag` never runs either automatically.
 
 ### Capture a short workload baseline
@@ -82,8 +82,8 @@ kbdiag space db --limit 20
 kbdiag -d <db> object
 kbdiag -d <db> object table --partitioned --all-schemas --limit 30
 kbdiag -d <db> object partition --bounds --limit 30
-kbdiag -d <db> object index --invalid --all-schemas
-kbdiag -d <db> object index --invalid --unused --all-schemas
+kbdiag -d <db> object index --invalid --all-schemas --limit 0
+kbdiag -d <db> object index --invalid --unused --all-schemas --limit 0
 kbdiag -d <db> object seq --all-schemas
 ```
 
@@ -103,7 +103,7 @@ kbdiag -d <db> object seq --all-schemas
 | Patrol / inventory finding | Safe read-only verification | Manual DBA remediation (outside `kbdiag`) |
 |---|---|---|
 | License expiring (`0..30` days) or expired | Check every node individually with `kbdiag server license` | Deploy renewed `license.dat` and manually run `SELECT sys_reload_license('<path>')`, then re-verify with `kbdiag server license` |
-| Invalid or unused indexes found | Run `kbdiag -d <db> object index --invalid --all-schemas` (on primary, check stats reset time before trusting `--unused`) | Rebuild or drop confirmed obsolete indexes manually in an approved change window |
+| Invalid or unused indexes found | Run `kbdiag -d <db> object index --invalid --all-schemas --limit 0` in each target database (default `--limit=20` truncates text and JSON; check coverage gaps, and on primary verify stats reset time before trusting `--unused`) | Rebuild or drop confirmed obsolete indexes manually in an approved change window |
 | Pending-restart parameters detected | Review `kbdiag server params` | Schedule a planned rolling restart (standby first, then switchover/primary) if required |
 | Any `WARN` / `FAIL` domain in `kbdiag check` | Follow the domain's dedicated playbook from [Troubleshooting scenarios]({{< relref "/docs/scenarios" >}}) | Confirm root cause and impact before manual intervention |
 

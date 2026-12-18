@@ -8,7 +8,7 @@ weight: 40
 
 ## 适用症状与前置边界 {#symptoms}
 
-- **典型症状**：主备延迟升高、备库 WAL receiver 非 `streaming`、复制槽失活、`active_primaries > 1`，或近期发生 `repmgr` 切换/故障转移事件。
+- **典型症状**：主备延迟升高、备库 WAL receiver 非 `streaming`、复制槽失活、HA 摘要中 `active_primaries > 1` 或 `ha cluster` 触发 `cluster.primaries`（`WARN`），或近期发生 `repmgr` 切换/故障转移事件。
 - **双节点核对原则**：尽可能同时在**主库**和**备库**执行 `kbdiag ha`——主库提供 `sys_stat_replication` 与复制槽全貌，备库提供 `sys_stat_wal_receiver`（`status`、`last_msg_age_s`、`wal_receiver_timeout_s`）与回放位点（`sys_last_wal_replay_lsn()`）。
 - **核心边界**：
   - `kbdiag` 刻意**不设统一的字节/秒级延迟阈值**，因为不同业务 RPO/RTO 差异巨大，需将输出延迟对照自身 SLA 判读。
@@ -20,8 +20,8 @@ weight: 40
 ```mermaid
 flowchart TD
   A["步骤 1：主备两端运行 kbdiag ha"] --> B{"节点角色与流复制状态？"}
-  B -- "主库：备库滞后或失联" --> C["步骤 2：kbdiag ha repl 与 ha slots"]
-  B -- "备库：非 streaming 或接收超时" --> D["步骤 3：kbdiag ha repl 与 wal archive"]
+  B -- "主库：备库滞后或失联" --> C["步骤 2：kbdiag ha repl 与 kbdiag ha slots"]
+  B -- "备库：非 streaming 或接收超时" --> D["步骤 3：kbdiag ha repl 与 kbdiag wal archive"]
   C --> E["步骤 4：kbdiag ha cluster --events-limit 20"]
   D --> E
   E --> F["步骤 5：直连对端节点二次核实后再决定人工介入"]
@@ -40,6 +40,7 @@ flowchart TD
 ```bash
 kbdiag ha
 kbdiag ha repl
+kbdiag ha repl --json
 ```
 {{< /tab >}}
 {{< tab label="备库执行" value="standby" >}}
@@ -50,7 +51,7 @@ kbdiag -h <host> -p <port> ha repl
 {{< /tab >}}
 {{< /tabs >}}
 
-- 在主库对比 `state`、`sync_state`、`sent_lsn`、`write_lsn`、`flush_lsn` 与 `replay_lsn`，判断瓶颈是网络发送（主 → 备）还是备库回放（回放冲突或备库磁盘 I/O）。
+- 在主库上，默认 `kbdiag ha repl` 文本表主要展示 `state`、`sync_state` 及 `SENT` / `FLUSHED` / `REPLAYED` 等落后量，用于判断瓶颈是网络发送（主 → 备）还是备库回放（回放冲突或备库磁盘 I/O）；如需查看原始 LSN 位点（`sent_lsn`、`write_lsn`、`flush_lsn`、`replay_lsn`），请运行 `kbdiag ha repl --json`。
 - 在备库检查 `sys_stat_wal_receiver.status`（正常为 `streaming`）、`last_msg_age_s` 与 `wal_receiver_timeout_s`。
 
 ### 核查复制槽与 WAL 保留
@@ -77,7 +78,7 @@ kbdiag ha cluster --events-limit 20
 
 - `kbdiag ha cluster` 默认自动连接 `esrep` 库，除非在命令行显式指定 `-d <db>`。
 - 事件采集上限为 `20` 条（`--events-limit` 默认显示 `5` 条，传 `--events-limit 0` 显示全部已采集的最多 20 条）。
-- 发现 `active_primaries > 1` 时会立即告警提示潜在双主/脑裂，必须先直连每个节点跑 `kbdiag status` 核对真实角色。
+- 排查多主风险时，请区分 HA 摘要（`kbdiag ha`）中的 `active_primaries` 计数与 `kbdiag ha cluster` 触发的 `cluster.primaries`（`WARN`）告警；无论哪处提示多个活跃主库，都必须逐节点直连执行 `kbdiag status` 核对真实角色后再决定是否允许写入。
 - `repmgr.nodes` 显示 `active = false` **不能**直接证明实例已宕机（可能是元数据滞后或 `repmgrd` 暂停），必须直连目标节点核实。
 
 ### 核对归档连续性与吞吐
@@ -103,7 +104,7 @@ kbdiag server params --name hot_standby_feedback
 |---|---|---|
 | 备库 `streaming` 但回放持续滞后 | 查备库 `kbdiag session waits`、回放速率 `kbdiag status sample --duration 10s` 与长只读查询冲突 | 迁移/治理冲突长查询、合理调整 `max_standby_streaming_delay` 或排查备库磁盘 I/O |
 | WAL receiver 断开或停滞 | 检查主备连通性、`kbdiag wal archive` 与 `kbdiag ha slots` | 修复网络/认证/归档缺口；若主库已回收所需 WAL，则按手册重搭备库（`repmgr standby clone` / `sys_basebackup`） |
-| `ha cluster` 出现 `active_primaries > 1` | 直连每个候选节点执行 `kbdiag status` 与 `kbdiag ha` | 立即隔离旧主防写冲突，按双主应急预案人工收敛 |
+| 多主风险（`ha` 摘要 `active_primaries > 1` / `ha cluster` 报 `cluster.primaries` `WARN`） | 逐节点直连执行 `kbdiag status` 与 `kbdiag ha` 核对真实角色 | 立即隔离旧主防写冲突，按双主应急预案人工收敛 |
 | 失活复制槽撑满主库磁盘 | 用 `kbdiag ha slots` 与 `kbdiag space` 确认消费端状态 | 恢复下游消费端，或经评审确认重搭计划后在主库手动删除废弃复制槽 |
 
 ## 相关命令手册 {#related}

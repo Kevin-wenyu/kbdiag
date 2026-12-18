@@ -15,17 +15,17 @@ weight: 50
   - **库级冻结年龄始终是全实例范围**：传 `--schema` 只收窄表清单，绝不缩小库级 `datfrozenxid` / `datminmxid` 判定。
 - **版本与语义边界**：
   - **死元组积压 ≠ 真实物理膨胀率**：`maint vacuum` 反映 `sys_stat_user_tables` 中的死元组数量与清理滞后，不直接等同于磁盘空闲空间碎片率。
-  - **V8R6 与 V9R2 的 XID 位宽差异**：KES V8R6 采用 32 位 XID，逼近回卷停止线会触发 `FAIL`；KES V9R2 采用 64 位 XID（按 `uint64` 解析），不会触发 32 位回卷停止 `FAIL`，但 multixact 冻结年龄与死元组膨胀仍需持续治理。
+  - **V8R6 与 V9R2 的 XID 位宽与 WARN/FAIL 分级**：严格区分预警 `WARN`（达到适用的 autovacuum 冻结年龄阈值，仍有安全窗口安排 `VACUUM (FREEZE)`）与 32 位 XID/MXID 停止线 `FAIL`（实例拒绝新事务写入，须立即进入 KES 回卷应急流程）。KES V8R6 采用 32 位 XID，达到停止线会触发停写 `FAIL`；64 位 XID 环境（如 KES V9R2，按 `uint64` 解析）不套用 32 位 XID 停写 `FAIL`，但 multixact 冻结年龄与死元组积压仍需持续治理。
 
 ## 排障决策流程 {#workflow}
 
 ```mermaid
 flowchart TD
-  A["步骤 1：kbdiag maint"] --> B["步骤 2：kbdiag maint vacuum --all-schemas 与 maint freeze"]
+  A["步骤 1：kbdiag maint"] --> B["步骤 2：kbdiag maint vacuum --all-schemas 与 kbdiag maint freeze"]
   B --> C["步骤 3：kbdiag session progress"]
-  C --> D["步骤 4：kbdiag txn（定位视界持有人）"]
-  D --> E{"是否存在长事务 / 2PC / 槽卡住视界？"}
-  E -- "是" --> F["先解除视界持有人，再清理"]
+  C --> D["步骤 4：kbdiag txn（核对 HORIZON）"]
+  D --> E{"相关视界是否被事务 / 2PC / 槽拖住？"}
+  E -- "是" --> F["先评估并解除相关持有人，确认视界推进"]
   E -- "否" --> G["步骤 5：kbdiag object table --by dead 与调优 autovacuum"]
 ```
 
@@ -44,7 +44,7 @@ kbdiag maint freeze --limit 20
 ```
 
 - 同时关注**表级**死元组/冻结年龄与**库级** `datfrozenxid` / `datminmxid` 年龄。
-- 在 V8R6 上，一旦库级或表级冻结年龄逼近回卷上限，须立即优先处置。
+- 严格区分冻结预警（`WARN`：达到适用 autovacuum 冻结年龄阈值，按剩余安全窗口安排清理）与 32 位 XID/MXID 停写停止线（`FAIL`：已拒绝新事务写入，须立即进入 KES 回卷应急流程；64 位 XID 环境不套用 32 位停写 `FAIL`）。
 
 ### 核实当前是否已有清理在运行
 
@@ -58,16 +58,21 @@ kbdiag session progress
 - 它的判定由这两个进度探针的状态与阶段字段是否被权限遮蔽决定：两探针均成功、无遮蔽且返回零行时可判 `OK`（表示当前无进行中的清理/建索引，并非异常）。
 - 若某个清理进程长时间停在大表上，用 `kbdiag session <pid>` 查明是在限流等待（`VacuumDelay`）还是被表锁挡住。
 
-### 找出拖住清理视界的元凶
+### 核查清理视界与候选持有人
 
-任何比全局最老 `xmin` 更新的死元组都无法被 autovacuum 回收。手动跑 `VACUUM` 之前**必须**先跑 `kbdiag txn` 与 `kbdiag ha slots`——视界不释放，盲目 `VACUUM` 只会白耗 I/O。
+比活跃清理视界更新的死元组需等对应视界推进后才能回收。手动执行 `VACUUM` 之前，建议先跑 `kbdiag txn` 与 `kbdiag ha slots`，分清受阻的是哪类视界，以及候选持有人是否真的影响目标业务表。
 
 ```bash
 kbdiag txn
 kbdiag ha slots
 ```
 
-- 重点查看 `kbdiag txn` 中的 `HORIZON` / `HOLDERS`：
+- 重点按以下四项判读 `kbdiag txn` 文本输出中的 `HORIZON` 区域：
+  - **`oldest`**：全部已采集视界来源中的最老 XID。
+  - **`user_table`**：影响普通业务表死元组回收的视界。
+  - **`catalog`**：影响系统目录清理的视界（例如仅持有 `catalog_xmin` 的逻辑复制槽）。
+  - **`coverage`**：各视界来源（会话、2PC、复制槽、`repl_feedback`）是否采集完整；存在缺口时会降级为 `UNKNOWN`，因为可能还有更老的未采集持有人。
+- **候选持有人不能直接证明业务表死元组无法回收**（例如仅卡住 `catalog` 视界的候选对象并不会直接阻止普通业务表清理）。按以下三类核对 `HORIZON` 下列出的候选持有人：
   1. 持有老 `backend_xmin` 的活跃长事务或 `idle in transaction` 会话。
   2. 孤儿两阶段提交（`2PC`，仅在主库可见）。
   3. 持有老 `xmin` / `catalog_xmin` 的复制槽，或开启 `hot_standby_feedback = on` 的备库长查询。
@@ -94,7 +99,8 @@ kbdiag server params --name autovacuum
 | 确认瓶颈 | 安全只读核验 | 人工处置建议（在 `kbdiag` 之外执行） |
 |---|---|---|
 | 老 `xmin` / `2PC` / 复制槽卡住回收视界 | 用 `kbdiag txn` 与 `kbdiag ha slots` 核对视界持有人 | 先与负责人解除根源持有人（提交/回滚/清理异常会话或治理滞留槽），再让 autovacuum 自然追平 |
-| V8R6 冻结年龄告急（或 multixact 压力） | 复查 `kbdiag maint freeze` 与 `kbdiag session progress` | 低峰期手动执行常规 `VACUUM (FREEZE, VERBOSE)`（不锁正常读写），审慎评估后再调整清理代价参数 |
+| 冻结年龄预警 `WARN`（达到适用 autovacuum 冻结年龄阈值） | 复查 `kbdiag maint freeze` 与 `kbdiag session progress` | 按剩余安全窗口手动执行非阻塞 `VACUUM (FREEZE, VERBOSE)`，审慎评估后再调整清理代价/限流参数 |
+| 32 位 XID/MXID 停止线 `FAIL`（V8R6 / 32 位 XID；拒绝新事务写入） | 用 `kbdiag maint freeze` 确认触发停止线的库与表 | 立即进入 KES 回卷应急流程（按官方应急手册单用户/维护模式冻结恢复）；64 位 XID 环境不套用 32 位停写 `FAIL` |
 | 高频更新大表 autovacuum 追不上 | 查 `kbdiag maint vacuum --all-schemas` 与 `kbdiag server params --name autovacuum` | 在主库按表级精细化下调 `autovacuum_vacuum_scale_factor` 或适度提高单表清理代价上限 |
 | 严重物理膨胀需向操作系统回收空间 | 用 `kbdiag object table --by size` 与 `kbdiag space` 确认剩余磁盘空间 | 先确认磁盘余量足够重写，再在审批维护窗口执行在线重组工具、`VACUUM FULL` 或历史分区清理 |
 

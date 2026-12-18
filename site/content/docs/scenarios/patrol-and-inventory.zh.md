@@ -25,8 +25,8 @@ flowchart TD
   A["步骤 1：kbdiag check --json --html ./patrol.html"] --> B{"顶层 verdict？"}
   B -- "FAIL / WARN" --> C["转入对应故障排障剧本"]
   B -- "OK / UNKNOWN（核对缺口）" --> D["步骤 2：kbdiag status sample --duration 10s"]
-  D --> E["步骤 3：逐节点运行 kbdiag server 与 server license"]
-  E --> F["步骤 4：kbdiag space 与 kbdiag object 对象盘点"]
+  D --> E["步骤 3：逐节点运行 kbdiag server 与 kbdiag server license"]
+  E --> F["步骤 4：kbdiag space 与 kbdiag object"]
 ```
 
 ## 逐步巡检与盘点 {#steps}
@@ -42,8 +42,8 @@ kbdiag check
 kbdiag check --json --html ./patrol.html
 ```
 
-- `--html` 以 `0600` 权限原子落盘零 JS、带 CSP 头的静态 HTML 报告，默认脱敏 SQL（传 `--html-raw-sql` 显示原始 SQL 但仍脱敏凭据与敏感参数；仅传 `--html-raw-sql` 不传 `--html` 不会写文件；HTML 写失败返回退出码 `3`）。
-- `check` 的 `indexes` 域仅用 `LIMIT 1` 拉取单条无效索引见证；若命中告警，用 `kbdiag object index --invalid --all-schemas` 拉取完整清单。
+- `--html` 以 `0600` 权限原子落盘通过 meta 标签声明 CSP 的零 JS 静态 HTML 报告，默认脱敏 SQL（传 `--html-raw-sql` 显示原始 SQL 但仍脱敏凭据与敏感参数；仅传 `--html-raw-sql` 不传 `--html` 不会写文件；HTML 写失败返回退出码 `3`）。
+- `check` 的 `indexes` 域仅用 `LIMIT 1` 拉取单条无效索引见证；若命中告警，切到目标库运行 `kbdiag -d <db> object index --invalid --all-schemas --limit 0` 拉取完整清单（默认 `--limit=20` 会同时截断文本与 JSON 输出），并核对采集覆盖缺口。
 - 注意文本输出中的 `NEXT` 同时包含**人工修复建议**（如 `SELECT sys_reload_license(...)`）和**只读核验 SQL**——`kbdiag` 绝不自动执行其中任何一条。
 
 ### 采集短时负载基线
@@ -82,8 +82,8 @@ kbdiag space db --limit 20
 kbdiag -d <db> object
 kbdiag -d <db> object table --partitioned --all-schemas --limit 30
 kbdiag -d <db> object partition --bounds --limit 30
-kbdiag -d <db> object index --invalid --all-schemas
-kbdiag -d <db> object index --invalid --unused --all-schemas
+kbdiag -d <db> object index --invalid --all-schemas --limit 0
+kbdiag -d <db> object index --invalid --unused --all-schemas --limit 0
 kbdiag -d <db> object seq --all-schemas
 ```
 
@@ -103,7 +103,7 @@ kbdiag -d <db> object seq --all-schemas
 | 巡检 / 盘点发现 | 安全只读核验 | 人工处置建议（在 `kbdiag` 之外执行） |
 |---|---|---|
 | 授权临期（`0..30` 天）或已过期 | 逐个节点运行 `kbdiag server license` 确认范围 | 部署新 `license.dat` 并手动执行 `SELECT sys_reload_license('<path>')`，再用 `kbdiag server license` 复验 |
-| 存在无效索引或冗余未使用索引 | 用 `kbdiag -d <db> object index --invalid --all-schemas` 核清全量清单（主库排查 `--unused` 须先确认统计周期） | 经评审在维护窗口手动重建或删除确认废弃的索引 |
+| 存在无效索引或冗余未使用索引 | 在目标库运行 `kbdiag -d <db> object index --invalid --all-schemas --limit 0` 核清全量清单（默认 `--limit=20` 会截断文本与 JSON；注意检查覆盖缺口，主库排查 `--unused` 须先确认统计周期） | 经评审在维护窗口手动重建或删除确认废弃的索引 |
 | 存在待重启生效参数 | 查看 `kbdiag server params` 明细 | 按主备滚动重启流程（先备后主）在计划窗口重启生效 |
 | `kbdiag check` 某域报 `WARN` / `FAIL` | 按 [排查场景]({{< relref "/docs/scenarios" >}}) 症状路由转入对应排障剧本 | 沿证据链确认根因后再人工介入 |
 

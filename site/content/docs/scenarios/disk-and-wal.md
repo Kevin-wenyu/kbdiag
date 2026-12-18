@@ -8,7 +8,7 @@ Use this playbook when filesystem usage crosses 90%, `sys_wal` grows unexpectedl
 
 ## Symptoms & prerequisites {#symptoms}
 
-- **Typical symptoms**: host filesystem alerts (`>= 90%` WARN / `>= 95%` FAIL in `status`), `space.disk_full` (`FAIL` when free space drops below 1 WAL segment), rapidly growing `sys_wal/`, or shrinking tablespace headroom.
+- **Typical symptoms**: host filesystem alerts (`>= 90%` WARN / `>= 95%` FAIL in `status`), `space.disk_full` (`FAIL` on the `data_directory` or `wal` filesystem when WAL segment size is collected and free space drops below 1 WAL segment), rapidly growing `sys_wal/`, or shrinking tablespace headroom.
 - **Local socket prerequisite**: run `kbdiag space` locally on the database host over Unix socket (`/tmp/.s.KINGBASE.<port>`). Connecting over TCP (including `localhost`, `127.0.0.1`, or `::1`) is treated as `remote`: local `statfs` probes become `not_applicable` and `kbdiag space` returns `UNKNOWN` (exit `3`).
 - **Directory & standby boundaries**:
   - `wal archive` and `wal retention` inspect `sys_wal/` and `sys_wal/archive_status/` via database directory functions; insufficient permissions degrade affected probes to `UNKNOWN`.
@@ -19,10 +19,10 @@ Use this playbook when filesystem usage crosses 90%, `sys_wal` grows unexpectedl
 ```mermaid
 flowchart TD
   A["Step 1: kbdiag space (local Unix socket)"] --> B{"Main space consumer?"}
-  B -- "sys_wal growing" --> C["Step 2: kbdiag wal archive & wal checkpoint"]
-  C --> D["Step 3: kbdiag wal retention & ha slots"]
-  B -- "Data / tablespace growing" --> E["Step 4: kbdiag space db & space tablespace"]
-  E --> F["Step 5: Reconnect with -d DB & kbdiag object table --by size"]
+  B -- "sys_wal growing" --> C["Step 2: kbdiag wal archive & kbdiag wal checkpoint"]
+  C --> D["Step 3: kbdiag wal retention & kbdiag ha slots"]
+  B -- "Data / tablespace growing" --> E["Step 4: kbdiag space db & kbdiag space tablespace"]
+  E --> F["Step 5: kbdiag -d appdb object table --by size"]
 ```
 
 ## Step-by-step diagnosis {#steps}
@@ -39,9 +39,9 @@ kbdiag space db --limit 20
 kbdiag space tablespace --limit 20
 ```
 
-- `kbdiag space` flags `space.disk_full` (`FAIL`, exit `2`) when remaining space falls below a single WAL segment.
+- `kbdiag space` triggers `space.disk_full` (`FAIL`, exit `2`) **only** for the `data_directory` and `wal` filesystems when WAL segment size collection succeeds and remaining free space drops below 1 WAL segment. Separate custom tablespace filesystems do **not** directly trigger `space.disk_full` `FAIL`—verify their mountpoint capacity manually.
 - `kbdiag status` warns at `>= 90%` and fails at `>= 95%` filesystem usage on local Unix socket runs.
-- Note whether the pressure sits on the `sys_wal` mountpoint or on the data / custom tablespace mountpoint.
+- Note whether the pressure sits on the `sys_wal` mountpoint, the `data_directory` mountpoint, or a separate custom tablespace mountpoint.
 
 ### Check WAL archiving and checkpoint pressure
 
