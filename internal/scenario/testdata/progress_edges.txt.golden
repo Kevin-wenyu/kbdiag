@@ -4,20 +4,21 @@ UNKNOWN  operations: masked=1
 RUNNING
   count : 7
   PID  COMMAND                    DATABASE  RELATION                   PROGRESS  RUNNING
-   10  autovacuum                 test      public.big  250 / 1000 blocks (25%)    1h 1m
+  10   autovacuum                 test      public.big  250 / 1000 blocks (25%)    1h 1m
     Phase: scanning heap
-   11  CREATE INDEX CONCURRENTLY  test      t                      0 / 0 tuples   1m 30s
+  11   CREATE INDEX CONCURRENTLY  test      t                      0 / 0 tuples   1m 30s
     Phase: waiting for old snapshots (2 waiting txns)
-   15  VACUUM                     test      big2                              -   10m 0s
+  15   VACUUM                     test      big2                              -   10m 0s
     Phase: vacuuming indexes
-   16  CLUSTER                    test      c                      12345 tuples      30s
+  16   CLUSTER                    test      c                      12345 tuples      30s
     Phase: index scanning heap
-   12  VACUUM FULL                other     16384            1 / 3 blocks (33%)       5s
+  12   VACUUM FULL                other     16384            1 / 3 blocks (33%)       5s
     Phase: seq scanning heap
-   14  VACUUM or autovacuum       test      -                                 ?        ?
+  14   VACUUM or autovacuum       test      -                                 ?        ?
     Phase: ?
-   13  CHECKPOINT                 -         -           10 / 16384 buffers (0%)       1s
+  13   CHECKPOINT                 -         -           10 / 16384 buffers (0%)       1s
     Phase: flushing\x1b[2J
 
 NEXT
-  kbdiag lock
+  kbdiag lock --tree
+  kbdiag session 10

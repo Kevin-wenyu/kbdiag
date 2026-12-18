@@ -17,3 +17,7 @@ SLOTS (6)
   NAME=c_never_used  TYPE=physical  ACTIVE=no  RETAINED=-  XMIN=-  CATALOG_XMIN=-  XMIN_AGE=-  RESTART_LSN=-
   NAME=a_active TYPE=physical ACTIVE=yes (pid 10) RETAINED=1024 kB XMIN=100 CATALOG_XMIN=- XMIN_AGE=5 RESTART_LSN=0/10
   NAME=f_tie  TYPE=physical  ACTIVE=yes  RETAINED=1024 kB  XMIN=-  CATALOG_XMIN=-  XMIN_AGE=-  RESTART_LSN=-
+
+NEXT
+  kbdiag ha slots 'b_logical'
+  kbdiag txn --xid 90

@@ -14,7 +14,7 @@ RETENTION
   archiving : 1 .ready file waiting
   slots (1):
     SLOT           STATE   RETAINED  RESTART_LSN
-    repmgr_slot_2  active  0 bytes   0/A9128C08
+    repmgr_slot_2  active   0 bytes  0/A9128C08
 
 NEXT
   kbdiag wal archive

@@ -106,7 +106,11 @@ func seqFix(s facts.Sequence) Next {
 		clause, what = "MINVALUE <lower>", "its MINVALUE"
 	}
 	if !own {
-		return Next{Kind: "fix", SQL: "ALTER SEQUENCE " + name + " " + clause, Note: note + "a bigint sequence at the type's bound: plan a new key"}
+		bound := "int64 max (9223372036854775807)"
+		if s.IncrementBy < 0 {
+			bound = "int64 min (-9223372036854775808)"
+		}
+		return Next{Kind: "fix", Note: note + "a bigint sequence has reached " + bound + " and cannot be extended further: plan a new key"}
 	}
 	return Next{Kind: "fix", SQL: "ALTER SEQUENCE " + name + " " + clause, Note: note + "it stops at " + what + ", short of what its type allows"}
 }

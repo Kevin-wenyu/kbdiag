@@ -24,4 +24,4 @@ INDEXES  (2, cumulative node-local counters)
 
 NEXT
   kbdiag maint vacuum --schema 'public'
-  kbdiag maint freeze
+  kbdiag maint freeze --schema 'public'

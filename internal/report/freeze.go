@@ -125,7 +125,7 @@ func writeFreeze(r *Report, w io.Writer) error {
 		return err
 	}
 	if p.Status != facts.StatusOK {
-		return writeConstitutionNext(w, r, nil, width, 4)
+		return writeFreezeNext(w, r, width)
 	}
 	var rows [][]string
 	for _, row := range p.rows() {
@@ -141,5 +141,25 @@ func writeFreeze(r *Report, w io.Writer) error {
 		}
 	}
 	writeTruncated(w, p.Truncated)
-	return writeConstitutionNext(w, r, nil, width, 4)
+	return writeFreezeNext(w, r, width)
+}
+
+func writeFreezeNext(w io.Writer, r *Report, width int) error {
+	var steps []Next
+	for _, f := range r.Findings {
+		for _, n := range f.Next {
+			if n.Command == "" && n.SQL == "" && n.Note == "" {
+				continue
+			}
+			if strings.HasPrefix(n.Command, "kbdiag ") && strings.HasSuffix(n.Command, " freeze") && !strings.HasSuffix(n.Command, " maint freeze") {
+				n.Command = strings.TrimSuffix(n.Command, " freeze") + " maint freeze"
+			}
+			n.Note = strings.ReplaceAll(n.Note, "kbdiag -d <name> freeze", "kbdiag -d <name> maint freeze")
+			steps = append(steps, n)
+		}
+	}
+	if len(steps) == 0 {
+		return nil
+	}
+	return writeNextSteps(w, r, steps, width, 4)
 }

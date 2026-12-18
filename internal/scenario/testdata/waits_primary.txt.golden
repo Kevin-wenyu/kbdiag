@@ -13,3 +13,4 @@ COUNTED ONLY
 NEXT
   kbdiag session 803890
   kbdiag lock --tree
+  kbdiag txn

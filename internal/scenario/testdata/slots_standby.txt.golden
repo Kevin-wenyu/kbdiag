@@ -5,4 +5,7 @@ WARN replication slot kbdiag_inj_slot is inactive, retaining 45 kB WAL. Check th
 SLOTS (1)
   inactive=1  largest_slot_span=45 kB
   NAME             TYPE      ACTIVE  RETAINED  XMIN  XMIN_AGE  RESTART_LSN
-  kbdiag_inj_slot  physical  no      45 kB     -     -         0/A41BA518
+  kbdiag_inj_slot  physical  no         45 kB     -         -  0/A41BA518
+
+NEXT
+  kbdiag ha slots 'kbdiag_inj_slot'

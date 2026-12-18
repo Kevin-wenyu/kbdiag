@@ -13,7 +13,7 @@ RETENTION
   archiving : 1 .ready file waiting
   slots (1):
     SLOT     STATE     RETAINED  RESTART_LSN
-    cascade  inactive  3072 MB   -
+    cascade  inactive   3072 MB  -
 
 NEXT
   kbdiag ha slots

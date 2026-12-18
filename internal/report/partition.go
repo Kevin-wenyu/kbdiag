@@ -158,7 +158,9 @@ func (r *Report) SetPartitions(v rule.PartitionView, o facts.PartitionOptions, b
 		if !o.Tree && len(v.Roots) > 0 {
 			n := v.Roots[0]
 			if target := tableTarget(n.Schema, n.Name); target != "" && !n.Hidden {
-				next = append(next, "kbdiag object partition"+dbArg+" --tree --bounds "+target)
+				if scope, ok := scopeArgs(o.Schemas, o.AllSchemas, func(s string) bool { return s != "" && escapeControl(s) == s }); ok {
+					next = append(next, "kbdiag object partition"+dbArg+scope+" --tree --bounds "+target)
+				}
 			}
 		}
 		return writeConstitutionNext(w, r, next, width, 4)

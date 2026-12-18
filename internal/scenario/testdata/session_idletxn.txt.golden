@@ -16,3 +16,6 @@ SESSION 801150
 
 LAST SQL
   select txid_current() as kbdiag_last, pg_sleep(1);
+
+NEXT
+  kbdiag txn --xid 6170

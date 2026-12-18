@@ -20,6 +20,6 @@ TABLES (1)  oldest first
 NEXT
   kbdiag txn  # if freezing cannot advance: inspect observed horizon candidates on the primary
   kbdiag ha slots  # a replication slot's xmin holds it back too
-  kbdiag -d test freeze  # its oldest tables
+  kbdiag -d test maint freeze  # its oldest tables
   VACUUM (FREEZE, VERBOSE) <table>
     # on the primary, connected to database test, oldest tables first; requires table owner or superuser

@@ -146,7 +146,8 @@ func (v *walView) writeRetention(r *Report, w io.Writer) ([]string, error) {
 			rows = append(rows, []string{fullCell(s.Name), state, kept, fullCell(s.RestartLSN)})
 		}
 		if err := writeTableWithSublines(w, "    ", paletteFor(w),
-			[]string{"SLOT", "STATE", "RETAINED", "RESTART_LSN"}, rows, nil); err != nil {
+			[]string{"SLOT", "STATE", "RETAINED", "RESTART_LSN"}, rows, nil,
+			AlignLeft, AlignLeft, AlignRight, AlignLeft); err != nil {
 			return nil, err
 		}
 	}
@@ -161,6 +162,9 @@ func (v *walView) writeRetention(r *Report, w io.Writer) ([]string, error) {
 		if largest != nil {
 			if err := sessionLine(w, "  largest slot span: "+fullCell(largest.Name)+" "+size(float64(max(0, *largest.RetainedWALBytes)))); err != nil {
 				return nil, err
+			}
+			if largest.Name != "" && escapeControl(largest.Name) == largest.Name {
+				commands = append(commands, "kbdiag ha slots "+shellQuote(largest.Name))
 			}
 		}
 		if readyWaiting > 0 && v.a.Rows[0].OldestReadyAgeS != nil {

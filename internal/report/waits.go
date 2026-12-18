@@ -159,6 +159,12 @@ func (v *waitsView) write(r *Report, w io.Writer) error {
 			break
 		}
 	}
+	for _, g := range shown {
+		if g.State != nil && (*g.State == "idle in transaction" || *g.State == "idle in transaction (aborted)") {
+			next = append(next, "kbdiag txn")
+			break
+		}
+	}
 	return writeConstitutionNext(w, r, next, width, 4)
 }
 

@@ -251,29 +251,55 @@ func (r *Report) SetTableDiagnostics(i facts.TableInfos, z facts.TableSizes, s f
 		if err := writeTableIndexes(w, x, catalog); err != nil {
 			return err
 		}
-		if locked {
-			next = append(next, "kbdiag lock"+dbArg)
+		lockCmd := "kbdiag lock" + dbArg + " --tree"
+		if nextIdentifier(t.Schemaname) && nextIdentifier(t.Relname) {
+			lockCmd += " --table " + shellQuote(t.Schemaname+"."+t.Relname)
 		}
+		var maintSteps []Next
 		if scope, ok := objScopeArgs([]string{t.Schemaname}, false); ok {
-			next = append(next, "kbdiag maint vacuum"+dbArg+scope)
+			maintSteps = append(maintSteps,
+				Next{Command: "kbdiag maint vacuum" + dbArg + scope},
+				Next{Command: "kbdiag maint freeze" + dbArg + scope},
+			)
+		} else {
+			maintSteps = append(maintSteps, Next{
+				Command: "kbdiag maint freeze" + dbArg,
+				Note:    "schema name cannot be safely quoted in shell; inspect --json before narrowing scope",
+			})
 		}
-		next = append(next, "kbdiag maint freeze"+dbArg)
+		var steps []Next
 		if t.Relkind == "p" {
-			// Keep the partition and child drills ahead of generic finding actions.
-			parent := *r
-			parent.Findings = nil
-			limit := 2
-			if locked {
-				limit = 3
+			for _, cmd := range next {
+				steps = append(steps, Next{Command: cmd})
 			}
-			return writeConstitutionNext(w, &parent, next, width, limit)
+			if locked {
+				steps = append(steps, Next{Command: lockCmd})
+			}
+			for _, f := range r.Findings {
+				for _, n := range f.Next {
+					if n.Command != "" || n.SQL != "" || n.Note != "" {
+						steps = append(steps, n)
+					}
+				}
+			}
+			steps = append(steps, maintSteps...)
+			return writeNextSteps(w, r, steps, width, 4)
 		}
 		if locked {
-			lockRep := *r
-			lockRep.Findings = append([]Finding{{Next: []Next{{Kind: "verify", Command: "kbdiag lock" + dbArg}}}}, r.Findings...)
-			return writeConstitutionNext(w, &lockRep, next, width, 4)
+			steps = append(steps, Next{Command: lockCmd})
 		}
-		return writeConstitutionNext(w, r, next, width, 4)
+		for _, f := range r.Findings {
+			for _, n := range f.Next {
+				if n.Command != "" || n.SQL != "" || n.Note != "" {
+					steps = append(steps, n)
+				}
+			}
+		}
+		for _, cmd := range next {
+			steps = append(steps, Next{Command: cmd})
+		}
+		steps = append(steps, maintSteps...)
+		return writeNextSteps(w, r, steps, width, 4)
 	}
 }
 

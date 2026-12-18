@@ -111,6 +111,10 @@ func (r *Report) sessionHeader(w io.Writer, pid int32, found bool) error {
 }
 
 func (r *Report) sessionNext(w io.Writer, commands []string) error {
+	return r.sessionNextLimit(w, commands, 2)
+}
+
+func (r *Report) sessionNextLimit(w io.Writer, commands []string, limit int) error {
 	for _, f := range r.Findings {
 		for _, n := range f.Next {
 			if n.Command != "" {
@@ -121,7 +125,7 @@ func (r *Report) sessionNext(w io.Writer, commands []string) error {
 	if len(commands) == 0 {
 		return nil
 	}
-	_, err := fmt.Fprintln(w, strings.Join(r.nextLines(commands, termWidth(w), 2), "\n"))
+	_, err := fmt.Fprintln(w, strings.Join(r.nextLines(commands, termWidth(w), limit), "\n"))
 	return err
 }
 

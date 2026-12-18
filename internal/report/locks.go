@@ -609,7 +609,20 @@ func (v *locksView) chains(roots, waiters []*lockNode, unprobed, width int, line
 			if h.GID != nil {
 				s += "  gid=" + *h.GID
 			}
-			commands = append(commands, "kbdiag txn")
+			var gids []string
+			if strings.HasPrefix(n.key, "2pc:gid:") {
+				gids = decodeKeyList(strings.TrimPrefix(n.key, "2pc:gid:"))
+			}
+			for _, x := range n.holds {
+				if x.GID != nil && *x.GID != "" && !slices.Contains(gids, *x.GID) {
+					gids = append(gids, *x.GID)
+				}
+			}
+			if len(gids) == 1 && escapeControl(gids[0]) == gids[0] {
+				commands = append(commands, "kbdiag txn --gid "+shellQuote(gids[0]))
+			} else {
+				commands = append(commands, "kbdiag txn")
+			}
 		} else {
 			s += "  " + lockState(h) + lockIdentity(h)
 			if len(commands) < 2 {
