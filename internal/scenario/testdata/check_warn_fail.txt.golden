@@ -1,82 +1,35 @@
-check  FAIL  (KingbaseES V008R006C009B0014, primary, system@local,
-    2026-09-27T21:20:09+08:00)
+check FAIL  primary  system@local  2026-09-27 21:20:09+08
+FAIL  the license has expired: the instance keeps running, but it will not start again after a restart
+WARN  PID 7 reached the lock wait threshold
 
 SUMMARY
--------
+  version  : KingbaseES V008R006C009B0014
   findings : 1 FAIL, 1 WARN
   recovery : unverified (coverage measures evidence only)
   coverage : 10/10 covered, 0 missing
 
 DOMAIN MATRIX
--------------
-  row 1
-    DOMAIN    : connections
-    STATUS    : ok
-    VERDICT   : OK
-    SUMMARY   : within collected thresholds
-    DRILLDOWN : kbdiag session
-  row 2
-    DOMAIN    : license
-    STATUS    : ok
-    VERDICT   : FAIL
-    SUMMARY   : the license has expired: the instance keeps running, but it will not start again after a restart
-    DRILLDOWN : kbdiag server license
-  row 3
-    DOMAIN    : disk
-    STATUS    : ok
-    VERDICT   : OK
-    SUMMARY   : within collected thresholds
-    DRILLDOWN : kbdiag space
-  row 4
-    DOMAIN    : replication
-    STATUS    : ok
-    VERDICT   : OK
-    SUMMARY   : within collected thresholds
-    DRILLDOWN : kbdiag ha repl
-  row 5
-    DOMAIN    : slots
-    STATUS    : ok
-    VERDICT   : OK
-    SUMMARY   : within collected thresholds
-    DRILLDOWN : kbdiag ha slots
-  row 6
-    DOMAIN    : archive
-    STATUS    : ok
-    VERDICT   : OK
-    SUMMARY   : within collected thresholds
-    DRILLDOWN : kbdiag wal archive
-  row 7
-    DOMAIN    : freeze
-    STATUS    : ok
-    VERDICT   : OK
-    SUMMARY   : within collected thresholds
-    DRILLDOWN : kbdiag maint freeze
-  row 8
-    DOMAIN    : locks
-    STATUS    : ok
-    VERDICT   : WARN
-    SUMMARY   : session 7 has waited 25s for AccessExclusiveLock on public.orders, blocked by 8
-    DRILLDOWN : kbdiag lock
-  row 9
-    DOMAIN    : txn
-    STATUS    : ok
-    VERDICT   : OK
-    SUMMARY   : within collected thresholds
-    DRILLDOWN : kbdiag txn
-  row 10
-    DOMAIN    : indexes
-    STATUS    : ok
-    VERDICT   : OK
-    SUMMARY   : within collected thresholds
-    DRILLDOWN : kbdiag object index --invalid --all-schemas
-
-FINDINGS
---------
-  [FAIL] license.expired the license has expired: the instance keeps running, but it will not start again after a
-    restart
-  [WARN] lock.waiting  session 7 has waited 25s for AccessExclusiveLock on public.orders, blocked by 8
+  DOMAIN       STATUS  VERDICT  DRILLDOWN
+  connections  ok      OK       kbdiag session
+  license      ok      FAIL     kbdiag server license
+    the license has expired: the instance keeps running, but it will not start again after a restart
+  disk         ok      OK       kbdiag space
+  replication  ok      OK       kbdiag ha repl
+  slots        ok      OK       kbdiag ha slots
+  archive      ok      OK       kbdiag wal archive
+    archive.ready=0
+  freeze       ok      OK       kbdiag maint freeze
+  locks        ok      WARN     kbdiag lock
+    session 7 has waited 25s for AccessExclusiveLock on public.orders, blocked by 8
+  txn          ok      OK       kbdiag txn
+  indexes      ok      OK       kbdiag object index --invalid --all-schemas
 
 NEXT
-----
-  kbdiag server license  # license: investigate FAIL finding
-  kbdiag lock  # locks: investigate WARN finding
+  kbdiag server license
+  kbdiag session 8  # what the blocking session is doing
+  kbdiag lock
+  SELECT sys_reload_license('<new license.dat>')
+    # do not restart this instance before the new license is loaded; the license itself comes from the vendor's sales;
+    # or sys_ctl reload_license <file> (V8R6) / sys_ctl -D <data> reload_license -L <file> (V9); the KES FAQ says no
+    # restart is needed, not tried by kbdiag: check with the verify step
+  SELECT get_license_validdays()  # after the new license.dat is in place: -2 is permanent, else the days left

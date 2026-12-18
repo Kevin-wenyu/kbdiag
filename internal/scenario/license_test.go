@@ -1,6 +1,8 @@
 package scenario
 
 import (
+	"bytes"
+	"strings"
 	"testing"
 
 	"github.com/Kevin-wenyu/kbdiag/internal/facts"
@@ -50,5 +52,17 @@ func TestLicenseText(t *testing.T) {
 				t.Errorf("verdict = %s, want %s", rep.Verdict, c.verdict)
 			}
 		})
+	}
+}
+
+func TestLicenseTodayAndMissing(t *testing.T) {
+	for want, in := range map[string]facts.LicenseInfo{"today": licenseNode1(0), "unavailable (no row returned)": {Status: facts.StatusOK}} {
+		var b bytes.Buffer
+		if err := License(v02Context("primary", "system", "local"), in).WriteText(&b); err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(b.String(), want) {
+			t.Fatal(b.String())
+		}
 	}
 }

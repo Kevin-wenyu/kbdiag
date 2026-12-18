@@ -12,6 +12,8 @@ import (
 	"os"
 	"os/exec"
 	"os/signal"
+	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -81,6 +83,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 
 type globalFlags struct {
 	cfg              conn.Config
+	portExplicit     bool
 	json             bool
 	totalTimeout     time.Duration
 	debug            bool
@@ -106,6 +109,9 @@ func newRoot(stdout, stderr io.Writer) (*cobra.Command, func()) {
 				base = context.Background()
 			}
 			flags := cmd.Root().PersistentFlags()
+			_, kingbase := os.LookupEnv("KINGBASE_PORT")
+			_, pg := os.LookupEnv("PGPORT")
+			g.portExplicit = flags.Changed("port") || kingbase || pg
 			if err := applyConnectionEnvironment(&g.cfg, flags.Changed); err != nil {
 				return err
 			}
@@ -176,7 +182,7 @@ func diagnose(ctx context.Context, g *globalFlags, stdout io.Writer, build func(
 	}
 	x, err := conn.Open(ctx, g.cfg)
 	if err != nil {
-		return &exitError{code: report.ExitUnavailable, err: connectionError(err)}
+		return &exitError{code: report.ExitUnavailable, err: g.connectionError(ctx, err)}
 	}
 	defer func() {
 		cctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
@@ -542,11 +548,53 @@ func readLineFallback(ctx context.Context, r *os.File) (string, error) {
 	}
 }
 
-func connectionError(err error) error {
+var defaultSocketDir = "/tmp"
+
+func (g *globalFlags) connectionError(ctx context.Context, err error) error {
 	if strings.Contains(strings.ToLower(err.Error()), "scram-sm3") {
 		return fmt.Errorf("%w; this kbdiag version does not include the SCRAM-SM3 (national cryptography) protocol; use a local Unix socket with passwordless authentication or configure a trusted/compatible authentication path for the diagnostic account", err)
 	}
-	return err
+	if g.portExplicit || g.cfg.Port != 54321 || (g.cfg.Host != "" && filepath.Clean(g.cfg.Host) != defaultSocketDir) ||
+		ctx.Err() != nil || conn.ServerError(err) || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) || errors.Is(err, syscall.ETIMEDOUT) || errors.Is(err, os.ErrDeadlineExceeded) ||
+		(!errors.Is(err, syscall.ECONNREFUSED) && !errors.Is(err, syscall.ENOENT)) {
+		return err
+	}
+	ports := socketPorts(defaultSocketDir)
+	if len(ports) == 0 {
+		return err
+	}
+	const limit = 5
+	var shown []string
+	for _, p := range ports[:min(limit, len(ports))] {
+		shown = append(shown, strconv.Itoa(p))
+	}
+	if len(ports) > limit {
+		shown = append(shown, "...")
+	}
+	return fmt.Errorf("%w\nHint: local KES socket candidates (unverified): %s (specify -p <port>).", err, strings.Join(shown, ", "))
+}
+
+func socketPorts(dir string) []int {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return nil
+	}
+	var ports []int
+	for _, entry := range entries {
+		suffix, ok := strings.CutPrefix(entry.Name(), ".s.KINGBASE.")
+		if !ok {
+			continue
+		}
+		port, err := strconv.ParseUint(suffix, 10, 16)
+		if err != nil || port == 0 || port == 54321 || strconv.FormatUint(port, 10) != suffix {
+			continue
+		}
+		if info, err := os.Lstat(filepath.Join(dir, entry.Name())); err == nil && info.Mode()&os.ModeSocket != 0 {
+			ports = append(ports, int(port))
+		}
+	}
+	slices.Sort(ports)
+	return slices.Compact(ports)
 }
 
 func newSlots(g *globalFlags, stdout io.Writer) *cobra.Command {
@@ -725,6 +773,8 @@ func newCluster(g *globalFlags, stdout io.Writer) *cobra.Command {
 				return diagnose(ctx, g, stdout, build("", false))
 			case conn.ServerError(err):
 				return diagnose(ctx, g, stdout, build("cannot connect to database "+repmgrDB+": "+err.Error(), false))
+			default:
+				return &exitError{code: report.ExitUnavailable, err: cg.connectionError(ctx, err)}
 			}
 			return diagnose(ctx, &cg, stdout, build("", false))
 		},

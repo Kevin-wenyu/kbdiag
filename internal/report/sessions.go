@@ -740,6 +740,15 @@ func (v *sessionsView) writeList(w io.Writer, pal palette, blockingCounts map[in
 }
 
 func writeTableWithSublines(w io.Writer, indent string, pal palette, header []string, rows [][]string, subLines []string, alignment ...Align) error {
+	return writeTableDetails(w, indent, pal, header, rows, func(i int) error {
+		if i < len(subLines) && subLines[i] != "" {
+			return sessionLine(w, subLines[i])
+		}
+		return nil
+	}, alignment...)
+}
+
+func writeTableDetails(w io.Writer, indent string, pal palette, header []string, rows [][]string, detail func(int) error, alignment ...Align) error {
 	all := append([][]string{header}, rows...)
 	n := len(header)
 	widths := make([]int, n)
@@ -794,10 +803,8 @@ func writeTableWithSublines(w io.Writer, indent string, pal palette, header []st
 		} else if err := sessionLine(w, line); err != nil {
 			return err
 		}
-		if i < len(subLines) && subLines[i] != "" {
-			if err := sessionLine(w, subLines[i]); err != nil {
-				return err
-			}
+		if err := detail(i); err != nil {
+			return err
 		}
 	}
 	return nil

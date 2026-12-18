@@ -72,7 +72,8 @@ func TestHeaderEscapesMetadata(t *testing.T) {
 }
 
 func TestCheckEndpointPreservesOverviewAndJSON(t *testing.T) {
-	rep := New("check", facts.Context{Version: "KES build", Role: "primary", Location: "local", User: "reader", CollectedAt: time.Unix(0, 0)}, rule.Result{Verdict: rule.VerdictUNKNOWN})
+	t.Setenv("COLUMNS", "")
+	rep := New("check", facts.Context{Database: "app", Version: "KES build", Role: "primary", Location: "local", User: "reader", CollectedAt: time.Unix(0, 0)}, rule.Result{Verdict: rule.VerdictUNKNOWN})
 	rep.SetCheck()
 	var before, after, text bytes.Buffer
 	rep.WriteJSON(&before)
@@ -80,7 +81,7 @@ func TestCheckEndpointPreservesOverviewAndJSON(t *testing.T) {
 		t.Fatal(err)
 	}
 	rep.WriteJSON(&after)
-	if !strings.HasPrefix(text.String(), "check  UNKNOWN") || !strings.Contains(text.String(), "KES build") || !strings.Contains(text.String(), "endpoint=/tmp/.s.KINGBASE.54322") {
+	if !strings.HasPrefix(text.String(), "check UNKNOWN") || !strings.Contains(text.String(), "KES build") || !strings.Contains(text.String(), "reader@local:54322  db=app") {
 		t.Error(text.String())
 	}
 	if !bytes.Equal(before.Bytes(), after.Bytes()) {
@@ -136,5 +137,22 @@ func TestOlderXID64BitVs32Bit(t *testing.T) {
 	}
 	if !strings.Contains(b.String(), "oldest observed xid/xmin : 100") {
 		t.Fatalf("expected 64-bit oldest xid 100, got:\n%s", b.String())
+	}
+}
+
+func TestCheckMatrixSeverityAndShortRows(t *testing.T) {
+	t.Setenv("COLUMNS", "")
+	r := New("check", facts.Context{}, rule.Result{Verdict: rule.VerdictFAIL})
+	r.SetCheck()
+	ev := []Evidence{{ProbeID: facts.FreezeDatabasesID}}
+	r.Findings = []Finding{{Level: "WARN", Symptom: "early warning", Evidence: ev}, {Level: "FAIL", Symptom: "stop line", Evidence: ev}}
+	r.AddProbe(CheckDomainsID, facts.StatusOK, "", CheckDomainColumns, [][]any{{"bad"}, {"freeze", "ok", "FAIL", "early warning", "kbdiag maint freeze"}}, 0)
+	var out bytes.Buffer
+	if err := r.WriteText(&out); err != nil {
+		t.Fatal(err)
+	}
+	_, matrix, _ := strings.Cut(out.String(), "DOMAIN MATRIX\n")
+	if !strings.Contains(matrix, "stop line") || strings.Contains(matrix, "early warning") || !strings.Contains(out.String(), "UNKNOWN  domains") {
+		t.Fatal(out.String())
 	}
 }

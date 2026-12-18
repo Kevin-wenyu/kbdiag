@@ -7,32 +7,48 @@ import (
 	"github.com/Kevin-wenyu/kbdiag/internal/facts"
 )
 
-// licenseView is the license text layout: the days left first, then what
-// the license says, in the archive settings style.
-type licenseView struct{ i facts.LicenseInfo }
-
 func (r *Report) SetLicense(i facts.LicenseInfo) {
-	v := &licenseView{i: i}
-	r.layout = func(r *Report, w io.Writer) error { return v.write(w) }
+	r.constitution = func(r *Report, w io.Writer) error {
+		if err := writeConstitutionHeader(w, r, "server license", termWidth(w), r.missingProbes()); err != nil {
+			return err
+		}
+		if err := viewSection(w, "LICENSE"); err != nil {
+			return err
+		}
+		if i.Status != facts.StatusOK || len(i.Rows) == 0 {
+			return serverUnavailable(w, r.Data[facts.LicenseInfoID])
+		}
+		if err := writeLicense(w, i.Rows[0]); err != nil {
+			return err
+		}
+		return writeConstitutionNext(w, r, nil, termWidth(w), 0)
+	}
 }
 
-func (v *licenseView) write(w io.Writer) error {
-	if v.i.Status != facts.StatusOK || len(v.i.Rows) == 0 {
-		writeNotOKAs(w, "license", v.i.Status, v.i.Reason)
-		return nil
+func serverUnavailable(w io.Writer, p Probe) error {
+	reason := "no row returned"
+	if p.Status != facts.StatusOK && reasonOf(p) != "" {
+		reason = reasonOf(p)
 	}
-	l := v.i.Rows[0]
-	left := "-"
+	return sessionLine(w, "  unavailable ("+reason+")")
+}
+
+func licenseLeft(days *int64) string {
 	switch {
-	case l.ValidDays == nil:
-		left = "- (get_license_validdays() returned NULL)"
-	case *l.ValidDays == -2:
-		left = "permanent"
-	case *l.ValidDays < 0:
-		left = fmt.Sprintf("expired (%d)", *l.ValidDays)
+	case days == nil:
+		return "unknown"
+	case *days == -2:
+		return "permanent"
+	case *days < 0:
+		return fmt.Sprintf("expired (%d)", *days)
+	case *days == 0:
+		return "today"
 	default:
-		left = fmt.Sprintf("%d days", *l.ValidDays)
+		return fmt.Sprintf("%d days", *days)
 	}
+}
+
+func writeLicense(w io.Writer, l facts.License) error {
 	str := func(p *string) string {
 		if p == nil {
 			return "-"
@@ -52,9 +68,8 @@ func (v *licenseView) write(w io.Writer) error {
 		}
 	}
 	mac, conns := str(l.MAC), str(l.MaxConnections)
-	fmt.Fprintln(w, "\nlicense")
-	writeKV(w, 0, [][2]string{
-		{"left", left},
+	if err := writeViewKV(w, []viewKVItem{
+		{"left", licenseLeft(l.ValidDays)},
 		{"file", str(l.File)},
 		{"product", str(l.Product)},
 		{"edition", str(l.Edition)},
@@ -64,8 +79,11 @@ func (v *licenseView) write(w io.Writer) error {
 		{"floating base", base},
 		{"mac", mac},
 		{"max connections", conns},
-	})
-	fmt.Fprintln(w, "  KES checks the license only when the instance starts")
-	fmt.Fprintln(w, "  note: file path and MAC are shown verbatim (not redacted); scrub before sharing")
-	return nil
+	}); err != nil {
+		return err
+	}
+	if err := sessionLine(w, "  KES checks the license only when the instance starts"); err != nil {
+		return err
+	}
+	return sessionLine(w, "  File path and MAC are shown verbatim. Scrub before sharing.")
 }

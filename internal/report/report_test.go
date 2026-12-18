@@ -3,6 +3,7 @@ package report
 import (
 	"bytes"
 	"encoding/json"
+	"math"
 	"strings"
 	"testing"
 	"time"
@@ -360,5 +361,24 @@ func TestWriteTableNoHeader(t *testing.T) {
 	want := "  archived  35  last A  1d ago\n  failed    0\n"
 	if b.String() != want {
 		t.Errorf("got %q, want %q", b.String(), want)
+	}
+}
+
+func TestStatementMetrics(t *testing.T) {
+	for _, v := range []float64{-1, math.NaN(), math.Inf(1), math.Inf(-1)} {
+		if execTime(v) != "-" {
+			t.Errorf("invalid time %v", v)
+		}
+	}
+	for _, tc := range []struct {
+		hit, read, calls int64
+		ratio, blocks    string
+	}{
+		{0, 0, 2, "-", "0"}, {9, 1, 0, "90.0%", "-"}, {9, 1, -1, "90.0%", "-"}, {-2, 1, 1, "-", "-"}, {-1, 3, 2, "-", "1"}, {math.MaxInt64, math.MaxInt64, math.MaxInt64, "50.0%", "2"},
+	} {
+		h, b := blockMetrics(facts.Statement{SharedBlksHit: tc.hit, SharedBlksRead: tc.read, Calls: tc.calls})
+		if h != tc.ratio || b != tc.blocks {
+			t.Fatalf("%+v: %s %s", tc, h, b)
+		}
 	}
 }

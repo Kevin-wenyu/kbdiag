@@ -34,7 +34,7 @@ func healthyCheck() CheckData {
 		Replay:      facts.ReplReplay{Status: na},
 		Slots:       facts.SlotList{Status: ok},
 		Archive:     facts.ArchiveStatus{Status: ok, Rows: []facts.Archiver{{Mode: "off"}}},
-		Ready:       facts.ArchiveReady{Status: ok},
+		Ready:       facts.ArchiveReady{Status: ok, Rows: []facts.ArchiveQueue{{}}},
 		Databases:   facts.FreezeDatabases{Status: ok, Rows: []facts.FrozenDatabase{{Datname: "test", XIDAge: 500, MXIDAge: 100}}},
 		Limits:      facts.FreezeLimits{Status: ok, Rows: []facts.FreezeLimit{{FreezeMaxAge: 200000000, MultiFreezeMaxAge: 400000000}}},
 		Locks:       facts.LockList{Status: ok},
@@ -119,7 +119,7 @@ func TestCheckVerdictCoverage(t *testing.T) {
 				t.Fatal(err)
 			}
 			last := -1
-			for _, title := range []string{"check  ", "SUMMARY", "DOMAIN MATRIX"} {
+			for _, title := range []string{"check " + string(tt.want), "SUMMARY", "DOMAIN MATRIX"} {
 				i := strings.Index(out.String(), title)
 				if i <= last {
 					t.Fatalf("section %s missing or misplaced", title)
@@ -130,8 +130,8 @@ func TestCheckVerdictCoverage(t *testing.T) {
 				t.Fatalf("missing coverage not explicit: %s", out.String())
 			}
 			for _, r := range out.String() {
-				if r > 127 || r == 27 {
-					t.Fatalf("non-ASCII structure or ANSI in pipe: %q", r)
+				if r == 27 {
+					t.Fatalf("ANSI in pipe: %q", r)
 				}
 			}
 			checkContract(t, rep)
@@ -196,18 +196,31 @@ func TestCollectCheckCancellation(t *testing.T) {
 }
 
 func TestCheckDomainMatrixWidth(t *testing.T) {
-	for _, width := range []int{40, 80, 120, 160} {
+	for _, width := range []int{40, 60, 80, 100, 120, 160} {
 		t.Run(fmt.Sprint(width), func(t *testing.T) {
 			t.Setenv("COLUMNS", fmt.Sprint(width))
 			d := healthyCheck()
 			d.Disk = facts.SpaceDisk{Status: facts.StatusNotApplicable}
 			rep := Check(facts.Context{Role: "primary"}, d, rule.Defaults)
 			var out bytes.Buffer
-			_ = rep.WriteText(&out)
-			_, matrix, _ := strings.Cut(out.String(), "[DOMAIN MATRIX]\n")
-			matrix, _, _ = strings.Cut(matrix, "[NEXT]")
+			if err := rep.WriteText(&out); err != nil {
+				t.Fatal(err)
+			}
+			_, matrix, found := strings.Cut(out.String(), "DOMAIN MATRIX\n")
+			if !found {
+				t.Fatal(out.String())
+			}
+			matrix, _, _ = strings.Cut(matrix, "\nNEXT\n")
+			if strings.Contains(matrix, "...") || strings.Contains(strings.Split(matrix, "\n")[0], "DRILLDOWN") != (width >= 100) {
+				t.Fatal(matrix)
+			}
+			for _, name := range []string{"connections", "license", "disk", "replication", "slots", "archive", "freeze", "locks", "txn", "indexes"} {
+				if strings.Count(matrix, "\n  "+name+" ") != 1 {
+					t.Fatalf("missing %s: %s", name, matrix)
+				}
+			}
 			for _, line := range strings.Split(matrix, "\n") {
-				if len(line) > width {
+				if textWidth(line) > width {
 					t.Errorf("matrix exceeds width %d: %s", width, line)
 				}
 			}
@@ -408,7 +421,7 @@ func TestCheckPrioritizesFailNextNoTruncatedSummaryAndPartialDisk(t *testing.T) 
 	if strings.Count(text, "COVERAGE\n--------") > 1 {
 		t.Errorf("duplicate COVERAGE section:\n%s", text)
 	}
-	_, nextSec, hasNext := strings.Cut(text, "NEXT\n----\n")
+	_, nextSec, hasNext := strings.Cut(text, "NEXT\n")
 	if !hasNext {
 		t.Fatalf("missing NEXT section:\n%s", text)
 	}
@@ -421,7 +434,7 @@ func TestCheckPrioritizesFailNextNoTruncatedSummaryAndPartialDisk(t *testing.T) 
 	if sessIdx >= 0 && (freezeIdx > sessIdx || spaceIdx > sessIdx) {
 		t.Errorf("coverage-only drilldown ranked ahead of FAIL in NEXT:\n%s", nextSec)
 	}
-	if strings.Contains(strings.Split(text, "NEXT\n----")[0], "...") {
+	if strings.Contains(strings.Split(text, "NEXT\n")[0], "...") {
 		t.Errorf("destructive summary truncation in matrix:\n%s", text)
 	}
 	for _, line := range strings.Split(strings.TrimSuffix(text, "\n"), "\n") {
@@ -452,7 +465,7 @@ func TestCheckPrioritizesFailNextNoTruncatedSummaryAndPartialDisk(t *testing.T) 
 }
 
 func TestCheckGoldens(t *testing.T) {
-	t.Setenv("COLUMNS", "120")
+	t.Setenv("COLUMNS", "")
 	c := v02Context("primary", "system", "local")
 	t.Run("ok", func(t *testing.T) {
 		assertGolden(t, "check_ok", Check(c, healthyCheck(), rule.Defaults))
@@ -493,5 +506,85 @@ func TestCheckAccessHint(t *testing.T) {
 	}
 	if !strings.Contains(b.String(), "sys_monitor") || strings.Contains(b.String(), "NEXT\n") {
 		t.Fatal(b.String())
+	}
+}
+
+func TestCheckMixedCoveragePreservesArtifacts(t *testing.T) {
+	t.Setenv("COLUMNS", "")
+	d := healthyCheck()
+	d.License.Rows[0].ValidDays = i64(-1)
+	d.Disk.Status = facts.StatusNotApplicable
+	d.WAL.Rows[0].WALSegmentBytes = nil
+	d.Locks = facts.LockList{Status: facts.StatusError, Reason: "timeout"}
+	d.Activity.Rows = []facts.Session{{PID: 7, Query: str("<insufficient privilege>")}}
+	r := Check(facts.Context{Database: "app", User: "客户"}, d, rule.Defaults)
+	snapshot := func() string {
+		var b bytes.Buffer
+		if err := r.WriteJSON(&b); err != nil {
+			t.Fatal(err)
+		}
+		if err := report.WriteCheckHTML(&b, r, report.CheckHTMLOptions{}); err != nil {
+			t.Fatal(err)
+		}
+		return b.String()
+	}
+	before := snapshot()
+	text := adversarialText(t, r)
+	header, _, _ := strings.Cut(text, "SUMMARY")
+	_, next, _ := strings.Cut(text, "\nNEXT\n")
+	for _, want := range []string{"check FAIL", "db=app", "客户", "UNKNOWN", "space.disk=not_applicable", "unknown segment size", "timeout"} {
+		if !strings.Contains(header, want) {
+			t.Fatal(header)
+		}
+	}
+	if !strings.Contains(next, " lock\n") || !strings.Contains(text, "sys_monitor") || before != snapshot() {
+		t.Fatal(text)
+	}
+}
+
+func TestCheckCrossNodeNext(t *testing.T) {
+	t.Setenv("COLUMNS", "160")
+	for _, tc := range []struct{ role, id, cmd, note string }{
+		{"primary", "repl.sync_short", "status", "run on the missing standby"},
+		{"standby", "inst.upstream", "ha slots", "run on the primary"},
+	} {
+		t.Run(tc.role, func(t *testing.T) {
+			d := healthyCheck()
+			if tc.role == "primary" {
+				d.Sync.Rows[0].StandbyNames = str("ANY 1 (node2)")
+			} else {
+				d.Sync.Status = facts.StatusNotApplicable
+				d.Upstream.Status = facts.StatusOK
+			}
+			host := tc.role + ".example"
+			c := facts.Context{Role: tc.role, Host: host, Port: 54322, Endpoint: host + ":54322", User: "reader", Database: "app", SSLMode: "require"}
+			r := Check(c, d, rule.Defaults)
+			if len(r.Findings) != 1 || r.Findings[0].ID != tc.id {
+				t.Fatal(r.Findings)
+			}
+			artifacts := func() [2]string {
+				var j, h bytes.Buffer
+				if err := r.WriteJSON(&j); err != nil {
+					t.Fatal(err)
+				}
+				if err := report.WriteCheckHTML(&h, r, report.CheckHTMLOptions{}); err != nil {
+					t.Fatal(err)
+				}
+				return [2]string{j.String(), h.String()}
+			}
+			before := artifacts()
+			var out bytes.Buffer
+			if err := r.WriteText(&out); err != nil {
+				t.Fatal(err)
+			}
+			_, next, _ := strings.Cut(out.String(), "\nNEXT\n")
+			bound := "kbdiag -h '" + host + "' -p 54322 -U 'reader' -d 'app' --sslmode 'require' "
+			if !strings.Contains(next, "  kbdiag "+tc.cmd+"  # "+tc.note) || strings.Contains(next, bound+tc.cmd) || !strings.Contains(next, bound+"ha repl") {
+				t.Fatal(next)
+			}
+			if !strings.Contains(before[0], bound+tc.cmd) || before != artifacts() {
+				t.Fatal("changed check artifacts")
+			}
+		})
 	}
 }

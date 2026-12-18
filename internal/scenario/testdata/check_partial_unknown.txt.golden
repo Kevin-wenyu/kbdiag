@@ -1,79 +1,29 @@
-check  UNKNOWN  (KingbaseES V008R006C009B0014, primary, system@local,
-    2026-09-27T21:20:09+08:00)
-
-COVERAGE
---------
-  lock.list: error (57014: statement timeout)
-  space.disk: skipped (insufficient_privilege)
+check UNKNOWN  primary  system@local  2026-09-27 21:20:09+08
+UNKNOWN  disk: insufficient_privilege
+UNKNOWN  locks: 57014: statement timeout
+  Access: ask the DBA to verify sys_monitor membership and probe permissions.
 
 SUMMARY
--------
+  version  : KingbaseES V008R006C009B0014
   findings : 0 FAIL, 0 WARN
   recovery : unverified (coverage measures evidence only)
   coverage : 8/10 covered, 2 missing
-  missing  : disk, locks
 
 DOMAIN MATRIX
--------------
-  row 1
-    DOMAIN    : connections
-    STATUS    : ok
-    VERDICT   : OK
-    SUMMARY   : within collected thresholds
-    DRILLDOWN : kbdiag session
-  row 2
-    DOMAIN    : license
-    STATUS    : ok
-    VERDICT   : OK
-    SUMMARY   : within collected thresholds
-    DRILLDOWN : kbdiag server license
-  row 3
-    DOMAIN    : disk
-    STATUS    : skipped
-    VERDICT   : UNKNOWN
-    SUMMARY   : incomplete evidence; missing: space.disk=skipped
-    DRILLDOWN : kbdiag space
-  row 4
-    DOMAIN    : replication
-    STATUS    : ok
-    VERDICT   : OK
-    SUMMARY   : within collected thresholds
-    DRILLDOWN : kbdiag ha repl
-  row 5
-    DOMAIN    : slots
-    STATUS    : ok
-    VERDICT   : OK
-    SUMMARY   : within collected thresholds
-    DRILLDOWN : kbdiag ha slots
-  row 6
-    DOMAIN    : archive
-    STATUS    : ok
-    VERDICT   : OK
-    SUMMARY   : within collected thresholds
-    DRILLDOWN : kbdiag wal archive
-  row 7
-    DOMAIN    : freeze
-    STATUS    : ok
-    VERDICT   : OK
-    SUMMARY   : within collected thresholds
-    DRILLDOWN : kbdiag maint freeze
-  row 8
-    DOMAIN    : locks
-    STATUS    : error
-    VERDICT   : UNKNOWN
-    SUMMARY   : incomplete evidence; missing: lock.list=error
-    DRILLDOWN : kbdiag lock
-  row 9
-    DOMAIN    : txn
-    STATUS    : ok
-    VERDICT   : OK
-    SUMMARY   : within collected thresholds
-    DRILLDOWN : kbdiag txn
-  row 10
-    DOMAIN    : indexes
-    STATUS    : ok
-    VERDICT   : OK
-    SUMMARY   : within collected thresholds
-    DRILLDOWN : kbdiag object index --invalid --all-schemas
-  Access: ask the DBA to verify sys_monitor membership and permissions for the probes listed under COVERAGE / REDACTED
-    before retrying.
+  DOMAIN       STATUS   VERDICT  DRILLDOWN
+  connections  ok       OK       kbdiag session
+  license      ok       OK       kbdiag server license
+  disk         skipped  UNKNOWN  kbdiag space
+    incomplete evidence; missing: space.disk=skipped
+  replication  ok       OK       kbdiag ha repl
+  slots        ok       OK       kbdiag ha slots
+  archive      ok       OK       kbdiag wal archive
+    archive.ready=0
+  freeze       ok       OK       kbdiag maint freeze
+  locks        error    UNKNOWN  kbdiag lock
+    incomplete evidence; missing: lock.list=error
+  txn          ok       OK       kbdiag txn
+  indexes      ok       OK       kbdiag object index --invalid --all-schemas
+
+NEXT
+  kbdiag lock

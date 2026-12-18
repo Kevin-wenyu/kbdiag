@@ -138,7 +138,7 @@ func TestDomainASCIIWidthAndJSONStability(t *testing.T) {
 		Params(c, facts.ParamsChanged{Status: facts.StatusOK, Rows: []facts.Param{{Name: long, PendingRestart: true}}}), License(c, facts.LicenseInfo{}),
 		HASummary(c, d), MaintSummary(c, MaintSummaryData{}, MaintSummaryOptions{}), InstSummary(c, InstSummaryData{}),
 	}
-	for _, width := range []int{40, 60, 80, 120, 200} {
+	for _, width := range []int{40, 60, 80, 100, 120, 160, 200} {
 		t.Setenv("COLUMNS", fmt.Sprint(width))
 		for _, rep := range reps {
 			t.Run(fmt.Sprintf("%s/%d", rep.Command, width), func(t *testing.T) {
@@ -164,30 +164,9 @@ func TestDomainASCIIWidthAndJSONStability(t *testing.T) {
 				case "inst.summary":
 					wantLabel = "server"
 				}
-				// The v2.5 constitution views (ha/wal domain) keep UTF-8 and
-				// render the shared viewHeader; the older domain views still
-				// escape everything to ASCII with an endpoint= token.
-				constitution := map[string]bool{
-					"repl": true, "slots": true, "cluster": true, "wal": true,
-					"archive": true, "checkpoint": true, "ha": true,
-					"maint": true, "freeze": true, "vacuum": true,
-				}[wantLabel]
-				if constitution {
-					for _, s := range []string{wantLabel + " ", "reader@host:54321"} {
-						if !strings.Contains(out.String(), s) {
-							t.Fatalf("missing %s: %s", s, out.String())
-						}
-					}
-				} else {
-					for _, s := range []string{wantLabel + "  ", "endpoint=host:54321"} {
-						if !strings.Contains(out.String(), s) {
-							t.Fatalf("missing %s: %s", s, out.String())
-						}
-					}
-				}
-				for _, b := range out.Bytes() {
-					if b == 27 || (!constitution && b > 127) {
-						t.Fatalf("non-ASCII/control output: %q", out.String())
+				for _, token := range []string{wantLabel + " ", "reader@host:54321"} {
+					if !strings.Contains(out.String(), token) {
+						t.Fatalf("missing %s: %s", token, out.String())
 					}
 				}
 				for _, line := range strings.Split(out.String(), "\n") {

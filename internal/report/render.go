@@ -51,15 +51,11 @@ func (r *Report) WriteTextAt(w io.Writer, endpoint string) error {
 		return err
 	}
 	switch r.Command {
-	case "wal.retention", "space.db", "space.tablespace", "repl", "slots", "cluster", "wal", "archive", "checkpoint", "params", "license", "status", "space", "seq", "ha.summary", "inst.summary":
+	case "wal.retention", "space.db", "space.tablespace", "repl", "slots", "cluster", "wal", "archive", "checkpoint", "status", "space", "seq", "ha.summary":
 		if r.layout != nil || r.slots != nil || strings.HasSuffix(r.Command, ".summary") {
 			text := *r
 			return renderDomainBody(&text, w)
 		}
-	}
-	if r.Command == "check" && r.layout != nil {
-		text := *r
-		return text.layout(&text, w)
 	}
 	pal := paletteFor(w)
 	width := termWidth(w)
@@ -83,7 +79,7 @@ func (r *Report) WriteTextAt(w io.Writer, endpoint string) error {
 	if bodyErr != nil {
 		return bodyErr
 	}
-	// Legacy sessions/txn/obj/table/top/sql.show emit their own NEXT or
+	// Legacy sessions/txn/obj/table emit their own NEXT or
 	// embed findings; standalone table/default reports render unified FINDINGS + NEXT here.
 	if r.sessions == nil && r.slots == nil && r.txn == nil && r.session == nil && r.layout == nil && r.Command != "status" {
 		if err := writeCompactFindings(w, pal, r.Findings, width); err != nil {

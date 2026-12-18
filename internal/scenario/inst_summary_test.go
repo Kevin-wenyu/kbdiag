@@ -3,10 +3,12 @@ package scenario
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Kevin-wenyu/kbdiag/internal/facts"
 	"github.com/Kevin-wenyu/kbdiag/internal/report"
@@ -32,7 +34,7 @@ func TestInstSummaryIdentityAndHighlights(t *testing.T) {
 	if err := report.RenderInstSummary(r, &out); err != nil {
 		t.Fatal(err)
 	}
-	for _, s := range []string{"database_mode=oracle", "shared_buffers", "pending_restart=true", "valid_days=5", "NEXT\n----"} {
+	for _, s := range []string{"INSTANCE", "oracle", "shared_buffers", "changed=1", "pending_restart=1", "5 days", "NEXT\n", "kbdiag server params", "kbdiag server license"} {
 		if !strings.Contains(out.String(), s) {
 			t.Fatalf("missing %q: %s", s, out.String())
 		}
@@ -105,7 +107,7 @@ func TestInstSummary80ColsLicenseAndParams(t *testing.T) {
 }
 
 func TestInstSummaryPrimaryGolden(t *testing.T) {
-	t.Setenv("COLUMNS", "120")
+	t.Setenv("COLUMNS", "")
 	c := v02Context("primary", "system", "local")
 	c.Caps = facts.Capabilities{FullVersion: "KingbaseES V009R002C016", DatabaseMode: "pg", ServerVersionNum: 120001, XIDBytes: 8}
 	d := InstSummaryData{
@@ -114,4 +116,35 @@ func TestInstSummaryPrimaryGolden(t *testing.T) {
 		License: facts.LicenseInfo{Status: facts.StatusOK, Rows: []facts.License{{ValidDays: i64(-2), Edition: str("Enterprise")}}},
 	}
 	assertGolden(t, "inst_summary_primary", InstSummary(c, d))
+}
+
+func TestServerWidthsAndPendingPriority(t *testing.T) {
+	c := v02Context("primary", "system", "local")
+	p := facts.ParamsChanged{Status: facts.StatusOK}
+	for i := 0; i < 5; i++ {
+		p.Rows = append(p.Rows, facts.Param{Name: fmt.Sprintf("ordinary%d", i)})
+	}
+	p.Rows = append(p.Rows, facts.Param{Name: "pending_last", PendingRestart: true, Setting: str("密码\x1b[2J")})
+	d := InstSummaryData{Info: facts.InstInfo{Status: facts.StatusOK, Rows: []facts.Info{{StartTime: time.Unix(100, 0)}}}, License: licenseNode1(0), Params: p}
+	for _, width := range []int{40, 60, 80, 100, 120, 160} {
+		t.Setenv("COLUMNS", fmt.Sprint(width))
+		for _, r := range []*report.Report{InstSummary(c, d), Params(c, p), License(c, d.License)} {
+			var out bytes.Buffer
+			if err := r.WriteText(&out); err != nil {
+				t.Fatal(err)
+			}
+			s := out.String()
+			if strings.Contains(s, "\x1b") {
+				t.Fatal(s)
+			}
+			for _, line := range strings.Split(s, "\n") {
+				if textWidth(line) > width {
+					t.Errorf("%s at %d: %s", r.Command, width, line)
+				}
+			}
+			if r.Command == "inst.summary" && (!strings.Contains(s, "uptime      : 0s") || !strings.Contains(s, "1 omitted") || !strings.Contains(s, "pending_last") || strings.Contains(s, "ordinary4")) {
+				t.Fatal(s)
+			}
+		}
+	}
 }

@@ -1,34 +1,21 @@
-server  UNKNOWN  (KingbaseES V008R006C009B0014, primary, reader@remote,
-    2026-09-27T21:20:09+08:00)
+server UNKNOWN  primary  reader@remote  2026-09-27 21:20:09+08
+UNKNOWN  instance, license, parameters: not collected: total budget exhausted, cancelled, or source unavailable
 
-COVERAGE
---------
-  inst.info: skipped (not collected: total budget exhausted, cancelled, or source unavailable)
-  license.info: skipped (not collected: total budget exhausted, cancelled, or source unavailable)
-  params.changed: skipped (not collected: total budget exhausted, cancelled, or source unavailable)
+INSTANCE
+  version     : KingbaseES V008R006C009B0014
+  mode        : unknown (not identified)
+  role        : primary
+  started     : -
+  uptime      : -
+  connections : -
+  data_dir    : -
 
-INST.IDENTITY
--------------
-  ok, 1 rows
-  full_version=KingbaseES V008R006C009B0014 | server_version_num=0 | database_mode=unknown (not identified) |
-    role=primary
+LICENSE
+  unavailable (not collected: total budget exhausted, cancelled, or source unavailable)
 
-INST.INFO
----------
-  skipped, 0 rows
-  not collected: total budget exhausted, cancelled, or source unavailable
-
-LICENSE.INFO
-------------
-  skipped, 0 rows
-  not collected: total budget exhausted, cancelled, or source unavailable
-
-PARAMS.CHANGED
---------------
-  skipped, 0 rows
-  not collected: total budget exhausted, cancelled, or source unavailable
+PARAMETERS
+  unavailable (not collected: total budget exhausted, cancelled, or source unavailable)
 
 NEXT
-----
-  kbdiag server params  # inspect full domain evidence
-  kbdiag server license  # inspect full domain evidence
+  kbdiag server params
+  kbdiag server license
