@@ -1287,6 +1287,8 @@ _MD_RELREF_LINK_RE = re.compile(
 
 
 _LIST_ITEM_RE = re.compile(r'^ {0,3}(?:[-*+]|\d+[.)])(?: +|$)')
+_ATX_HEADING_RE = re.compile(r'^ {0,3}#{1,6}(?:[ \t]|$)')
+_GFM_TABLE_SEP_RE = re.compile(r'^ {0,3}\|?(?:\s*:?-{3,}:?\s*\|)+\s*(?::?-{3,}:?\s*)?\|?\s*$')
 
 
 def _strip_bq_prefixes(line, max_count=10):
@@ -1416,10 +1418,12 @@ def _extract_markdown_relref_targets(text):
     fence_bq_depth = 0
     fence_min_indent = 0
     in_comment = False
-    list_indent = 0
+    list_indents = []
     prev_bq_depth = 0
+    in_table = False
 
-    for raw_line in body.splitlines():
+    lines = body.splitlines()
+    for idx, raw_line in enumerate(lines):
         if in_fence:
             bq_n, rest = _strip_bq_prefixes(raw_line, fence_bq_depth)
             if fence_bq_depth > 0 and bq_n < fence_bq_depth:
@@ -1460,65 +1464,86 @@ def _extract_markdown_relref_targets(text):
         bq_depth, after_bq = _strip_bq_prefixes(line)
         if bq_depth != prev_bq_depth:
             flush_block()
-            list_indent = 0
+            list_indents.clear()
+            in_table = False
             prev_bq_depth = bq_depth
 
         if not after_bq.strip():
             flush_block()
+            in_table = False
             continue
 
-        lm = _LIST_ITEM_RE.match(after_bq)
-        if lm:
-            flush_block()
-            list_indent = len(lm.group(0))
-            content = after_bq[list_indent:]
-            opened = _parse_fence_open(content)
-            if opened is not None:
-                in_fence = True
-                fence_char, fence_len, _ = opened
-                fence_bq_depth = bq_depth
-                fence_min_indent = list_indent
-                continue
-            cur_block.append(content)
-            continue
-
+        # Resolve enclosing list container indents before matching nested list markers or fences.
         lead = len(after_bq) - len(after_bq.lstrip(' '))
-        if list_indent > 0 and lead >= list_indent:
-            inner = after_bq[list_indent:]
-            opened = _parse_fence_open(inner)
+        while list_indents and lead < list_indents[-1]:
+            list_indents.pop()
+
+        base_indent = list_indents[-1] if list_indents else 0
+        content = after_bq[base_indent:]
+        matched_list = False
+        while True:
+            lm = _LIST_ITEM_RE.match(content)
+            if not lm:
+                break
+            matched_list = True
+            in_table = False
+            flush_block()
+            base_indent += len(lm.group(0))
+            list_indents.append(base_indent)
+            content = content[len(lm.group(0)):]
+
+        if matched_list or list_indents:
+            in_table = False
+            opened = _parse_fence_open(content)
             if opened is not None:
                 flush_block()
                 in_fence = True
                 fence_char, fence_len, _ = opened
                 fence_bq_depth = bq_depth
-                fence_min_indent = list_indent
+                fence_min_indent = base_indent
                 continue
-            cur_block.append(inner)
+            if content.strip():
+                cur_block.append(content)
             continue
 
-        list_indent = 0
         # 4+ space indented line outside a list/paragraph is an indented code block, not a fence opener or link.
         if lead >= 4 and not cur_block:
             flush_block()
+            in_table = False
             continue
 
         opened = _parse_fence_open(after_bq)
         if opened is not None:
             flush_block()
+            in_table = False
             in_fence = True
             fence_char, fence_len, _ = opened
             fence_bq_depth = bq_depth
             fence_min_indent = 0
             continue
 
-        stripped = after_bq.lstrip(' ')
-        if stripped.startswith('#'):
+        if _ATX_HEADING_RE.match(after_bq):
             flush_block()
+            in_table = False
             blocks.append(after_bq)
             continue
-        if stripped.startswith('|'):
+
+        # Split GFM table rows into per-cell inline units only when part of an actual GFM table
+        # (either already inside a table or followed by a GFM separator row).
+        is_table_row = False
+        if '|' in after_bq:
+            if in_table:
+                is_table_row = True
+            elif idx + 1 < len(lines):
+                _, next_after_bq = _strip_bq_prefixes(lines[idx + 1])
+                if _GFM_TABLE_SEP_RE.match(next_after_bq):
+                    is_table_row = True
+                    in_table = True
+        else:
+            in_table = False
+
+        if is_table_row:
             flush_block()
-            # Keep each table cell as its own inline parsing unit so unmatched backticks in one cell never mask another.
             blocks.extend(re.split(r'(?<!\\)\|', after_bq))
             continue
 

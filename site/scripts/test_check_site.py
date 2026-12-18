@@ -874,6 +874,9 @@ class ReconciliationTests(unittest.TestCase):
                 '\n``\n[Lock waits]({{< relref "/docs/scenarios/lock-waits" >}})\n``\n',
                 '\n```text\n- ```\n[Lock waits]({{< relref "/docs/scenarios/lock-waits" >}})\n```\n',
                 '\nShow `` ` `` here. <!-- draft\n[Lock waits]({{< relref "/docs/scenarios/lock-waits" >}})\n-->\n',
+                '\n- level 1\n  - level 2\n    - ```markdown\n      [Lock waits]({{< relref "/docs/scenarios/lock-waits" >}})\n      ```\n',
+                '\nShow `\n#include <stdio.h>\n[Lock waits]({{< relref "/docs/scenarios/lock-waits" >}})\n`\n',
+                '\nShow `\n| pipe line not a table\n[Lock waits]({{< relref "/docs/scenarios/lock-waits" >}})\n`\n',
             ):
                 docs_idx.write_text(
                     docs_idx_saved.replace(
