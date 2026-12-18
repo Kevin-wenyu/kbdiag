@@ -111,15 +111,7 @@ func renderDomainBody(r *Report, w io.Writer) error {
 	}
 	var nextEntries []nextEntry
 	for _, f := range r.Findings {
-		actions := f.Next
-		if f.ID == "params.pending_restart" && len(actions) > 1 {
-			if actions[1].Kind == "verify" {
-				actions = actions[1:]
-			} else {
-				actions = actions[:1]
-			}
-		}
-		for _, n := range actions {
+		for _, n := range f.Next {
 			if n.Command != "" || n.SQL != "" {
 				nextEntries = append(nextEntries, nextEntry{Command: n.Command, SQL: n.SQL, Note: n.Note})
 			}
@@ -132,18 +124,12 @@ func renderDomainBody(r *Report, w io.Writer) error {
 		return writeNextBudget(w, p, r, nextEntries, width, 2-inlineActions)
 	}
 	var drilldowns []string
-	switch r.Command {
-	case "ha.summary":
+	if r.Command == "ha.summary" {
 		drilldowns = []string{"kbdiag ha cluster", "kbdiag ha repl", "kbdiag ha slots", "kbdiag wal", "kbdiag wal archive"}
 		if p, ok := r.Data[facts.ClusterNodesID]; ok && r.Context.Database != "esrep" &&
 			p.Status != facts.StatusOK && p.Reason != nil && strings.Contains(*p.Reason, "no repmgr schema") {
 			drilldowns[0] = "kbdiag ha cluster -d esrep"
 		}
-	case "inst.summary":
-		if r.Verdict == "OK" {
-			return nil
-		}
-		drilldowns = []string{"kbdiag server params", "kbdiag server license"}
 	}
 	if len(drilldowns) > 0 && inlineActions == 0 {
 		var entries []nextEntry

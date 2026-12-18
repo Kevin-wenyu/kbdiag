@@ -40,14 +40,18 @@ func sqlScope(cmd, db, user string) string {
 	return cmd
 }
 
+func sqlTextCell(s *string) string {
+	if s == nil {
+		return "-"
+	}
+	return escapeControl(*s)
+}
+
 func statementSQL(s facts.Statement) string {
 	if s.Masked() {
 		return "?"
 	}
-	if s.Query == nil {
-		return "-"
-	}
-	return escapeControl(*s.Query)
+	return sqlTextCell(s.Query)
 }
 
 func perCall(n float64, calls int64) string {
@@ -71,7 +75,7 @@ func sqlContext(w io.Writer, db, user, track string) error {
 	if db != "" || user != "" {
 		scope = fmt.Sprintf("scope filter: sql_db=%s sql_user=%s", orAnyDash(db), orAnyDash(user))
 	}
-	if err := sessionLine(w, "  "+scope); err != nil {
+	if err := writeDefinition(w, "  ", scope, termWidth(w)); err != nil {
 		return err
 	}
 	switch track {
@@ -130,13 +134,7 @@ func (v *topView) write(r *Report, w io.Writer) error {
 		user, db := deref(s.Username), deref(s.Datname)
 		identity := "-"
 		if user != "" || db != "" {
-			if user == "" {
-				identity = "-@" + escapeControl(db)
-			} else if db == "" {
-				identity = escapeControl(user) + "@-"
-			} else {
-				identity = escapeControl(user + "@" + db)
-			}
+			identity = sqlTextCell(s.Username) + "@" + sqlTextCell(s.Datname)
 		}
 		rows = append(rows, []string{
 			id, execTime(s.TotalExecS), share, count(big.NewInt(s.Calls)),
@@ -171,7 +169,7 @@ func (v *topView) write(r *Report, w io.Writer) error {
 		visible[i] = row[:n]
 	}
 	if err := writeTableDetails(w, "  ", palette{}, headers[:n], visible, func(i int) error {
-		if err := sessionLine(w, "    "+stats[i]); err != nil {
+		if err := writeDefinition(w, "    ", stats[i], width); err != nil {
 			return err
 		}
 		return writeDefinition(w, "    ", "sql: "+statementSQL(shown[i]), width)

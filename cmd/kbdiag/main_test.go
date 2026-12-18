@@ -489,7 +489,7 @@ func TestPasswordPromptBudgetAndCancellation(t *testing.T) {
 }
 
 func TestSocketCandidates(t *testing.T) {
-	dir := socketFixture(t, "65535", "1", "01", "0", "65536", "54321", "9.lock", "+8", "100", "20", "200", "300")
+	dir := socketFixture(t, "65535", "1", "01", "054322", "0", "65536", "54321", "9.lock", "+8", "100", "20", "200", "300")
 	name := func(port string) string { return filepath.Join(dir, ".s.KINGBASE."+port) }
 	if err := os.Symlink(name("1"), name("2")); err != nil {
 		t.Fatal(err)

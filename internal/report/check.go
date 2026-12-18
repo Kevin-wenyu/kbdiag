@@ -66,6 +66,14 @@ func (r *Report) writeCheck(w io.Writer) error {
 			}
 			for _, n := range f.Next {
 				if n.Command != "" {
+					if otherNode(n.Note) {
+						// New binds check findings for JSON and HTML. Undo only its exact prefix on this text copy.
+						action, ok := strings.CutPrefix(n.Command, withConnectionTarget("kbdiag ", r.connTarget))
+						if !ok || strings.HasPrefix(action, "-") {
+							continue // Fall back to the domain drilldown below.
+						}
+						n.Command = "kbdiag " + action
+					}
 					steps = append(steps, n)
 				} else if n.SQL != "" {
 					sql = append(sql, n)

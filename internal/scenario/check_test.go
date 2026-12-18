@@ -541,3 +541,50 @@ func TestCheckMixedCoveragePreservesArtifacts(t *testing.T) {
 		t.Fatal(text)
 	}
 }
+
+func TestCheckCrossNodeNext(t *testing.T) {
+	t.Setenv("COLUMNS", "160")
+	for _, tc := range []struct{ role, id, cmd, note string }{
+		{"primary", "repl.sync_short", "status", "run on the missing standby"},
+		{"standby", "inst.upstream", "ha slots", "run on the primary"},
+	} {
+		t.Run(tc.role, func(t *testing.T) {
+			d := healthyCheck()
+			if tc.role == "primary" {
+				d.Sync.Rows[0].StandbyNames = str("ANY 1 (node2)")
+			} else {
+				d.Sync.Status = facts.StatusNotApplicable
+				d.Upstream.Status = facts.StatusOK
+			}
+			host := tc.role + ".example"
+			c := facts.Context{Role: tc.role, Host: host, Port: 54322, Endpoint: host + ":54322", User: "reader", Database: "app", SSLMode: "require"}
+			r := Check(c, d, rule.Defaults)
+			if len(r.Findings) != 1 || r.Findings[0].ID != tc.id {
+				t.Fatal(r.Findings)
+			}
+			artifacts := func() [2]string {
+				var j, h bytes.Buffer
+				if err := r.WriteJSON(&j); err != nil {
+					t.Fatal(err)
+				}
+				if err := report.WriteCheckHTML(&h, r, report.CheckHTMLOptions{}); err != nil {
+					t.Fatal(err)
+				}
+				return [2]string{j.String(), h.String()}
+			}
+			before := artifacts()
+			var out bytes.Buffer
+			if err := r.WriteText(&out); err != nil {
+				t.Fatal(err)
+			}
+			_, next, _ := strings.Cut(out.String(), "\nNEXT\n")
+			bound := "kbdiag -h '" + host + "' -p 54322 -U 'reader' -d 'app' --sslmode 'require' "
+			if !strings.Contains(next, "  kbdiag "+tc.cmd+"  # "+tc.note) || strings.Contains(next, bound+tc.cmd) || !strings.Contains(next, bound+"ha repl") {
+				t.Fatal(next)
+			}
+			if !strings.Contains(before[0], bound+tc.cmd) || before != artifacts() {
+				t.Fatal("changed check artifacts")
+			}
+		})
+	}
+}

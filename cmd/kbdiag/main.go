@@ -586,7 +586,7 @@ func socketPorts(dir string) []int {
 			continue
 		}
 		port, err := strconv.ParseUint(suffix, 10, 16)
-		if err != nil || port == 0 || port == 54321 {
+		if err != nil || port == 0 || port == 54321 || strconv.FormatUint(port, 10) != suffix {
 			continue
 		}
 		if info, err := os.Lstat(filepath.Join(dir, entry.Name())); err == nil && info.Mode()&os.ModeSocket != 0 {

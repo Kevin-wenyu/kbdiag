@@ -157,7 +157,7 @@ func TestSQLDiagnosticWidthAndUTF8(t *testing.T) {
 	for _, width := range []int{40, 60, 80, 100, 120, 160} {
 		t.Setenv("COLUMNS", fmt.Sprint(width))
 		text := adversarialText(t, r)
-		for _, want := range []string{"partial", "甲  乙", `\x1b`, "50.0%", "rows/call=2", "clock skew", "CPU"} {
+		for _, want := range []string{"partial", "甲  乙", `\x1b`, "50.0%", "rows/call=2", "clock skew", "no_wait"} {
 			if !strings.Contains(text, want) {
 				t.Fatal(want, text)
 			}
@@ -209,5 +209,34 @@ func TestSQLShowMaskedAndScopedFallback(t *testing.T) {
 	text := adversarialText(t, r)
 	if strings.Contains(text, "<insufficient privilege>") || !strings.Contains(text, "sql        : ?") || !strings.Contains(text, "sql top --sql-db='app' --sql-user='reader'") {
 		t.Fatal(text)
+	}
+}
+
+func TestSQLScopeSpacingAndAlignment(t *testing.T) {
+	p := sqlProfile(42, 1, 2, "app  db", "sales  reader")
+	p.Query = str("select " + strings.Repeat("long_column, ", 12) + "id from orders")
+	q := sqlProfile(42, 2, 3, "app db", "sales reader")
+	show := SQLShow(facts.Context{}, facts.SQLShow{Status: facts.StatusOK, Rows: []facts.SQLProfile{p, q}}, SQLShowOptions{QueryID: 42})
+	top := Top(facts.Context{}, facts.SQLTop{Status: facts.StatusOK, Rows: []facts.Statement{p.Statement, q.Statement}}, TopOptions{By: "time"})
+	for _, width := range []int{40, 60, 80, 100, 120, 160} {
+		t.Setenv("COLUMNS", fmt.Sprint(width))
+		for _, r := range []*report.Report{show, top} {
+			text, _, _ := strings.Cut(adversarialText(t, r), "\nNEXT\n")
+			for _, line := range strings.Split(text, "\n") {
+				if textWidth(line) > width {
+					t.Fatal(width, line)
+				}
+			}
+			if r == show && !strings.Contains(text, "  sql        : select") {
+				t.Errorf("SQL alignment at %d: %s", width, text)
+			}
+			joined := strings.ReplaceAll(text, "\n    ", "")
+			for _, want := range []string{"app  db", "sales  reader", "app db", "sales reader"} {
+				if !strings.Contains(joined, want) {
+					t.Errorf("%s at %d missing %q: %s", r.Command, width, want, text)
+					break
+				}
+			}
+		}
 	}
 }

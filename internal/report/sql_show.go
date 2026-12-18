@@ -52,7 +52,7 @@ func (r *Report) SetSQLShow(s facts.SQLShow, o facts.SQLShowOptions) {
 			hit, blocks := blockMetrics(p.Statement)
 			if err := writeKVRows(w, []viewKVItem{
 				{"identity", fmt.Sprintf("dbid=%d userid=%d queryid=%d", p.DBID, p.UserID, o.QueryID)},
-				{"scope", "database=" + fullCell(p.Datname) + " user=" + fullCell(p.Username)},
+				{"scope", "database=" + sqlTextCell(p.Datname) + " user=" + sqlTextCell(p.Username)},
 				{"execution", fmt.Sprintf("calls=%d total=%s mean=%s max=%s rows=%d", p.Calls, execTime(p.TotalExecS), execTime(p.MeanExecS), execTime(p.MaxExecS), p.Rows)},
 				{"blocks", fmt.Sprintf("shared hit=%d read=%d temp written=%d", p.SharedBlksHit, p.SharedBlksRead, p.TempBlksWritten)},
 				{"efficiency", fmt.Sprintf("hit_ratio=%s rows/call=%s blks/call=%s", hit, perCall(float64(p.Rows), p.Calls), blocks)},
@@ -105,7 +105,7 @@ func writeSQLActive(w io.Writer, s facts.SQLShow) error {
 		}
 		wait := strings.Trim(deref(a.WaitEventType)+"/"+deref(a.WaitEvent), "/")
 		if wait == "" {
-			wait = "CPU"
+			wait = "no_wait"
 		}
 		rows = append(rows, []string{fmt.Sprint(a.PID), fmt.Sprint(a.DBID), fmt.Sprint(a.UserID), fmt.Sprint(a.QueryID), age, escapeControl(wait)})
 	}

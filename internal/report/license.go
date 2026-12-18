@@ -16,7 +16,7 @@ func (r *Report) SetLicense(i facts.LicenseInfo) {
 			return err
 		}
 		if i.Status != facts.StatusOK || len(i.Rows) == 0 {
-			return sessionLine(w, "  unavailable (no row returned)")
+			return serverUnavailable(w, r.Data[facts.LicenseInfoID])
 		}
 		if err := writeLicense(w, i.Rows[0]); err != nil {
 			return err

@@ -73,7 +73,7 @@ func writeKVRows(w io.Writer, items []viewKVItem, preserveSpaces bool) error {
 			v = "-"
 		}
 		line := fmt.Sprintf("  %-*s : %s", kw, it.Key, v)
-		if preserveSpaces && strings.Contains(v, "  ") && displayWidth(escapeControl(line)) > width {
+		if preserveSpaces && displayWidth(escapeControl(line)) > width {
 			if err := writeDefinition(w, "  ", line[2:], width); err != nil {
 				return err
 			}

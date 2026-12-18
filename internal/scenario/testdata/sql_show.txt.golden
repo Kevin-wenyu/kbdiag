@@ -12,7 +12,7 @@ PROFILE
 
 ACTIVE
   PID  DBID  USERID  QUERYID  AGE  WAIT
-  101  1     8       -42       3s  CPU
+  101  1     8       -42       3s  no_wait
 
 NEXT
   kbdiag session 101
