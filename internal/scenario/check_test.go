@@ -582,7 +582,7 @@ func TestCheckCrossNodeNext(t *testing.T) {
 			if !strings.Contains(next, "  kbdiag "+tc.cmd+"  # "+tc.note) || strings.Contains(next, bound+tc.cmd) || !strings.Contains(next, bound+"ha repl") {
 				t.Fatal(next)
 			}
-			if !strings.Contains(before[0], bound+tc.cmd) || before != artifacts() {
+			if strings.Contains(before[0], bound+tc.cmd) || !strings.Contains(before[0], `"kbdiag `+tc.cmd+`"`) || before != artifacts() {
 				t.Fatal("changed check artifacts")
 			}
 		})

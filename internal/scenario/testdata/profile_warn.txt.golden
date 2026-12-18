@@ -10,7 +10,8 @@ WINDOW
 DATABASE DELTA
   scope : all databases, includes diagnostic queries
   DATABASE  VALID  CONN/PK  COMMIT/S  ROLLBK   HIT%    TEMP  DEADLK  IO_TIME
-  shop      yes        5/6      25.0       0  95.2%  128 MB       2    0.07s
+  shop      yes        5/6      25.0       0  95.2%  128 MB       2    70 ms
+    blks hit=1000 read=50  tup ret=0 fetch=0 ins=0 upd=0 del=0  temp_files=0  conflicts=0
 
 WAIT SAMPLES
   scope : instance-wide, excl. self

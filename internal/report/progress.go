@@ -81,7 +81,7 @@ func (v *progressView) write(r *Report, w io.Writer) error {
 	}
 
 	header := []string{"PID", "COMMAND", "DATABASE", "RELATION", "PHASE", "PROGRESS", "RUNNING"}
-	align := []Align{AlignRight, AlignLeft, AlignLeft, AlignLeft, AlignLeft, AlignRight, AlignRight}
+	align := []Align{AlignLeft, AlignLeft, AlignLeft, AlignLeft, AlignLeft, AlignRight, AlignRight}
 	var phases []string
 	if !tableFitsWidth("  ", header, rows, width) {
 		header = append(header[:4], header[5:]...)
@@ -96,7 +96,13 @@ func (v *progressView) write(r *Report, w io.Writer) error {
 	}
 	var next []string
 	if hasWaiting {
-		next = []string{"kbdiag lock"}
+		next = append(next, "kbdiag lock --tree")
+	}
+	for _, o := range ops {
+		if o.PID > 0 {
+			next = append(next, fmt.Sprintf("kbdiag session %d", o.PID))
+			break
+		}
 	}
 	return writeConstitutionNext(w, r, next, width, 4)
 }

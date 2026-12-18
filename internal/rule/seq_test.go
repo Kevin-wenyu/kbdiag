@@ -91,9 +91,19 @@ func TestSeqStandbyAndFix(t *testing.T) {
 		{seq(v(3), 1, 3, 1, false), "ALTER SEQUENCE public.s MAXVALUE <higher>"}, // e2e/inject/seq.sh: integer maxvalue 3
 		{seq(v(math.MaxInt32), 1, math.MaxInt32, 1, false), "ALTER SEQUENCE public.s AS bigint"},
 		{seq(v(-5), -5, -1, -1, false), "ALTER SEQUENCE public.s MINVALUE <lower>"},
+		{facts.Sequence{Schemaname: "public", Sequencename: "big_up", DataType: "bigint", StartValue: 1, MinValue: 1, MaxValue: math.MaxInt64, IncrementBy: 1, LastValue: v(math.MaxInt64), Readable: true}, ""},
+		{facts.Sequence{Schemaname: "public", Sequencename: "big_dn", DataType: "bigint", StartValue: -1, MinValue: math.MinInt64, MaxValue: -1, IncrementBy: -1, LastValue: v(math.MinInt64), Readable: true}, ""},
 	} {
-		if n := seqFix(c.s); n.SQL != c.sql {
-			t.Errorf("%+v: %q, want %q", c.s, n.SQL, c.sql)
+		cause, n := seqFix(c.s)
+		gotSQL := ""
+		if n != nil {
+			gotSQL = n.SQL
+		}
+		if gotSQL != c.sql {
+			t.Errorf("%+v: %q, want %q", c.s, gotSQL, c.sql)
+		}
+		if c.sql == "" && (n != nil || !strings.Contains(cause, "bigint") || strings.Contains(cause, "MAXVALUE <higher>")) {
+			t.Errorf("bigint bound must move explanation to cause with nil next: cause=%q next=%+v", cause, n)
 		}
 	}
 	// wrapped below its start: nothing used, not negative

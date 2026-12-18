@@ -3,7 +3,7 @@ package report
 import (
 	"fmt"
 	"io"
-	"math"
+	"math/big"
 	"sort"
 	"strings"
 
@@ -37,6 +37,7 @@ func freezeLimitItems(row map[string]any, bits int) []viewKVItem {
 	return []viewKVItem{
 		{"freeze_max_age", freezeAge(row["autovacuum_freeze_max_age"])},
 		{"mxid_freeze_max_age", freezeAge(row["autovacuum_multixact_freeze_max_age"])},
+		{"vacuum_freeze_table_age", freezeAge(row["vacuum_freeze_table_age"])},
 		{"stop_limit", stop},
 	}
 }
@@ -60,6 +61,7 @@ func writeFreeze(r *Report, w io.Writer) error {
 		return err
 	}
 	maxAge, _ := limits["autovacuum_freeze_max_age"].(int64)
+	mxMaxAge, _ := limits["autovacuum_multixact_freeze_max_age"].(int64)
 	bits := r.freezeBits(limits)
 	if err := writeViewKV(w, freezeLimitItems(limits, bits)); err != nil {
 		return err
@@ -85,16 +87,27 @@ func writeFreeze(r *Report, w io.Writer) error {
 		})
 		var rows [][]string
 		for _, row := range dbs {
-			age, ok := row["xid_age"].(int64)
-			of := "?"
-			margin := "?"
-			if ok && maxAge > 0 {
-				margin = fmt.Sprint(max(0, maxAge-age))
-				of = fmt.Sprintf("%.0f%%", math.Floor(float64(age)*100/float64(maxAge)))
-			}
+			xAge, xOK := row["xid_age"].(int64)
+			mAge, mOK := row["mxid_age"].(int64)
+			of, margin := freezeUrgency(xAge, xOK, maxAge, mAge, mOK, mxMaxAge)
 			left := "?"
-			if ok && bits == 32 {
-				left = fmt.Sprint(max(0, facts.XIDStopAge-age))
+			if bits == 32 {
+				hasStop := false
+				var minLeft int64
+				if xOK {
+					minLeft = max(0, facts.XIDStopAge-xAge)
+					hasStop = true
+				}
+				if mOK {
+					mLeft := max(0, facts.MXIDStopAge-mAge)
+					if !hasStop || mLeft < minLeft {
+						minLeft = mLeft
+						hasStop = true
+					}
+				}
+				if hasStop {
+					left = fmt.Sprint(minLeft)
+				}
 			}
 			if bits == 64 {
 				left = "-"
@@ -142,4 +155,38 @@ func writeFreeze(r *Report, w io.Writer) error {
 	}
 	writeTruncated(w, p.Truncated)
 	return writeConstitutionNext(w, r, nil, width, 4)
+}
+
+// freezeUrgency picks the more urgent of (xAge/maxAge) and (mAge/mxMaxAge)
+// using exact integer arithmetic (big.Int) so ratios like 58000000/200000000
+// never lose precision to float64 rounding and large ages never overflow int64.
+func freezeUrgency(xAge int64, xOK bool, maxAge int64, mAge int64, mOK bool, mxMaxAge int64) (pct string, margin string) {
+	type cand struct {
+		age, limit int64
+	}
+	var best *cand
+	better := func(a, b cand) bool {
+		lhs := new(big.Int).Mul(big.NewInt(a.age), big.NewInt(b.limit))
+		rhs := new(big.Int).Mul(big.NewInt(b.age), big.NewInt(a.limit))
+		if cmp := lhs.Cmp(rhs); cmp != 0 {
+			return cmp > 0
+		}
+		return max(0, a.limit-a.age) < max(0, b.limit-b.age)
+	}
+	if xOK && maxAge > 0 {
+		c := cand{xAge, maxAge}
+		best = &c
+	}
+	if mOK && mxMaxAge > 0 {
+		c := cand{mAge, mxMaxAge}
+		if best == nil || better(c, *best) {
+			best = &c
+		}
+	}
+	if best == nil {
+		return "?", "?"
+	}
+	num := new(big.Int).Mul(big.NewInt(max(0, best.age)), big.NewInt(100))
+	pctVal := new(big.Int).Quo(num, big.NewInt(best.limit))
+	return pctVal.String() + "%", fmt.Sprint(max(0, best.limit-best.age))
 }

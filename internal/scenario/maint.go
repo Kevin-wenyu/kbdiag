@@ -10,9 +10,22 @@ import (
 )
 
 type MaintSummaryOptions struct {
-	Limit      int
-	Schemas    []string
-	AllSchemas bool
+	Limit             int
+	Schemas           []string
+	AllSchemas        bool
+	TablesPreFiltered bool
+}
+
+// MaintSummarySchemas resolves the effective table schema list for collection
+// so default maint summary queries only the public schema in the catalog.
+func MaintSummarySchemas(schemas []string, allSchemas bool) []string {
+	if allSchemas {
+		return nil
+	}
+	if len(schemas) == 0 {
+		return []string{"public"}
+	}
+	return schemas
 }
 
 type MaintSummaryData struct {
@@ -48,11 +61,8 @@ func MaintSummary(c facts.Context, d MaintSummaryData, o MaintSummaryOptions) *r
 	if err := ValidateMaintSummaryOptions(o); err != nil {
 		return report.New("maint.summary", c, rule.Result{Verdict: rule.VerdictUNKNOWN, Findings: []rule.Finding{{ID: "maint.scope.invalid", Level: rule.LevelWARN, Symptom: err.Error()}}})
 	}
-	schemas := o.Schemas
-	if len(schemas) == 0 {
-		schemas = []string{"public"}
-	}
-	if !o.AllSchemas {
+	schemas := MaintSummarySchemas(o.Schemas, o.AllSchemas)
+	if !o.AllSchemas && !o.TablesPreFiltered {
 		v := d.VacuumTables
 		v.Rows = nil
 		for _, t := range d.VacuumTables.Rows {
@@ -68,7 +78,7 @@ func MaintSummary(c facts.Context, d MaintSummaryData, o MaintSummaryOptions) *r
 		f.Rows = nil
 		for _, t := range d.Tables.Rows {
 			for _, schema := range schemas {
-				if strings.HasPrefix(t.Relation, schema+".") {
+				if rest, ok := strings.CutPrefix(t.Relation, schema+"."); ok && !strings.Contains(rest, ".") {
 					f.Rows = append(f.Rows, t)
 					break
 				}

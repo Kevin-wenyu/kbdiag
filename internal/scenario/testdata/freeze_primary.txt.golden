@@ -1,9 +1,10 @@
 maint freeze OK  primary  system@local  db=test  2026-09-27 21:20:09+08
 
 LIMITS
-  freeze_max_age      : 200000000
-  mxid_freeze_max_age : 400000000
-  stop_limit          : 32-bit XID: 2146483647
+  freeze_max_age          : 200000000
+  mxid_freeze_max_age     : 400000000
+  vacuum_freeze_table_age : 150000000
+  stop_limit              : 32-bit XID: 2146483647
 
 DATABASES (7)  instance-wide
   DATABASE   XID AGE  MAX%     TO MAX  MXID AGE     TO STOP

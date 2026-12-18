@@ -112,7 +112,7 @@ func TestVacuumNarrow60ColsAndScope(t *testing.T) {
 		t.Fatal(err)
 	}
 	out := buf.String()
-	for _, want := range []string{"schemas=kb_vac_day3", "DEAD%=38.5%", "kb_vac_day3.orders", "DUE=yes", "AUTO=off", "PID=101", "KIND=manual"} {
+	for _, want := range []string{"schemas=kb_vac_day3", "DEAD%=38.5%", "kb_vac_day3.orders", "DUE=yes", "AUTO=table-off", "PID=101", "KIND=manual"} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("missing %q in narrow output:\n%s", want, out)
 		}

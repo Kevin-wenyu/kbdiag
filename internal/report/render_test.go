@@ -156,3 +156,20 @@ func TestCheckMatrixSeverityAndShortRows(t *testing.T) {
 		t.Fatal(out.String())
 	}
 }
+
+func TestBuildWrappedAlertsExactFitPreservesOverflowNotice(t *testing.T) {
+	first := "WARN  inactive slot " + strings.Repeat("s", 63) + " holding xmin=999999"
+	firstLines := wrapStatusLine(first, 24)
+	alerts := []outputAlert{
+		{level: rule.LevelWARN, line: first},
+		{level: rule.LevelWARN, line: "WARN  archive failing  last_failed=30s"},
+	}
+	got := buildWrappedAlerts(alerts, nil, 24, len(firstLines))
+	if len(got) > len(firstLines) {
+		t.Fatalf("exceeded maxLines %d: %q", len(firstLines), got)
+	}
+	joined := strings.Join(got, "\n")
+	if !strings.Contains(joined, "WARN inactive slot") || !strings.Contains(joined, "More  1 WARN") {
+		t.Fatalf("expected compacted first warning + More 1 WARN notice, got:\n%s", joined)
+	}
+}

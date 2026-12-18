@@ -27,4 +27,6 @@ HOLDS (1)
   public.kbdiag_inj_lock  AccessExclusiveLock
 
 NEXT
+  kbdiag lock --tree
+  kbdiag txn --xid 6172
   kbdiag lock --table 'public.kbdiag_inj_lock'

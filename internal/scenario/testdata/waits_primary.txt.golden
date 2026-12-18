@@ -2,9 +2,9 @@ session waits OK  primary  system@local  2026-09-26 19:41:34+08
 
 ACTIVE / WAITING
   active/waiting : 2 sessions
-  WAIT_EVENT         SESSIONS  STATE                PIDS
-  Lock:relation             1  active               803890
-  Client:ClientRead         1  idle in transaction  803881
+  WAIT_EVENT         SESSIONS  STATE                OLDEST_XACT  PIDS
+  Lock:relation             1  active                         -  803890
+  Client:ClientRead         1  idle in transaction            -  803881
 
 COUNTED ONLY
   - 3 idle
@@ -13,3 +13,4 @@ COUNTED ONLY
 NEXT
   kbdiag session 803890
   kbdiag lock --tree
+  kbdiag txn

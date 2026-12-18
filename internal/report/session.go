@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/Kevin-wenyu/kbdiag/internal/facts"
@@ -262,32 +263,49 @@ func (v *sessionView) writeNext(r *Report, w io.Writer) error {
 	var commands []string
 	seenBlocker := map[int32]bool{}
 	emittedBlockers := 0
-	waiting, has2PC := false, false
+	waiting, blocking, has2PC := false, false, false
 	for _, l := range v.locks.Rows {
-		if v.locks.Status != facts.StatusOK || !v.mine(l) || l.Granted {
+		if v.locks.Status != facts.StatusOK || l.Granted {
 			continue
 		}
-		waiting = true
-		for _, pid := range l.Blockers() {
-			if pid == facts.PreparedBlocker {
-				has2PC = true
-				continue
+		if v.mine(l) {
+			waiting = true
+			for _, pid := range l.Blockers() {
+				if pid == facts.PreparedBlocker {
+					has2PC = true
+					continue
+				}
+				if pid == v.pid || seenBlocker[pid] {
+					continue
+				}
+				seenBlocker[pid] = true
+				if emittedBlockers < 2 {
+					commands = append(commands, fmt.Sprintf("kbdiag session %d", pid))
+					emittedBlockers++
+				}
 			}
-			if pid == v.pid || seenBlocker[pid] {
-				continue
-			}
-			seenBlocker[pid] = true
-			if emittedBlockers < 2 {
-				commands = append(commands, fmt.Sprintf("kbdiag session %d", pid))
-				emittedBlockers++
-			}
+		} else if l.PID != nil && slices.Contains(l.Blockers(), v.pid) {
+			blocking = true
 		}
 	}
 	if has2PC {
 		commands = append(commands, "kbdiag txn")
 	}
-	if waiting {
+	if waiting || blocking {
 		commands = append(commands, "kbdiag lock --tree")
+	}
+	if v.activity.Status == facts.StatusOK && len(v.activity.Rows) > 0 {
+		s := v.activity.Rows[0]
+		if !s.Masked() && !s.Untracked() {
+			if s.QueryID != nil && *s.QueryID != "" {
+				if _, err := strconv.ParseInt(*s.QueryID, 10, 64); err == nil {
+					commands = append(commands, "kbdiag sql show --id="+*s.QueryID)
+				}
+			}
+			if s.State != nil && (*s.State == "idle in transaction" || *s.State == "idle in transaction (aborted)") && s.BackendXID != nil {
+				commands = append(commands, fmt.Sprintf("kbdiag txn --xid %d", *s.BackendXID))
+			}
+		}
 	}
 	contested := map[string]bool{}
 	for _, l := range v.locks.Rows {
@@ -323,7 +341,7 @@ func (v *sessionView) writeNext(r *Report, w io.Writer) error {
 			}
 		}
 	}
-	return r.sessionNext(w, commands)
+	return r.sessionNextLimit(w, commands, 4)
 }
 
 // writeHolds lists the locks this session holds. Every transaction holds

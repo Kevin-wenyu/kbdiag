@@ -489,7 +489,7 @@ func TestLocksPreferHighestImpactParent(t *testing.T) {
 		first, second, batch2Lock(81, "public.t", "AccessShareLock", 20), batch2Lock(82, "public.t", "ShareLock", 80),
 	}}, LocksOptions{})
 	requireBatch2(t, out, "3 waiting sessions  4 lock requests", "PID 20  state=?  blocks=3", "ExclusiveLock on tuple public.t (row/txn lock wait)", "ShareLock on tuple", "(also blocked by PID 10)")
-	if strings.Count(out, "+- PID 80") != 1 || strings.Count(out, "+- PID 82") != 1 || strings.Index(out, "+- PID 80") > strings.Index(out, "  PID 10  state=") {
+	if strings.Count(out, "+- PID 80") != 1 || strings.Count(out, "+- PID 82") != 1 || strings.Index(out, "+- PID 80") > strings.Index(out, "\n  PID 10  state=") {
 		t.Fatal(out)
 	}
 }

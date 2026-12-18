@@ -188,7 +188,7 @@ func TestProfileEdgeCasesAndContract(t *testing.T) {
 			t.Fatal(err)
 		}
 		text := out.String()
-		for _, want := range []string{"status sample WARN", "masked=3", "2 deadlock(s)", "temporary file spill", "lock waits observed", "1.50s"} {
+		for _, want := range []string{"status sample WARN", "masked=3", "2 deadlock(s)", "temporary file spill", "lock waits observed", "1.50 s"} {
 			if !strings.Contains(text, want) {
 				t.Fatalf("missing %q in:\n%s", want, text)
 			}
@@ -280,7 +280,7 @@ func TestProfileEdgeCasesAndContract(t *testing.T) {
 }
 
 func TestProfileGoldens(t *testing.T) {
-	t.Setenv("COLUMNS", "120")
+	t.Setenv("COLUMNS", "")
 	t0 := time.Date(2026, 12, 6, 12, 0, 0, 0, time.UTC)
 	t1 := t0.Add(10 * time.Second)
 	r0 := t0.Add(-24 * time.Hour)

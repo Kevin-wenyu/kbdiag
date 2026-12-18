@@ -17,4 +17,5 @@ HOLDS (2)
   transactionid  ExclusiveLock
 
 NEXT
+  kbdiag lock --tree
   kbdiag lock --table 'public.t'

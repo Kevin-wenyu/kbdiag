@@ -5,12 +5,16 @@ FAIL sequence public.orders_id_seq (integer) is at 2147483647, its limit is 2147
 FAIL  sequence public.down (bigint) is at -991, its limit is -1000: nextval fails, so inserts that use it fail
 
 SEQUENCES (4)
-  Most used first
+  Most used first  (schemas: non-system)
   SEQUENCE              TYPE            LAST       LIMIT     USED        LEFT
   app.Capped\x1b[2J     bigint           100         100  100.00%           0
+    increment=1  cache=0  cycle=false
   public.orders_id_seq  integer   2147483647  2147483647  100.00%           0
+    increment=1  cache=0  cycle=false
   public.ring           smallint       32767       32767  100.00%  0 (cycles)
+    increment=1  cache=0  cycle=true
   public.down           bigint          -991       -1000   99.09%           0
+    increment=-10  cache=0  cycle=false
 
 NEXT
   ALTER SEQUENCE <sequence> MAXVALUE <higher>

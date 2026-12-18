@@ -106,6 +106,6 @@ func spaceList(c facts.Context, cmd, id string, st facts.Status, reason string, 
 	r := report.New(cmd, c, rule.Display(len(hidden) > 0, st))
 	r.AddProbe(id, st, reason, cols, data, limit)
 	r.AddRedacted(hidden)
-	r.SetSpaceList(id)
+	r.SetSpaceListTarget(id, name)
 	return r
 }

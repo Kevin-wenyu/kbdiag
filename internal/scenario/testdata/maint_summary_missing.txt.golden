@@ -8,9 +8,10 @@ VACUUM
 
 FREEZE
   db-level freeze is instance-wide
-  freeze_max_age      : ?
-  mxid_freeze_max_age : ?
-  stop_limit          : ?
+  freeze_max_age          : ?
+  mxid_freeze_max_age     : ?
+  vacuum_freeze_table_age : ?
+  stop_limit              : ?
 
 NEXT
   kbdiag maint vacuum --schema 'public' --schema 'sales'

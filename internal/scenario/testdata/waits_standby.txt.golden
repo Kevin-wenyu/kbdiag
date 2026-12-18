@@ -2,8 +2,8 @@ session waits OK  standby  system@local  2026-09-26 19:42:37+08
 
 ACTIVE / WAITING
   active/waiting : 1 session
-  WAIT_EVENT     SESSIONS  STATE   PIDS
-  Lock:advisory         1  active  422855
+  WAIT_EVENT     SESSIONS  STATE   OLDEST_XACT  PIDS
+  Lock:advisory         1  active            -  422855
 
 COUNTED ONLY
   - 3 idle

@@ -84,7 +84,7 @@ func (v *walView) writeSysWAL(w io.Writer) error {
 		if x.WALSegmentBytes != nil && *x.WALSegmentBytes > 0 {
 			keep += fmt.Sprintf("  (%d x %s)", *x.WALKeepBytes / *x.WALSegmentBytes, size(float64(*x.WALSegmentBytes)))
 		}
-		items = append(items, viewKVItem{Key: "wal_keep_segments", Value: keep})
+		items = append(items, viewKVItem{Key: "wal_keep", Value: keep})
 	}
 	return writeViewKV(w, items)
 }
@@ -118,9 +118,13 @@ func (v *walView) writeRetention(r *Report, w io.Writer) ([]string, error) {
 	var readyWaiting int64
 	if v.a.Status == facts.StatusOK && len(v.a.Rows) > 0 {
 		readyWaiting = v.a.Rows[0].Ready
-		line := fmt.Sprintf("%d .ready %s waiting", readyWaiting, map[bool]string{true: "file", false: "files"}[readyWaiting == 1])
+		line := fmt.Sprintf("%d .ready %s waiting, %d .done", readyWaiting, map[bool]string{true: "file", false: "files"}[readyWaiting == 1], v.a.Rows[0].Done)
 		if readyWaiting > 0 && v.a.Rows[0].OldestReadyAgeS != nil {
-			line += "  (oldest " + duration(*v.a.Rows[0].OldestReadyAgeS) + ")"
+			if *v.a.Rows[0].OldestReadyAgeS < 0 {
+				line += "  (oldest clock skew)"
+			} else {
+				line += "  (oldest " + duration(*v.a.Rows[0].OldestReadyAgeS) + ")"
+			}
 		}
 		kv = append(kv, viewKVItem{Key: "archiving", Value: line})
 	} else if v.a.Status != facts.StatusOK {
@@ -146,7 +150,8 @@ func (v *walView) writeRetention(r *Report, w io.Writer) ([]string, error) {
 			rows = append(rows, []string{fullCell(s.Name), state, kept, fullCell(s.RestartLSN)})
 		}
 		if err := writeTableWithSublines(w, "    ", paletteFor(w),
-			[]string{"SLOT", "STATE", "RETAINED", "RESTART_LSN"}, rows, nil); err != nil {
+			[]string{"SLOT", "STATE", "RETAINED", "RESTART_LSN"}, rows, nil,
+			AlignLeft, AlignLeft, AlignRight, AlignLeft); err != nil {
 			return nil, err
 		}
 	}
@@ -162,9 +167,16 @@ func (v *walView) writeRetention(r *Report, w io.Writer) ([]string, error) {
 			if err := sessionLine(w, "  largest slot span: "+fullCell(largest.Name)+" "+size(float64(max(0, *largest.RetainedWALBytes)))); err != nil {
 				return nil, err
 			}
+			if largest.Name != "" && escapeControl(largest.Name) == largest.Name {
+				commands = append(commands, "kbdiag ha slots "+shellQuote(largest.Name))
+			}
 		}
 		if readyWaiting > 0 && v.a.Rows[0].OldestReadyAgeS != nil {
-			if err := sessionLine(w, "  oldest .ready file: "+ago(v.a.Rows[0].OldestReadyAgeS)); err != nil {
+			oldest := ago(v.a.Rows[0].OldestReadyAgeS)
+			if *v.a.Rows[0].OldestReadyAgeS < 0 {
+				oldest = "clock skew"
+			}
+			if err := sessionLine(w, "  oldest .ready file: "+oldest); err != nil {
 				return nil, err
 			}
 		}

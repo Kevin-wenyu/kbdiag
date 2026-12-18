@@ -134,7 +134,7 @@ func TestMaintDashboard(t *testing.T) {
 		}
 		wants := []string{"\nVACUUM\n", "schemas=public", "top_dead", "public.orders", "\nFREEZE\n", "db-level freeze is instance-wide", "oldest_db", "oldest_table", "public.events", "\nCHECKPOINT\n", "checkpoint_tli=3", "timed=1309", "requested=0", "max_wal_size", "\nNEXT\n", "kbdiag maint vacuum"}
 		if warning {
-			wants = append(wants, "maint WARN", "archive", "due=1", "table_disabled=1", "VACUUM public.orders", "kbdiag -d archive freeze", "VACUUM (FREEZE, VERBOSE)", "More guidance in --json")
+			wants = append(wants, "maint WARN", "archive", "due=1", "table_disabled=1", "VACUUM public.orders", "kbdiag -d archive maint freeze", "VACUUM (FREEZE, VERBOSE)", "More guidance in --json")
 		} else {
 			wants = append(wants, "kbdiag maint freeze", "kbdiag wal checkpoint", "maint OK", "due=0", "table_disabled=0")
 		}
@@ -166,7 +166,7 @@ func TestMaintDashboardNarrow(t *testing.T) {
 			if strings.Count(text, "total budget") != 1 || strings.Contains(text, "vacuum.tables") || strings.Contains(text, "freeze.limits") || strings.Contains(text, "checkpoint.last") || !strings.Contains(text, "64-bit") {
 				t.Fatal(text)
 			}
-		} else if !strings.Contains(text, "shown") || !strings.Contains(text, "kbdiag -d archive freeze") {
+		} else if !strings.Contains(text, "shown") || !strings.Contains(text, "kbdiag -d archive maint freeze") {
 			t.Fatal(text)
 		}
 	}
@@ -265,7 +265,7 @@ func TestMaintNextMixedWarnings(t *testing.T) {
 			t.Fatal(err)
 		}
 		_, next, _ := strings.Cut(out.String(), "\nNEXT\n")
-		for _, want := range []string{"kbdiag maint vacuum --schema '销售'", "kbdiag maint freeze --schema '销售'", "kbdiag wal checkpoint", "kbdiag -d " + target + " freeze", "VACUUM (FREEZE, VERBOSE) <table>", `VACUUM "销售".orders`, "More guidance in --json"} {
+		for _, want := range []string{"kbdiag maint vacuum --schema '销售'", "kbdiag maint freeze --schema '销售'", "kbdiag wal checkpoint", "kbdiag -d " + target + " maint freeze", "VACUUM (FREEZE, VERBOSE) <table>", `VACUUM "销售".orders`, "More guidance in --json"} {
 			if !strings.Contains(next, want) {
 				t.Errorf("missing %q in NEXT:\n%s", want, next)
 			}

@@ -95,7 +95,7 @@ func writeConstitutionNext(w io.Writer, r *Report, commands []string, width, lim
 	var steps []Next
 	for _, f := range r.Findings {
 		for _, n := range f.Next {
-			if n.Command != "" || n.SQL != "" {
+			if n.Command != "" || n.SQL != "" || n.Note != "" {
 				steps = append(steps, n)
 			}
 		}
@@ -118,14 +118,21 @@ func writeNextSteps(w io.Writer, r *Report, steps []Next, width, limit int) erro
 	out.WriteString("\nNEXT\n")
 	seen := map[string]bool{}
 	for _, step := range steps {
-		cmd := step.Command
+		cmd := normalizePublicCommand(step.Command)
+		step.Note = normalizePublicNote(step.Note)
 		key := cmd
 		if cmd == "" {
 			if step.SQL == "" {
-				continue
+				cleanNote := strings.Join(strings.Fields(escapeControl(step.Note)), " ")
+				if cleanNote == "" {
+					continue
+				}
+				key = "note\x00" + cleanNote
+				step.Note = cleanNote
+			} else {
+				step.SQL = escapeControl(step.SQL)
+				key = "sql\x00" + step.SQL
 			}
-			step.SQL = escapeControl(step.SQL)
-			key = "sql\x00" + step.SQL
 		} else if otherNode(step.Note) {
 			key += "\n" + step.Note
 		} else {
@@ -146,7 +153,11 @@ func writeNextSteps(w io.Writer, r *Report, steps []Next, width, limit int) erro
 		}
 		seen[key] = true
 		if cmd == "" {
-			writeRawSQLNext(&out, "  ", step.SQL, step.Note, width)
+			if step.SQL == "" {
+				writeWrappedCommentLines(&out, step.Note, "  # ", width)
+			} else {
+				writeRawSQLNext(&out, "  ", step.SQL, step.Note, width)
+			}
 		} else {
 			writeRawShellNext(&out, palette{}, "  ", cmd, step.Note, width)
 		}

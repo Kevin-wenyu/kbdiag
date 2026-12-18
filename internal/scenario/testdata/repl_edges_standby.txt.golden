@@ -17,8 +17,9 @@ REPLAY
   paused        : yes
 
 DOWNSTREAMS
-  NAME   ADDRESS  STATE      SYNC   SENT     FLUSHED  REPLAYED  REPLAY_LAG  LAST_REPLY
-  node3  -        streaming  async  0 bytes  0 bytes  0 bytes   -           -
+  NAME   ADDRESS  STATE      SYNC      SENT  FLUSHED  REPLAYED  REPLAY_LAG  LAST_REPLY
+  node3  -        streaming  async  0 bytes  0 bytes   0 bytes           -           -
+    pid=9  sync_priority=-  write_lag=-  flush_lag=-
   1 downstream; lag columns are bytes/seconds behind this node's position
 
 NEXT

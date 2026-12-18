@@ -133,6 +133,6 @@ func TxnTarget(c facts.Context, args ...any) *report.Report {
 		}
 	}
 	rep.AddRedacted(redacted)
-	rep.SetTxnTarget(an.Target)
+	rep.SetTxnTarget(an.Target, filteredLocks)
 	return rep
 }

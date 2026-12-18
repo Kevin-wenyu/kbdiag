@@ -6,6 +6,7 @@ SYNC
   synchronous now           : 1 (node2)
 
 DOWNSTREAMS
-  NAME   ADDRESS         STATE      SYNC    SENT     FLUSHED  REPLAYED  REPLAY_LAG  LAST_REPLY
-  node2  192.168.105.11  streaming  quorum  0 bytes  0 bytes  0 bytes   -           1s ago
+  NAME   ADDRESS         STATE      SYNC       SENT  FLUSHED  REPLAYED  REPLAY_LAG  LAST_REPLY
+  node2  192.168.105.11  streaming  quorum  0 bytes  0 bytes   0 bytes           -      1s ago
+    pid=1084078  sync_priority=1  write_lag=-  flush_lag=-
   1 downstream; lag columns are bytes/seconds behind this node's position

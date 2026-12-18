@@ -76,22 +76,31 @@ func Seq(l facts.SeqList, role string) Result {
 				name, s.DataType, *s.LastValue, limit, s.CacheSize)
 			evFields["cache_size"] = s.CacheSize
 		}
-		fs = append(fs, Finding{
+		cause, next := seqFix(s)
+		f := Finding{
 			ID:       "seq.exhausted",
 			Level:    LevelFAIL,
 			Symptom:  symptom,
 			Evidence: []Evidence{{ProbeID: facts.SeqListID, Fields: evFields}},
-			Next:     []Next{seqFix(s)},
-		})
+		}
+		if cause != "" {
+			f.Cause = &cause
+		}
+		if next != nil {
+			f.Next = []Next{*next}
+		}
+		fs = append(fs, f)
 	}
 	return Result{Verdict: verdictOf(fs, unknown), Findings: fs}
 }
 
 // seqFix moves the limit that stops the sequence: its own MAXVALUE
 // (MINVALUE descending) when it was set short of the type's bound, else the
-// type, int and smallint to bigint (the column behind them first). A name
-// the text shows escaped is left out of the SQL.
-func seqFix(s facts.Sequence) Next {
+// type, int and smallint to bigint (the column behind them first). When a
+// bigint sequence has reached int64's bound, no valid ALTER SEQUENCE exists,
+// so seqFix returns an explanation for Finding.Cause and a nil Next to keep
+// every JSON findings[].next[] entry compliant with the PRD action contract.
+func seqFix(s facts.Sequence) (cause string, next *Next) {
 	name, note := qualified(s.Schemaname, s.Sequencename), ""
 	if hasControl(s.Schemaname + s.Sequencename) {
 		name, note = "<sequence>", "the name has control characters and is shown escaped: take it from kbdiag object seq --json; "
@@ -99,16 +108,20 @@ func seqFix(s facts.Sequence) Next {
 	lo, hi := typeBounds(s.DataType)
 	own := s.IncrementBy > 0 && s.MaxValue < hi || s.IncrementBy < 0 && s.MinValue > lo
 	if !own && s.DataType != "bigint" {
-		return Next{Kind: "fix", SQL: "ALTER SEQUENCE " + name + " AS bigint", Note: note + "the column it feeds must become bigint first (ALTER TABLE ... ALTER COLUMN ... TYPE bigint rewrites the table)"}
+		return "", &Next{Kind: "fix", SQL: "ALTER SEQUENCE " + name + " AS bigint", Note: note + "the column it feeds must become bigint first (ALTER TABLE ... ALTER COLUMN ... TYPE bigint rewrites the table)"}
 	}
 	clause, what := "MAXVALUE <higher>", "its MAXVALUE"
 	if s.IncrementBy < 0 {
 		clause, what = "MINVALUE <lower>", "its MINVALUE"
 	}
 	if !own {
-		return Next{Kind: "fix", SQL: "ALTER SEQUENCE " + name + " " + clause, Note: note + "a bigint sequence at the type's bound: plan a new key"}
+		bound := "int64 max (9223372036854775807)"
+		if s.IncrementBy < 0 {
+			bound = "int64 min (-9223372036854775808)"
+		}
+		return note + "a bigint sequence has reached " + bound + " and cannot be extended further: plan a new key", nil
 	}
-	return Next{Kind: "fix", SQL: "ALTER SEQUENCE " + name + " " + clause, Note: note + "it stops at " + what + ", short of what its type allows"}
+	return "", &Next{Kind: "fix", SQL: "ALTER SEQUENCE " + name + " " + clause, Note: note + "it stops at " + what + ", short of what its type allows"}
 }
 
 // typeBounds are the ranges of the sequence types.

@@ -44,7 +44,11 @@ func (v *slotDetailView) write(r *Report, w io.Writer) error {
 		for i, name := range facts.SlotDetailColumns {
 			value := fullCell(row[i])
 			if name == "retained_wal_bytes" {
-				value = bytesCell(row[i])
+				if n, ok := number(row[i]); ok {
+					value = size(max(0, n))
+				} else {
+					value = "-"
+				}
 			}
 			if name == "wal_status" && !v.d.HasWALStatus {
 				value = "unavailable on this server version"

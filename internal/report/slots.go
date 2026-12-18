@@ -61,10 +61,13 @@ func (v *slotsView) write(r *Report, w io.Writer) error {
 		return err
 	}
 	header := []string{"NAME", "TYPE", "ACTIVE", "RETAINED", "XMIN"}
+	align := []Align{AlignLeft, AlignLeft, AlignLeft, AlignRight, AlignRight}
 	if catalog {
 		header = append(header, "CATALOG_XMIN")
+		align = append(align, AlignRight)
 	}
 	header = append(header, "XMIN_AGE", "RESTART_LSN")
+	align = append(align, AlignRight, AlignLeft)
 	var out [][]string
 	for _, s := range rows {
 		active := "no"
@@ -84,10 +87,24 @@ func (v *slotsView) write(r *Report, w io.Writer) error {
 		}
 		out = append(out, append(row, fullCell(s.XminAge), fullCell(s.RestartLSN)))
 	}
-	if err := writeTableWithSublines(w, "  ", paletteFor(w), header, out, nil); err != nil {
+	if err := writeTableWithSublines(w, "  ", paletteFor(w), header, out, nil, align...); err != nil {
 		return err
 	}
-	return writeConstitutionNext(w, r, nil, width, 4)
+	var next []string
+	if top := rows[0]; top.Name != "" && escapeControl(top.Name) == top.Name {
+		next = append(next, "kbdiag ha slots "+shellQuote(top.Name))
+	}
+	for _, s := range rows {
+		xid := s.Xmin
+		if xid == nil {
+			xid = s.CatalogXmin
+		}
+		if xid != nil {
+			next = append(next, fmt.Sprintf("kbdiag txn --xid %d", *xid))
+			break
+		}
+	}
+	return writeConstitutionNext(w, r, next, width, 4)
 }
 
 // Slot spans end at the same WAL position and overlap.

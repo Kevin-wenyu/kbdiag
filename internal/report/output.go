@@ -38,7 +38,7 @@ func (r *Report) nextLines(commands []string, width, limit int) []string {
 	seen := map[string]bool{}
 	for _, cmd := range commands {
 		full, ok := r.formatNextCommand(cmd)
-		if !ok || seen[full] || escapeControl(full) != full || (r.Command == "status" && displayWidth(full)+2 > width) {
+		if !ok || seen[full] || escapeControl(full) != full {
 			continue
 		}
 		seen[full] = true

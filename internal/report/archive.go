@@ -70,6 +70,11 @@ func (v *archiveView) writeSettings(r *Report, w io.Writer) error {
 	if err := sessionLine(w, fmt.Sprintf("  last reported success: %s", last)); err != nil {
 		return err
 	}
+	if a.LastFailedTime != nil {
+		if err := sessionLine(w, fmt.Sprintf("  last reported failure: %s", a.LastFailedTime.Format(time.RFC3339))); err != nil {
+			return err
+		}
+	}
 	return sessionLine(w, "  Recoverability unverified: verify archived WAL and restore tests.")
 }
 
@@ -90,7 +95,8 @@ func (v *archiveView) writeQueue(r *Report, w io.Writer) error {
 			archiverRow("failed", a.FailedCount, a.LastFailedWAL, a.LastFailedAgeS),
 		}
 		if err := writeTableWithSublines(w, "  ", paletteFor(w),
-			[]string{"STATUS", "COUNT", "LAST_WAL", "AGE"}, rows, nil); err != nil {
+			[]string{"STATUS", "COUNT", "LAST_WAL", "AGE"}, rows, nil,
+			AlignLeft, AlignRight, AlignLeft, AlignRight); err != nil {
 			return err
 		}
 	}
@@ -109,7 +115,11 @@ func (v *archiveView) writeQueue(r *Report, w io.Writer) error {
 		{Key: ".done", Value: fmt.Sprint(int64(done))},
 	}
 	if age, ok := number(row["oldest_ready_age_s"]); ok && ready > 0 {
-		items = append(items, viewKVItem{Key: "oldest .ready age", Value: duration(age)})
+		ageStr := duration(age)
+		if age < 0 {
+			ageStr = "clock skew"
+		}
+		items = append(items, viewKVItem{Key: "oldest .ready age", Value: ageStr})
 	}
 	return writeViewKV(w, items)
 }
@@ -119,7 +129,11 @@ func archiverRow(what string, n int64, wal *string, age *float64) []string {
 	ageStr := "-"
 	if wal != nil {
 		walStr = fullCell(*wal)
-		ageStr = ago(age)
+		if age != nil && *age < 0 {
+			ageStr = "clock skew"
+		} else {
+			ageStr = ago(age)
+		}
 	}
 	return []string{what, fmt.Sprint(n), walStr, ageStr}
 }

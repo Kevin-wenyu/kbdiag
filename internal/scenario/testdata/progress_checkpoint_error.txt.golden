@@ -5,4 +5,7 @@ RUNNING
   coverage : incomplete coverage
   count : 1
   PID  COMMAND  DATABASE  RELATION  PHASE                    PROGRESS  RUNNING
-    1  VACUUM   test      t         scanning heap  1 / 2 blocks (50%)        ?
+  1    VACUUM   test      t         scanning heap  1 / 2 blocks (50%)        ?
+
+NEXT
+  kbdiag session 1

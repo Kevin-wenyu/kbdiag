@@ -22,7 +22,9 @@ func (r *Report) SetSpace(d facts.SpaceDisk) {
 				return err
 			}
 		}
-		if err := writeCapacity(w, r.Data[facts.InstDatabasesID], ts); err != nil {
+		if err := writeCapacity(w, r.Data[facts.InstDatabasesID], ts,
+			r.hasRedactedField(facts.InstDatabasesID, "size_bytes"),
+			r.hasRedactedField(facts.SpaceTablespacesID, "size_bytes")); err != nil {
 			return err
 		}
 		return writeConstitutionNext(w, r, []string{"kbdiag object table" + r.viewDBArg()}, termWidth(w), 4)
@@ -37,6 +39,10 @@ func (r *Report) viewDBArg() string {
 }
 
 func (r *Report) SetSpaceList(id string) {
+	r.SetSpaceListTarget(id, "")
+}
+
+func (r *Report) SetSpaceListTarget(id, target string) {
 	r.constitution = func(r *Report, w io.Writer) error {
 		cmd := "space tablespace"
 		if id == facts.InstDatabasesID {
@@ -45,16 +51,35 @@ func (r *Report) SetSpaceList(id string) {
 		if err := writeConstitutionHeader(w, r, cmd, termWidth(w), r.missingProbes()); err != nil {
 			return err
 		}
-		if err := writeCapacity(w, r.Data[facts.InstDatabasesID], r.Data[facts.SpaceTablespacesID]); err != nil {
+		db := r.Data[facts.InstDatabasesID]
+		if err := writeCapacity(w, db, r.Data[facts.SpaceTablespacesID],
+			r.hasRedactedField(facts.InstDatabasesID, "size_bytes"),
+			r.hasRedactedField(facts.SpaceTablespacesID, "size_bytes")); err != nil {
 			return err
 		}
-		return writeConstitutionNext(w, r, []string{"kbdiag space" + r.viewDBArg()}, termWidth(w), 2)
+		var next []string
+		if id == facts.InstDatabasesID && target != "" && db.Status == facts.StatusOK && len(db.Rows) > 0 && escapeControl(target) == target {
+			if row := db.firstRow(); row != nil && !isNil(row["size_bytes"]) {
+				next = append(next, "kbdiag -d "+shellQuote(target)+" object table")
+			}
+		}
+		next = append(next, "kbdiag space"+r.viewDBArg())
+		return writeConstitutionNext(w, r, next, termWidth(w), 2)
 	}
 }
 
-func writeCapacity(w io.Writer, db, ts Probe) error {
+func (r *Report) hasRedactedField(probeID, field string) bool {
+	for _, red := range r.Redacted {
+		if red.ProbeID == probeID && red.Field == field {
+			return true
+		}
+	}
+	return false
+}
+
+func writeCapacity(w io.Writer, db, ts Probe, dbSizeRedacted, tsSizeRedacted bool) error {
 	if db.Status == facts.StatusOK {
-		if err := writeDatabases(w, db); err != nil {
+		if err := writeDatabases(w, db, dbSizeRedacted); err != nil {
 			return err
 		}
 	}
@@ -68,7 +93,11 @@ func writeCapacity(w io.Writer, db, ts Probe) error {
 			if path, _ := row["location"].(*string); path != nil && *path != "" {
 				loc = escapeControl(*path)
 			}
-			rows = append(rows, []string{identifierCell(row["spcname"]), loc, bytesCell(row["size_bytes"])})
+			sz := bytesCell(row["size_bytes"])
+			if isNil(row["size_bytes"]) && tsSizeRedacted {
+				sz = "?"
+			}
+			rows = append(rows, []string{identifierCell(row["spcname"]), loc, sz})
 		}
 		if len(rows) > 0 {
 			if err := writeTableWithSublines(w, "  ", paletteFor(w), []string{"NAME", "LOCATION", "SIZE"}, rows, nil,

@@ -14,11 +14,12 @@ VACUUM
 
 FREEZE
   db-level freeze is instance-wide
-  freeze_max_age      : 200000000
-  mxid_freeze_max_age : 400000000
-  stop_limit          : 32-bit XID: 2146483647
-  oldest_db           : archive  xid_age=210000000  mxid_age=0
-  oldest_table        : public.events  xid_age=500  mxid_age=0
+  freeze_max_age          : 200000000
+  mxid_freeze_max_age     : 400000000
+  vacuum_freeze_table_age : 150000000
+  stop_limit              : 32-bit XID: 2146483647
+  oldest_db               : archive  xid_age=210000000  mxid_age=0
+  oldest_table            : public.events  xid_age=500  mxid_age=0
 
 CHECKPOINT
   Last checkpoint : 2026-09-27T22:47:34+08:00 (2m 26s ago)  checkpoint_tli=3
@@ -29,7 +30,7 @@ NEXT
   kbdiag maint vacuum --schema 'public'
   kbdiag maint freeze --schema 'public'
   kbdiag wal checkpoint
-  kbdiag -d archive freeze  # its oldest tables
+  kbdiag -d archive maint freeze  # its oldest tables
   VACUUM (FREEZE, VERBOSE) <table>
     # connected to database archive, oldest tables first; requires table owner or superuser
   VACUUM public.orders

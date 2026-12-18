@@ -290,7 +290,7 @@ func replayGap(v any) string {
 	return "unknown"
 }
 
-func (r *Report) statusNext(width int) []string {
+func (r *Report) statusNextCommands() []string {
 	if r.Verdict == rule.VerdictOK && len(r.Redacted) == 0 {
 		return nil
 	}
@@ -341,7 +341,43 @@ func (r *Report) statusNext(width int) []string {
 	if len(commands) == 0 {
 		commands = append(commands, "kbdiag check")
 	}
-	return r.nextLines(commands, width, 2)
+	return commands
+}
+
+func (r *Report) statusNextBlocks(width int) [][]string {
+	commands := r.statusNextCommands()
+	if len(commands) == 0 {
+		return nil
+	}
+	var blocks [][]string
+	seen := map[string]bool{}
+	for _, cmd := range commands {
+		full, ok := r.formatNextCommand(cmd)
+		if !ok || seen[full] || escapeControl(full) != full {
+			continue
+		}
+		seen[full] = true
+		blocks = append(blocks, wrapShellTokens("  ", full, "    ", width))
+		if len(blocks) == 2 {
+			break
+		}
+	}
+	if len(blocks) == 0 {
+		return [][]string{{"  # Preserve the original connection flags. Inspect --json for details."}}
+	}
+	return blocks
+}
+
+func (r *Report) statusNext(width int) []string {
+	blocks := r.statusNextBlocks(width)
+	if len(blocks) == 0 {
+		return nil
+	}
+	out := []string{"", "NEXT"}
+	for _, b := range blocks {
+		out = append(out, b...)
+	}
+	return out
 }
 
 func (r *Report) statusAlerts() ([]outputAlert, []string, bool) {
@@ -466,35 +502,228 @@ func (r *Report) statusBody(info map[string]any, width int, healthy, masked bool
 	return body
 }
 
+func wrapHeaderFields(header string, width int) []string {
+	safe := escapeControl(header)
+	if width <= 0 || displayWidth(safe) <= width {
+		return []string{safe}
+	}
+	parts := strings.Split(safe, "  ")
+	var out []string
+	cur := ""
+	indent := ""
+	flush := func() {
+		if cur == "" {
+			return
+		}
+		if displayWidth(cur) > width {
+			var b strings.Builder
+			_ = writeDefinition(&b, indent, strings.TrimPrefix(cur, indent), width)
+			for _, ln := range strings.Split(strings.TrimSuffix(b.String(), "\n"), "\n") {
+				out = append(out, ln)
+			}
+		} else {
+			out = append(out, cur)
+		}
+		cur = ""
+		indent = "  "
+	}
+	for _, p := range parts {
+		if p == "" {
+			continue
+		}
+		if cur == "" {
+			cur = indent + p
+			continue
+		}
+		cand := cur + "  " + p
+		if displayWidth(cand) <= width {
+			cur = cand
+			continue
+		}
+		flush()
+		cur = indent + p
+	}
+	flush()
+	return out
+}
+
+func wrapStatusLine(s string, width int) []string {
+	safe := escapeControl(s)
+	if width <= 0 || displayWidth(safe) <= width {
+		return []string{safe}
+	}
+	return viewLine(safe, width)
+}
+
+func buildWrappedAlerts(alerts []outputAlert, coverage []string, width, maxLines int) []string {
+	if maxLines <= 0 || len(alerts)+len(coverage) == 0 {
+		return nil
+	}
+	// Pre-wrap each alert and coverage item into physical lines.
+	wrappedAlerts := make([][]string, len(alerts))
+	for i, a := range alerts {
+		ls := wrapStatusLine(a.line, width)
+		if a.note != "" {
+			ls = append(ls, wrapStatusLine(a.note, width)...)
+		}
+		wrappedAlerts[i] = ls
+	}
+	wrappedCov := make([][]string, len(coverage))
+	for i, c := range coverage {
+		wrappedCov[i] = wrapStatusLine(c, width)
+	}
+	totalLines := 0
+	for _, ls := range wrappedAlerts {
+		totalLines += len(ls)
+	}
+	for _, ls := range wrappedCov {
+		totalLines += len(ls)
+	}
+	avail := maxLines
+	if totalLines > maxLines {
+		avail = maxLines - 1 // reserve 1 line for "More ..." summary
+	}
+	var lines []string
+	shownAlerts := 0
+	for i, ls := range wrappedAlerts {
+		if len(lines)+len(ls) > avail {
+			// Always show at least the highest-priority alert while preserving room for
+			// the overflow summary line whenever additional alerts/coverage exist.
+			if shownAlerts == 0 && len(lines) == 0 {
+				limit := maxLines
+				if len(alerts)+len(coverage) > 1 && avail > 0 {
+					limit = avail
+				}
+				take := min(len(ls), limit)
+				lines = append(lines, ls[:take]...)
+				shownAlerts = i + 1
+			}
+			break
+		}
+		lines = append(lines, ls...)
+		shownAlerts = i + 1
+	}
+	shownCov := 0
+	for i, ls := range wrappedCov {
+		if len(lines)+len(ls) > avail {
+			break
+		}
+		lines = append(lines, ls...)
+		shownCov = i + 1
+	}
+	if (shownAlerts < len(alerts) || shownCov < len(coverage)) && len(lines) < maxLines {
+		var hiddenFail, hiddenWarn int
+		for _, a := range alerts[shownAlerts:] {
+			if a.level == rule.LevelFAIL {
+				hiddenFail++
+			} else {
+				hiddenWarn++
+			}
+		}
+		var moreParts []string
+		if hiddenFail > 0 {
+			moreParts = append(moreParts, fmt.Sprintf("%d FAIL", hiddenFail))
+		}
+		if hiddenWarn > 0 {
+			moreParts = append(moreParts, fmt.Sprintf("%d WARN", hiddenWarn))
+		}
+		if hiddenCov := len(coverage) - shownCov; hiddenCov > 0 {
+			label := "incomplete probes"
+			if hiddenCov == 1 {
+				label = "incomplete probe"
+			}
+			moreParts = append(moreParts, fmt.Sprintf("%d %s", hiddenCov, label))
+		}
+		moreLine := "More  " + strings.Join(moreParts, ", ") + "  (see --json)"
+		if displayWidth(moreLine) > width && width > 0 {
+			moreLine = "More  " + strings.Join(moreParts, ", ")
+		}
+		lines = append(lines, moreLine)
+	}
+	return lines
+}
+
 func (r *Report) writeStatus(w io.Writer, endpoint string) error {
 	width := termWidth(w)
 	var info map[string]any
 	if rows := r.Data["inst.info"].rows(); len(rows) > 0 {
 		info = rows[0]
 	}
-	lines := []string{r.commandHeader("status", endpoint, info)}
+	lines := wrapHeaderFields(r.commandHeader("status", endpoint, info), width)
 	alerts, coverage, masked := r.statusAlerts()
 	body := r.statusBody(info, width, len(alerts)+len(coverage) == 0, masked)
-	next := r.statusNext(width)
+	nextBlocks := r.statusNextBlocks(width)
 	budget := 22
-	if len(alerts)+len(coverage)+len(next) == 0 {
+	if len(alerts)+len(coverage)+len(nextBlocks) == 0 {
 		budget = 15
+	}
+	// Reserve minimum room for the highest-priority alert (plus 1 overflow line
+	// when additional alerts or incomplete probes exist).
+	minAlertLines := 0
+	if len(alerts) > 0 {
+		minAlertLines = len(wrapStatusLine(alerts[0].line, width))
+		if alerts[0].note != "" {
+			minAlertLines += len(wrapStatusLine(alerts[0].note, width))
+		}
+		if len(alerts)+len(coverage) > 1 {
+			minAlertLines++
+		}
+		minAlertLines = min(minAlertLines, max(0, budget-len(lines)))
+	} else if len(coverage) > 0 {
+		minAlertLines = len(wrapStatusLine(coverage[0], width))
+		if len(coverage) > 1 {
+			minAlertLines++
+		}
+		minAlertLines = min(minAlertLines, max(0, budget-len(lines)))
+	}
+	// Select complete NEXT command blocks that fit within physical-line budget
+	// without cutting any shell command in half.
+	var next []string
+	if len(nextBlocks) > 0 {
+		nextBudget := budget - len(lines) - minAlertLines
+		var chosen [][]string
+		used := 2 // "" + "NEXT"
+		for _, blk := range nextBlocks {
+			if used+len(blk) <= nextBudget {
+				chosen = append(chosen, blk)
+				used += len(blk)
+			}
+		}
+		if len(chosen) > 0 {
+			next = []string{"", "NEXT"}
+			for _, blk := range chosen {
+				next = append(next, blk...)
+			}
+		}
 	}
 	if len(alerts)+len(coverage) > 0 {
 		// Reserve the urgent evidence before spending the remaining lines on detail.
-		room := max(6, budget-len(body)-len(next)-2)
-		lines = append(lines, alertLines(alerts, coverage, room)...)
-		lines = append(lines, "")
+		maxAlertBudget := max(0, budget-len(lines)-len(next))
+		preferred := max(6, budget-len(lines)-len(body)-len(next)-1)
+		alertLimit := min(maxAlertBudget, max(preferred, minAlertLines))
+		alertOut := buildWrappedAlerts(alerts, coverage, width, alertLimit)
+		lines = append(lines, alertOut...)
+		if len(lines)+len(next)+1 < budget && len(body) > 0 {
+			lines = append(lines, "")
+		}
 	}
-	if len(lines)+len(body)+len(next) > budget {
-		keep := max(0, budget-len(lines)-len(next)-1)
-		body = append(body[:keep], "More  additional evidence (see --json)")
+	rem := max(0, budget-len(lines)-len(next))
+	if len(body) > rem {
+		if rem >= 1 {
+			body = append(body[:rem-1], "More  additional evidence (see --json)")
+		} else {
+			body = nil
+		}
 	}
 	lines = append(lines, body...)
 	for j, s := range lines {
 		lines[j] = escapeControl(s)
 	}
-	_, err := fmt.Fprintln(w, strings.Join(append(lines, next...), "\n"))
+	all := append(lines, next...)
+	if len(all) > budget {
+		all = all[:budget]
+	}
+	_, err := fmt.Fprintln(w, strings.Join(all, "\n"))
 	return err
 }
 func writeUpstreamAs(w io.Writer, p Probe, title string) error {
@@ -533,7 +762,7 @@ func identifierCell(v any) string {
 }
 
 // writeDatabases lists the largest first; sizes we may not read go last.
-func writeDatabases(w io.Writer, p Probe) error {
+func writeDatabases(w io.Writer, p Probe, sizeRedacted bool) error {
 	type db struct {
 		name string
 		size float64
@@ -576,6 +805,8 @@ func writeDatabases(w io.Writer, p Probe) error {
 		sz := "-"
 		if d.ok {
 			sz = size(d.size)
+		} else if sizeRedacted {
+			sz = "?"
 		}
 		rows = append(rows, []string{d.name, sz})
 	}

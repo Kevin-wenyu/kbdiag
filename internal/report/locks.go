@@ -377,6 +377,27 @@ func (v *locksView) graph(waiting []facts.Lock, warned map[int32]bool) (roots, w
 	return
 }
 
+func hasUpstreamCycle(start *lockNode) bool {
+	state := map[*lockNode]uint8{} // 0=unvisited, 1=visiting, 2=done
+	var dfs func(*lockNode) bool
+	dfs = func(cur *lockNode) bool {
+		state[cur] = 1
+		for _, p := range cur.parents {
+			switch state[p] {
+			case 1:
+				return true
+			case 0:
+				if dfs(p) {
+					return true
+				}
+			}
+		}
+		state[cur] = 2
+		return false
+	}
+	return dfs(start)
+}
+
 func (v *locksView) age(x *facts.Lock) string {
 	if x == nil || x.WaitS == nil {
 		if x != nil && x.Masked {
@@ -471,11 +492,25 @@ func (v *locksView) write(r *Report, w io.Writer, endpoint string) error {
 		}
 	}
 	roots, waiters := v.graph(waiting, warned)
-	top := false
+	coveredWarned := map[int32]bool{}
+	var markCovered func(*lockNode, map[*lockNode]bool)
+	markCovered = func(n *lockNode, visited map[*lockNode]bool) {
+		for _, child := range n.children {
+			if visited[child] {
+				continue
+			}
+			visited[child] = true
+			if warned[child.pid] {
+				coveredWarned[child.pid] = true
+			}
+			markCovered(child, visited)
+		}
+	}
 	for _, n := range roots {
 		if !n.warnedDownstream {
 			continue
 		}
+		markCovered(n, map[*lockNode]bool{n: true})
 		h, held := n.holder()
 		if n.pid == facts.PreparedBlocker {
 			gid := deref(h.GID)
@@ -483,9 +518,12 @@ func (v *locksView) write(r *Report, w io.Writer, endpoint string) error {
 				gid = "?"
 			}
 			warn(fmt.Sprintf("2PC prepared transaction (gid=%s) %s, blocking %s", gid, held, plural(n.impact, "session", "sessions")))
-		} else if !top && n.longest != nil {
-			top = true
-			warn(fmt.Sprintf("PID %d  %s  %s  blocks=%d  longest %s", n.pid, lockState(h), held, n.impact, v.age(n.longest)))
+		} else {
+			msg := fmt.Sprintf("PID %d  %s  %s  blocks=%d", n.pid, lockState(h), held, n.impact)
+			if n.longest != nil {
+				msg += "  longest " + v.age(n.longest)
+			}
+			warn(msg)
 		}
 	}
 	unprobed := 0
@@ -496,6 +534,27 @@ func (v *locksView) write(r *Report, w io.Writer, endpoint string) error {
 		if n.ddl != nil && n.warnedDownstream {
 			warn(fmt.Sprintf("DDL queue pileup: PID %d waiting AccessExclusiveLock on %s blocks %s", n.pid, objectOf(*n.ddl).label(), plural(n.impact, "downstream session", "downstream sessions")))
 		}
+	}
+	for _, n := range waiters {
+		if !warned[n.pid] || coveredWarned[n.pid] {
+			continue
+		}
+		longest := &n.requests[0]
+		for i := range n.requests {
+			if n.requests[i].WaitS != nil && (longest.WaitS == nil || *n.requests[i].WaitS > *longest.WaitS) {
+				longest = &n.requests[i]
+			}
+		}
+		reason := "no root blocker"
+		switch {
+		case longest.BlockedBy == nil:
+			reason = "blocker unprobed"
+		case hasUpstreamCycle(n):
+			reason = "blocking cycle"
+		case len(n.parents) > 0:
+			reason = "incomplete blocking chain"
+		}
+		warn(fmt.Sprintf("PID %d waiting %s on %s  waited %s (%s)", n.pid, longest.Mode, objectOf(*longest).label(), v.age(longest), reason))
 	}
 	for _, s := range alertLines(alerts, r.coverageLines(missing), 6) {
 		line(s)
@@ -578,9 +637,11 @@ func (v *locksView) chains(roots, waiters []*lockNode, unprobed, width int, line
 			line(s)
 			prefix = indent + "    "
 			if v.opts.Tree && i == 0 {
+				meta := lockState(x)
 				if id := lockIdentity(x); id != "" {
-					line(prefix + strings.TrimSpace(id))
+					meta += id
 				}
+				line(prefix + strings.TrimSpace(meta))
 				if !x.Masked && deref(x.Query) != "" {
 					line(prefix + "sql    " + deref(x.Query))
 				}
@@ -609,7 +670,20 @@ func (v *locksView) chains(roots, waiters []*lockNode, unprobed, width int, line
 			if h.GID != nil {
 				s += "  gid=" + *h.GID
 			}
-			commands = append(commands, "kbdiag txn")
+			var gids []string
+			if strings.HasPrefix(n.key, "2pc:gid:") {
+				gids = decodeKeyList(strings.TrimPrefix(n.key, "2pc:gid:"))
+			}
+			for _, x := range n.holds {
+				if x.GID != nil && *x.GID != "" && !slices.Contains(gids, *x.GID) {
+					gids = append(gids, *x.GID)
+				}
+			}
+			if len(gids) == 1 && escapeControl(gids[0]) == gids[0] {
+				commands = append(commands, "kbdiag txn --gid "+shellQuote(gids[0]))
+			} else {
+				commands = append(commands, "kbdiag txn")
+			}
 		} else {
 			s += "  " + lockState(h) + lockIdentity(h)
 			if len(commands) < 2 {
