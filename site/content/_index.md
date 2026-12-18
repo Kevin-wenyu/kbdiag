@@ -1,10 +1,10 @@
 ---
 title: "kbdiag · KingbaseES diagnostics"
-description: "KES V8R6 + V9, 12 canonical commands and offline health reports."
+description: "KES V8R6 + V9R2, 12 canonical commands and offline health reports."
 weight: 0
 ---
 
-One static binary adapts to **KES V8R6 + V9**. Start with `status`, run the bounded nine-domain `check`, then follow the evidence through 12 canonical top-level commands.
+One static binary adapts to **KES V8R6 + V9R2**. Start with `status`, run the bounded ten-domain `check`, then follow the evidence through 12 canonical top-level commands.
 
 ```bash
 kbdiag status

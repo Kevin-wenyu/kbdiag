@@ -14,10 +14,15 @@ operations. Diagnostic connections enforce read-only transactions and bounded
 timeouts, including `lock_timeout=500ms`. Explicit exact measurements and
 single-object queries can still acquire locks on user objects.
 
-Credentials and SQL are redacted by default. Debug output is restricted to
-metadata and must not contain passwords, DSNs, bound parameters, or result rows.
-Reports can still contain sensitive operational details; review them before
-sharing, especially when explicitly enabling raw SQL output.
+Ordinary terminal and JSON reports (including session, txn and sql) can
+contain SQL visible to the connected account, including sensitive literals.
+Credential filtering protects recognized secrets. Database privileges determine
+which fields are visible. Neither mechanism removes all SQL from reports.
+
+Offline `check --html` reports mask SQL by default. Only use `--html-raw-sql`
+when the report recipients are authorized to see that SQL. Review every report
+before sharing it. Debug output is limited to metadata and must exclude
+passwords, DSNs, bound parameters and result rows.
 
 ## Reporting a vulnerability
 

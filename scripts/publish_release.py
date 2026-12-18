@@ -280,7 +280,7 @@ def publish(args, directory: Path) -> None:
     if tag == "v2.4.0" and total != 320:
         raise ValueError("v2.4.0 requires the full 320-execution matrix")
     pending = "Verification: pending"
-    verified = f"Verified: {total}/{total} matrix PASS on KES V8R6 + V9 (linux/arm64 SHA-256 {actual[arm]})"
+    verified = f"Verified: {total}/{total} matrix PASS on KES V8R6 + V9R2 (linux/arm64 SHA-256 {actual[arm]})"
     if details[2] not in (pending, verified) or body.count(pending) + body.count("Verified:") != 1:
         raise ValueError("Missing or conflicting verification status")
     if args.dry_run:

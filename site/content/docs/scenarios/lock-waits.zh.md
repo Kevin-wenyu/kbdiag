@@ -24,6 +24,6 @@ kbdiag txn
 
 ## 操作前验证
 
-若使用不带 `sys_monitor` 的账号排查，他人 SQL 会被遮蔽；在依赖 `state_change` 推算等锁的内核上（如无 `sys_locks.waitstart` 时），他人等锁时长同样会被遮蔽并判为 `UNKNOWN`（而在 V9 上即使 SQL 脱敏，若 `waitstart` 可见仍可算出等锁时长）。与事务负责人确认后再决定提交、回滚或取消会话；`kbdiag` 从不自动杀会话。
+若使用不带 `sys_monitor` 的账号排查，他人 SQL 会被遮蔽；在依赖 `state_change` 推算等锁的内核上（如无 `sys_locks.waitstart` 时），他人等锁时长同样会被遮蔽并判为 `UNKNOWN`（而在 V9R2 上即使 SQL 脱敏，若 `waitstart` 可见仍可算出等锁时长）。与事务负责人确认后再决定提交、回滚或取消会话；`kbdiag` 从不自动杀会话。
 
 [锁诊断参考]({{< relref "/docs/reference/lock" >}}) · [会话诊断参考]({{< relref "/docs/reference/session" >}}) · [事务视界参考]({{< relref "/docs/reference/txn" >}})

@@ -13,6 +13,7 @@ Covers instance summary (`server`), non-default / `pending_restart` settings (`s
 ```bash
 kbdiag server
 kbdiag server params
+kbdiag server params --name work_mem
 kbdiag server license
 kbdiag server --json
 ```
@@ -23,86 +24,53 @@ kbdiag server --json
 |---|---|
 | `server` | Instance identity, connections summary, license summary, and non-default parameter preview |
 | `server params` | Full non-default and `pending_restart` parameter list with source files and line numbers |
+| `server params --name <name>` | Look up an exact parameter name, including defaults. Blank names return 64. |
 | `server license` | License expiry countdown, path, bound MAC, and license connection limit |
 | `--json` | Emit structured JSON (`inst.identity`, `inst.info`, `params.changed`, `license.info`) |
 
 ## Verdict & Reading Output
 
 - **`FAIL` (`exit=2`)**: `license.expired` (instance keeps running, next restart fails; check primary and standby separately) or `inst.connections` (ordinary-user connection headroom exhausted on `kbdiag server`).
-- **`WARN` (`exit=1`)**: `license.expiring` (within 30 days) or `params.pending_restart` (changed parameter waiting for restart; suggested rollback SQL is printed safely for manual review).
-- **`UNKNOWN` (`exit=3`)**: Probe failure or missing `sys_read_all_settings` / superuser privilege (even when visible file-backed rows are empty).
+- **WARN (1)** covers `license.expiring` (0–30 days remaining, −2 means perpetual) and `params.pending_restart`. Rollback SQL requires an unmasked value. For masked values the next step is verification only.
+- **UNKNOWN (3)** covers probe failure or incomplete settings access, even with no visible changes. Check the available `sys_read_all_settings` or `pg_read_all_settings` role.
 - **Privacy note**: `license.dat` path and `mac` print verbatim (`not redacted`); scrub before external sharing.
 
-## Examples (KES V9 Primary, excerpt, `COLUMNS=80`)
+## Example output
+
+`mode=pg` belongs to this fixture only. The verified matrix uses Oracle compatibility mode.
+
+Regression fixture `internal/scenario/testdata/inst_summary_primary.txt.golden`
 
 ```text
-server  OK  (KingbaseES V009R002C016, primary, system@local,
-    endpoint=/tmp/.s.KINGBASE.54321, 2026-12-06T15:17:52Z)
+server UNKNOWN  primary  system@local  2026-09-27 21:20:09+08
+UNKNOWN  parameters: masked=1
 
-INST.IDENTITY
--------------
-  ok, 1 rows
-  full_version=KingbaseES V009R002C016 | server_version_num=120001 |
-    database_mode=oracle | role=primary
-
-INST.INFO
----------
-  ok, 1 rows
-  version=V009R002C016 | start_time=2026-12-06T15:17:09Z | uptime_s=43.4 |
-    connections=4 | max_connections=100 | superuser_reserved_connections=3 |
-    data_directory=/data/kingbase/data | port=54321 | usable_connections=97
-...
-```
-
-```text
-server params  OK  (KingbaseES V009R002C016, primary, system@local,
-    endpoint=/tmp/.s.KINGBASE.54321, 2026-12-06T15:17:53Z)
-
-PENDING RESTART
----------------
-  count : 0
-
-CHANGED
--------
-  count : 45 parameters not at their default (sources other than default,
-    override and this connection)
-  row 1
-    name    : archive_command
-    setting : exit 0
-    source  : configuration file
-    file    : kingbase.conf:236
-  row 2
-    name    : archive_mode
-    setting : always
-    source  : configuration file
-    file    : kingbase.conf:234
-  ...
-```
-
-```text
-server license  OK  (KingbaseES V009R002C016, primary, system@local,
-    endpoint=/tmp/.s.KINGBASE.54321, 2026-12-06T15:17:54Z)
+INSTANCE
+  version     : KingbaseES V009R002C016
+  mode        : pg
+  role        : primary
+  started     : -
+  uptime      : -
+  connections : 8/100
+  data_dir    : -
 
 LICENSE
--------
-  left            : 168 days
-  file            : /data/kingbase/app/KESRealPro/V009R002C016/Server/bin/../../
-    license.dat
-  product         : KingbaseES
-  edition         : -
-  version         : V009
-  produced on     : 2026-01-14
-  validity        : 180
-  floating base   : -
-  mac             : 00:00:00:00:00:00
-  max connections : 0
-  KES checks the license only when the instance starts
-  note: file path and MAC are shown verbatim (not redacted); scrub before
-    sharing
+  left            : permanent
+  edition         : Enterprise
+  file            : -
+  max connections : -
+
+PARAMETERS  changed=1  pending_restart=0
+  NAME      SETTING  UNIT  PENDING
+  work_mem  64MB     -     false
+
+NEXT
+  kbdiag server params
+  kbdiag server license
 ```
 
 ## Related Commands
 
-- [`kbdiag check`]({{< relref "/docs/reference/check" >}}) — run nine-domain patrol including connections and license
+- [`kbdiag check`]({{< relref "/docs/reference/check" >}}) — run ten-domain patrol including connections and license
 - [`kbdiag session`]({{< relref "/docs/reference/session" >}}) — inspect active backends against `max_connections`
 - [`kbdiag status`]({{< relref "/docs/reference/status" >}}) — check instance uptime, primary/standby role, and hosts

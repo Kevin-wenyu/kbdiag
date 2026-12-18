@@ -31,48 +31,46 @@ kbdiag space --json
 - **`OK`（`exit=0`）**：探针全部完整采集、无权限遮蔽列，且数据与 WAL 文件系统均保留至少 1 个 WAL 段空闲空间。
 - **`UNKNOWN`（`exit=3`）**：远程连接（`space.disk` 不适用）、无权限访问 `sys_wal`/表空间挂载点（`partial: skipped`）、无权限调 `sys_ls_waldir()`（如 `kbdiag_ro`）或缺少 WAL 段大小；局部目录无权访问时 `DISK` 仍会保留展示已采集的文件系统。
 
-## 实测示例（KES V9 主库，80 列）
+以上磁盘规则适用于 `space` 总览。`space db [name]` 与 `space tablespace [name]` 只在各自范围核查可见性。大小被遮蔽显示 `?`，NULL 显示 `-`。具名目标不存在时证据不足（UNKNOWN）。
+
+## 输出示例
+
+回归测试夹具 `internal/scenario/testdata/space_primary.txt.golden`
 
 ```text
-space  OK  (primary, system@local, endpoint=/tmp/.s.KINGBASE.54321,
-    2026-12-06T15:17:56Z)
+space OK  primary  system@local  2026-09-27 21:20:09+08
 
 DISK
-----
-  filesystems : 1
-  holds                 used    size   free  use
-  -------------------  -----  ------  -----  ---
-  data_directory, wal  30 GB  128 GB  97 GB  24%
+  MOUNT  PATHS                                                         USED    SIZE    FREE  USE
+  ?      data_directory /home/kingbase/cluster/install/kingbase/data  14 GB  199 GB  185 GB   7%
+  ?      wal /home/kingbase/cluster/install/kingbase/data/sys_wal
+    Instance lower bound: 3068 MB
 
 WAL
----
-  files        : 39 files
-  total_size   : 608 MB
-  max_wal_size : 1024 MB
-  wal_keep     : 0 bytes  (0 x 16 MB)
+  sys_wal : 2656 MB  (177 files)
+  limits  : max_wal_size=1024 MB  wal_keep=8192 MB (512 x 16 MB)
 
-DATABASES
----------
-  count : 5
-  total : 26 GB
-  database     size
-  ----------  -----
-  oneta_demo  26 GB
-  test        17 MB
-  esrep       17 MB
-  kingbase    16 MB
-  security    16 MB
+DATABASES  count=5  visible total=382 MB
+  DATABASE    SIZE
+  test      325 MB
+  esrep      15 MB
+  mydb       14 MB
+  kingbase   14 MB
+  security   14 MB
 
-TABLESPACES
------------
-  count : 3
-  name         location               size
-  -----------  -------------------  ------
-  sys_default  (in data_directory)   26 GB
+TABLESPACES  count=3
+  NAME         LOCATION               SIZE
+  sys_default  (in data_directory)  411 MB
+  sys_global   (in data_directory)  735 kB
+  sysaudit     (in data_directory)   24 kB
+  Databases and tablespaces overlap. Do not add totals.
+
+NEXT
+  kbdiag object table
 ```
 
 ## 关联命令
 
 - [`kbdiag wal`]({{< relref "/docs/reference/wal" >}}) — 结合复制槽与归档积压定位 WAL 目录增长原因
-- [`kbdiag slots`]({{< relref "/docs/reference/ha" >}}) — 排查卡住 WAL 回收的失效复制槽
+- [`kbdiag ha slots`]({{< relref "/docs/reference/ha" >}}) — 排查卡住 WAL 回收的失效复制槽
 - [`kbdiag object`]({{< relref "/docs/reference/object" >}}) — 定位单库内占用空间最大的表与索引

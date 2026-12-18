@@ -10,7 +10,9 @@ kbdiag translates KingbaseES system evidence into a verdict, supporting facts an
 
 ## Runtime and requirements {#requirements}
 
-One static Linux amd64/arm64 binary speaks the database protocol directly; the database host needs no ksql, Go runtime or agent service. Supported families are **KES V8R6 + V9** (`V008R006*` and `V009R002*` verified). SQL variants follow detected views, columns, database mode and XID width rather than a guessed version number. repmgr is optional and isolated in `cluster`.
+One static Linux amd64 or arm64 binary connects directly without ksql or a host agent. SQL follows detected capabilities. repmgr is optional for native replication diagnostics.
+
+The primary/standby matrix used KES V8R6 (`V008R006C009B0014`) and V9R2 (`V009R002C016`) in Oracle compatibility mode (`database_mode=oracle`). Other compatibility modes have not had equivalent matrix testing.
 
 ## Operating boundaries {#boundaries}
 

@@ -1,18 +1,27 @@
-# 当前唯一活跃计划 · CLI v2.4 · 2026-12-16
+# kbdiag v2.5.0 发布前计划
 
-基线 release/v2-ready 65258cb，PR #22 尚未合入 main。
-1. 固定 12 个可见顶层，保持旧路由与 JSON 身份，归位 NEXT，新增空间与 WAL 视图。清单、双语 README、Matrix 与本地全门禁同步提交。
-2. 在 V8/V9 先测持锁行为，再实现纯目录分区树、跨 schema 叶容量与单表目录模式。实测组合分区、主备一致、四节点二进制校验和全量 Matrix。保留证据在主仓 .audit/cli-v24/。
+v2.5 功能开发已收官（PR #36，`481aa7c`）。当前阶段为双语文档与发布口径核对。独立冷审、用户验收、合入和发布批准仍分别留痕。本文不授予发布权限。
 
-仅本地交付，双仓文档同步、推送和发布另行审批。
+## 当前公开命令树
 
-# kbdiag 2.0+ 系统设计规格与执行计划
+以 `cmd/kbdiag/testdata/cli-manifest.json` 和 [CLI 参考](../site/content/docs/cli-reference.zh.md) 为准。6 组共 12 个规范顶层命令，另有 24 个公开子命令。
 
-状态: 历史规格 | 更新日期: 2026-12-06 | 基线: `v2.2.0` (`55cbb34`, 已发布) | 规格评审: 经 Codex 红队审计与两阶段对抗确认
+| 帮助分组 | 公开入口与子命令 |
+|---|---|
+| 总入口 | `status [sample]`、`check` |
+| 运行与并发 | `session [pid]`、`session waits`、`session progress`、`lock [pid]`、`txn` |
+| 工作负载 | `sql top`、`sql show` |
+| 存储、对象与维护 | `space`（db、tablespace）、`object`（summary、table、partition、index、seq）、`maint`（summary、vacuum、freeze） |
+| 持久化与刷盘 | `wal`（archive、checkpoint、retention） |
+| 复制与实例 | `ha`（summary、repl、slots、cluster）、`server`（params、license） |
 
-> **一句话定位**：面向 KingbaseES（V8R6 + V9，单二进制自适应）的**生产级只读诊断协议与命令行工具**——把数据库内核的可观测性翻译成低认知负荷、高证据密度、可组合穿透的运维语言。
+`check` 用 17 个底层证据条目形成 10 域矩阵。`indexes` 只查异常索引是否存在，详情用 `kbdiag object index --invalid --all-schemas`。覆盖完整仍为 `recovery: unverified`。
 
 ---
+
+# 历史设计与阶段记录（非当前执行清单）
+
+以下旧版命令树、批次和勾选状态仅保留历史背景。当前产品契约见 [PRD](PRD.md)，工程和审批约束见 [AGENTS.md](../AGENTS.md)。
 
 ## 1. 四条不可动摇的生产铁律
 
@@ -23,23 +32,9 @@
 
 ---
 
-## 2. 锁定的 18 顶层命令树规格（零生造半截简写、零串味）
+## 2. 历史 18 顶层命令方案（已被上方公开树取代）
 
-> 彻底移除 `maint`/`inst`/`obj` 等半截简写；拆开串味的 `wal checkpoint`、`session progress` 与混连 `esrep` 的 `ha`。原 `v2.0.0` 路径（`maint`/`inst`/`obj`/`ha` 及旧扁平命令）全部保留为**隐藏兼容别名**，JSON `Report.Command` 稳定 operation ID 与既有字段契约保持兼容。
-
-| 帮助页分组 | 规范顶层命令 | 面（L1）→ 钻（L2） | 作用域 |
-|---|---|---|---|
-| **总入口（L0）** | `status` | `status`（登机第一眼） | instance + local disk |
-| **1. 运行与并发** | `session`<br>`lock`<br>`txn`<br>`progress` | `session` → `session <pid>` / `session waits`<br>`lock`（`--tree`）→ `lock <pid>` / `lock --table <t>`<br>`txn` → `txn --xid=<id>` / `txn --gid=<gid>`<br>`progress`（正在跑的 `VACUUM`/`CREATE INDEX`/`CLUSTER`/`CHECKPOINT` 进度） | instance（锁对象名按连接库解析） |
-| **2. 工作负载** | `sql`<br>`profile` | `sql`（同 `sql top`）→ `sql show --id=<int64>`（`--sql-db`/`--sql-user`）<br>`profile`（`--duration 1s..60s`，默认 `10s`，全实例 WAL + `sys_stat_database` + `sys_stat_activity` 有界增量采样）<br>*(后续扩展：`sql temp`、`sql plan`)* | instance（`sql`=累计统计；`profile`=有界时间窗增量） |
-| **3. 存储与对象** | `space`<br>`object`<br>`vacuum`<br>`freeze` | `space`（文件系统/WAL/库/表空间总账）<br>`object`（汇总）→ `object table [name]` / `object index [name]` / `object seq [name]`（统一 `--schema`/`--all-schemas`）<br>`vacuum`（当前库死元组与 autovacuum，支持 `--schema`）<br>`freeze`（分段标全实例库龄 + 当前库/schema 表龄，跨库生成 `-d B` 命令） | `space`=instance+local；`object`/`vacuum`=database；`freeze`=instance+database |
-| **4. 持久化与刷盘** | `wal`<br>`checkpoint` | `wal`（WAL 位置/体积/保留原因）→ `wal archive`<br>`checkpoint`（检查点频率 + checkpointer/bgwriter/后端写脏页分布） | instance |
-| **5. 复制与实例** | `repl`<br>`slots`<br>`cluster`<br>`server` | `repl`（本节点内核流复制/同步/延迟）<br>`slots`（复制槽 WAL 保留、`xmin`/`catalog_xmin` 与消费者状态）<br>`cluster`（repmgr 外部拓扑，默认连 `esrep`，不与原生复制混连）<br>`server`（摘要）→ `server params` / `server license` *(2.1: `users`/`ext`/`jobs`/`host`)* | `repl`/`slots`/`server`=instance；`cluster`=`esrep` |
-| **6. 综合巡检（压轴）** | `check` | `check [--html <file>]`（9 域有界健康巡检 + 离线 HTML） | instance + local disk |
-
-*(2.1/2.2 扩展位：`profile`、`trace <pid>`、`bundle`、`triage`、`history` + `object view`/`proc`/`package`/`trigger`/`foreign`/`invalid` + `vacuum bloat` / `server users`/`ext`/`jobs`/`host` + `sql temp`/`plan`。)*
-
----
+旧方案曾将 progress、profile、vacuum、freeze、checkpoint、repl、slots 和 cluster 列作顶层。它们现为隐藏兼容入口，新示例使用公开路径。
 
 ## 3. 锁定的 4 条内核证据契约与防机械开发流程
 
@@ -67,7 +62,7 @@
    - **Stage 2 → 3**：交叉 Review（含 `v2.1.1` Codex 红队 68 项复核）无未闭环阻塞项后，在 `barn` 4 节点执行全量真机矩阵（校验远端 `linux/arm64` SHA-256）。
    - **Stage 3 → 4**：下表 4 条跨域链路 L4/L5 全绿且独立 SQL 校验无残留后，诚实更新 `docs/queries.md` 与单仓文档站 `site/`，完成独立只读终审 `PASS` 后呈交用户做 L6 验收。
 2. **全局契约约束**：
-   - 保持 `FAIL > WARN > OK > UNKNOWN` 优先级与 `docs/PRD.md §5` 现有 Finding Level 枚举（`OK | WARN | FAIL`，信息性 UNKNOWN 说明使用 `LevelOK` + `verdictOf(fs, true)`）；局部缺失/部分测量（如 `--exact` 失败、V8 无 `wal_status` 列、`EdgesPartial`、`BlockedBy == nil`、备库 `txn.prepared` `not_applicable`）不得掩盖同报告已确认的 `WARN`/`FAIL`。
+   - 保持 `FAIL > WARN > UNKNOWN > OK` 优先级与 `docs/PRD.md §5` 现有 Finding Level 枚举（`OK | WARN | FAIL`，信息性 UNKNOWN 说明使用 `LevelOK` + `verdictOf(fs, true)`）；局部缺失/部分测量（如 `--exact` 失败、V8 无 `wal_status` 列、`EdgesPartial`、`BlockedBy == nil`、备库 `txn.prepared` `not_applicable`）不得掩盖同报告已确认的 `WARN`/`FAIL`。
    - 源/明细探针在目标未找到或命名歧义时保留 `Status="ok"` + `Rows=[]` + `Verdict=UNKNOWN`（退出码 `3`）；派生定位探针 `txn.target` 为唯一例外，始终保留 1 行摘要（未命中时 `match_kind="none"`）；非法/互斥参数组合统一返回退出码 `64`。
    - **危险分支继续诚实保留 `L1/L2_only`**（如磁盘满停机线、XID 冻结停止线，不在真实集群制造破坏性故障）。
 

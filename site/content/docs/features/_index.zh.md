@@ -4,7 +4,7 @@ description: "按问题和作用域选择 12 个规范命令。"
 weight: 20
 ---
 
-先确定问题与作用域。`check` 是有界九域巡检，不是全库逐表审计。
+先确定问题与作用域。`check` 是有界十域巡检，不是全库逐表审计。
 
 <!-- GENERATED:CLI-GROUPS-ZH:START -->
 ## 总入口 {#group-0}

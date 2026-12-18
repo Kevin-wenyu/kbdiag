@@ -9,7 +9,7 @@
   ],
   "hero": {
     "align": "center",
-    "eyebrow": "KINGBASEES V8R6 + V9 · 单静态二进制",
+    "eyebrow": "KINGBASEES V8R6 + V9R2 · 单静态二进制",
     "title_lines": [
       {
         "words": [
@@ -26,7 +26,7 @@
         ]
       }
     ],
-    "lead": "面向 KES V8R6 + V9 的单静态二进制只读诊断工具。12 个规范命令、6 组正交入口，出事沿证据链速查，平时无锁摸底。",
+    "lead": "面向 KES V8R6 + V9R2 的单静态二进制只读诊断工具。12 个规范命令、6 组正交入口，出事沿证据链速查，日常用低锁目录估算摸底。",
     "actions": [
       {
         "label": "快速开始",
@@ -47,11 +47,11 @@
     ]
   },
   "code-plate": {
-    "eyebrow": "真实诊断输出",
-    "title": "先给结论，再列结构化证据与可执行下一步",
-    "desc": "KES V9 纯目录无锁复合分区钻取——零关系锁、三层严格分账（root / branch / leaf）与按 schema 叶容量分布。",
+    "eyebrow": "回归测试夹具",
+    "title": "分区树输出示例",
+    "desc": "按叶子所在的 schema 估算容量。partition_tree.txt.golden",
     "lang": "text",
-    "code": "$ kbdiag object partition -d shop app.trade --tree --bounds --group-by schema\nobject partition  OK  (primary, system@local, db=shop)\n\nPARTITION SUMMARY\n-----------------\n  roots=1  branches=2  leaves=5  scope=non-system  descendants=all schemas\n  app.trade [root] RANGE (trade_day)  depth=2  direct=3  level2=4  branches=2  leaves=5  default=true  tree=88 kB\n\nPARTITION TREE\n--------------\n  app.trade [root] RANGE (trade_day) direct=3 level2=4 branches=2 leaves=5\n    app.trade_jan [branch] HASH (account_id) direct=2 level2=0 branches=0 leaves=2  FOR VALUES FROM (20260101) TO (20260201)\n      app.trade_h0 [leaf] 16 kB  FOR VALUES WITH (modulus 2, remainder 0)\n      archive.trade_h1 [leaf] 32 kB  FOR VALUES WITH (modulus 2, remainder 1)\n    archive.trade_feb [branch] LIST (region) direct=2 level2=0 branches=0 leaves=2  FOR VALUES FROM (20260201) TO (20260301)\n      archive.trade_east [leaf] 8 kB  FOR VALUES IN (1, 2)\n      app.trade_other [leaf] 8 kB  DEFAULT\n    archive.trade_default [leaf] 24 kB  DEFAULT\n\nCAPACITY BY LEAF SCHEMA\n-----------------------\n  app      leaves=2  heap=24 kB\n  archive  leaves=3  heap=64 kB"
+    "code": "object partition OK  primary  system@local  db=test  1970-01-01 00:00:00Z\n\nPARTITION SUMMARY\n  Counts   : roots=1  branches=2  leaves=5\n  Scope    : non-system  descendants=all schemas\n  Estimate : Leaf heap estimates only (relpages). Parent/branch pages, indexes and TOAST excluded.\n  xpart_p.audit24_trade [root] RANGE (trade_day)\n    depth=2 direct=3 level2=4 branches=2 leaves=5 default=true cross_schema=true\n    tree=88 kB  in_scope=88 kB\n\nPARTITION TREE\n  xpart_p.audit24_trade [root] RANGE (trade_day) direct=3 level2=4 branches=2 leaves=5\n    xpart_p.audit24_jan [branch] HASH (account_id) direct=2 level2=0 branches=0 leaves=2 FOR VALUES FROM (20260101) TO\n      (20260201)\n      xpart_p.audit24_h0 [leaf] 16 kB  FOR VALUES WITH (modulus 2, remainder 0)\n      xpart_c.audit24_h1 [leaf] 32 kB  FOR VALUES WITH (modulus 2, remainder 1)\n    xpart_c.audit24_feb [branch] LIST (region) direct=2 level2=0 branches=0 leaves=2 FOR VALUES FROM (20260201) TO\n      (20260301)\n      xpart_c.audit24_east [leaf] 8192 bytes  FOR VALUES IN (1, 2)\n      xpart_p.audit24_other [leaf] 8192 bytes  DEFAULT\n    xpart_c.audit24_default [leaf] 24 kB  DEFAULT\n\nCAPACITY BY LEAF SCHEMA\n  xpart_c  leaves=3  heap=64 kB\n  xpart_p  leaves=2  heap=24 kB"
   },
   "cards": {
     "eyebrow": "6 组正交入口",
@@ -101,11 +101,11 @@
     "title": "高锁争用下依然安全，盲区从不伪装 OK",
     "items": [
       {
-        "ref": "01 / 只读无锁防线",
+        "ref": "01 / 只读与低锁采集",
         "title": "DDL 持锁场景下的零侵入诊断",
         "bullets": [
           "强制只读事务、500ms lock_timeout 与单连接串行，绝不执行写操作或 EXPLAIN ANALYZE。",
-          "表被独占锁时用 --catalog-only 秒级返回，分区摸底默认全走纯目录无锁查询。"
+          "使用 --catalog-only 跳过单表大小和索引定义查询。"
         ],
         "url": "docs/reference/object/",
         "visual": {
@@ -149,7 +149,7 @@
         "ref": "03 / 离线巡检与自动化",
         "title": "零 JS 离线 HTML 报告与标准退出码",
         "bullets": [
-          "一条命令完成有界九域健康巡检，原子落盘 0600 权限、带 CSP 头的离线 HTML 报告。",
+          "一条命令完成有界十域健康巡检，原子落盘 0600 权限、带 CSP 头的离线 HTML 报告。",
           "稳定 JSON 契约与 Nagios 退出码（0 OK / 1 WARN / 2 FAIL / 3 UNKNOWN）直接对接监控脚本。"
         ],
         "url": "docs/reference/check/",
@@ -178,11 +178,11 @@
       },
       {
         "question": "会阻塞线上业务或修改数据库状态吗？",
-        "answer": "不会。每次连接强制开启只读事务与 500ms lock_timeout，绝不执行杀会话或写操作；持独占锁场景还提供 --catalog-only 与纯目录 object partition 无锁路径。"
+        "answer": "诊断不写数据库。默认盘点使用低锁目录估算，避免逐表获取大小测量锁。--exact 和单对象查询可能获取关系锁。每个连接设置 lock_timeout=500ms。"
       },
       {
         "question": "支持哪些 KingbaseES 版本与部署形态？",
-        "answer": "同时支持 KES V8R6 与 V9 的单机和 repmgr 主备集群。通过能力探测自动适配 32/64 位 XID 及主备视图差异。"
+        "answer": "主备矩阵实测 KES V8R6（V008R006C009B0014）和 V9R2（V009R002C016），均为 Oracle 兼容模式（database_mode=oracle）。其他兼容模式尚未完成同等级矩阵验证。"
       }
     ]
   },

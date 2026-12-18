@@ -21,10 +21,10 @@ kbdiag session <pid>
 
 ## 核对身份与能力
 
-不同 `(dbid, userid)` 下的相同 `queryid` 独立统计，绝不混并。在 KES V9 上 `sql show` 可通过 `sys_stat_activity.queryid` 直接关联活跃会话 PID；在缺少活动 `queryid` 列的内核（如 KES V8R6）上会明确标记 `unavailable` 并返回 `UNKNOWN`，不因文本相似做模糊匹配，也不误报“零活跃”。
+不同 `(dbid, userid)` 下的相同 `queryid` 独立统计，绝不混并。在 KES V9R2 上 `sql show` 可通过 `sys_stat_activity.queryid` 直接关联活跃会话 PID；在缺少活动 `queryid` 列的内核（如 KES V8R6）上会明确标记 `unavailable` 并返回 `UNKNOWN`，不因文本相似做模糊匹配，也不误报“零活跃”。
 
 ## 沿瓶颈深钻
 
-命中 `Lock` 等待转向 `lock --tree`，长维护阶段查看 `progress`，临时文件或 I/O 偏高时结合 `space` 与 `wal` 判断。统计扩展缺失或 `track=none` 且无历史残留行时会报告 `UNKNOWN`/skipped（若此前残留记录仍可读则返回 `OK` 并注明 `track=none`）；诊断工具绝不会自动修改配置或执行在线 `EXPLAIN`。
+命中 `Lock` 等待转向 `lock --tree`，长维护阶段查看 `session progress`，临时文件或 I/O 偏高时结合 `space` 与 `wal` 判断。统计扩展缺失或 `track=none` 且无历史残留行时会报告 `UNKNOWN`/skipped（若此前残留记录仍可读则返回 `OK` 并注明 `track=none`）；诊断工具绝不会自动修改配置或执行在线 `EXPLAIN`。
 
 [SQL 负载参考]({{< relref "/docs/reference/sql" >}}) · [会话诊断参考]({{< relref "/docs/reference/session" >}})

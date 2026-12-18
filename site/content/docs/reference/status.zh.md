@@ -50,22 +50,24 @@ kbdiag status --json                            # JSON 输出
 - **WAL 盘**。`status.wal_disk` 仅检查本机独立 WAL 文件系统，已用达 90% 报 WARN，达 95% 报 FAIL。与数据目录同盘时只判一次，远程连接跳过本机磁盘。
 - **复制与归档**。同步候选不足、非活跃槽、最近一次归档失败或识别到空操作命令（如 `true`）可触发 WARN。用 `kbdiag ha repl`、`kbdiag ha slots` 或 `kbdiag wal archive` 核实。`status` 输出中 `archive_command` 固定为 `null`，不能据此推断配置为空。此命令不扫描 `.ready` 队列或 WAL 文件。
 
-## 示例（KES V8R6 主库）
+## 输出示例
+
+回归测试夹具 `internal/scenario/testdata/status_primary.txt.golden`
 
 ```text
-status OK  primary  system@local:54321  db=kingbase  2026-09-26 18:28:09+08
-KES V008R006C009B0014  database_mode=oracle  up=5d20h  license=permanent
+status OK  primary  system@local:54321  2026-09-26 18:28:09+08
+KES V008R006C009B0014  up=5d20h  license=permanent
 data_dir     /home/kingbase/cluster/install/kingbase/data
 
 connections  6/97 (max 100, reserved 3, incl self)
 clients      0 (excl self)
-replication  node2  192.168.105.11  streaming  quorum  sync=1/1  replay_gap=0 B
+replication  node2  192.168.105.11  streaming  quorum  replay_gap=0 B
 data_disk    7% used  185 GB avail
 databases    5  total=382 MB
 ```
 
 ## 关联命令
 
-- [`kbdiag check`]({{< relref "/docs/reference/check" >}}) — 九域健康巡检并导出离线 HTML 报告
+- [`kbdiag check`]({{< relref "/docs/reference/check" >}}) — 十域健康巡检并导出离线 HTML 报告
 - [`kbdiag session`]({{< relref "/docs/reference/session" >}}) — 查看活跃、等锁或事务未提交会话
 - [`kbdiag space`]({{< relref "/docs/reference/space" >}}) / [`kbdiag server`]({{< relref "/docs/reference/server" >}}) — 排查磁盘挂载余量或授权与参数细节

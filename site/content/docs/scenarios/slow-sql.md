@@ -21,10 +21,10 @@ Statement `queryid` values are signed 64-bit integers and can be negative; alway
 
 ## Match identity and capability
 
-Keep `(dbid, userid, queryid)` distinct—the same `queryid` under two users or databases represents separate entries. On KES V9, `sql show` matches active sessions sharing `sys_stat_activity.queryid`; on kernels without `sys_stat_activity.queryid` (such as KES V8R6), `sql show` reports active matching as unavailable (`UNKNOWN`) rather than falsely claiming zero matches. SQL text similarity alone is never treated as an identity match.
+Keep `(dbid, userid, queryid)` distinct—the same `queryid` under two users or databases represents separate entries. On KES V9R2, `sql show` matches active sessions sharing `sys_stat_activity.queryid`; on kernels without `sys_stat_activity.queryid` (such as KES V8R6), `sql show` reports active matching as unavailable (`UNKNOWN`) rather than falsely claiming zero matches. SQL text similarity alone is never treated as an identity match.
 
 ## Follow the bottleneck
 
-Continue with `lock --tree` for `Lock` waits, `progress` for long maintenance operations, or `space`/`wal` for heavy temp-block or I/O activity. When statement statistics are missing, or `track=none` returns zero retained rows, `kbdiag` reports `UNKNOWN`/skipped (retained historical rows remain readable as `OK` with a `track=none` note) without modifying parameters or enabling extensions. `kbdiag` never runs automatic `EXPLAIN`.
+Continue with `lock --tree` for `Lock` waits, `session progress` for long maintenance operations, or `space`/`wal` for heavy temp-block or I/O activity. When statement statistics are missing, or `track=none` returns zero retained rows, `kbdiag` reports `UNKNOWN`/skipped (retained historical rows remain readable as `OK` with a `track=none` note) without modifying parameters or enabling extensions. `kbdiag` never runs automatic `EXPLAIN`.
 
 [SQL workload reference]({{< relref "/docs/reference/sql" >}}) · [Session reference]({{< relref "/docs/reference/session" >}})

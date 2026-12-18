@@ -38,7 +38,11 @@ kbdiag session progress          # 查看正在运行的 VACUUM / CREATE INDEX /
 
 `session <pid>` 在 `BLOCKING` 和 `WAITING FOR` 中显示可见的对方应用、身份及 SQL，受限字段显示 `?`。只有非空 `waitstart` 给出精确时长，`<=16s (est.)` 是按 `state_change` 估算的上界。
 
+`session <pid>` 仅对可见且已跟踪的有符号 64 位查询 ID 推荐 `sql show --id`。空闲事务只有自身持有 `backend_xid` 时才推荐 `txn --xid`，快照 `backend_xmin` 无法确定持有者。根阻塞者可沿 `lock --tree` 下钻。
+
 ## 示例（测试夹具，`--idle-in-txn-warn 1`）
+
+回归测试夹具 `internal/scenario/testdata/sessions_primary_injected.txt.golden`
 
 ```text
 session WARN  primary  system@local  2026-09-26 19:26:45+08

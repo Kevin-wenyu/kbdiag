@@ -6,7 +6,7 @@ weight: 120
 aliases: ["/docs/reference/archive/", "/docs/reference/checkpoint/"]
 ---
 
-Inspects current WAL/replay position, `sys_wal` disk footprint, retention factors (replication slots, `wal_keep_segments`, pending `.ready` files), and archiver status (`kbdiag wal archive`). Read-only: never switches, deletes, or checkpoints WAL.
+Inspects current WAL/replay position, `sys_wal` disk footprint, retention factors (replication slots, `wal_keep`, pending `.ready` files), and archiver status (`kbdiag wal archive`). Read-only: never switches, deletes, or checkpoints WAL.
 
 ## Usage
 
@@ -22,7 +22,7 @@ kbdiag wal --json
 
 | Command / Option | Effect |
 |---|---|
-| `kbdiag wal` | Show WAL/replay LSN, `sys_wal` size, `max_wal_size`, `wal_keep_segments`, slots, and `.ready` count |
+| `kbdiag wal` | Show WAL/replay LSN, `sys_wal` size, `max_wal_size`, `wal_keep`, slots, and `.ready` count |
 | `kbdiag wal retention` | Compare slot restart positions, archive backlog, and WAL retention settings |
 | `kbdiag wal archive` | Show `archive_mode`, `archive_command`, archiver counts/timestamps, and `.ready`/`.done` queue |
 | `kbdiag wal checkpoint` | Show checkpoint frequency, checkpointer/bgwriter/backend dirty-buffer writes, and checkpoint settings |
@@ -31,66 +31,74 @@ kbdiag wal --json
 ## Verdict & Reading Output
 
 - **`wal`**:
-  - **`OK` (`exit=0`)**: All WAL probes collected cleanly; retention items with `NEXT` guide follow-up to `kbdiag ha slots` or `kbdiag wal archive`.
-  - **`UNKNOWN` (`exit=3`)**: Non-monitoring roles (`kbdiag_ro`) skip `sys_ls_waldir()` and `sys_ls_archive_statusdir()`.
+  - **OK (0)** means the retention evidence was collected. Overlapping slot spans must not be added.
+  - **UNKNOWN (3)** when required input is missing. Execution rights on `sys_ls_waldir()` and `sys_ls_archive_statusdir()` determine directory coverage.
 - **`wal archive`**:
   - **`WARN` (`exit=1`)**: `archive.failing` when `archive_mode` is active (primary, or standby with `always`), `archive_command` is non-empty, and `last_failed_time` is newer than `last_archived_time` (or never succeeded).
-  - **`OK` (`exit=0`)**: Archiving healthy, intentionally disabled (`off` or standby `on`).
-  - **`UNKNOWN` (`exit=3`)**: `archive.status` or `archive.ready` failed/skipped.
+  - Explicit no-ops such as `true`, `:` and `exit 0` trigger `archive.noop` (WARN). An empty command skips failure evaluation and may yield OK. Neither OK nor a successful exit proves recoverability.
+  - **UNKNOWN (3)** for missing required evidence without a confirmed alert.
 
-## Example (KES V9 Primary, `COLUMNS=80`)
+`wal_keep` is the version-neutral retention setting. `.ready` counts pending files and `.done` counts completion markers. `wal checkpoint` shows `checkpoint_lsn` and `checkpoint_warning=0` means warnings are off. On standby interpret checkpoints as restartpoints.
+
+## Example output
+
+Regression fixture `internal/scenario/testdata/wal_primary.txt.golden`
 
 ```text
-wal  OK  (primary, system@local, endpoint=/tmp/.s.KINGBASE.54321,
-    2026-12-06T15:17:59Z)
+wal OK  primary  system@local  2026-09-27 21:20:09+08
 
 POSITION
---------
-  lsn  : 10/53013B68
-  file : 000000010000001000000053
+  lsn  : 0/A9128C08
+  file : 0000000300000000000000A9  current_tli=3
 
 SYS_WAL
--------
-  usage : 39 files, 608 MB
+  usage        : 179 files, 2688 MB
+  max_wal_size : 1024 MB
+  wal_keep     : 8192 MB  (512 x 16 MB)
 
-WHAT KEEPS WAL HERE
--------------------
-  max_wal_size      : 1024 MB
-  wal_keep_segments : 0 bytes  (0 x 16 MB)
-  archiving         : 0 .ready files waiting
+RETENTION
+  Slot spans and pending archives can overlap; do not sum them or add them to disk usage.
+  archiving : 1 .ready file waiting, 174 .done
   slots (1):
-    repmgr_slot_2: 5678 kB (inactive)
+    SLOT           STATE   RETAINED  RESTART_LSN
+    repmgr_slot_2  active   0 bytes  0/A9128C08
 
 NEXT
-----
-  kbdiag -h '/tmp' -p 54321 -U 'system' -d 'test' slots
-    # inspect inactive replication slot retaining WAL
+  kbdiag wal archive
 ```
 
+Regression fixture `internal/scenario/testdata/archive_primary.txt.golden`
+
 ```text
-wal archive  OK  (primary, system@local, endpoint=/tmp/.s.KINGBASE.54321,
-    2026-12-06T15:17:59Z)
+wal archive WARN  primary  system@local  2026-09-27 21:22:49+08
+WARN archiving is failing: the last attempt failed (0000000300000000000000A3, 43s ago) and the last success was 11d 7h
+  ago (0000000300000000000000A2); 17961 failures since the statistics reset. WAL that is not archived stays in sys_wal
+  and is missing from the backups
 
 SETTINGS
---------
   archive_mode    : always
-  archive_command : exit 0
+  archive_command : export TZ=Asia/Shanghai;/home/kingbase/cluster/install/kingbase/bin/sys_rman --config
+    /rman/kbbr_repo/sys_rman.conf --stanza=kingbase archive-push %p
   archive_timeout : 0 (off)
+  last reported success: 2026-09-16T13:49:51+08:00
+  last reported failure: 2026-09-27T21:22:07+08:00
+  Recoverability unverified: verify archived WAL and restore tests.
 
-ARCHIVER  (COUNTING SINCE 2026-12-05T14:35:42Z)
------------------------------------------------
-  status    count  last_wal                      age
-  --------  -----  ------------------------  -------
-  archived     19  000000010000001000000052  50s ago
-  failed        0  -                               -
+ARCHIVER  (counting since 2026-09-15T23:12:34+08:00)
+  STATUS    COUNT  LAST_WAL                         AGE
+  archived     35  0000000300000000000000A2  11d 7h ago
+  failed    17961  0000000300000000000000A3     43s ago
 
-WAITING
--------
-  files : 0 .ready, 2 .done
+QUEUE
+  .ready : 1
+  .done  : 174
+
+NEXT
+  kbdiag space  # how big sys_wal has grown; why archive_command fails is in the server log (log_directory)
 ```
 
 ## Related Commands
 
-- [`kbdiag slots`]({{< relref "/docs/reference/ha" >}}) — inspect inactive replication slots and `xmin` / WAL retention
-- [`kbdiag checkpoint`]({{< relref "/docs/reference/wal" >}}) — checkpoint vs bgwriter vs backend buffer writes
+- [`kbdiag ha slots`]({{< relref "/docs/reference/ha" >}}) — inspect inactive replication slots and `xmin` / WAL retention
+- [`kbdiag wal checkpoint`]({{< relref "/docs/reference/wal" >}}) — checkpoint vs bgwriter vs backend buffer writes
 - [`kbdiag space`]({{< relref "/docs/reference/space" >}}) — filesystem free space for `data_directory`, `sys_wal`, and tablespaces

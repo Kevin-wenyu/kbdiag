@@ -4,7 +4,7 @@ description: "Choose among 12 canonical commands by question and scope."
 weight: 20
 ---
 
-Start with the question and scope. `check` is a bounded nine-domain patrol, not a full table-by-table audit.
+Start with the question and scope. `check` is a bounded ten-domain patrol, not a full table-by-table audit.
 
 <!-- GENERATED:CLI-GROUPS-EN:START -->
 ## Start here {#group-0}

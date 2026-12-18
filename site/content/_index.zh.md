@@ -1,10 +1,10 @@
 ---
 title: "kbdiag · KingbaseES 只读诊断"
-description: "KES V8R6 + V9，12 个规范命令与离线巡检报告。"
+description: "KES V8R6 + V9R2，12 个规范命令与离线巡检报告。"
 weight: 0
 ---
 
-单个静态二进制自适应 **KES V8R6 + V9**。先用 `status` 看现场，再运行有界九域 `check`，沿证据使用 12 个规范顶层命令深钻。
+单个静态二进制自适应 **KES V8R6 + V9R2**。先用 `status` 看现场，再运行有界十域 `check`，沿证据使用 12 个规范顶层命令深钻。
 
 ```bash
 kbdiag status

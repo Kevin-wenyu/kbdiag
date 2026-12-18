@@ -32,32 +32,36 @@ kbdiag sql show -- -8006383000735440858    # 负数位置参数前需加 --
 - **`OK`（`exit=0`）**：成功采集累计排行与活跃关联；不同 `(dbid, userid)` 下即使 `queryid` 相同也独立展示，绝不跨身份求和。`sql top` 未传 `--sql-db`/`--sql-user` 时会在 `STATEMENTS` 首行提示 `scope: instance-wide across all databases`（连接头部 `db=` 仍指当前连接库）。
 - **`UNKNOWN`（`exit=3`）**：缺少统计扩展、`track=none` 且无记录、非监控账号看不到 `queryid`，或服务端缺少 `sys_stat_activity.queryid`（如 KES V8R6 上 `sql show` 明确标记活跃关联 `unavailable`，绝不伪报零活跃）。
 - **统计窗口提示**：累计值自上次重置起累加；`track=none` 时仍可能保留此前采集的历史记录。
+- `--by io` 按读取块数排序，`--by temp` 按临时块写入数排序，两者均为块数。
 
-## 实测示例（KES V9 主库）
+## 输出示例
+
+回归测试夹具 `internal/scenario/testdata/sql_show.txt.golden`
 
 ```text
-sql show  OK  (primary, system@local, endpoint=/tmp/.s.KINGBASE.54321,
-    db=kbdiag_lab_shop, 2026-12-06T12:21:09Z)
+sql show OK  primary  system@local  2026-09-27 21:20:09+08
 
 PROFILE
--------
-  queryid=827240334874048532; cumulative since statistics reset (reset time unknown)
-  identity  : dbid=33215 userid=33211 queryid=827240334874048532
-  scope     : database=kbdiag_lab_shop user=kbdiag_lab_order
-  execution : calls=46491 total=1h 30m mean=117 ms max=29m 59s rows=46491
-  blocks    : shared hit=5025937 read=6 temp written=0
-  sql       : UPDATE audit_log SET body = $2 || extract($3 from clock_timestamp())::text WHERE id = $1
-  track=none: retained profiles may predate disabled collection
+  queryid=-42; cumulative since statistics reset (reset time unknown)
+  scope: instance-wide across all databases (header shows connection db)
+  identity   : dbid=1 userid=8 queryid=-42
+  scope      : database=app user=system
+  execution  : calls=9 total=3.00 s mean=0.00 ms max=0.00 ms rows=0
+  blocks     : shared hit=0 read=0 temp written=0
+  efficiency : hit_ratio=- rows/call=0 blks/call=0
+  sql        : select * from orders where id = $1
 
 ACTIVE
-------
-  current active sessions; separate from cumulative counters
-  no matching active sessions visible in this snapshot
+  PID  DBID  USERID  QUERYID  AGE  WAIT
+  101  1     8       -42       3s  no_wait
+
+NEXT
+  kbdiag session 101
 ```
 
 ## 关联命令
 
-- [`kbdiag profile`]({{< relref "/docs/reference/status" >}}) — 在有界时间窗内采样实时 WAL、分库增量与活跃等待
+- [`kbdiag status sample`]({{< relref "/docs/reference/status" >}}) — 在有界时间窗内采样实时 WAL、分库增量与活跃等待
 - [`kbdiag session`]({{< relref "/docs/reference/session" >}}) — 钻取 `ACTIVE` 命中 PID 的完整上下文与持锁状态
 - [`kbdiag lock`]({{< relref "/docs/reference/lock" >}}) — 排查语句累计总耗时是否受锁等待拖累
 - [`kbdiag space`]({{< relref "/docs/reference/space" >}}) — 当 `temp` 或 `io` 偏高时核查磁盘与空间余量

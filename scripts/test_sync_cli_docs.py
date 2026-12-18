@@ -56,8 +56,8 @@ class CommandModeTests(unittest.TestCase):
     def test_write_preserves_text_outside_generated_blocks(self):
         manifest = sync_cli_docs.load_manifest(sync_cli_docs.DEFAULT_MANIFEST)
         cases = [
-            (sync_cli_docs.DEFAULT_README, "CLI-COMMANDS-EN", False, ("## Why kbdiag", "## Install & Quick Start", "## Real Output Preview")),
-            (sync_cli_docs.DEFAULT_README_ZH, "CLI-COMMANDS-ZH", True, ("## 为什么选择 kbdiag", "## 安装与快速上手", "## 真机输出预览")),
+            (sync_cli_docs.DEFAULT_README, "CLI-COMMANDS-EN", False, ("## Why kbdiag", "## Install & Quick Start", "## Partition tree example")),
+            (sync_cli_docs.DEFAULT_README_ZH, "CLI-COMMANDS-ZH", True, ("## 为什么选择 kbdiag", "## 安装与快速上手", "## 分区树输出示例")),
         ]
         for path, marker, zh, headings in cases:
             with self.subTest(path=path.name):

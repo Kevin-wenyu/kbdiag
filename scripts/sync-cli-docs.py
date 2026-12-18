@@ -414,12 +414,12 @@ def render_home_yaml(existing_text: str, manifest: dict, zh: bool) -> str:
     group_count = len(manifest["groups"])
     if zh:
         data["hero"]["lead"] = (
-            f"面向 KES V8R6 + V9 的单静态二进制只读诊断工具。{total} 个规范命令、{group_count} 组正交入口，出事沿证据链速查，平时无锁摸底。"
+            f"面向 KES V8R6 + V9R2 的单静态二进制只读诊断工具。{total} 个规范命令、{group_count} 组正交入口，出事沿证据链速查，日常用低锁目录估算摸底。"
         )
         data["cards"]["title"] = f"{total} 个命令，{group_count} 组入口"
     else:
         data["hero"]["lead"] = (
-            f"One static binary for KES V8R6 + V9. {total} canonical commands across {group_count} orthogonal groups: a verdict, the evidence, and the next step."
+            f"One static binary for KES V8R6 + V9R2. {total} canonical commands across {group_count} orthogonal groups: a verdict, the evidence, and the next step."
         )
         data["cards"]["title"] = f"{total} commands, {group_count} groups"
 

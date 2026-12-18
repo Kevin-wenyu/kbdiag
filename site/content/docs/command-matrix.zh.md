@@ -5,7 +5,7 @@ description: "基于 MECE 原则的 kbdiag 全量命令与参数组合基线，�
 weight: 50
 ---
 
-本页由 `e2e/matrix/cases.json` 自动生成，覆盖 **42 个可见命令路径**（100% 参数标志位与 0 重复，通过 `TestMECECommandMatrixCoverage` 机械校验）以及 **46 条兼容性与命令冒烟用例**，共 **175 条用例**。
+本页由 `e2e/matrix/cases.json` 自动生成，覆盖 **36 条非根规范路径、1 条根路径、5 条别名路径**（`TestMECECommandMatrixCoverage` 核对公开路径、声明的参数覆盖与用例去重）以及 **46 条兼容性与命令冒烟用例**，共 **175 条用例**。
 
 - 查看核心排查入口：[命令手册]({{< relref "/docs/reference" >}})
 - 查看输出约定与判定等级：[读懂证据]({{< relref "/docs/get-started/reading-results" >}})

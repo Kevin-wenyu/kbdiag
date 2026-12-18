@@ -38,7 +38,11 @@ kbdiag session progress          # running VACUUM, CREATE INDEX, CLUSTER, CHECKP
 
 `session <pid>` shows the peer application, identity and SQL under `BLOCKING` and `WAITING FOR` when visible. Hidden fields show `?`. Only a non-null `waitstart` gives an exact duration. Read `<=16s (est.)` as an upper bound estimated from `state_change`.
 
+For `session <pid>`, `sql show --id` requires a visible, tracked signed 64-bit query ID. Idle transactions get `txn --xid` only for their own `backend_xid`. A snapshot `backend_xmin` alone cannot identify the owner. Follow `lock --tree` for a root blocker.
+
 ## Example (test fixture, `--idle-in-txn-warn 1`)
+
+Regression fixture `internal/scenario/testdata/sessions_primary_injected.txt.golden`
 
 ```text
 session WARN  primary  system@local  2026-09-26 19:26:45+08

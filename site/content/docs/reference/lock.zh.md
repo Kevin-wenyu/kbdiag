@@ -32,11 +32,15 @@ kbdiag lock --tree --limit 100    # 调整等待 PID 展示上限（0 不限制�
 没有锁等待时只显示实例首行与 `No lock waits observed.`。有等待时先看告警和 `SUMMARY`，再沿 `ROOT BLOCKERS` 检查持锁者状态、事务年龄、应用和 SQL。`blocks` 统计所有可达的下游会话，同一 PID 只算一次。
 
 - 等待达到阈值时返回 WARN（1）。仅当至少一个下游等待者达到阈值时，才在摘要前显示对应的 DDL 队列或 2PC 告警。未达阈值时仍可在正文查看阻塞链。无法关联预备事务时显示 `gid=?`，用 `kbdiag txn` 核对。
-- 仅 V9 非空 `waitstart` 提供精确时长。V8R6 和 V9 空起点回退到 `state_change`，`<=2m (est.)` 表示估计上界。遮蔽的时长显示 `? (masked)`，不展示被遮蔽的事务年龄或 SQL。
+- 仅 V9R2 非空 `waitstart` 提供精确时长。V8R6 和 V9R2 空起点回退到 `state_change`，`<=2m (est.)` 表示估计上界。遮蔽的时长显示 `? (masked)`，不展示被遮蔽的事务年龄或 SQL。
 - `UNPROBED WAITERS` 表示未查询阻塞关系。已查询但未发现阻塞者的 PID 单独标记。证据不完整且没有已确认告警时返回 UNKNOWN（3）。
 - 多个父节点共享的等待者只在影响最大的父节点下展开。环路在 `[cycle -> PID …]` 处停止。PID 与表名筛选取连通分量交集，判定仍覆盖全部已采集请求。跨库对象显示为库名和 OID，按 `NEXT` 切库核对表名。
 
+多条根链可能同时告警。即使找不到根，超阈值等待者仍可触发 WARN。缺边本身不能证明成环。用 `--tree` 对照等待者状态和事务年龄。
+
 ## 示例（测试夹具，`--limit 3`）
+
+回归测试夹具 `internal/scenario/testdata/locks_pileup.txt.golden`
 
 ```text
 lock WARN  primary  system@local  2026-09-26 19:40:48+08
@@ -67,4 +71,4 @@ NEXT
 
 - [`kbdiag session`]({{< relref "/docs/reference/session" >}}) — 钻取根持锁 PID 的事务状态与完整 SQL
 - [`kbdiag txn`]({{< relref "/docs/reference/txn" >}}) — 排查未完成 `2PC` 或超长事务持锁源头
-- [`kbdiag progress`]({{< relref "/docs/reference/session" >}}) — 排查 `CREATE INDEX CONCURRENTLY` 等待旧快照情况
+- [`kbdiag session progress`]({{< relref "/docs/reference/session" >}}) — 排查 `CREATE INDEX CONCURRENTLY` 等待旧快照情况

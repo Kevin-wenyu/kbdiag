@@ -6,7 +6,9 @@ weight: 30
 
 ## 1. Prepare and install {#install}
 
-Use a KES V8R6 or V9 instance. Build using the Go version required by the source repository's go.mod, then copy the static binary to the database host. Choose GOARCH=arm64 for ARM.
+The primary/standby matrix used KES V8R6 (`V008R006C009B0014`) and V9R2 (`V009R002C016`) in Oracle compatibility mode (`database_mode=oracle`). Other compatibility modes have not had equivalent matrix testing.
+
+Build with Go 1.27.1+ and use `GOARCH=arm64` for Linux ARM64.
 
 ```bash
 git clone https://github.com/Kevin-wenyu/kbdiag.git
@@ -21,6 +23,16 @@ On the host, use your approved OS account and `chmod +x ~/kbdiag`. Run `~/kbdiag
 Defaults: `-h /tmp`, `-p 54321`, `-d test`, `-U system` (Unix socket `/tmp/.s.KINGBASE.54321`). Precedence is explicit CLI flag > `KINGBASE_*` > `PG*` > default (`KINGBASE_HOST`/`PGHOST`, `KINGBASE_PORT`/`PGPORT`, `KINGBASE_DATABASE`/`PGDATABASE`, `KINGBASE_USER`/`PGUSER`, `KINGBASE_PASSWORD`/`PGPASSWORD`, `PGSSLMODE`). Use `-h <hostname>` for TCP connections, `-W`/`--password` for no-echo TTY password prompts, `--sslmode` to set SSL mode, and `--help` for command help. Passwords are also read from `KINGBASE_PASSWORD`, `PGPASSWORD`, or `~/.pgpass`. `--timeout` bounds each query and `--total-timeout` bounds the whole command. If the server requires `scram-sm3` authentication, kbdiag reports guidance to use a local Unix socket or a compatible authentication channel.
 
 Use an approved monitoring account. `sys_monitor` can reveal fields hidden from ordinary users; a missing privilege is reported, not silently treated as empty. TCP cannot provide local database-host filesystem measurements.
+
+### Minimum access
+
+Start with a dedicated read-only login and `CONNECT` on the target database. A name such as `kbdiag_ro` grants no special access. Review the gaps in `redacted[]` and skipped probes before requesting additional access.
+
+- For other users’ activity, consider `sys_monitor`. For restricted settings, check `sys_read_all_settings` or `pg_read_all_settings` where available.
+- Request `SELECT` only on required sequences. For repmgr, check access to its database, schema, `repmgr.nodes` and `repmgr.events`.
+- Check execution rights on `sys_ls_waldir()` and `sys_ls_archive_statusdir()` separately. Accept partial coverage when access is unnecessary.
+
+Avoid `SUPERUSER` and write privileges. This is a permission checklist. No grant script has been retested for this release.
 
 ## 3. Run {#run-check}
 
@@ -49,6 +61,6 @@ Read `$?` immediately after the command. WARN/FAIL can coexist with missing cove
 
 ## 5. Drill down {#next-check}
 
-Use `lock --tree` then `session <pid>` for blockers; `session waits` for wait distributions; `sql top` then `sql show --id=<int64>` for cumulative workload. `object table [name]`, `vacuum` and `freeze` inspect the selected database; switch with `-d` for another database.
+Use `lock --tree` then `session <pid>` for blockers; `session waits` for wait distributions; `sql top` then `sql show --id=<int64>` for cumulative workload. `object table [name]`, `maint vacuum` and `maint freeze` inspect the selected database; switch with `-d` for another database.
 
 [Read results]({{< relref "/docs/get-started/reading-results" >}}) · [All 12 command cards]({{< relref "/docs/reference" >}})
