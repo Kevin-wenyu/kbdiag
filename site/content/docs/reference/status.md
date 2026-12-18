@@ -6,35 +6,90 @@ weight: 10
 aliases: ["/docs/reference/profile/"]
 ---
 
-Start here to check the instance role, connection headroom and replication before investigating a slowdown.
+## Purpose {#purpose}
 
-## Common commands
+`kbdiag status` is the first command to run on any KingbaseES instance: it verifies server identity, recovery role, connection headroom, replication status, license validity, and local disk space in one quick snapshot. `kbdiag status sample` samples database deltas, WAL rate, and wait distribution over a short bounded window (`1s`–`60s`).
+
+## Common commands {#commands}
 
 ```bash
+# Quick instance health snapshot
 kbdiag status
-kbdiag status sample --duration=10s
-kbdiag -h db.example.com -p 54321 -U kbdiag_ro -W status
+
+# Short-window workload sampling (default 10s)
+kbdiag status sample
+
+# 30s sample window (raise --total-timeout to at least duration + 5s)
+kbdiag --total-timeout 40s status sample --duration 30s
+
+# Machine-readable JSON snapshot
 kbdiag status --json
 ```
 
-## Example output
+## Subcommands and local flags {#flags}
 
-Regression fixture excerpt · `internal/scenario/testdata/status_primary.txt.golden`
+| Command route | Local flag | Default | Description |
+|---|---|---|---|
+| `kbdiag status` | — | — | Single-pass instance overview (`point` + `counter` facts). |
+| `kbdiag status sample` | `--duration` | `10s` | Bounded sampling window in `1s`..`60s` (`1s` ticks). Requires `--total-timeout` > `duration + 2s` (recommended `duration + 5s`; e.g. `--duration 60s` requires raising `--total-timeout` to at least `65s`). |
+
+## Real output and field guide {#output}
 
 ```text
-connections  6/97 (max 100, reserved 3, incl self)
-clients      0 (excl self)
-replication  node2  192.168.105.11  streaming  quorum  replay_gap=0 B
+status WARN  primary  system@local:54321  db=kingbase  2026-09-26 18:28:09+08
+WARN  sync candidates=0/1  synchronous_commit=remote_apply
+WARN  oldest_xact=1h32m  state=idle in transaction  threshold=5m
+
+KES V008R006C009B0014  database_mode=oracle  up=5d20h  license=permanent
+data_dir     /home/kingbase/cluster/install/kingbase/data
+connections  86/97 (max 100, reserved 3, incl self)
+clients      80 (excl self)  active=21  idle-in-txn=3  idle=56
+active_wait  no_wait=9  Lock=12  top=Lock:transactionid (10/12)
+lock_wait    max=47s  source=sys_locks.waitstart
+replication  downstreams=0  synchronous_standby_names=ANY 1 (node2)
 data_disk    7% used  185 GB avail
+wal_disk     58% used  42 GB avail
 databases    5  total=382 MB
+
+NEXT
+  kbdiag ha repl
+  kbdiag lock
 ```
 
-## Key signals and next steps
+- **`connections` vs `clients`**: `connections` is `sum(numbackends)` from `sys_stat_database` (**includes** `kbdiag`'s own diagnostic session); `clients` counts client backends from `sys_stat_activity` (**excludes** `kbdiag` itself).
+- **`lock_wait`**: measured from `sys_locks.waitstart` on KES V9; marked `not_applicable` on V8R6.
+- **`data_disk` / `wal_disk`**: computed from non-root capacity `used / (used + avail) * 100`. When `sys_wal` shares the same filesystem (`FSID`) as `data_directory`, `wal_disk` is `not_applicable`.
+- **`databases`**: skipped if remaining `--total-timeout` budget is `<= --timeout`.
 
-- `connections` includes kbdiag, while `clients` excludes it. Exhausted ordinary connections or an expired license trigger FAIL. Check `kbdiag session` or `kbdiag server`.
-- Local data and separate WAL filesystems warn at 90% used and fail at 95%. TCP skips both. Run `kbdiag space` locally.
-- The oldest visible transaction warns at 300s. Masking can hide older transactions. Check `kbdiag txn`.
-- With active lock waiters on servers supporting `waitstart`, missing timestamps make coverage UNKNOWN. `max_observed` includes measured waits only. Run `kbdiag lock`.
-- Check replication warnings with `kbdiag ha repl` on the primary and inactive slots with `kbdiag ha slots`. Use `kbdiag wal archive` for failed or no-op archiving. `status --json` always returns `null` for `archive_command`.
+## Verdict rules and thresholds {#rules}
 
-[Read results]({{< relref "/docs/get-started/reading-results" >}}) · [Queries and privileges](https://github.com/Kevin-wenyu/kbdiag/blob/main/docs/queries.md)
+| Finding ID | Level | Trigger condition |
+|---|---|---|
+| `inst.connections` | `FAIL` | `usable = max_connections - superuser_reserved_connections` (`usable > 0`) and `connections >= usable`. There is **no** fixed 80%/90% warning threshold. |
+| `inst.disk` / `status.wal_disk` | `WARN` / `FAIL` | Filesystem usage `>= 90%` (`WARN`) or `>= 95%` (`FAIL`) using `used / (used + avail)`. |
+| `inst.upstream` | `WARN` | Standby has no WAL receiver, `status != "streaming"`, or `last_msg_age_s > wal_receiver_timeout_s`. |
+| `status.oldest_xact` | `WARN` | Oldest visible client transaction `>= 300s` (`5m`). |
+| Merged core rules | `WARN` / `FAIL` | Merges license (`license.expiring` / `license.expired`), replication (`repl.sync_short`, `repl.replay_paused`), inactive slots (`slot.inactive`), and archive (`archive.failing`, `archive.noop`). |
+| `profile.deadlocks` (`status sample`) | `WARN` | Any valid database delta records `deadlocks > 0`. |
+| `profile.temp_spill` (`status sample`) | `WARN` | Total temp spill `>= 64 MiB` or spill rate `>= 10 MiB/s` during the sample window. |
+| `profile.lock_waits` (`status sample`) | `WARN` | At least 3 samples observe lock waits and `max_lock_wait_age >= 10s`. |
+
+## Boundaries and edge cases {#boundaries}
+
+> [!WARNING] Sampling consistency and connection boundaries
+> - **Remote TCP / loopback**: `localhost`, `127.0.0.1`, and `::1` are TCP (`location: "remote"`). `data_disk` and `wal_disk` become `not_applicable` on remote connections.
+> - **`status sample` `--duration 60s`**: default `--total-timeout` is `30s`, so any `--duration >= 28s` requires explicitly raising `--total-timeout` (at least `duration + 5s`).
+> - **`status sample` invalidation**: role switch (`InRecovery` change), `stats_reset` change, counter decrease, database create/drop, `track_counts=off`, `track_activities=off`, missed ticks, or masked waits degrade the window to `UNKNOWN` (unless a `WARN` is already confirmed).
+> - **WAL rate direction**: `status sample` measures WAL **generation** on primary and WAL **replay** on standby.
+
+## JSON operation IDs {#json}
+
+| CLI path | JSON `command` |
+|---|---|
+| `kbdiag status` | `status` |
+| `kbdiag status sample` | `profile` |
+
+## Related scenarios {#scenarios}
+
+- [Investigate lock waits]({{< relref "/docs/scenarios/lock-waits" >}})
+- [Investigate slow SQL]({{< relref "/docs/scenarios/slow-sql" >}})
