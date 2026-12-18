@@ -859,14 +859,19 @@ class ReconciliationTests(unittest.TestCase):
             docs_idx_zh.write_text(docs_idx_zh_saved, encoding='utf-8')
 
             # Replacing a clickable relref link with plain inline code, code-wrapped link,
-            # escaped link (\[...]), image (![...]), or link inside a ~~~text fence must fail as a regression,
-            # while a clickable link with a code-only label (`[`lock-waits`]({{< relref ... >}})`) must still pass.
+            # escaped link (\[...]), image (![...]), fenced links (top-level or nested in blockquote/list),
+            # or multiline inline code span must fail as a regression;
+            # while a code-only label (`[`lock-waits`](...)`) and an HTML comment containing an unmatched fence opener
+            # above the table must still pass.
             for replacement in (
                 '`/docs/scenarios/lock-waits`',
                 '`[Lock waits]({{< relref "/docs/scenarios/lock-waits" >}})`',
                 '\\[Lock waits]({{< relref "/docs/scenarios/lock-waits" >}})',
                 '![Lock waits]({{< relref "/docs/scenarios/lock-waits" >}})',
                 '\n~~~text\n[Lock waits]({{< relref "/docs/scenarios/lock-waits" >}})\n~~~\n',
+                '\n> ```markdown\n> [Lock waits]({{< relref "/docs/scenarios/lock-waits" >}})\n> ```\n',
+                '\n- example:\n  ~~~text\n  [Lock waits]({{< relref "/docs/scenarios/lock-waits" >}})\n  ~~~\n',
+                '\n``\n[Lock waits]({{< relref "/docs/scenarios/lock-waits" >}})\n``\n',
             ):
                 docs_idx.write_text(
                     docs_idx_saved.replace(
@@ -884,6 +889,9 @@ class ReconciliationTests(unittest.TestCase):
                 docs_idx_saved.replace(
                     '[Lock waits & blocking chains]({{< relref "/docs/scenarios/lock-waits" >}})',
                     '[`lock-waits`]({{< relref "/docs/scenarios/lock-waits" >}})',
+                ).replace(
+                    '## Jump by symptom {#symptoms}',
+                    '<!--\n```bash\ncommented unmatched fence\n-->\n\n## Jump by symptom {#symptoms}',
                 ),
                 encoding='utf-8',
             )

@@ -1286,35 +1286,76 @@ _MD_RELREF_LINK_RE = re.compile(
 )
 
 
+_CONTAINER_PREFIX_RE = re.compile(r'^(?P<bq>(?:\s*>\s*)*)(?:(?:\s*(?:[-*+]|\d+[.)])\s+)|\s*)')
+
+
 def _extract_markdown_relref_targets(text):
-    """Return normalized target paths of clickable Markdown relref links, excluding fences, code spans, HTML comments, escaped brackets, and images."""
+    """Return normalized target paths of clickable Markdown relref links, excluding fences (incl. nested), code spans (incl. multiline), HTML comments, escaped brackets, and images."""
     body = text
     if body.startswith('---\n'):
         parts = body.split('\n---\n', 1)
         if len(parts) == 2:
             body = parts[1]
-    # Reuse CommonMark fenced-block parsing so both backtick (```) and tilde (~~~) fences are skipped.
+    # Track HTML comments and fenced blocks (including fences nested inside blockquotes/lists) in a single pass.
     kept_lines = []
     in_fence = False
     fence_char = ''
     fence_len = 0
-    for line in body.splitlines():
-        if not in_fence:
-            opened = _parse_fence_open(line)
-            if opened is not None:
-                in_fence = True
-                fence_char, fence_len, _ = opened
+    fence_bq_depth = 0
+    in_comment = False
+    for raw_line in body.splitlines():
+        if in_fence:
+            cm = _CONTAINER_PREFIX_RE.match(raw_line)
+            bq_depth = cm.group('bq').count('>') if cm else 0
+            if fence_bq_depth > 0 and bq_depth < fence_bq_depth:
+                # Leaving the enclosing blockquote closes the nested fence.
+                in_fence = False
+                fence_char = ''
+                fence_len = 0
+                fence_bq_depth = 0
+            else:
+                inner = raw_line[cm.end():] if cm else raw_line
+                if _is_fence_close(inner, fence_char, fence_len):
+                    in_fence = False
+                    fence_char = ''
+                    fence_len = 0
+                    fence_bq_depth = 0
                 continue
-            kept_lines.append(line)
-        elif _is_fence_close(line, fence_char, fence_len):
-            in_fence = False
-            fence_char = ''
-            fence_len = 0
-    cleaned = '\n'.join(kept_lines)
-    cleaned = re.sub(r'<!--[\s\S]*?-->', '', cleaned)
-    # Mask inline code spans with a neutral placeholder so code-only link labels like
-    # [`lock-waits`]({{< relref "..." >}}) stay clickable while relref syntax inside code is ignored.
-    cleaned = re.sub(r'(?<!`)(`+)(?!`)([^\n]+?)(?<!`)\1(?!`)', 'CODE', cleaned)
+
+        line = raw_line
+        if in_comment:
+            end_idx = line.find('-->')
+            if end_idx == -1:
+                continue
+            line = line[end_idx + 3:]
+            in_comment = False
+
+        # Strip complete single-line HTML comments; if an unclosed '<!--' starts outside inline code, keep only the prefix before it.
+        line = re.sub(r'<!--[\s\S]*?-->', '', line)
+        start_idx = line.find('<!--')
+        if start_idx != -1 and line[:start_idx].count('`') % 2 == 0:
+            line = line[:start_idx]
+            in_comment = True
+
+        cm = _CONTAINER_PREFIX_RE.match(line)
+        inner = line[cm.end():] if cm else line
+        opened = _parse_fence_open(inner)
+        if opened is not None:
+            in_fence = True
+            fence_char, fence_len, _ = opened
+            fence_bq_depth = cm.group('bq').count('>') if cm else 0
+            continue
+        kept_lines.append(line)
+
+    # Mask inline code spans (including multiline spans within a paragraph) with a neutral placeholder
+    # so code-only link labels like [`lock-waits`]({{< relref "..." >}}) stay clickable while relref syntax inside code is ignored.
+    paragraphs = re.split(r'\n[ \t]*\n', '\n'.join(kept_lines))
+    masked_paragraphs = [
+        re.sub(r'(?<!`)(`+)(?!`)([\s\S]+?)(?<!`)\1(?!`)', 'CODE', para)
+        for para in paragraphs
+    ]
+    cleaned = '\n\n'.join(masked_paragraphs)
+
     targets = set()
     for m in _MD_RELREF_LINK_RE.finditer(cleaned):
         pos = m.start()
