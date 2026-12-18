@@ -236,6 +236,74 @@ class ReconciliationTests(unittest.TestCase):
             self.assertTrue(any('hero.lead' in e for e in errors))
             self.assertTrue(any('cards.items count' in e for e in errors))
 
+    def test_home_card_desc_command_drift_rejected_with_summary_note(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.copy_reconciled_files(root)
+            home = root / 'data/home/en.yaml'
+            data = json.loads(home.read_text())
+            data['cards']['items'][0]['desc'] = 'status — Instance first look'
+            home.write_text(json.dumps(data))
+            errors = module.validate_reconciliation(root, root / 'cli-manifest.json')
+            self.assertTrue(any('card[0] commands' in e for e in errors))
+
+    def test_home_code_plate_matches_golden_bytes(self):
+        golden_bytes = module.GOLDEN_CHECK_PATH.read_bytes()
+        self.assertTrue(golden_bytes.endswith(b'\n'))
+        for rel in ('data/home/en.yaml', 'data/home/zh.yaml'):
+            data = json.loads((self.REPO_ROOT / rel).read_text(encoding='utf-8'))
+            code_bytes = data['code-plate']['code'].encode('utf-8')
+            self.assertEqual(code_bytes, golden_bytes, f'{rel} code-plate.code drifted from golden bytes')
+
+    def test_home_code_plate_missing_trailing_newline_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.copy_reconciled_files(root)
+            for rel in ('data/home/en.yaml', 'data/home/zh.yaml'):
+                home = root / rel
+                data = json.loads(home.read_text(encoding='utf-8'))
+                data['code-plate']['code'] = data['code-plate']['code'].rstrip('\n')
+                home.write_text(json.dumps(data, ensure_ascii=False), encoding='utf-8')
+            errors = module.validate_reconciliation(root, root / 'cli-manifest.json')
+            self.assertTrue(any('data/home/en.yaml: code-plate.code byte mismatch' in e for e in errors))
+            self.assertTrue(any('data/home/zh.yaml: code-plate.code byte mismatch' in e for e in errors))
+
+    def test_home_card_desc_missing_or_empty_summary_rejected(self):
+        cases = [
+            ('status, check', 'missing " — " summary separator'),
+            ('status, check — ', 'empty summary after " — "'),
+            ('status, check —   ', 'empty summary after " — "'),
+        ]
+        for bad_desc, want_msg in cases:
+            with self.subTest(desc=bad_desc):
+                with tempfile.TemporaryDirectory() as directory:
+                    root = Path(directory)
+                    self.copy_reconciled_files(root)
+                    home = root / 'data/home/en.yaml'
+                    data = json.loads(home.read_text(encoding='utf-8'))
+                    data['cards']['items'][0]['desc'] = bad_desc
+                    home.write_text(json.dumps(data, ensure_ascii=False), encoding='utf-8')
+                    errors = module.validate_reconciliation(root, root / 'cli-manifest.json')
+                    self.assertTrue(any(want_msg in e for e in errors), f'expected {want_msg!r} in {errors}')
+
+    def test_home_card_desc_empty_command_entry_rejected(self):
+        cases = [
+            'status,, check — Instance first look',
+            ', status, check — Instance first look',
+            'status, check, — Instance first look',
+        ]
+        for bad_desc in cases:
+            with self.subTest(desc=bad_desc):
+                with tempfile.TemporaryDirectory() as directory:
+                    root = Path(directory)
+                    self.copy_reconciled_files(root)
+                    home = root / 'data/home/en.yaml'
+                    data = json.loads(home.read_text(encoding='utf-8'))
+                    data['cards']['items'][0]['desc'] = bad_desc
+                    home.write_text(json.dumps(data, ensure_ascii=False), encoding='utf-8')
+                    errors = module.validate_reconciliation(root, root / 'cli-manifest.json')
+                    self.assertTrue(any('has empty command entry' in e for e in errors), f'expected empty command entry error in {errors}')
+
     def test_reference_five_groups_drift_rejected(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

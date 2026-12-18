@@ -4,7 +4,7 @@ description: "12 commands organized into six operational groups."
 weight: 10
 ---
 
-`kbdiag` provides **18** top-level commands grouped by operational workflow (matching `kbdiag --help`). Legacy command paths remain supported as hidden aliases without changing JSON compatibility. See [CLI reference]({{< relref "/docs/cli-reference" >}}) for the auto-generated full flag list.
+Choose one of 12 commands by task. See the [CLI reference]({{< relref "/docs/cli-reference" >}}) for every flag and alias.
 
 <!-- GENERATED:CLI-GROUPS-EN:START -->
 ## Start here {#group-0}

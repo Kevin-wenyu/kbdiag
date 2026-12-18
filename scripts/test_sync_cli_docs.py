@@ -56,8 +56,8 @@ class CommandModeTests(unittest.TestCase):
     def test_write_preserves_text_outside_generated_blocks(self):
         manifest = sync_cli_docs.load_manifest(sync_cli_docs.DEFAULT_MANIFEST)
         cases = [
-            (sync_cli_docs.DEFAULT_README, "CLI-COMMANDS-EN", False, ("## Why kbdiag", "## Install & Quick Start", "## Partition tree example")),
-            (sync_cli_docs.DEFAULT_README_ZH, "CLI-COMMANDS-ZH", True, ("## 为什么选择 kbdiag", "## 安装与快速上手", "## 分区树输出示例")),
+            (sync_cli_docs.DEFAULT_README, "CLI-COMMANDS-EN", False, ("## Install", "## First check", "## Scope and safety")),
+            (sync_cli_docs.DEFAULT_README_ZH, "CLI-COMMANDS-ZH", True, ("## 安装", "## 第一次检查", "## 范围与安全")),
         ]
         for path, marker, zh, headings in cases:
             with self.subTest(path=path.name):
@@ -80,3 +80,8 @@ class CommandModeTests(unittest.TestCase):
                 self.assertEqual(len(icons), 6)
                 self.assertEqual(len(set(icons)), 6)
                 self.assertNotIn("fa-solid fa-terminal", icons)
+                for item in rendered["cards"]["items"]:
+                    self.assertIn(" — ", item["desc"])
+                    cmds, note = item["desc"].split(" — ", 1)
+                    self.assertTrue(cmds.strip())
+                    self.assertTrue(note.strip())
