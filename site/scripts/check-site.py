@@ -946,8 +946,11 @@ PROSE_ROUTE_FLAG_RE = re.compile(
 
 
 _MERMAID_SPLIT_RE = re.compile(
-    r'(?:-->|-.->|==>|---|,\s+|["&;|、，；（）()\[\]{}]+|\s+(?:与|或|并|和)(?:\s+|[\u4e00-\u9fff]+))'
+    r'(?:-->|-.->|==>|---|,\s+|["&;|、，；（）()\[\]{}]+|'
+    r'(?:与|或|并|和)(?=\s*kbdiag(?=$|\s))|'
+    r'\s+(?:与|或|并|和)(?:\s+|[\u4e00-\u9fff]+))'
 )
+_MERMAID_KBDIAG_RE = re.compile(r'(?<![A-Za-z0-9_-])kbdiag(?=$|\s).*')
 
 
 def _iter_mermaid_kbdiag_commands(fence_lines):
@@ -957,10 +960,12 @@ def _iter_mermaid_kbdiag_commands(fence_lines):
         if not stripped or stripped.startswith('%%') or 'kbdiag' not in stripped:
             continue
         for chunk in _MERMAID_SPLIT_RE.split(stripped):
-            m = re.search(r'\bkbdiag\b.*', chunk)
+            m = _MERMAID_KBDIAG_RE.search(chunk)
             if not m:
                 continue
             cmd = m.group(0).strip().rstrip(':?!')
+            if cmd.endswith('.') and not cmd.endswith('..') and not cmd.endswith('/.'):
+                cmd = cmd[:-1]
             if cmd:
                 yield lineno, cmd
 
@@ -1270,8 +1275,17 @@ _MD_RELREF_LINK_RE = re.compile(
 
 def _extract_markdown_relref_targets(text):
     """Return normalized target paths of clickable Markdown relref links, excluding code spans and HTML comments."""
-    cleaned = strip_markdown_code(text)
+    cleaned = text
+    if cleaned.startswith('---\n'):
+        parts = cleaned.split('\n---\n', 1)
+        if len(parts) == 2:
+            cleaned = parts[1]
+    cleaned = re.sub(r'```[\s\S]*?```', '', cleaned)
     cleaned = re.sub(r'<!--[\s\S]*?-->', '', cleaned)
+    # Mask inline code spans with a neutral placeholder so code-only link labels like
+    # [`lock-waits`]({{< relref "..." >}}) stay clickable while relref syntax inside code is ignored.
+    cleaned = re.sub(r'``[\s\S]*?``', 'CODE', cleaned)
+    cleaned = re.sub(r'`[^`\n]+`', 'CODE', cleaned)
     targets = set()
     for raw in _MD_RELREF_LINK_RE.findall(cleaned):
         norm = raw.strip().rstrip('/')
