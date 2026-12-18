@@ -1,7 +1,7 @@
 ---
 title: "Troubleshooting scenarios"
 description: "Follow lock chains and distinguish active SQL from cumulative workload."
-weight: 40
+weight: 30
 ---
 
 Start with `kbdiag status` and `kbdiag check`. Verify target identity, coverage and node role, then follow one diagnostic chain.

@@ -248,8 +248,6 @@ class ReconciliationTests(unittest.TestCase):
             'content/docs/cli-reference.zh.md',
             'content/docs/reference/_index.md',
             'content/docs/reference/_index.zh.md',
-            'content/docs/features/_index.md',
-            'content/docs/features/_index.zh.md',
         ]
         for rel in rels:
             src = self.REPO_ROOT / rel
@@ -390,9 +388,10 @@ class ReconciliationTests(unittest.TestCase):
             root = Path(directory)
             self.copy_reconciled_files(root)
             docs_idx = root / 'content/docs/_index.md'
-            docs_idx.write_text(docs_idx.read_text().replace('12 canonical top-level commands in six groups', '18 canonical top-level commands in seven groups'))
+            docs_idx.write_text(docs_idx.read_text().replace('relref "/docs/connection"', 'relref "/docs/features"'))
             errors = module.validate_reconciliation(root, root / 'cli-manifest.json')
-            self.assertTrue(any('content/docs/_index.md' in e for e in errors))
+            self.assertTrue(any('content/docs/_index.md' in e and '/docs/features' in e for e in errors))
+            self.assertTrue(any('content/docs/_index.md' in e and '/docs/connection' in e for e in errors))
 
     def test_repo_examples_and_format_pass(self):
         self.assertEqual(module.validate_examples_and_format(self.REPO_ROOT, self.MANIFEST_PATH), [])

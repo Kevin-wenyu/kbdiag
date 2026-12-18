@@ -1,7 +1,7 @@
 ---
 title: "排查场景"
 description: "沿锁链深钻，区分实时 SQL 与累计负载。"
-weight: 40
+weight: 30
 ---
 
 先运行 `kbdiag status` 和 `kbdiag check`，核对目标、覆盖与节点角色，再沿一条证据链排查。

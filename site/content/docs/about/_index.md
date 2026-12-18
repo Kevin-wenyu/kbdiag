@@ -1,27 +1,40 @@
 ---
 title: "About kbdiag"
-description: "Purpose, supported builds and operating boundaries."
-weight: 10
+description: "Product positioning, supported KES builds, read-only guardrails, and evidence semantics."
+weight: 60
 ---
 
-## Purpose {#purpose}
+## Positioning {#purpose}
 
-kbdiag translates KingbaseES system evidence into a verdict, supporting facts and the next diagnostic command. It serves DBAs, operations teams and automation scripts handling sessions, locks, transaction horizons, workload, storage and replication.
+`kbdiag` is a read-only CLI diagnostic and baseline inventory tool for KingbaseES (V8R6 and V9R2). During incidents it follows evidence chains to bottlenecks and root causes; during routine reviews it inventories capacity, configuration drift, and structural risks with low-lock defaults and bounded execution budgets.
 
-## Runtime and requirements {#requirements}
+## Runtime and verified matrix {#requirements}
 
-One static Linux amd64 or arm64 binary connects directly without ksql or a host agent. SQL follows detected capabilities. repmgr is optional for native replication diagnostics.
+- **Zero runtime dependencies**: single static Linux `amd64` or `arm64` binary connecting directly over the wire protocol — no `ksql` or host agent required.
+- **Capability-driven SQL**: queries adapt to detected server capabilities (`Identify`) instead of guessing from version strings. Native streaming replication diagnostics do not require `repmgr`.
+- **Verified builds**: the 4-node primary/standby matrix covers KES V8R6 (`V008R006C009B0014`) and V9R2 (`V009R002C016`) in Oracle compatibility mode (`database_mode=oracle`). Other compatibility modes have not received equivalent matrix verification.
 
-The primary/standby matrix used KES V8R6 (`V008R006C009B0014`) and V9R2 (`V009R002C016`) in Oracle compatibility mode (`database_mode=oracle`). Other compatibility modes have not had equivalent matrix testing.
+## Operating boundaries and safety red lines {#boundaries}
 
-## Operating boundaries {#boundaries}
+> [!IMPORTANT] Strict read-only & zero auto-repair
+> Every diagnostic session forces `default_transaction_read_only = on`, `lock_timeout = 500ms`, a single connection, and a full-lifecycle `--total-timeout` with `SIGINT`/`SIGTERM` cancellation. `kbdiag` never writes data, terminates or cancels backends, or runs online `EXPLAIN ANALYZE`.
 
-Diagnostic connections run read-only with a 500ms lock timeout, bounded execution budget and cancellation. kbdiag never alters data, terminates sessions or runs online `EXPLAIN ANALYZE`. Bounded `--exact` object-size lookups can request relation locks; review the `object` reference before opting in.
+- **Opt-in relation-lock measurements**: `object` commands estimate sizes from catalogs by default without acquiring per-table locks. Bounded `--exact` lookups (default budget `20`) can acquire `AccessShareLock` — review the [`object` reference]({{< relref "/docs/reference/object" >}}) before enabling it on busy systems.
+- **Honest degradation**: `skipped` or `error` probes never report `OK`; role/transport mismatches use `not_applicable`; permission masking is recorded in `redacted[]`; partial gaps never hide a confirmed `WARN` or `FAIL` in the same report.
+- **Three separated bounds**: collection budgets (`--timeout`, `--total-timeout`, `--exact-budget`, `lock_timeout`), display caps (`--limit` + `truncated`), and rule evaluation scopes are kept strictly separate — `--limit` never narrows rule evaluation.
+- **Evidence semantics**: `point` (instant snapshot), `counter` (cumulative since reset), `delta` (short-window rate in `status sample`), and `estimate` (catalog-based size/count) are never conflated. Each run captures a point-in-time snapshot rather than acting as a daemon.
+- **Offline HTML & `--debug` boundaries**: `check --html` exports a zero-JS, CSP-restricted static file (`0600` atomic write) with SQL redacted by default; `--debug` logs only a strict metadata whitelist to stderr.
 
-`point`, `counter`, `delta` and `estimate` describe different evidence semantics. Missing or masked evidence is always shown explicitly; a visible `FAIL` never hides incomplete coverage. Each command captures a snapshot rather than running continuous monitoring. `check --html` exports a zero-JS, CSP-restricted static file (`0600`) with SQL redacted by default.
+## Next steps {#next}
 
-## Reference and next step {#next}
-
-Use the command reference to check required privileges, standby behavior, and verdict rules before automation or incident response.
-
-[Run your first check]({{< relref "/docs/get-started" >}})
+{{< cards >}}
+{{< card title="Your first check" link="/docs/get-started/" icon="fa-solid fa-rocket" >}}
+Install `kbdiag` and run your first `status` and `check` patrol.
+{{< /card >}}
+{{< card title="Connection & authentication" link="/docs/connection/" icon="fa-solid fa-plug" >}}
+Review Unix socket vs TCP rules, env var precedence, and safety guardrails.
+{{< /card >}}
+{{< card title="Command reference" link="/docs/reference/" icon="fa-solid fa-terminal" >}}
+Inspect all 12 canonical commands, scope rules, and compatibility migrations.
+{{< /card >}}
+{{< /cards >}}

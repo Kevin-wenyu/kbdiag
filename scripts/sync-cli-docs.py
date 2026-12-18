@@ -692,8 +692,6 @@ def main() -> int:
         for rel, marker, zh in [
             ("content/docs/reference/_index.md", "CLI-GROUPS-EN", False),
             ("content/docs/reference/_index.zh.md", "CLI-GROUPS-ZH", True),
-            ("content/docs/features/_index.md", "CLI-GROUPS-EN", False),
-            ("content/docs/features/_index.zh.md", "CLI-GROUPS-ZH", True),
         ]:
             fpath = docs_root / rel
             updated = replace_marker_block(

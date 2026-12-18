@@ -1,47 +1,93 @@
 ---
 title: "Your first check"
-description: "Connect to KingbaseES, read a verdict and investigate a warning."
-weight: 30
+description: "Install kbdiag, run a ten-domain patrol over Unix socket or TCP, read exit codes, and troubleshoot connection errors."
+weight: 10
 ---
 
-Use `status` to confirm the instance, then run `check` to find which of ten domains needs attention.
+Start with `kbdiag status` to verify the target instance, then run `kbdiag check` to inspect ten bounded operational domains in one pass.
 
-## Prerequisites {#install}
+{{% steps %}}
 
-Download the Linux amd64 or arm64 [binary](https://github.com/Kevin-wenyu/kbdiag/releases) and install it as `kbdiag` on your PATH. On Linux or macOS you can also run `CGO_ENABLED=0 go install ./cmd/kbdiag` from the repository root with Go 1.27.1+. Ensure the Go binary directory is on your PATH.
+### Install `kbdiag` {#install}
 
-Use a read-only account with `CONNECT` on the target database. Replace `kbdiag_ro` and `test` below with your login and database.
+Download the static Linux `amd64` or `arm64` binary from [GitHub Releases](https://github.com/Kevin-wenyu/kbdiag/releases), rename it to `kbdiag`, mark it executable, and place it on your `PATH`.
 
-## Step 1 · Connect and check {#connection}
+Or build from source on Linux/macOS with Go 1.27.1+:
 
-On the database host, use the local socket. For a remote connection, replace `/tmp` with the host name and add `-W` for a password prompt.
+```bash
+CGO_ENABLED=0 go install ./cmd/kbdiag
+kbdiag --version
+```
 
-### Run both commands {#run-check}
+Use a dedicated read-only database user with `CONNECT` on the target database. Grant `sys_monitor` so other sessions' SQL and wait details are not masked as `<insufficient privilege>`.
+
+### Connect and run your first patrol {#run-check}
+
+{{< tabs group="connect" default="socket" >}}
+{{< tab label="Local Unix socket" value="socket" >}}
+On the database host, connect through `/tmp/.s.KINGBASE.<port>` so host-local filesystem checks also run:
 
 ```bash
 kbdiag -h /tmp -p 54321 -U kbdiag_ro -d test status
 kbdiag -h /tmp -p 54321 -U kbdiag_ro -d test check
 echo $?
 ```
+{{< /tab >}}
+{{< tab label="Remote TCP" value="tcp" >}}
+From a jump host or workstation, specify the server address and pass `-W` for an interactive password prompt (or set `KINGBASE_PASSWORD` in scripts):
 
-Confirm the role and connection in the header. In `DOMAIN MATRIX` look for alerts and gaps. TCP skips host disk checks.
+```bash
+kbdiag -h 10.0.0.12 -p 54321 -U kbdiag_ro -d test -W status
+kbdiag -h 10.0.0.12 -p 54321 -U kbdiag_ro -d test -W check --html ./patrol.html
+echo $?
+```
 
-## Step 2 · Follow the verdict {#exit-codes}
+> [!NOTE] Remote TCP skips host-local disk checks
+> TCP connections (including `localhost`, `127.0.0.1`, and `::1`) cannot read host filesystems, so `check` marks the `disk` domain `UNKNOWN`.
+{{< /tab >}}
+{{< /tabs >}}
 
-`echo $?` prints the last exit code. `0` OK, `1` WARN, `2` FAIL, `3` UNKNOWN, `64` invalid usage, `69` connection failure.
+Check the header first (role, endpoint, database, timestamp), then scan `DOMAIN MATRIX` for alerts and coverage gaps.
 
-Review `NEXT` before running a suggested command. For a lock warning, inspect the tree and follow the blocker PID with `session <pid>`.
+### Read the exit code and follow `NEXT` {#exit-codes}
+
+`kbdiag` follows Nagios exit code conventions so scripts and cron jobs can branch cleanly:
+
+| Exit code | Verdict / state | Meaning |
+|---|---|---|
+| `0` | `OK` | All collected probes passed with no alerts or coverage gaps (also `--help` / `--version`). |
+| `1` | `WARN` | At least one warning finding was confirmed (no `FAIL`). |
+| `2` | `FAIL` | At least one fatal or critical finding was confirmed. |
+| `3` | `UNKNOWN` | No `WARN`/`FAIL`, but evidence is incomplete, masked, timed out, canceled, or `--html` write failed. |
+| `64` | Usage error | Invalid command, flag, value range, or `-W` invoked without an interactive TTY. |
+| `69` | Connection failure | Could not connect or authenticate (network error, wrong port/password, or unsupported `SCRAM-SM3`). |
+
+Review every command or SQL listed under `NEXT` before running it — `kbdiag` never auto-executes repairs. For example, when `check` flags lock waits, expand the blocking tree and inspect the root blocker:
 
 ```bash
 kbdiag -h /tmp -p 54321 -U kbdiag_ro -d test lock --tree
+kbdiag -h /tmp -p 54321 -U kbdiag_ro -d test session <pid>
 ```
 
-Each branch leads from a blocker to its waiters.
+> [!WARNING] Terminal output vs offline HTML privacy
+> Terminal output may display active SQL statements and literals. `kbdiag check --html ./patrol.html` writes a zero-JS, `0600` file with SQL redacted by default — review it before sharing outside your team.
 
-CLI output can expose SQL and literals. `check --html ./patrol.html` hides SQL by default. Review the file before sharing.
+### Troubleshoot connection failures (exit `69` / `64`) {#troubleshoot-connect}
 
-## Choose your next guide {#next-check}
+- **Default socket missing (`54321`)**: if you omitted `-p` and `KINGBASE_PORT`/`PGPORT` while connecting to `/tmp`, `kbdiag` prints up to 5 unverified `/tmp/.s.KINGBASE.<port>` candidates and never auto-connects — re-run with `-p <port>`.
+- **`-W` in scripts fails with exit `64`**: `-W` requires an interactive TTY; use `KINGBASE_PASSWORD`, `PGPASSWORD`, or `~/.pgpass` instead.
+- **`SCRAM-SM3` auth error (exit `69`)**: this build does not include `SCRAM-SM3`; configure `MD5` / `SCRAM-SHA-256` or local `peer`/`trust` for the read-only account.
+- See [Connection & authentication]({{< relref "/docs/connection" >}}) for the complete precedence table, `.pgpass` socket matching, and timeout guardrails.
 
-[Read results]({{< relref "/docs/get-started/reading-results" >}}) · [All 12 command cards]({{< relref "/docs/reference" >}}) · [Connection flags]({{< relref "/docs/cli-reference" >}}) · [Queries and privileges](https://github.com/Kevin-wenyu/kbdiag/blob/main/docs/queries.md) · [Security](https://github.com/Kevin-wenyu/kbdiag/blob/main/SECURITY.md)
+{{% /steps %}}
 
-The primary/standby matrix covers KES V8R6 (V008R006C009B0014) and V9R2 (V009R002C016) in Oracle mode (database_mode=oracle) only.
+## Where to go next {#next-check}
+
+- [Read results]({{< relref "/docs/get-started/reading-results" >}}) — JSON envelope, verdict precedence, HTML privacy, `--debug`, and all 34 JSON operation IDs.
+- [Connection & authentication]({{< relref "/docs/connection" >}}) — `KINGBASE_*` / `PG*` precedence, timeouts, and safety guardrails.
+- [Command reference]({{< relref "/docs/reference" >}}) — All 12 canonical commands across 6 groups, scope rules, and compatibility migrations.
+- [Troubleshooting scenarios]({{< relref "/docs/scenarios" >}}) — Step-by-step guides for lock waits and slow SQL.
+- [Queries & privileges](https://github.com/Kevin-wenyu/kbdiag/blob/main/docs/queries.md) · [Security](https://github.com/Kevin-wenyu/kbdiag/blob/main/SECURITY.md)
+
+> [!TIP] Verified KES matrix
+> Primary/standby validation covers KES V8R6 (`V008R006C009B0014`) and V9R2 (`V009R002C016`) in Oracle compatibility mode (`database_mode=oracle`).

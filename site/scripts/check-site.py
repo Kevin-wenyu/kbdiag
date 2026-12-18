@@ -32,7 +32,7 @@ LEGACY = {
     'server': ('inst', 'params', 'license'),
 }
 CORE = {route: () for route in (
-    '', 'docs/', 'docs/about/', 'docs/features/', 'docs/get-started/',
+    '', 'docs/', 'docs/about/', 'docs/connection/', 'docs/get-started/',
     'docs/get-started/reading-results/', 'docs/scenarios/',
     'docs/scenarios/slow-sql/', 'docs/scenarios/lock-waits/', 'docs/reference/',
     'docs/cli-reference/', 'docs/command-matrix/',
@@ -214,12 +214,10 @@ def validate_reconciliation(repo_root, manifest_path=MANIFEST_PATH, golden_path=
             elif raw_cmds != grp['commands']:
                 errors.append(f'{rel}: card[{idx}] commands {raw_cmds} != {grp["commands"]}')
 
-    # 2. Scoped per-section check for group overview pages (reference/_index & features/_index)
+    # 2. Scoped per-section check for canonical group overview pages (reference/_index)
     for rel, lang in (
         ('content/docs/reference/_index.md', 'en'),
         ('content/docs/reference/_index.zh.md', 'zh'),
-        ('content/docs/features/_index.md', 'en'),
-        ('content/docs/features/_index.zh.md', 'zh'),
     ):
         path = repo_root / rel
         if not path.is_file():
@@ -288,23 +286,42 @@ def validate_reconciliation(repo_root, manifest_path=MANIFEST_PATH, golden_path=
                         if row_prefix not in sec_body:
                             errors.append(f'{rel}: group-{idx} missing or drifted subcommand flag row {row_prefix}')
 
-    # 4. Docs root / get-started prose claims
-    docs_en = repo_root / 'content/docs/_index.md'
-    if docs_en.is_file():
-        t = docs_en.read_text()
-        if f'{expected_count} canonical top-level commands in six groups' not in t:
-            errors.append(f'content/docs/_index.md: missing "{expected_count} canonical top-level commands in six groups"')
-    docs_zh = repo_root / 'content/docs/_index.zh.md'
-    if docs_zh.is_file():
-        t = docs_zh.read_text()
-        if '六组' not in t or f'{expected_count} 个规范顶层命令' not in t:
-            errors.append(f'content/docs/_index.zh.md: missing "六组" / "{expected_count} 个规范顶层命令"')
-    gs_en = repo_root / 'content/docs/get-started/_index.md'
-    if gs_en.is_file() and f'All {expected_count} command cards' not in gs_en.read_text():
-        errors.append(f'content/docs/get-started/_index.md: missing "All {expected_count} command cards"')
-    gs_zh = repo_root / 'content/docs/get-started/_index.zh.md'
-    if gs_zh.is_file() and f'全部 {expected_count} 张实战卡' not in gs_zh.read_text():
-        errors.append(f'content/docs/get-started/_index.zh.md: missing "全部 {expected_count} 张实战卡"')
+    # 4. Structural navigation links on docs/_index and get-started/_index
+    required_docs_links = (
+        '/docs/about',
+        '/docs/get-started',
+        '/docs/connection',
+        '/docs/scenarios',
+        '/docs/reference',
+        '/docs/cli-reference',
+        '/docs/command-matrix',
+    )
+    for rel in ('content/docs/_index.md', 'content/docs/_index.zh.md'):
+        path = repo_root / rel
+        if not path.is_file():
+            errors.append(f'Missing docs index page: {rel}')
+            continue
+        t = path.read_text()
+        if '/docs/features' in t:
+            errors.append(f'{rel}: must not link to removed /docs/features section')
+        for target_ref in required_docs_links:
+            if f'relref "{target_ref}"' not in t and f"relref '{target_ref}'" not in t:
+                errors.append(f'{rel}: missing structural link to {target_ref}')
+
+    required_gs_links = (
+        '/docs/get-started/reading-results',
+        '/docs/connection',
+        '/docs/reference',
+    )
+    for rel in ('content/docs/get-started/_index.md', 'content/docs/get-started/_index.zh.md'):
+        path = repo_root / rel
+        if not path.is_file():
+            errors.append(f'Missing get-started page: {rel}')
+            continue
+        t = path.read_text()
+        for target_ref in required_gs_links:
+            if f'relref "{target_ref}"' not in t and f"relref '{target_ref}'" not in t:
+                errors.append(f'{rel}: missing structural link to {target_ref}')
 
     return errors
 
@@ -1555,6 +1572,17 @@ def validate(root, base, required=None):
                     errors.append(f'{prefix}{route}: missing evidence marker {token!r}')
         # Aliases must render to real destinations in both languages.
         if required:
+            features_redirect = root / prefix / 'docs/features/index.html'
+            ref_dest = f'{prefix}docs/reference/'
+            if features_redirect not in pages:
+                errors.append(f'Missing legacy redirect: {prefix}docs/features/')
+            elif ref_dest not in features_redirect.read_text():
+                errors.append(f'Wrong legacy redirect: {prefix}docs/features/ -> {ref_dest}')
+            ref_page = root / prefix / 'docs/reference/index.html'
+            if ref_page in pages:
+                for gidx in range(6):
+                    if f'group-{gidx}' not in pages[ref_page].ids:
+                        errors.append(f'{prefix}docs/reference/: missing group anchor #group-{gidx}')
             for command, aliases in LEGACY.items():
                 destination = f'{prefix}docs/reference/{command}/'
                 for alias in aliases:
