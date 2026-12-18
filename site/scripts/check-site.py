@@ -579,7 +579,9 @@ def _validate_cli_invocation(raw_cmd, cli_spec, source_label, allow_hidden=False
 MATRIX_ROW_RE = re.compile(r'^\|\s*`([^`|]+)`\s*\|\s*`([^`\n]+)`\s*\|')
 SCOPED_FLAG_ROW_RE = re.compile(r'^\|\s*`(kbdiag(?:\s+[a-z-]+)+)`\s*\|\s*`(-+[a-z0-9-]+)`\s*\|(.*)$')
 PROSE_ROUTE_FLAG_RE = re.compile(
-    r'(`[^`\n]+`(?:\s*(?:,|/|and|or|和|与|、)\s*`[^`\n]+`)*)\s*(?:takes?|accepts?|supports?|支持)\s*`(--[a-z0-9][a-z0-9-]*)`'
+    r'(`[^`\n]+`(?:\s*(?:,|/|and|or|和|与|、)\s*`[^`\n]+`)*)'
+    r'\s*(?:(?:both|all|also|均|都|皆)\s*)?(?:takes?|accepts?|supports?|支持)\s*'
+    r'(`--[a-z0-9][a-z0-9-]*`(?:\s*(?:,|/|and|or|和|与|、)\s*`--[a-z0-9][a-z0-9-]*`)*)'
 )
 
 
@@ -832,7 +834,8 @@ def _extract_scoped_route_flags(card_text, top_cmd, cli_spec):
                 # Only credit prose when a coordinated route list explicitly binds to a flag
                 # (e.g. "Only `vacuum` and `freeze` take `--limit`"), supporting child, family, and full canonical spellings.
                 for pm in PROSE_ROUTE_FLAG_RE.finditer(line):
-                    route_list_str, fl = pm.group(1), pm.group(2)
+                    route_list_str, flag_list_str = pm.group(1), pm.group(2)
+                    flags_in_clause = [f.strip() for f in re.findall(r'`(--[a-z0-9][a-z0-9-]*)`', flag_list_str)]
                     for sp in (x.strip() for x in re.findall(r'`([^`\n]+)`', route_list_str)):
                         rpath = None
                         if sp in sub_children:
@@ -841,8 +844,10 @@ def _extract_scoped_route_flags(card_text, top_cmd, cli_spec):
                             rpath = f'kbdiag {sp}'
                         elif sp.startswith(f'kbdiag {top_cmd}') and sp in entries:
                             rpath = sp
-                        if rpath and not entries[rpath]['hidden'] and fl[2:] in entries[rpath]['flags']:
-                            pairs.add((rpath, fl))
+                        if rpath and not entries[rpath]['hidden']:
+                            for fl in flags_in_clause:
+                                if fl[2:] in entries[rpath]['flags']:
+                                    pairs.add((rpath, fl))
             for span in re.findall(r'`([^`\n]+)`', line):
                 tok = span.strip()
                 if re.match(r'^(?:~/|\./)?kbdiag\s+\S', tok):

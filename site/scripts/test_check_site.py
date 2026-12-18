@@ -581,13 +581,22 @@ class ReconciliationTests(unittest.TestCase):
             self.assertTrue(any('---sql-db' in e for e in bad_desc_errors))
             self.assertTrue(any('nonsense' in e for e in bad_desc_errors))
 
-            # 2e. Prose route-flag binding handles full canonical routes without falsely crediting unrelated sibling mentions.
+            # 2e. Prose route-flag binding handles full canonical routes, distributive adverbs, and multi-flag lists without crediting unrelated siblings.
             cli_spec = module._build_cli_spec(json.loads(self.MANIFEST_PATH.read_text(encoding='utf-8')))
             full_pairs = module._extract_scoped_route_flags(
-                'Only `kbdiag maint vacuum` and `kbdiag maint freeze` take `--limit` (default 20).\n', 'maint', cli_spec
+                'Only `kbdiag maint vacuum` and `kbdiag maint freeze` both take `--schema` and `--limit` (default 20).\n',
+                'maint',
+                cli_spec,
             )
-            self.assertIn(('kbdiag maint vacuum', '--limit'), full_pairs)
-            self.assertIn(('kbdiag maint freeze', '--limit'), full_pairs)
+            for route in ('kbdiag maint vacuum', 'kbdiag maint freeze'):
+                for fl in ('--schema', '--limit'):
+                    self.assertIn((route, fl), full_pairs)
+            zh_pairs = module._extract_scoped_route_flags(
+                '`vacuum` 和 `freeze` 均支持 `--schema` 和 `--limit`。\n', 'maint', cli_spec
+            )
+            for route in ('kbdiag maint vacuum', 'kbdiag maint freeze'):
+                for fl in ('--schema', '--limit'):
+                    self.assertIn((route, fl), zh_pairs)
             unrelated_pairs = module._extract_scoped_route_flags(
                 '`vacuum` takes `--limit`, while `freeze` defaults to all schemas.\n', 'maint', cli_spec
             )
