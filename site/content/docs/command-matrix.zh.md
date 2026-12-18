@@ -143,8 +143,8 @@ weight: 50
 | `V24-trx` | `kbdiag trx` | `主库` / `system` (`kbdiag_lab_shop`) | `0, 1, 3` | 核验 trx | [txn]({{< relref "/docs/reference/txn" >}}) |
 | `V24-object-sequence` | `kbdiag object sequence` | `主库` / `system` (`kbdiag_lab_shop`) | `0, 1, 3` | 核验 object sequence | [object]({{< relref "/docs/reference/object" >}}) |
 | `V24-ha-replication` | `kbdiag ha replication` | `主库` / `system` (`kbdiag_lab_shop`) | `0, 1, 3` | 核验 ha replication | [ha]({{< relref "/docs/reference/ha" >}}) |
-| `V24-object-partition-list` | `kbdiag object partition --by size --limit 10` | `主库` / `system` (`kbdiag_lab_shop`) | `0, 3` | 无锁列出分区根表并按叶子估算容量排序。 | [object]({{< relref "/docs/reference/object" >}}) |
-| `V24-object-partition-composite-drill` | `kbdiag object partition xpart_p.audit24_trade --tree --bounds --group-by schema` | `主库` / `system` (`kbdiag_lab_shop`) | `0` | 钻取二级复合分区树、无锁分区边界与按 schema 分组的叶子容量。 | [object]({{< relref "/docs/reference/object" >}}) |
+| `V24-object-partition-list` | `kbdiag object partition --by size --limit 10` | `主库` / `system` (`kbdiag_lab_shop`) | `0, 3` | 基于系统目录估算列出分区根表并按叶子容量排序，避免逐表大小测量锁（仍受目录锁与超时约束）。 | [object]({{< relref "/docs/reference/object" >}}) |
+| `V24-object-partition-composite-drill` | `kbdiag object partition xpart_p.audit24_trade --tree --bounds --group-by schema` | `主库` / `system` (`kbdiag_lab_shop`) | `0` | 钻取二级复合分区树、基于系统目录读取的分区边界（避免逐表大小锁）与按 schema 分组的叶子容量。 | [object]({{< relref "/docs/reference/object" >}}) |
 | `V24-object-partition-standby` | `kbdiag object partition xpart_p.audit24_trade --tree --bounds --group-by schema` | `备库` / `system` (`kbdiag_lab_shop`) | `0` | 验证主备节点纯目录分区拓扑与边界输出一致。 | [object]({{< relref "/docs/reference/object" >}}) |
 | `V24-object-partition-cross-schema-gap` | `kbdiag object partition --schema xpart_p` | `主库` / `system` (`kbdiag_lab_shop`) | `3` | 当 --schema 范围外的跨 schema 叶子缺失时显式标缺口并降级 UNKNOWN。 | [object]({{< relref "/docs/reference/object" >}}) |
 | `V24-object-partition-all-schemas` | `kbdiag object partition --all-schemas --by leaves` | `主库` / `system` (`kbdiag_lab_shop`) | `0` | 使用 --all-schemas 覆盖全库 schema 获取完整跨 schema 叶子汇总。 | [object]({{< relref "/docs/reference/object" >}}) |
@@ -158,6 +158,15 @@ weight: 50
 
 | 用例 ID | 命令与参数组合 | 目标角色 / 用户 | 预期退出码 | 覆盖目的 | 参考卡片 |
 |---|---|---|---|---|---|
+| `C-compat-A-progress-primary-index` | `kbdiag progress` | `主库` / `kbdiag_lab_mon` (`kbdiag_lab_shop`) | `0, 1, 3` | 使用监控账号观察 public.orders 上实时 CREATE INDEX 进度夹具。 | [session]({{< relref "/docs/reference/session" >}}) |
+| `C-compat-A-progress-standby` | `kbdiag progress` | `备库` / `system` (`kbdiag_lab_shop`) | `0, 1, 3` | 验证备库上的进度报告不会假设存在仅主库才有的操作。 | [session]({{< relref "/docs/reference/session" >}}) |
+| `C-compat-vacuum-schema-zero-limit` | `kbdiag vacuum --schema=public --limit=0` | `主库` / `system` (`kbdiag_lab_shop`) | `0, 1, 3` | 检查范围内全部 vacuum 判定，并取消表格显示上限。 | [maint]({{< relref "/docs/reference/maint" >}}) |
+| `C-compat-vacuum-all-schemas-standby` | `kbdiag vacuum --all-schemas --limit=20` | `备库` / `system` (`kbdiag_lab_shop`) | `0, 3` | 验证备库全 schema vacuum 报告及 not_applicable 处理。 | [maint]({{< relref "/docs/reference/maint" >}}) |
+| `C-compat-vacuum-restricted-user` | `kbdiag vacuum --schema=public --limit=20` | `主库` / `kbdiag_lab_order` (`kbdiag_lab_shop`) | `0, 1, 3` | 使用受限实验账号验证 vacuum 目录可见性和采集不完整时的报告。 | [maint]({{< relref "/docs/reference/maint" >}}) |
+| `C-compat-vacuum-scope-conflict` | `kbdiag vacuum --schema=public --all-schemas` | `本机` | `64` | 确认 vacuum 范围选项冲突时在连接前返回用法错误。 | [maint]({{< relref "/docs/reference/maint" >}}) |
+| `C-compat-freeze-schema-zero-limit` | `kbdiag freeze --schema=kbdiag_lab_s1 --limit=0` | `主库` / `system` (`kbdiag_lab_shop`) | `0, 1, 2, 3` | 检查实例级 XID 风险及指定 schema 全部关系，不限制显示条数。 | [maint]({{< relref "/docs/reference/maint" >}}) |
+| `C-compat-freeze-all-schemas-standby` | `kbdiag freeze --all-schemas --limit=20` | `备库` / `system` (`kbdiag_lab_shop`) | `0, 1, 2, 3` | 验证备库全 schema freeze 报告，同时保留集群级数据库判定。 | [maint]({{< relref "/docs/reference/maint" >}}) |
+| `C-compat-freeze-scope-conflict` | `kbdiag freeze --schema=kbdiag_lab_s1 --all-schemas` | `本机` | `64` | 确认 freeze 范围选项冲突时在访问数据库前返回用法错误。 | [maint]({{< relref "/docs/reference/maint" >}}) |
 | `C-compat-C-checkpoint-primary` | `kbdiag checkpoint` | `主库` / `system` (`test`) | `0, 1, 3` | 检查定时/请求检查点比例、刷盘耗时与检查点配置。 | [wal]({{< relref "/docs/reference/wal" >}}) |
 | `C-compat-C-checkpoint-standby` | `kbdiag checkpoint` | `备库` / `system` (`test`) | `0, 1, 3` | 验证备库上的 restartpoint/检查点输出。 | [wal]({{< relref "/docs/reference/wal" >}}) |
 | `C-compat-C-repl-primary` | `kbdiag repl` | `主库` / `system` (`test`) | `0, 1, 3` | 检查主库下游备库延迟与同步复制配置。 | [ha]({{< relref "/docs/reference/ha" >}}) |
@@ -190,3 +199,8 @@ weight: 50
 | `C-compat-15-license` | `kbdiag inst license` | `主库` / `system` (`test`) | `0, 1, 2, 3` | 隐藏兼容路由 'kbdiag inst license' 的向后兼容冒烟验证。 | [手册总览]({{< relref "/docs/reference" >}}) |
 | `C-compat-16-params` | `kbdiag params` | `主库` / `system` (`test`) | `0, 1, 2, 3` | 隐藏兼容路由 'kbdiag params' 的向后兼容冒烟验证。 | [手册总览]({{< relref "/docs/reference" >}}) |
 | `C-compat-17-license` | `kbdiag license` | `主库` / `system` (`test`) | `0, 1, 2, 3` | 隐藏兼容路由 'kbdiag license' 的向后兼容冒烟验证。 | [手册总览]({{< relref "/docs/reference" >}}) |
+| `C-compat-B-profile-primary` | `kbdiag profile --duration=3s` | `主库` / `system` (`kbdiag_lab_shop`) | `0, 1, 3` | 在主库上采样 3 秒数据库计数器增量、WAL 生成速率与等待事件。 | [status]({{< relref "/docs/reference/status" >}}) |
+| `C-compat-B-profile-standby` | `kbdiag profile --duration=3s` | `备库` / `system` (`test`) | `0, 1, 3` | 在备库上采样 3 秒 WAL 回放吞吐与数据库增量活动。 | [status]({{< relref "/docs/reference/status" >}}) |
+| `C-compat-B-profile-ro` | `kbdiag profile --duration=3s` | `主库` / `kbdiag_lab_order` (`kbdiag_lab_shop`) | `0, 1, 3` | 验证非监控角色仍能输出数据库增量，并如实报告被脱敏遮蔽的等待观测。 | [status]({{< relref "/docs/reference/status" >}}) |
+| `C-compat-B-profile-duration-invalid` | `kbdiag profile --duration=0s` | `本机` | `64` | 在输密或建连前拒绝非法的 --duration 取值。 | [status]({{< relref "/docs/reference/status" >}}) |
+| `C-compat-B-profile-duration-exceeds-budget` | `kbdiag profile --duration=10s --total-timeout=10s` | `本机` | `64` | 在建连前拒绝与 --total-timeout 冲突的 --duration 窗口配置。 | [status]({{< relref "/docs/reference/status" >}}) |

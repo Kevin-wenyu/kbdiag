@@ -50,53 +50,63 @@
       {
         "name": "dbname",
         "shorthand": "d",
+        "type": "string",
         "default": "test",
         "usage": "database to connect to"
       },
       {
         "name": "debug",
+        "type": "bool",
         "default": "false",
         "usage": "log probe SQL templates, timings and row counts to stderr"
       },
       {
         "name": "host",
         "shorthand": "h",
+        "type": "string",
         "usage": "server host, or socket directory (default /tmp)"
       },
       {
         "name": "json",
+        "type": "bool",
         "default": "false",
         "usage": "print the report as JSON"
       },
       {
         "name": "password",
         "shorthand": "W",
+        "type": "bool",
         "default": "false",
         "usage": "prompt for a password without echo"
       },
       {
         "name": "port",
         "shorthand": "p",
+        "type": "int",
         "default": "54321",
         "usage": "server port"
       },
       {
         "name": "sslmode",
+        "type": "string",
         "usage": "SSL mode (PGSSLMODE environment; default prefer)"
       },
       {
         "name": "timeout",
+        "type": "duration",
         "default": "10s",
         "usage": "statement timeout for each query"
       },
       {
         "name": "total-timeout",
+        "type": "duration",
         "default": "30s",
         "usage": "overall deadline for the whole command"
       },
       {
         "name": "user",
         "shorthand": "U",
+        "type": "string",
         "default": "system",
         "usage": "database user (KINGBASE_* environment overrides PG*; password from -W, KINGBASE_PASSWORD, PGPASSWORD or ~/.pgpass)"
       }
@@ -154,6 +164,7 @@
     "local_flags": [
       {
         "name": "duration",
+        "type": "duration",
         "default": "10s",
         "usage": "sampling window length between 1s and 60s"
       }
@@ -188,10 +199,12 @@
     "local_flags": [
       {
         "name": "html",
+        "type": "string",
         "usage": "write an offline static HTML report"
       },
       {
         "name": "html-raw-sql",
+        "type": "bool",
         "default": "false",
         "usage": "include raw SQL in HTML report"
       }
@@ -240,61 +253,74 @@
     "local_flags": [
       {
         "name": "all",
+        "type": "bool",
         "default": "false",
         "usage": "text-only: list every session, including idle ones and background processes"
       },
       {
         "name": "app",
+        "type": "string",
         "usage": "text-only: filter displayed sessions by exact application_name"
       },
       {
         "name": "idle-in-txn-warn",
+        "type": "float64",
         "default": "300",
         "usage": "seconds idle in transaction before WARN"
       },
       {
         "name": "limit",
+        "type": "int",
         "default": "50",
         "usage": "max rows to show, 0 for all (findings still cover every row)"
       },
       {
         "name": "lock-wait-warn",
+        "type": "float64",
         "default": "10",
         "usage": "seconds waiting for a lock before WARN"
       },
       {
         "name": "min-xact-age",
+        "type": "float64",
         "default": "0",
         "usage": "text-only: filter displayed sessions with transaction age \u003e= N seconds"
       },
       {
         "name": "session-db",
+        "type": "string",
         "usage": "text-only: filter displayed sessions by database name (summary/findings/JSON remain unfiltered)"
       },
       {
         "name": "session-user",
+        "type": "string",
         "usage": "text-only: filter displayed sessions by database user (summary/findings/JSON remain unfiltered)"
       },
       {
         "name": "sort",
+        "type": "string",
         "default": "xact",
         "usage": "text-only: sort displayed sessions by xact (transaction age) or query (current/last statement start age)"
       },
       {
         "name": "sql-len",
+        "type": "int",
         "default": "-1",
         "usage": "text-only: max SQL width (default auto-fits terminal width; 0 for unlimited, bounded by track_activity_query_size)"
       },
       {
         "name": "state",
+        "type": "string",
         "usage": "text-only: filter displayed sessions: active, idle, idle-in-txn, waiting (any non-idle wait event)"
       },
       {
         "name": "wait-type",
+        "type": "string",
         "usage": "text-only: filter displayed sessions by wait_event_type (e.g. Lock, IO, LWLock)"
       },
       {
         "name": "wide",
+        "type": "bool",
         "default": "false",
         "usage": "text-only: show client:port, backend age, and queryid columns"
       }
@@ -381,20 +407,24 @@
     "local_flags": [
       {
         "name": "limit",
+        "type": "int",
         "default": "50",
         "usage": "max rows to show, 0 for all (findings still cover every row)"
       },
       {
         "name": "lock-wait-warn",
+        "type": "float64",
         "default": "10",
         "usage": "seconds waiting for a lock before WARN"
       },
       {
         "name": "table",
+        "type": "string",
         "usage": "filter locks by relation name"
       },
       {
         "name": "tree",
+        "type": "bool",
         "default": "false",
         "usage": "show blocking tree and queued predecessors"
       }
@@ -434,25 +464,30 @@
     "local_flags": [
       {
         "name": "gid",
+        "type": "string",
         "usage": "drill down into one prepared (2PC) transaction by exact GID"
       },
       {
         "name": "limit",
+        "type": "int",
         "default": "50",
         "usage": "max rows to show, 0 for all (findings still cover every row)"
       },
       {
         "name": "prepared-warn",
+        "type": "float64",
         "default": "900",
         "usage": "prepared transaction age in seconds before WARN"
       },
       {
         "name": "xact-warn",
+        "type": "float64",
         "default": "300",
         "usage": "transaction age in seconds before WARN"
       },
       {
         "name": "xid",
+        "type": "string",
         "usage": "drill down into a transaction or horizon reference by positive uint64 XID"
       }
     ]
@@ -488,20 +523,24 @@
     "local_flags": [
       {
         "name": "by",
+        "type": "string",
         "default": "time",
         "usage": "order: time (total), mean, calls, io (blocks read), temp (temp blocks written)"
       },
       {
         "name": "limit",
+        "type": "int",
         "default": "20",
         "usage": "max rows to show, 0 for all (findings still cover every row)"
       },
       {
         "name": "sql-db",
+        "type": "string",
         "usage": "filter statement statistics by database name"
       },
       {
         "name": "sql-user",
+        "type": "string",
         "usage": "filter statement statistics by user name"
       }
     ]
@@ -536,20 +575,24 @@
     "local_flags": [
       {
         "name": "by",
+        "type": "string",
         "default": "time",
         "usage": "order: time (total), mean, calls, io (blocks read), temp (temp blocks written)"
       },
       {
         "name": "limit",
+        "type": "int",
         "default": "20",
         "usage": "max rows to show, 0 for all (findings still cover every row)"
       },
       {
         "name": "sql-db",
+        "type": "string",
         "usage": "filter statement statistics by database name"
       },
       {
         "name": "sql-user",
+        "type": "string",
         "usage": "filter statement statistics by user name"
       }
     ]
@@ -583,14 +626,17 @@
     "local_flags": [
       {
         "name": "id",
+        "type": "string",
         "usage": "signed decimal int64 query ID (including 0)"
       },
       {
         "name": "sql-db",
+        "type": "string",
         "usage": "filter by statement database"
       },
       {
         "name": "sql-user",
+        "type": "string",
         "usage": "filter by statement user"
       }
     ]
@@ -647,6 +693,7 @@
     "local_flags": [
       {
         "name": "limit",
+        "type": "int",
         "default": "50",
         "usage": "max rows to show, 0 for all (findings still cover every row)"
       }
@@ -679,6 +726,7 @@
     "local_flags": [
       {
         "name": "limit",
+        "type": "int",
         "default": "50",
         "usage": "max rows to show, 0 for all (findings still cover every row)"
       }
@@ -717,21 +765,25 @@
     "local_flags": [
       {
         "name": "all-schemas",
+        "type": "bool",
         "default": "false",
         "usage": "include all schemas"
       },
       {
         "name": "exact",
+        "type": "bool",
         "default": "false",
         "usage": "compute exact bytes within bounded budget"
       },
       {
         "name": "exact-budget",
+        "type": "int",
         "default": "20",
         "usage": "maximum objects for exact sizes"
       },
       {
         "name": "schema",
+        "type": "stringArray",
         "default": "[]",
         "usage": "include schema (repeatable)"
       }
@@ -767,21 +819,25 @@
     "local_flags": [
       {
         "name": "all-schemas",
+        "type": "bool",
         "default": "false",
         "usage": "include all schemas"
       },
       {
         "name": "exact",
+        "type": "bool",
         "default": "false",
         "usage": "compute exact sizes"
       },
       {
         "name": "exact-budget",
+        "type": "int",
         "default": "20",
         "usage": "exact-size budget"
       },
       {
         "name": "schema",
+        "type": "stringArray",
         "default": "[]",
         "usage": "include schema (repeatable)"
       }
@@ -824,41 +880,49 @@
     "local_flags": [
       {
         "name": "all-schemas",
+        "type": "bool",
         "default": "false",
         "usage": "include all schemas"
       },
       {
         "name": "by",
+        "type": "string",
         "default": "size",
         "usage": "order by size, rows, dead or seq_scan"
       },
       {
         "name": "catalog-only",
+        "type": "bool",
         "default": "false",
         "usage": "skip AccessShareLock size/indexdef probes on single-table lookup and use catalog estimates"
       },
       {
         "name": "exact",
+        "type": "bool",
         "default": "false",
         "usage": "compute exact sizes"
       },
       {
         "name": "exact-budget",
+        "type": "int",
         "default": "20",
         "usage": "exact-size budget"
       },
       {
         "name": "limit",
+        "type": "int",
         "default": "20",
         "usage": "rows to display"
       },
       {
         "name": "partitioned",
+        "type": "bool",
         "default": "false",
         "usage": "show partition parents and leaves"
       },
       {
         "name": "schema",
+        "type": "stringArray",
         "default": "[]",
         "usage": "include schema (repeatable)"
       }
@@ -900,35 +964,42 @@
     "local_flags": [
       {
         "name": "all-schemas",
+        "type": "bool",
         "default": "false",
         "usage": "include all schemas"
       },
       {
         "name": "bounds",
+        "type": "bool",
         "default": "false",
-        "usage": "show lock-free partition bound expressions"
+        "usage": "show partition bound expressions from system catalogs (no per-relation size locks; subject to catalog locks and timeouts)"
       },
       {
         "name": "by",
+        "type": "string",
         "default": "leaves",
         "usage": "order roots by leaves or size"
       },
       {
         "name": "group-by",
+        "type": "string",
         "usage": "group leaf capacity by schema"
       },
       {
         "name": "limit",
+        "type": "int",
         "default": "20",
         "usage": "rows to display"
       },
       {
         "name": "schema",
+        "type": "stringArray",
         "default": "[]",
         "usage": "include schema (repeatable)"
       },
       {
         "name": "tree",
+        "type": "bool",
         "default": "false",
         "usage": "show full partition hierarchy tree"
       }
@@ -970,41 +1041,49 @@
     "local_flags": [
       {
         "name": "all-schemas",
+        "type": "bool",
         "default": "false",
         "usage": "include all schemas"
       },
       {
         "name": "by",
+        "type": "string",
         "default": "size",
         "usage": "order by size or scans"
       },
       {
         "name": "exact",
+        "type": "bool",
         "default": "false",
         "usage": "compute exact sizes"
       },
       {
         "name": "exact-budget",
+        "type": "int",
         "default": "20",
         "usage": "exact-size budget"
       },
       {
         "name": "invalid",
+        "type": "bool",
         "default": "false",
         "usage": "show invalid/not-ready indexes"
       },
       {
         "name": "limit",
+        "type": "int",
         "default": "20",
         "usage": "rows to display"
       },
       {
         "name": "schema",
+        "type": "stringArray",
         "default": "[]",
         "usage": "include schema (repeatable)"
       },
       {
         "name": "unused",
+        "type": "bool",
         "default": "false",
         "usage": "show zero-scan indexes (review only)"
       }
@@ -1041,16 +1120,19 @@
     "local_flags": [
       {
         "name": "all-schemas",
+        "type": "bool",
         "default": "false",
         "usage": "include all schemas"
       },
       {
         "name": "limit",
+        "type": "int",
         "default": "20",
         "usage": "rows to display"
       },
       {
         "name": "schema",
+        "type": "stringArray",
         "default": "[]",
         "usage": "include schema (repeatable)"
       }
@@ -1085,11 +1167,13 @@
     "local_flags": [
       {
         "name": "all-schemas",
+        "type": "bool",
         "default": "false",
         "usage": "include all schemas"
       },
       {
         "name": "schema",
+        "type": "stringArray",
         "default": "[]",
         "usage": "include schema (repeatable)"
       }
@@ -1122,11 +1206,13 @@
     "local_flags": [
       {
         "name": "all-schemas",
+        "type": "bool",
         "default": "false",
         "usage": "include all schemas"
       },
       {
         "name": "schema",
+        "type": "stringArray",
         "default": "[]",
         "usage": "filter table schemas (repeatable)"
       }
@@ -1161,16 +1247,19 @@
     "local_flags": [
       {
         "name": "all-schemas",
+        "type": "bool",
         "default": "false",
         "usage": "include all schemas"
       },
       {
         "name": "limit",
+        "type": "int",
         "default": "20",
         "usage": "max rows to show, 0 for all (findings still cover every row)"
       },
       {
         "name": "schema",
+        "type": "stringArray",
         "default": "[]",
         "usage": "filter table schemas (repeatable)"
       }
@@ -1205,16 +1294,19 @@
     "local_flags": [
       {
         "name": "all-schemas",
+        "type": "bool",
         "default": "false",
         "usage": "include all schemas"
       },
       {
         "name": "limit",
+        "type": "int",
         "default": "20",
         "usage": "max rows to show, 0 for all (findings still cover every row)"
       },
       {
         "name": "schema",
+        "type": "stringArray",
         "default": "[]",
         "usage": "filter table schemas (repeatable)"
       }
@@ -1442,6 +1534,7 @@
     "local_flags": [
       {
         "name": "events-limit",
+        "type": "int",
         "default": "5",
         "usage": "maximum collected historical events to display (0 shows all collected events)"
       }
@@ -1522,6 +1615,7 @@
     "local_flags": [
       {
         "name": "name",
+        "type": "string",
         "usage": "Exact parameter name, including defaults (effective in this diagnostic session)"
       }
     ]
@@ -1577,6 +1671,7 @@
     "local_flags": [
       {
         "name": "duration",
+        "type": "duration",
         "default": "10s",
         "usage": "sampling window length between 1s and 60s"
       }
@@ -1635,16 +1730,19 @@
     "local_flags": [
       {
         "name": "all-schemas",
+        "type": "bool",
         "default": "false",
         "usage": "include all schemas"
       },
       {
         "name": "limit",
+        "type": "int",
         "default": "20",
         "usage": "max rows to show, 0 for all (findings still cover every row)"
       },
       {
         "name": "schema",
+        "type": "stringArray",
         "default": "[]",
         "usage": "filter table schemas (repeatable)"
       }
@@ -1679,16 +1777,19 @@
     "local_flags": [
       {
         "name": "all-schemas",
+        "type": "bool",
         "default": "false",
         "usage": "include all schemas"
       },
       {
         "name": "limit",
+        "type": "int",
         "default": "20",
         "usage": "max rows to show, 0 for all (findings still cover every row)"
       },
       {
         "name": "schema",
+        "type": "stringArray",
         "default": "[]",
         "usage": "filter table schemas (repeatable)"
       }
@@ -1793,6 +1894,7 @@
     "local_flags": [
       {
         "name": "events-limit",
+        "type": "int",
         "default": "5",
         "usage": "maximum collected historical events to display (0 shows all collected events)"
       }
@@ -1872,6 +1974,7 @@
     "local_flags": [
       {
         "name": "name",
+        "type": "string",
         "usage": "Exact parameter name, including defaults (effective in this diagnostic session)"
       }
     ]
@@ -1927,6 +2030,7 @@
     "local_flags": [
       {
         "name": "name",
+        "type": "string",
         "usage": "Exact parameter name, including defaults (effective in this diagnostic session)"
       }
     ]
@@ -1985,20 +2089,24 @@
     "local_flags": [
       {
         "name": "by",
+        "type": "string",
         "default": "time",
         "usage": "order: time (total), mean, calls, io (blocks read), temp (temp blocks written)"
       },
       {
         "name": "limit",
+        "type": "int",
         "default": "20",
         "usage": "max rows to show, 0 for all (findings still cover every row)"
       },
       {
         "name": "sql-db",
+        "type": "string",
         "usage": "filter statement statistics by database name"
       },
       {
         "name": "sql-user",
+        "type": "string",
         "usage": "filter statement statistics by user name"
       }
     ]
@@ -2031,11 +2139,13 @@
     "local_flags": [
       {
         "name": "exact",
+        "type": "bool",
         "default": "false",
         "usage": "size up to 50 estimated candidates per list (takes AccessShareLock)"
       },
       {
         "name": "limit",
+        "type": "int",
         "default": "20",
         "usage": "max rows to show, 0 for all (findings still cover every row)"
       }
@@ -2068,6 +2178,7 @@
     "local_flags": [
       {
         "name": "limit",
+        "type": "int",
         "default": "20",
         "usage": "max rows to show, 0 for all (findings still cover every row)"
       }
@@ -2148,6 +2259,7 @@
     "local_flags": [
       {
         "name": "catalog-only",
+        "type": "bool",
         "default": "false",
         "usage": "skip AccessShareLock size/indexdef probes and use catalog estimates"
       }

@@ -4,8 +4,10 @@
 import argparse
 import difflib
 import json
+import re
 import shlex
 import sys
+from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -56,12 +58,43 @@ SECTIONS = [
         "域 C：进度、维护、WAL、复制与实例",
     ),
     (
-        "C",
+        None,
         True,
         "Compatibility and Command Smoke Tests",
         "兼容性与命令冒烟测试",
     ),
 ]
+
+
+TABLE_CASE_ID_RE = re.compile(r"(?m)^\|\s*`([^`|]+)`\s*\|")
+
+
+def verify_exported_case_ids(cases, doc_text, label="matrix doc"):
+    """Independently verify rendered Markdown table case IDs match cases.json 1-to-1."""
+    errors = []
+    expected_list = [c["id"] for c in cases]
+    expected_counts = Counter(expected_list)
+    source_dups = sorted(cid for cid, cnt in expected_counts.items() if cnt > 1)
+    if source_dups:
+        errors.append(f"{label}: duplicate case IDs in cases.json: {source_dups}")
+
+    actual_list = TABLE_CASE_ID_RE.findall(doc_text)
+    actual_counts = Counter(actual_list)
+    doc_dups = sorted(cid for cid, cnt in actual_counts.items() if cnt > 1)
+    if doc_dups:
+        errors.append(f"{label}: duplicate exported case IDs ({len(doc_dups)}): {doc_dups[:10]}")
+
+    expected_set = set(expected_list)
+    actual_set = set(actual_list)
+    missing = sorted(expected_set - actual_set)
+    unexpected = sorted(actual_set - expected_set)
+    if missing:
+        errors.append(f"{label}: missing exported case IDs ({len(missing)}): {missing[:10]}")
+    if unexpected:
+        errors.append(f"{label}: unexpected exported case IDs ({len(unexpected)}): {unexpected[:10]}")
+    if len(actual_list) != len(expected_list) and not (doc_dups or missing or unexpected):
+        errors.append(f"{label}: row count {len(actual_list)} != {len(expected_list)}")
+    return errors
 
 
 def md_escape_cell(text):
@@ -147,7 +180,7 @@ def render_doc(cases, zh=False):
         subset = [
             c
             for c in cases
-            if c["domain"] == domain and (c["id"].startswith("C-compat-") == is_compat)
+            if (domain is None or c["domain"] == domain) and (c["id"].startswith("C-compat-") == is_compat)
         ]
         if not subset:
             continue
@@ -181,6 +214,13 @@ def main():
         (args.docs_dir / "command-matrix.zh.md", render_doc(cases, zh=True)),
     ]
 
+    for path, expected in outputs:
+        gen_errors = verify_exported_case_ids(cases, expected, label=f"generated {path.name}")
+        if gen_errors:
+            for err in gen_errors:
+                print(err, file=sys.stderr)
+            return 1
+
     if args.check:
         drift = False
         for path, expected in outputs:
@@ -189,6 +229,11 @@ def main():
                 drift = True
                 continue
             actual = path.read_text()
+            id_errors = verify_exported_case_ids(cases, actual, label=str(path))
+            if id_errors:
+                drift = True
+                for err in id_errors:
+                    print(err, file=sys.stderr)
             if actual != expected:
                 drift = True
                 print(f"DRIFT: {path}", file=sys.stderr)

@@ -224,6 +224,7 @@ func CLIManifest(root *cobra.Command) []ManifestCommand {
 				localMap[f.Name] = ManifestFlag{
 					Name:      f.Name,
 					Shorthand: f.Shorthand,
+					Type:      f.Value.Type(),
 					Default:   f.DefValue,
 					Usage:     f.Usage,
 				}
@@ -274,6 +275,7 @@ type ManifestGroup struct {
 type ManifestFlag struct {
 	Name      string `json:"name"`
 	Shorthand string `json:"shorthand,omitempty"`
+	Type      string `json:"type,omitempty"`
 	Default   string `json:"default,omitempty"`
 	Usage     string `json:"usage,omitempty"`
 }

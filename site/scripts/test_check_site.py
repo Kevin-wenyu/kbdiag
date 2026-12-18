@@ -3,6 +3,7 @@ import contextlib
 import io
 import json
 from pathlib import Path
+import re
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -207,6 +208,7 @@ class BuildTests(unittest.TestCase):
         with patch.object(module, 'validate_sources', return_value=([], 30, 30)), \
              patch.object(module, 'validate_reconciliation', return_value=[]), \
              patch.object(module, 'validate_examples_and_format', return_value=[]), \
+             patch.object(module, 'validate_coverage_gaps', return_value=[]), \
              patch.object(module.subprocess, 'run') as run, \
              patch.object(module, 'validate', return_value=([], 101, 5403)), \
              patch('sys.argv', ['check-site.py']), contextlib.redirect_stdout(io.StringIO()):
@@ -221,6 +223,7 @@ class BuildTests(unittest.TestCase):
         with patch.object(module, 'validate_sources', return_value=([], 30, 30)), \
              patch.object(module, 'validate_reconciliation', return_value=[]), \
              patch.object(module, 'validate_examples_and_format', return_value=[]), \
+             patch.object(module, 'validate_coverage_gaps', return_value=[]), \
              patch.object(module.subprocess, 'run') as run, \
              patch.object(module, 'validate') as validate, \
              patch('sys.argv', ['check-site.py']), contextlib.redirect_stdout(io.StringIO()):
@@ -433,6 +436,384 @@ class ReconciliationTests(unittest.TestCase):
                 'FINDINGS\n--------\n  [WARN] archive.sample\n```\n'
             )
             self.assertEqual(module.validate_examples_and_format(root, root / 'cli-manifest.json'), [])
+
+    def test_cli_reference_sql_len_sentinel_raw_default_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.copy_reconciled_files(root)
+            cli_ref = root / 'content/docs/cli-reference.md'
+            cli_ref.write_text(
+                cli_ref.read_text().replace(
+                    '| `kbdiag session` | `--sql-len` | `auto` |',
+                    '| `kbdiag session` | `--sql-len` | `-1` |',
+                )
+            )
+            errors = module.validate_reconciliation(root, root / 'cli-manifest.json')
+            self.assertTrue(any('`kbdiag session` | `--sql-len` | `auto`' in e for e in errors))
+
+    def test_strict_cli_examples_reject_nine_invalid_and_allow_four_valid(self):
+        cli_spec = module._build_cli_spec(json.loads(self.MANIFEST_PATH.read_text(encoding='utf-8')))
+        must_reject = [
+            'kbdiag ha nonsense',
+            'kbdiag status sample --duration',
+            'kbdiag --version --bad',
+            'kbdiag object partition --by=bogus',
+            'kbdiag session --state=garbage',
+            'kbdiag sql show',
+            'kbdiag sql show --id=42 42',
+            'kbdiag object table public.t --exact',
+            'kbdiag txn --gid=x --xid=1',
+            'kbdiag progress',
+            'kbdiag repl',
+            'kbdiag vacuum',
+            'kbdiag session --limit=ten',
+            'kbdiag session --limit ten',
+            'kbdiag status sample --duration=bogus',
+            'kbdiag lock --tree=maybe',
+            'kbdiag sql show --id=',
+            'kbdiag sql show --id=abc',
+            'kbdiag sql show abc',
+            'kbdiag object table --schema=public --all-schemas=true',
+            'kbdiag object table --catalog-only=false',
+            'kbdiag session --limit=',
+            # P1-01: numeric ranges, PID type, and --help=false
+            'kbdiag session nope',
+            'kbdiag lock 0',
+            'kbdiag session --sql-len=-1',
+            'kbdiag session --limit=-1',
+            'kbdiag status --port=0',
+            'kbdiag txn --xid=0',
+            'kbdiag txn --gid=',
+            'kbdiag status sample --duration=61s',
+            'kbdiag object index --exact-budget=0',
+            'kbdiag sql show --help=false',
+            # P1-02: flag dash syntax, compound commands, and strict placeholders
+            'kbdiag session -limit 5',
+            'kbdiag session ---limit 5',
+            'kbdiag sql top ---by=time',
+            'kbdiag status -json',
+            'kbdiag status && kbdiag nonsense',
+            'kbdiag lock --tree && kbdiag profile',
+            'kbdiag sql show --id=abc{{foo}}xyz',
+            # Shell redirections and escaped separators must not hide trailing invalid flags
+            'kbdiag ha cluster -d esrep --events-limit 5 >/dev/null --bogus',
+            'kbdiag ha cluster -d esrep --events-limit 5 > /dev/null --bogus',
+            'kbdiag ha cluster -d esrep 2>&1 --bogus',
+            "kbdiag txn --gid='a > b' --bogus",
+            r'kbdiag txn --gid=order\;42 --bogus',
+            r'kbdiag txn --gid=order\|42 --bogus',
+            # Unterminated quotes and targetless redirections must be rejected
+            "kbdiag check --json='true",
+            'kbdiag check --json >',
+            'kbdiag check --json > > out.json',
+        ]
+        for cmd in must_reject:
+            with self.subTest(reject=cmd):
+                err = module._validate_cli_invocation(cmd, cli_spec, 'test.md')
+                self.assertIsNotNone(err, f'expected {cmd!r} to be rejected')
+
+        must_allow = [
+            'kbdiag sql show -- -42',
+            'kbdiag sql show --id=0',
+            'kbdiag object index --invalid --unused',
+            'kbdiag check --json --html ./patrol.html',
+            'kbdiag obj tables',
+            'kbdiag object table --schema=public --all-schemas=false',
+            'kbdiag session --state=',
+            'kbdiag object partition --group-by=',
+            "kbdiag txn --gid='a > b'",
+            'kbdiag check --json >/dev/null 2>&1',
+            'kbdiag lock <pid>',
+        ]
+        for cmd in must_allow:
+            with self.subTest(allow=cmd):
+                err = module._validate_cli_invocation(cmd, cli_spec, 'test.md')
+                self.assertIsNone(err, f'expected {cmd!r} to be allowed, got: {err}')
+
+    def test_validate_examples_scans_home_index_and_handles_matrix_exit64(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'cli-manifest.json').write_text(self.MANIFEST_PATH.read_text(encoding='utf-8'))
+            (root / 'content').mkdir(parents=True, exist_ok=True)
+            (root / 'content/_index.md').write_text('Try `kbdiag ha nonsense`.\n', encoding='utf-8')
+            mx = root / 'content/docs/command-matrix.md'
+            mx.parent.mkdir(parents=True, exist_ok=True)
+            mx.write_text(
+                '| `A-global-invalid-sslmode` | `kbdiag status --sslmode=bogus` | `host` | `64` | neg | [status](x) |\n'
+                '| `A-status-primary` | `kbdiag ha nonsense` | `primary` | `0, 1` | bad | [status](x) |\n',
+                encoding='utf-8',
+            )
+            errors = module.validate_examples_and_format(root, root / 'cli-manifest.json', module.CASES_PATH)
+            self.assertTrue(any('content/_index.md' in e and 'nonsense' in e for e in errors))
+            self.assertTrue(any('command-matrix.md:2' in e and 'nonsense' in e for e in errors))
+            self.assertFalse(any('command-matrix.md:1' in e for e in errors))
+
+    def test_coverage_gaps_bidirectional_gate_on_repo_and_mutations(self):
+        # 1. Real repo matches TRANSITION_GAPS bidirectionally (0 new gaps, 0 stale exemptions)
+        self.assertEqual(
+            module.validate_coverage_gaps(self.REPO_ROOT, self.MANIFEST_PATH, module.CASES_PATH),
+            [],
+        )
+
+        # 2. Copy content tree into temp dir and test BOTH directions
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            src_docs = self.REPO_ROOT / 'content' / 'docs'
+            for p in src_docs.rglob('*.md'):
+                dst = root / p.relative_to(self.REPO_ROOT)
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                dst.write_text(p.read_text(encoding='utf-8'), encoding='utf-8')
+
+            # 2a. Introducing a new coverage regression (drop a global flag, JSON op, and matrix case) must fail
+            cli_ref = root / 'content/docs/cli-reference.md'
+            cli_ref.write_text(cli_ref.read_text().replace('| `--timeout` |', '| `--removed` |'))
+            rr = root / 'content/docs/get-started/reading-results.md'
+            rr.write_text(rr.read_text().replace('| `wal.retention` |', '| `removed.op` |'))
+            mx = root / 'content/docs/command-matrix.md'
+            mx.write_text(mx.read_text().replace('| `A-global-help` |', '| `REMOVED-ID` |'))
+
+            reg_errors = module.validate_coverage_gaps(root, self.MANIFEST_PATH, module.CASES_PATH)
+            self.assertTrue(any('Coverage regression' in e and 'l4_global_flag:en:--timeout' in e for e in reg_errors))
+            self.assertTrue(any('Coverage regression' in e and 'json_op:en:wal.retention' in e for e in reg_errors))
+            self.assertTrue(any('Coverage regression' in e and 'matrix_case:en:A-global-help' in e for e in reg_errors))
+
+            # 2b. Fixing a gap in TRANSITION_GAPS without removing its exemption must fail as stale
+            cli_ref.write_text((self.REPO_ROOT / 'content/docs/cli-reference.md').read_text(encoding='utf-8'))
+            rr.write_text((self.REPO_ROOT / 'content/docs/get-started/reading-results.md').read_text(encoding='utf-8'))
+            mx.write_text((self.REPO_ROOT / 'content/docs/command-matrix.md').read_text(encoding='utf-8'))
+            ha_card = root / 'content/docs/reference/ha.md'
+            ha_card.write_text(ha_card.read_text(encoding='utf-8') + '\nUse `kbdiag ha summary`.\n', encoding='utf-8')
+            stale_errors = module.validate_coverage_gaps(root, self.MANIFEST_PATH, module.CASES_PATH)
+            self.assertTrue(
+                any('Stale TRANSITION_GAPS exemption' in e and 'l3_path:en:kbdiag ha summary' in e for e in stale_errors)
+            )
+
+            # 2c. A flag documented only on a sibling route (`sql top --limit`) must NOT credit `kbdiag sql --limit`,
+            # while prose explicitly naming routes (`vacuum` and `freeze` with `--limit`) credits only those named routes.
+            gaps = module.compute_coverage_gaps(self.REPO_ROOT, self.MANIFEST_PATH, module.CASES_PATH)
+            self.assertIn('l3_flag:en:kbdiag sql:--limit', gaps)
+            self.assertNotIn('l3_flag:en:kbdiag sql top:--limit', gaps)
+            for lang in ('en', 'zh'):
+                self.assertNotIn(f'l3_flag:{lang}:kbdiag maint vacuum:--limit', gaps)
+                self.assertNotIn(f'l3_flag:{lang}:kbdiag maint freeze:--limit', gaps)
+
+            # 2d. Scoped flag rows on reference cards pass example validation (even for `sql show`) while still checking description examples and rejecting `---flag`.
+            sql_card = root / 'content/docs/reference/sql.md'
+            sql_card.write_text(
+                sql_card.read_text(encoding='utf-8')
+                + '\n| `kbdiag sql show` | `--sql-db` | Filter by DB, e.g. `kbdiag sql show --id=42` |\n',
+                encoding='utf-8',
+            )
+            self.assertEqual(module.validate_examples_and_format(root, self.MANIFEST_PATH, module.CASES_PATH), [])
+            sql_card.write_text(
+                sql_card.read_text(encoding='utf-8')
+                + '| `kbdiag sql show` | `---sql-db` | Extra leading dash |\n'
+                + '| `kbdiag sql show` | `--sql-user` | Bad example `kbdiag ha nonsense` |\n',
+                encoding='utf-8',
+            )
+            bad_desc_errors = module.validate_examples_and_format(root, self.MANIFEST_PATH, module.CASES_PATH)
+            self.assertTrue(any('---sql-db' in e for e in bad_desc_errors))
+            self.assertTrue(any('nonsense' in e for e in bad_desc_errors))
+            sql_card.write_text((self.REPO_ROOT / 'content/docs/reference/sql.md').read_text(encoding='utf-8'), encoding='utf-8')
+
+            # 2e. Prose route-flag binding handles full canonical routes, distributive adverbs, and multi-flag lists without crediting unrelated siblings.
+            cli_spec = module._build_cli_spec(json.loads(self.MANIFEST_PATH.read_text(encoding='utf-8')))
+            full_pairs = module._extract_scoped_route_flags(
+                'Only `kbdiag maint vacuum` and `kbdiag maint freeze` both take `--schema`, `--all-schemas`, and `--limit` (default 20).\n',
+                'maint',
+                cli_spec,
+            )
+            for route in ('kbdiag maint vacuum', 'kbdiag maint freeze'):
+                for fl in ('--schema', '--all-schemas', '--limit'):
+                    self.assertIn((route, fl), full_pairs)
+            zh_pairs = module._extract_scoped_route_flags(
+                '`vacuum` 和 `freeze` 均支持 `--schema` 和 `--limit`。\n', 'maint', cli_spec
+            )
+            for route in ('kbdiag maint vacuum', 'kbdiag maint freeze'):
+                for fl in ('--schema', '--limit'):
+                    self.assertIn((route, fl), zh_pairs)
+            unrelated_pairs = module._extract_scoped_route_flags(
+                '`vacuum` takes `--limit`, while `freeze` defaults to all schemas.\n', 'maint', cli_spec
+            )
+            self.assertIn(('kbdiag maint vacuum', '--limit'), unrelated_pairs)
+            self.assertNotIn(('kbdiag maint freeze', '--limit'), unrelated_pairs)
+
+            # 2f. P1-03 adversarial coverage checks: no prose-substring path credit, standalone parent vs subcommand, no wrong-sibling sole-owner credit
+            ha_en_orig = (self.REPO_ROOT / 'content/docs/reference/ha.md').read_text(encoding='utf-8')
+            ha_card = root / 'content/docs/reference/ha.md'
+
+            # (a) Removing `kbdiag ha repl` and writing plain prose "Compare ha replication lag across nodes." must report gap
+            ha_no_repl = re.sub(r'kbdiag ha repl[^\n]*', 'Compare ha replication lag across nodes.', ha_en_orig)
+            ha_no_repl = ha_no_repl.replace('`ha repl`', 'ha replication')
+            ha_card.write_text(ha_no_repl, encoding='utf-8')
+            self.assertIn(
+                'l3_path:en:kbdiag ha repl',
+                module.compute_coverage_gaps(root, self.MANIFEST_PATH, module.CASES_PATH),
+            )
+
+            # (b) Removing standalone `kbdiag ha` while retaining subcommands must report gap for `kbdiag ha`
+            ha_no_parent = '\n'.join(
+                ln for ln in ha_en_orig.splitlines() if ln.strip() != 'kbdiag ha'
+            ) + '\n'
+            ha_card.write_text(ha_no_parent, encoding='utf-8')
+            self.assertIn(
+                'l3_path:en:kbdiag ha',
+                module.compute_coverage_gaps(root, self.MANIFEST_PATH, module.CASES_PATH),
+            )
+
+            # (c) Removing `--events-limit 5` on `ha cluster` and writing "`slots` supports `--events-limit`." must report gap
+            ha_wrong_sibling = ha_en_orig.replace('--events-limit 5', '') + '\n`slots` supports `--events-limit`.\n'
+            ha_card.write_text(ha_wrong_sibling, encoding='utf-8')
+            self.assertIn(
+                'l3_flag:en:kbdiag ha cluster:--events-limit',
+                module.compute_coverage_gaps(root, self.MANIFEST_PATH, module.CASES_PATH),
+            )
+
+            # (d) Invalid compound fenced example (`export ...; kbdiag ... --events-limit=-5`) must fail BOTH example validation AND earn NO coverage credit
+            ha_bad_export = ha_en_orig.replace(
+                'kbdiag ha cluster -d esrep --events-limit 5',
+                'export KINGBASE_HOST=localhost; kbdiag ha cluster -d esrep --events-limit=-5',
+            )
+            ha_card.write_text(ha_bad_export, encoding='utf-8')
+            self.assertTrue(
+                any('--events-limit' in e for e in module.validate_examples_and_format(root, self.MANIFEST_PATH, module.CASES_PATH))
+            )
+            self.assertIn(
+                'l3_flag:en:kbdiag ha cluster:--events-limit',
+                module.compute_coverage_gaps(root, self.MANIFEST_PATH, module.CASES_PATH),
+            )
+
+            # (e) Redirected fenced example with trailing bogus flag must fail BOTH example validation AND earn NO coverage credit
+            ha_bad_redir = ha_en_orig.replace(
+                'kbdiag ha cluster -d esrep --events-limit 5',
+                'kbdiag ha cluster -d esrep --events-limit 5 >/dev/null --bogus',
+            )
+            ha_card.write_text(ha_bad_redir, encoding='utf-8')
+            self.assertTrue(
+                any('--bogus' in e for e in module.validate_examples_and_format(root, self.MANIFEST_PATH, module.CASES_PATH))
+            )
+            self.assertIn(
+                'l3_flag:en:kbdiag ha cluster:--events-limit',
+                module.compute_coverage_gaps(root, self.MANIFEST_PATH, module.CASES_PATH),
+            )
+
+            # (f) Annotated shell fences (`bash {linenos=true}`) must be validated AND earn coverage when valid
+            ha_annotated_ok = ha_en_orig.replace('```bash', '```bash {linenos=true}')
+            ha_card.write_text(ha_annotated_ok, encoding='utf-8')
+            self.assertEqual(module.validate_examples_and_format(root, self.MANIFEST_PATH, module.CASES_PATH), [])
+            self.assertNotIn(
+                'l3_flag:en:kbdiag ha cluster:--events-limit',
+                module.compute_coverage_gaps(root, self.MANIFEST_PATH, module.CASES_PATH),
+            )
+            ha_annotated_bad = ha_annotated_ok.replace(
+                'kbdiag ha cluster -d esrep --events-limit 5',
+                'kbdiag ha cluster -d esrep --events-limit 5 --bogus',
+            )
+            ha_card.write_text(ha_annotated_bad, encoding='utf-8')
+            self.assertTrue(
+                any('--bogus' in e for e in module.validate_examples_and_format(root, self.MANIFEST_PATH, module.CASES_PATH))
+            )
+            self.assertIn(
+                'l3_flag:en:kbdiag ha cluster:--events-limit',
+                module.compute_coverage_gaps(root, self.MANIFEST_PATH, module.CASES_PATH),
+            )
+
+            # (g) Unterminated quotes and targetless redirections must fail validation AND earn NO coverage credit
+            for bad_line in (
+                "kbdiag ha cluster -d 'esrep --events-limit 5",
+                'kbdiag ha cluster -d esrep --events-limit 5 >',
+            ):
+                ha_card.write_text(
+                    ha_en_orig.replace('kbdiag ha cluster -d esrep --events-limit 5', bad_line),
+                    encoding='utf-8',
+                )
+                self.assertTrue(
+                    any('shell syntax error' in e for e in module.validate_examples_and_format(root, self.MANIFEST_PATH, module.CASES_PATH)),
+                    f'expected syntax error for {bad_line!r}',
+                )
+                self.assertIn(
+                    'l3_flag:en:kbdiag ha cluster:--events-limit',
+                    module.compute_coverage_gaps(root, self.MANIFEST_PATH, module.CASES_PATH),
+                )
+
+            # (h) Four-backtick `text` fence is NOT shell (no validation/coverage), while four-backtick `bash {linenos=true}` IS shell
+            ha_no_events = ha_en_orig.replace('--events-limit 5', '')
+            ha_card.write_text(
+                ha_no_events + '\n````text\nkbdiag ha cluster -d esrep --events-limit 5\n````\n',
+                encoding='utf-8',
+            )
+            self.assertEqual(module.validate_examples_and_format(root, self.MANIFEST_PATH, module.CASES_PATH), [])
+            self.assertIn(
+                'l3_flag:en:kbdiag ha cluster:--events-limit',
+                module.compute_coverage_gaps(root, self.MANIFEST_PATH, module.CASES_PATH),
+            )
+            ha_card.write_text(
+                ha_no_events + '\n````bash {linenos=true}\nkbdiag ha cluster -d esrep --events-limit 5\n````\n',
+                encoding='utf-8',
+            )
+            self.assertEqual(module.validate_examples_and_format(root, self.MANIFEST_PATH, module.CASES_PATH), [])
+            self.assertNotIn(
+                'l3_flag:en:kbdiag ha cluster:--events-limit',
+                module.compute_coverage_gaps(root, self.MANIFEST_PATH, module.CASES_PATH),
+            )
+
+            # (i) Multiline shell continuation inside quotes and outside quotes is valid and earns coverage
+            ha_card.write_text(
+                ha_no_events
+                + '\n```bash\nkbdiag ha cluster \\\n  -d "es\\\nrep" \\\n  --events-limit 5\n```\n',
+                encoding='utf-8',
+            )
+            self.assertEqual(module.validate_examples_and_format(root, self.MANIFEST_PATH, module.CASES_PATH), [])
+            self.assertNotIn(
+                'l3_flag:en:kbdiag ha cluster:--events-limit',
+                module.compute_coverage_gaps(root, self.MANIFEST_PATH, module.CASES_PATH),
+            )
+
+            # (j) Comment with apostrophe after `;#`, console output with apostrophe, and 4-space indented fence markers must not hide invalid commands
+            ha_card.write_text(
+                ha_en_orig + "\n```bash\necho ready;# It's ready\nkbdiag ha cluster --events-limit=-1\n```\n",
+                encoding='utf-8',
+            )
+            self.assertTrue(
+                any('--events-limit' in e for e in module.validate_examples_and_format(root, self.MANIFEST_PATH, module.CASES_PATH))
+            )
+            ha_card.write_text(
+                ha_en_orig
+                + "\n```console\n$ kbdiag ha\nCan't reach the database\n$ kbdiag ha cluster --events-limit=-1\n```\n",
+                encoding='utf-8',
+            )
+            self.assertTrue(
+                any('--events-limit' in e for e in module.validate_examples_and_format(root, self.MANIFEST_PATH, module.CASES_PATH))
+            )
+            ha_card.write_text(
+                ha_no_events
+                + '\n    ~~~text\n\n```bash\nkbdiag ha cluster --events-limit=-1\n```\n',
+                encoding='utf-8',
+            )
+            self.assertTrue(
+                any('--events-limit' in e for e in module.validate_examples_and_format(root, self.MANIFEST_PATH, module.CASES_PATH))
+            )
+            ha_card.write_text(
+                ha_no_events
+                + '\n```text\n    ```\nkbdiag ha cluster -d esrep --events-limit 5\n```\n',
+                encoding='utf-8',
+            )
+            self.assertIn(
+                'l3_flag:en:kbdiag ha cluster:--events-limit',
+                module.compute_coverage_gaps(root, self.MANIFEST_PATH, module.CASES_PATH),
+            )
+
+            # Verify P2-01 exact planned L2 playbook slugs
+            self.assertEqual(
+                module.PLANNED_L2_PLAYBOOKS,
+                (
+                    'disk-and-wal',
+                    'ha-and-replication',
+                    'vacuum-and-freeze',
+                    'connections-and-sessions',
+                    'patrol-and-inventory',
+                ),
+            )
 
 if __name__=='__main__':
     unittest.main()

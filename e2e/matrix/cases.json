@@ -4017,8 +4017,8 @@
       "PARTITION SUMMARY",
       "xpart_p.audit24_trade"
     ],
-    "purpose": "List partitioned root tables ordered by leaf heap estimate without taking relation locks.",
-    "purpose_zh": "无锁列出分区根表并按叶子估算容量排序。",
+    "purpose": "List partitioned root tables ordered by leaf heap catalog estimates without per-relation size locks (still subject to catalog locks and timeouts).",
+    "purpose_zh": "基于系统目录估算列出分区根表并按叶子容量排序，避免逐表大小测量锁（仍受目录锁与超时约束）。",
     "doc_ref": "reference/object.md"
   },
   {
@@ -4052,8 +4052,8 @@
       "CAPACITY BY LEAF SCHEMA",
       "FOR VALUES"
     ],
-    "purpose": "Inspect 2-level composite partition tree, lock-free bounds, and leaf capacity grouped by schema.",
-    "purpose_zh": "钻取二级复合分区树、无锁分区边界与按 schema 分组的叶子容量。",
+    "purpose": "Inspect 2-level composite partition tree, catalog-read partition bounds without per-relation size locks, and leaf capacity grouped by schema.",
+    "purpose_zh": "钻取二级复合分区树、基于系统目录读取的分区边界（避免逐表大小锁）与按 schema 分组的叶子容量。",
     "doc_ref": "reference/object.md"
   },
   {

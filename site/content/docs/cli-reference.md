@@ -72,7 +72,7 @@ All commands inherit these connection and budget flags (precedence: explicit CLI
 | `kbdiag session` | `--session-db` | — | text-only: filter displayed sessions by database name (summary/findings/JSON remain unfiltered) |
 | `kbdiag session` | `--session-user` | — | text-only: filter displayed sessions by database user (summary/findings/JSON remain unfiltered) |
 | `kbdiag session` | `--sort` | `xact` | text-only: sort displayed sessions by xact (transaction age) or query (current/last statement start age) |
-| `kbdiag session` | `--sql-len` | `-1` | text-only: max SQL width (default auto-fits terminal width; 0 for unlimited, bounded by track_activity_query_size) |
+| `kbdiag session` | `--sql-len` | `auto` | text-only: max SQL width (default `auto` fits terminal width; internal sentinel `-1` — explicit `--sql-len=-1` is rejected, `--sql-len=0` does not actively cap width, bounded by `track_activity_query_size`) |
 | `kbdiag session` | `--state` | — | text-only: filter displayed sessions: active, idle, idle-in-txn, waiting (any non-idle wait event) |
 | `kbdiag session` | `--wait-type` | — | text-only: filter displayed sessions by wait_event_type (e.g. Lock, IO, LWLock) |
 | `kbdiag session` | `--wide` | `false` | text-only: show client:port, backend age, and queryid columns |
@@ -177,7 +177,7 @@ All commands inherit these connection and budget flags (precedence: explicit CLI
 | `kbdiag object table` | `--partitioned` | `false` | show partition parents and leaves |
 | `kbdiag object table` | `--schema` | `[]` | include schema (repeatable) |
 | `kbdiag object partition` | `--all-schemas` | `false` | include all schemas |
-| `kbdiag object partition` | `--bounds` | `false` | show lock-free partition bound expressions |
+| `kbdiag object partition` | `--bounds` | `false` | show partition bound expressions from system catalogs (no per-relation size locks; subject to catalog locks and timeouts) |
 | `kbdiag object partition` | `--by` | `leaves` | order roots by leaves or size |
 | `kbdiag object partition` | `--group-by` | — | group leaf capacity by schema |
 | `kbdiag object partition` | `--limit` | `20` | rows to display |
