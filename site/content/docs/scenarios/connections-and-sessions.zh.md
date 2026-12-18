@@ -84,7 +84,7 @@ kbdiag server params --name superuser_reserved_connections
 kbdiag server params --name idle_in_transaction_session_timeout
 ```
 
-- `kbdiag server params --name` 读取 `sys_settings`（有效运行值、来源、是否 `pending_restart`），不会直接输出配置文件中的待生效目标值；若存在 `pending_restart`，需由具备权限的 DBA 按 `NEXT` 建议进一步查询 `sys_file_settings` 核对配置文件目标值。
+- `kbdiag server params --name <name>` 读取 `sys_settings`（有效运行值、来源、是否 `pending_restart`），不会直接输出配置文件中的待生效目标值；若存在 `pending_restart`，需由具备权限的 DBA 按 `NEXT` 建议进一步查询 `sys_file_settings` 核对配置文件目标值。
 - 受限参数需超管或授予 `sys_read_all_settings` / `pg_read_all_settings` 角色读取；具名查询不可见参数时可能返回 `skipped`。
 
 {{% /steps %}}

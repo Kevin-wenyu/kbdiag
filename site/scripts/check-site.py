@@ -945,6 +945,33 @@ PROSE_ROUTE_FLAG_RE = re.compile(
 )
 
 
+_MERMAID_SPLIT_RE = re.compile(r'(?:-->|-.->|==>|---|["&;|,、，；（）()\[\]{}]+|[\u4e00-\u9fff]+)')
+
+
+def _iter_mermaid_kbdiag_commands(fence_lines):
+    """Extract kbdiag command invocations embedded inside Mermaid diagram labels."""
+    for lineno, line in fence_lines:
+        stripped = line.strip()
+        if not stripped or stripped.startswith('%%') or 'kbdiag' not in stripped:
+            continue
+        for chunk in _MERMAID_SPLIT_RE.split(stripped):
+            m = re.search(r'\bkbdiag\b.*', chunk)
+            if not m:
+                continue
+            cmd = m.group(0).strip().rstrip(':.,?!')
+            if cmd:
+                yield lineno, cmd
+
+
+def _validate_mermaid_fence(fence_lines, cli_spec, rel):
+    errors = []
+    for cmd_lineno, cmd_text in _iter_mermaid_kbdiag_commands(fence_lines):
+        err = _validate_cli_invocation(cmd_text, cli_spec, f'{rel}:{cmd_lineno}')
+        if err:
+            errors.append(err)
+    return errors
+
+
 def validate_examples_and_format(repo_root, manifest_path=MANIFEST_PATH, cases_path=CASES_PATH):
     """Validate CLI examples against manifest routes/flags/semantics and reject legacy verify: prefixes."""
     if not manifest_path.is_file():
@@ -1024,6 +1051,8 @@ def validate_examples_and_format(repo_root, manifest_path=MANIFEST_PATH, cases_p
                             err = _validate_cli_invocation(cmd_text, cli_spec, f'{rel}:{cmd_lineno}')
                             if err:
                                 errors.append(err)
+                elif fence_lang == 'mermaid':
+                    errors.extend(_validate_mermaid_fence(fence_lines, cli_spec, rel))
                 in_fence = False
                 fence_char = ''
                 fence_len = 0
@@ -1081,6 +1110,8 @@ def validate_examples_and_format(repo_root, manifest_path=MANIFEST_PATH, cases_p
                     err = _validate_cli_invocation(cmd_text, cli_spec, f'{rel}:{cmd_lineno}')
                     if err:
                         errors.append(err)
+        elif in_fence and fence_lang == 'mermaid':
+            errors.extend(_validate_mermaid_fence(fence_lines, cli_spec, rel))
 
     return errors
 
@@ -1091,6 +1122,12 @@ PLANNED_L2_PLAYBOOKS = (
     'vacuum-and-freeze',
     'connections-and-sessions',
     'patrol-and-inventory',
+)
+
+ALL_L2_PLAYBOOKS = (
+    'lock-waits',
+    'slow-sql',
+    *PLANNED_L2_PLAYBOOKS,
 )
 
 # Zero transitional exemptions: full-site L1/L2/L3/L4/JSON-op/matrix bidirectional coverage
@@ -1276,14 +1313,18 @@ def compute_coverage_gaps(repo_root, manifest_path=MANIFEST_PATH, cases_path=CAS
             if cid not in found_cases:
                 gaps.add(f'matrix_case:{lang}:{cid}')
 
-        # 5. Planned L2 playbooks (5) & scenarios/_index relref links
+        # 5. All 7 L2 playbooks, scenarios/_index links, and L1 docs/_index links
         sc_idx_path = repo_root / f'content/docs/scenarios/_index{suffix}'
         sc_idx_text = sc_idx_path.read_text(encoding='utf-8') if sc_idx_path.is_file() else ''
-        for slug in PLANNED_L2_PLAYBOOKS:
+        docs_idx_path = repo_root / f'content/docs/_index{suffix}'
+        docs_idx_text = docs_idx_path.read_text(encoding='utf-8') if docs_idx_path.is_file() else ''
+        for slug in ALL_L2_PLAYBOOKS:
             if not (repo_root / f'content/docs/scenarios/{slug}{suffix}').is_file():
                 gaps.add(f'l2_playbook:{lang}:{slug}')
             if f'/docs/scenarios/{slug}' not in sc_idx_text:
                 gaps.add(f'l2_index_link:{lang}:{slug}')
+            if f'/docs/scenarios/{slug}' not in docs_idx_text:
+                gaps.add(f'l1_playbook_link:{lang}:{slug}')
 
     return gaps
 

@@ -813,7 +813,7 @@ class ReconciliationTests(unittest.TestCase):
                 module.compute_coverage_gaps(root, self.MANIFEST_PATH, module.CASES_PATH),
             )
 
-            # Verify P2-01 exact planned L2 playbook slugs
+            # Verify all 7 L2 playbook slugs (including original lock-waits & slow-sql) are covered across files, scenarios/_index, and L1 docs/_index
             self.assertEqual(
                 module.PLANNED_L2_PLAYBOOKS,
                 (
@@ -824,6 +824,67 @@ class ReconciliationTests(unittest.TestCase):
                     'patrol-and-inventory',
                 ),
             )
+            self.assertEqual(
+                module.ALL_L2_PLAYBOOKS,
+                (
+                    'lock-waits',
+                    'slow-sql',
+                    'disk-and-wal',
+                    'ha-and-replication',
+                    'vacuum-and-freeze',
+                    'connections-and-sessions',
+                    'patrol-and-inventory',
+                ),
+            )
+            sc_idx = root / 'content/docs/scenarios/_index.md'
+            sc_idx_saved = sc_idx.read_text(encoding='utf-8')
+            sc_idx.write_text(sc_idx_saved.replace('/docs/scenarios/lock-waits', '/docs/scenarios/removed'), encoding='utf-8')
+            sc_reg = module.validate_coverage_gaps(root, self.MANIFEST_PATH, module.CASES_PATH)
+            self.assertTrue(any('Coverage regression' in e and 'l2_index_link:en:lock-waits' in e for e in sc_reg))
+            sc_idx.write_text(sc_idx_saved, encoding='utf-8')
+
+            docs_idx = root / 'content/docs/_index.md'
+            docs_idx_saved = docs_idx.read_text(encoding='utf-8')
+            docs_idx.write_text(docs_idx_saved.replace('/docs/scenarios/slow-sql', '/docs/scenarios/removed'), encoding='utf-8')
+            l1_reg = module.validate_coverage_gaps(root, self.MANIFEST_PATH, module.CASES_PATH)
+            self.assertTrue(any('Coverage regression' in e and 'l1_playbook_link:en:slow-sql' in e for e in l1_reg))
+            docs_idx.write_text(docs_idx_saved, encoding='utf-8')
+
+            docs_idx_zh = root / 'content/docs/_index.zh.md'
+            docs_idx_zh_saved = docs_idx_zh.read_text(encoding='utf-8')
+            docs_idx_zh.write_text(docs_idx_zh_saved.replace('/docs/scenarios/lock-waits', '/docs/scenarios/removed'), encoding='utf-8')
+            l1_zh_reg = module.validate_coverage_gaps(root, self.MANIFEST_PATH, module.CASES_PATH)
+            self.assertTrue(any('Coverage regression' in e and 'l1_playbook_link:zh:lock-waits' in e for e in l1_zh_reg))
+            docs_idx_zh.write_text(docs_idx_zh_saved, encoding='utf-8')
+
+    def test_mermaid_fence_cli_validation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'content/docs/scenarios').mkdir(parents=True)
+            manifest = root / 'cli-manifest.json'
+            manifest.write_text(self.MANIFEST_PATH.read_text(encoding='utf-8'), encoding='utf-8')
+            page = root / 'content/docs/scenarios/sample.md'
+            page.write_text(
+                '```mermaid\n'
+                'flowchart TD\n'
+                '  A["Step 1: kbdiag ha (primary & standby)"] --> B["Step 2: kbdiag sql show --id=-42"]\n'
+                '  B --> C["Step 3: kbdiag object table public.orders --catalog-only"]\n'
+                '  C --> D["步骤 4：kbdiag wal archive 与 kbdiag wal checkpoint"]\n'
+                '```\n',
+                encoding='utf-8',
+            )
+            self.assertEqual(module.validate_examples_and_format(root, manifest, module.CASES_PATH), [])
+
+            page.write_text(
+                '```mermaid\n'
+                'flowchart TD\n'
+                '  A["Step 1: kbdiag object table --catalog-only"] --> B["Step 2: kbdiag ha nonsense"]\n'
+                '```\n',
+                encoding='utf-8',
+            )
+            errs = module.validate_examples_and_format(root, manifest, module.CASES_PATH)
+            self.assertTrue(any('--catalog-only' in e for e in errs), f'expected --catalog-only error, got {errs}')
+            self.assertTrue(any('nonsense' in e for e in errs), f'expected nonsense error, got {errs}')
 
 if __name__=='__main__':
     unittest.main()

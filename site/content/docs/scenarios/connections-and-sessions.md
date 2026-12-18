@@ -84,7 +84,7 @@ kbdiag server params --name superuser_reserved_connections
 kbdiag server params --name idle_in_transaction_session_timeout
 ```
 
-- `kbdiag server params --name` reads `sys_settings` (effective running value, source, and `pending_restart`); it does not directly read config-file target values from `sys_file_settings`. When `pending_restart` is true, follow the `NEXT` hint as a privileged DBA to inspect `sys_file_settings` and verify the target value configured on disk.
+- `kbdiag server params --name <name>` reads `sys_settings` (effective running value, source, and `pending_restart`); it does not directly read config-file target values from `sys_file_settings`. When `pending_restart` is true, follow the `NEXT` hint as a privileged DBA to inspect `sys_file_settings` and verify the target value configured on disk.
 - Restricted parameters are readable by superuser or roles granted `sys_read_all_settings` / `pg_read_all_settings`; an invisible `--name` lookup may return `skipped`.
 
 {{% /steps %}}
