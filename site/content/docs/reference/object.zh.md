@@ -41,30 +41,41 @@ kbdiag object seq --schema app                    # 按已用比例降序
 - **WARN（1）** 索引列表检查失效或未就绪，具名详情还检查 live 状态。单表 `freeze.table_age` 达 max 告警，达 stop 为 FAIL。主库全局统计和自动清理开启时，单表禁用且死元组超阈值触发 `vacuum.table_disabled`。
 - **`UNKNOWN`（`exit=3`）**：`--exact` 超出预算或加锁超时、目标索引未找到或跨 schema 同名歧义（`obj.index_not_found` / `obj.index_ambiguous`，即使 `--all-schemas` 也不自动猜测）、备库查 `--unused`、受限序列无权读取或部分探针缺失。
 
-## 实测示例（KES V9R2 主库节选）
+## 输出示例
+
+回归测试夹具 `internal/scenario/testdata/table_primary.txt.golden`
 
 ```text
-object table  OK  (primary, system@local, endpoint=/tmp/.s.KINGBASE.54321,
-    db=kbdiag_lab_shop, 2026-12-06T12:20:44Z)
+object table OK  primary  system@local  db=test  2026-09-27 22:42:52+08
 
-SCOPE
------
-  db=kbdiag_lab_shop, default system schemas excluded
+TABLE
+  Relation : public.kbdiag_inj_tbl (table, permanent) oid=117580
+  Estimate : rows=15000 pages=308
+  Storage  : total=3472 kB heap=2488 kB indexes=976 kB TOAST=8192 bytes
 
-TABLES
-------
-  rows : 9  (by=size)
-  table                  partition  self est.  subtree est.  exact    rows    live   dead  seq scans
-  ---------------------  ---------  ---------  ------------  -----  ------  ------  -----  ---------
-  public.orders          none           31 MB         31 MB      -  150000  150000      0          9
-  public.order_items     none           19 MB         19 MB      -  300000  300000      0       1705
-  public.account_ledger  none         8360 kB       8360 kB      -   50000   50000  11194         10
-  ... 6 more not shown (--limit 0 shows all)
+HEALTH
+  Tuples    : live=10000 dead=5000 dead ratio=33.3% modified since analyze=5000
+  Last run  : vacuum=never auto=never analyze=59s ago auto=never
+  Runs      : vacuum=0 auto=0 analyze=1 auto=0
+  Block I/O : heap hit=26427 read=310 (98.8%); index hit=79376 read=122 (99.8%)
+  Updates   : no updates recorded; HOT ratio is undefined (not 0%)
+  Scans     : seq_scan=3 idx_scan=1; cumulative since unknown reset
+  Freeze : frozen XID age=5 MXID age=0 (autovacuum_freeze_max_age=200000000,
+    autovacuum_multixact_freeze_max_age=400000000)
+
+INDEXES  (2, cumulative node-local counters)
+  INDEX                  SIZE  SCANS  VALID  FLAGS
+  kbdiag_inj_tbl_n     520 kB      1  true   -
+  kbdiag_inj_tbl_pkey  456 kB      0  true   PK,UNIQUE
+  definitions:
+    kbdiag_inj_tbl_n    : CREATE INDEX kbdiag_inj_tbl_n ON public.kbdiag_inj_tbl USING btree (n)
+    kbdiag_inj_tbl_pkey : CREATE UNIQUE INDEX kbdiag_inj_tbl_pkey ON public.kbdiag_inj_tbl USING btree (id)
+  PK/UNIQUE may enforce integrity even at zero scans.
+  Node-local counts since unknown reset. No standby counters.
 
 NEXT
-----
-  kbdiag -h '/tmp' -p 54321 -U 'system' -d 'kbdiag_lab_shop' object table '"public"."orders"'  # drill one table
-  kbdiag -h '/tmp' -p 54321 -U 'system' -d 'kbdiag_lab_shop' object index  # inspect indexes
+  kbdiag maint vacuum --schema 'public'
+  kbdiag maint freeze --schema 'public'
 ```
 
 ## 关联命令

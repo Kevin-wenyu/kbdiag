@@ -6,32 +6,41 @@ weight: 10
 
 ## Output layout
 
-Every command begins with a single header line identifying the command/operation ID, verdict, target identity, and timestamp. Depending on the command, it is followed by optional `COVERAGE` (`skipped`/`error`), `REDACTED` (masked fields), command-specific data sections (`TITLE` + `----` underline, colon-aligned `key : value` pairs, borderless `---`-underlined tables), `FINDINGS`, and executable `NEXT` commands.
+Read the command, verdict, target and collection time first. Check alerts and evidence coverage next. Here a disk permission gap and a lock query timeout leave 8/10 domains covered. Zero failures and warnings still yield UNKNOWN. Terminal wrapping depends on width. Use `--json` for automation.
+
+Regression fixture `internal/scenario/testdata/check_partial_unknown.txt.golden`
 
 ```text
-<command>  <VERDICT>  (<version>, <role>, <user>@<host>, endpoint=<target>, <collected_at>)
-COVERAGE
---------
-  <probe_id> : skipped|error (<reason>)
+check UNKNOWN  primary  system@local  2026-09-27 21:20:09+08
+UNKNOWN  disk: insufficient_privilege
+UNKNOWN  locks: 57014: statement timeout
+  Access: ask the DBA to verify sys_monitor membership and probe permissions.
 
-REDACTED
---------
-  <probe_id>.<field> : <reason>
+SUMMARY
+  version  : KingbaseES V008R006C009B0014
+  findings : 0 FAIL, 0 WARN
+  recovery : unverified (coverage measures evidence only)
+  coverage : 8/10 covered, 2 missing
 
-<SECTION>
----------
-  <colon-aligned key : value or borderless table>
-
-FINDINGS
---------
-  [<LEVEL>] <finding_id>  <symptom>
+DOMAIN MATRIX
+  DOMAIN       STATUS   VERDICT  DRILLDOWN
+  connections  ok       OK       kbdiag session
+  license      ok       OK       kbdiag server license
+  disk         skipped  UNKNOWN  kbdiag space
+    incomplete evidence; missing: space.disk=skipped
+  replication  ok       OK       kbdiag ha repl
+  slots        ok       OK       kbdiag ha slots
+  archive      ok       OK       kbdiag wal archive
+    archive.ready=0
+  freeze       ok       OK       kbdiag maint freeze
+  locks        error    UNKNOWN  kbdiag lock
+    incomplete evidence; missing: lock.list=error
+  txn          ok       OK       kbdiag txn
+  indexes      ok       OK       kbdiag object index --invalid --all-schemas
 
 NEXT
-----
-  <next command or operator action>
+  kbdiag lock
 ```
-
-Long context headers wrap cleanly to 80 columns. Scripts should inspect `--json` fields (`command`, `verdict`, `context`, `findings`, `data`, `redacted`) rather than parsing terminal wording; legacy operation IDs (such as `inst.summary` on `server`) remain stable in JSON output.
 
 ## Verdict, scope and missing evidence
 
@@ -39,7 +48,7 @@ Always verify target identity, collection time, and coverage before interpreting
 
 - **`point`** is an instantaneous snapshot; **`counter`** accumulates since stats reset; **`delta`** compares samples; **`estimate`** uses catalog statistics (`relpages`) rather than locking tables.
 - A current-database check (`object`, `maint vacuum`, `maint freeze` table list, lock table names) says nothing about tables in other databases.
-- `redacted` / `REDACTED` records privilege masking (`sys_monitor`, `sys_read_all_settings`, etc.); `skipped` and `error` mark uncollected probes; `not_applicable` marks role/environment inapplicability rather than failure.
+- `redacted[]` records privilege masking (`sys_monitor`, `sys_read_all_settings`, etc.); `skipped` and `error` mark uncollected probes; `not_applicable` marks role/environment inapplicability rather than failure.
 
 | Value | Meaning |
 |---|---|
@@ -60,7 +69,7 @@ Always verify target identity, collection time, and coverage before interpreting
 
 ## Example interpretation & safety
 
-Reference pages show captured KES V9R2 terminal outputs illustrating healthy, alert, or restricted-privilege paths depending on the command. Where a card omits routine rows with `...` or lowers threshold flags to capture a warning sample, the example heading states it explicitly.
+Each example identifies its source. Fixture timestamps, values and compatibility modes illustrate rendering only. Review SQL, literals and environment details before sharing.
 
 ## JSON and follow-up actions
 

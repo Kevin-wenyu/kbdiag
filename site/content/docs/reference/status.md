@@ -50,16 +50,18 @@ A receiver warning describes this standby only. Run `kbdiag ha repl` on the prim
 - **WAL storage.** `status.wal_disk` checks a separate local WAL filesystem at 90% used (WARN) and 95% (FAIL). A shared filesystem is checked once. Remote connections skip local disks.
 - **Replication and archiving.** Too few synchronous candidates, inactive slots, a failed latest archive attempt or a recognized no-op command such as `true` can raise WARN. Verify with `kbdiag ha repl`, `kbdiag ha slots` or `kbdiag wal archive`. In `status` output, `archive_command` is always `null` regardless of configuration. The command skips directory scans for `.ready` and WAL files.
 
-## Example (KES V8R6 Primary)
+## Example output
+
+Regression fixture `internal/scenario/testdata/status_primary.txt.golden`
 
 ```text
-status OK  primary  system@local:54321  db=kingbase  2026-09-26 18:28:09+08
-KES V008R006C009B0014  database_mode=oracle  up=5d20h  license=permanent
+status OK  primary  system@local:54321  2026-09-26 18:28:09+08
+KES V008R006C009B0014  up=5d20h  license=permanent
 data_dir     /home/kingbase/cluster/install/kingbase/data
 
 connections  6/97 (max 100, reserved 3, incl self)
 clients      0 (excl self)
-replication  node2  192.168.105.11  streaming  quorum  sync=1/1  replay_gap=0 B
+replication  node2  192.168.105.11  streaming  quorum  replay_gap=0 B
 data_disk    7% used  185 GB avail
 databases    5  total=382 MB
 ```

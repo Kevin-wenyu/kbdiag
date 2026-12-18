@@ -34,26 +34,29 @@ kbdiag sql show -- -8006383000735440858    # negative positional ID after --
 - **Cumulative window caveat**: Counters accumulate since the last statistics reset (or retain older rows when `sys_stat_statements.track=none`).
 - `--by io` ranks blocks read and `--by temp` ranks temporary blocks written. These are block counts, not elapsed times.
 
-## Example (KES V9R2 Primary)
+## Example output
+
+Regression fixture `internal/scenario/testdata/sql_show.txt.golden`
 
 ```text
-sql show  OK  (primary, system@local, endpoint=/tmp/.s.KINGBASE.54321,
-    db=kbdiag_lab_shop, 2026-12-06T12:21:09Z)
+sql show OK  primary  system@local  2026-09-27 21:20:09+08
 
 PROFILE
--------
-  queryid=827240334874048532; cumulative since statistics reset (reset time unknown)
-  identity  : dbid=33215 userid=33211 queryid=827240334874048532
-  scope     : database=kbdiag_lab_shop user=kbdiag_lab_order
-  execution : calls=46491 total=1h 30m mean=117 ms max=29m 59s rows=46491
-  blocks    : shared hit=5025937 read=6 temp written=0
-  sql       : UPDATE audit_log SET body = $2 || extract($3 from clock_timestamp())::text WHERE id = $1
-  track=none: retained profiles may predate disabled collection
+  queryid=-42; cumulative since statistics reset (reset time unknown)
+  scope: instance-wide across all databases (header shows connection db)
+  identity   : dbid=1 userid=8 queryid=-42
+  scope      : database=app user=system
+  execution  : calls=9 total=3.00 s mean=0.00 ms max=0.00 ms rows=0
+  blocks     : shared hit=0 read=0 temp written=0
+  efficiency : hit_ratio=- rows/call=0 blks/call=0
+  sql        : select * from orders where id = $1
 
 ACTIVE
-------
-  current active sessions; separate from cumulative counters
-  no matching active sessions visible in this snapshot
+  PID  DBID  USERID  QUERYID  AGE  WAIT
+  101  1     8       -42       3s  no_wait
+
+NEXT
+  kbdiag session 101
 ```
 
 ## Related Commands

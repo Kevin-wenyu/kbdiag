@@ -47,11 +47,11 @@
     ]
   },
   "code-plate": {
-    "eyebrow": "真实诊断输出",
-    "title": "先给结论，再列结构化证据与可执行下一步",
-    "desc": "分区层级与按 schema 汇总的叶子容量估算。",
+    "eyebrow": "回归测试夹具",
+    "title": "分区树输出示例",
+    "desc": "按叶子所在的 schema 估算容量。partition_tree.txt.golden",
     "lang": "text",
-    "code": "$ kbdiag object partition -d shop app.trade --tree --bounds --group-by schema\nobject partition  OK  (primary, system@local, db=shop)\n\nPARTITION SUMMARY\n-----------------\n  roots=1  branches=2  leaves=5  scope=non-system  descendants=all schemas\n  app.trade [root] RANGE (trade_day)  depth=2  direct=3  level2=4  branches=2  leaves=5  default=true  tree=88 kB\n\nPARTITION TREE\n--------------\n  app.trade [root] RANGE (trade_day) direct=3 level2=4 branches=2 leaves=5\n    app.trade_jan [branch] HASH (account_id) direct=2 level2=0 branches=0 leaves=2  FOR VALUES FROM (20260101) TO (20260201)\n      app.trade_h0 [leaf] 16 kB  FOR VALUES WITH (modulus 2, remainder 0)\n      archive.trade_h1 [leaf] 32 kB  FOR VALUES WITH (modulus 2, remainder 1)\n    archive.trade_feb [branch] LIST (region) direct=2 level2=0 branches=0 leaves=2  FOR VALUES FROM (20260201) TO (20260301)\n      archive.trade_east [leaf] 8 kB  FOR VALUES IN (1, 2)\n      app.trade_other [leaf] 8 kB  DEFAULT\n    archive.trade_default [leaf] 24 kB  DEFAULT\n\nCAPACITY BY LEAF SCHEMA\n-----------------------\n  app      leaves=2  heap=24 kB\n  archive  leaves=3  heap=64 kB"
+    "code": "object partition OK  primary  system@local  db=test  1970-01-01 00:00:00Z\n\nPARTITION SUMMARY\n  Counts   : roots=1  branches=2  leaves=5\n  Scope    : non-system  descendants=all schemas\n  Estimate : Leaf heap estimates only (relpages). Parent/branch pages, indexes and TOAST excluded.\n  xpart_p.audit24_trade [root] RANGE (trade_day)\n    depth=2 direct=3 level2=4 branches=2 leaves=5 default=true cross_schema=true\n    tree=88 kB  in_scope=88 kB\n\nPARTITION TREE\n  xpart_p.audit24_trade [root] RANGE (trade_day) direct=3 level2=4 branches=2 leaves=5\n    xpart_p.audit24_jan [branch] HASH (account_id) direct=2 level2=0 branches=0 leaves=2 FOR VALUES FROM (20260101) TO\n      (20260201)\n      xpart_p.audit24_h0 [leaf] 16 kB  FOR VALUES WITH (modulus 2, remainder 0)\n      xpart_c.audit24_h1 [leaf] 32 kB  FOR VALUES WITH (modulus 2, remainder 1)\n    xpart_c.audit24_feb [branch] LIST (region) direct=2 level2=0 branches=0 leaves=2 FOR VALUES FROM (20260201) TO\n      (20260301)\n      xpart_c.audit24_east [leaf] 8192 bytes  FOR VALUES IN (1, 2)\n      xpart_p.audit24_other [leaf] 8192 bytes  DEFAULT\n    xpart_c.audit24_default [leaf] 24 kB  DEFAULT\n\nCAPACITY BY LEAF SCHEMA\n  xpart_c  leaves=3  heap=64 kB\n  xpart_p  leaves=2  heap=24 kB"
   },
   "cards": {
     "eyebrow": "6 组正交入口",

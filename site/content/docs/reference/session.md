@@ -42,6 +42,8 @@ For `session <pid>`, `sql show --id` requires a visible, tracked signed 64-bit q
 
 ## Example (test fixture, `--idle-in-txn-warn 1`)
 
+Regression fixture `internal/scenario/testdata/sessions_primary_injected.txt.golden`
+
 ```text
 session WARN  primary  system@local  2026-09-26 19:26:45+08
 WARN  session 795860 has been idle in transaction for 1s

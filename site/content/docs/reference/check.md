@@ -29,8 +29,36 @@ kbdiag check --html ./patrol.html --html-raw-sql
 ## Verdict & Reading Output
 
 - **`FAIL` (`exit=2`)** / **`WARN` (`exit=1`)**: Any domain triggers a rule finding; `NEXT` prioritizes `FAIL` then `WARN` drilldowns ahead of missing-coverage items so confirmed incidents are never crowded out.
-- **`UNKNOWN` (`exit=3`)**: Missing/skipped/error/redacted coverage without a higher-severity finding; failed/skipped probes are listed in top `COVERAGE` and affected domains are summarized under `SUMMARY` (`missing` / `Missing domains`) and wrapped cleanly inside `DOMAIN MATRIX`.
+- **UNKNOWN (3)** means evidence is incomplete without a higher-severity finding. Read the reasons at the top, check `coverage` under `SUMMARY` and locate missing probes in `DOMAIN MATRIX`.
 - **`--html` security**: Zero JavaScript/external resources (`script-src 'none'`); HTML preserves non-SQL cells alongside `<redacted>` SQL placeholders and renders `redacted[]` privilege gaps.
+
+## Example output
+
+Regression fixture `internal/scenario/testdata/check_ok.txt.golden`
+
+```text
+check OK  primary  system@local  2026-09-27 21:20:09+08
+
+SUMMARY
+  version  : KingbaseES V008R006C009B0014
+  findings : 0 FAIL, 0 WARN
+  recovery : unverified (coverage measures evidence only)
+  coverage : 10/10 covered, 0 missing
+
+DOMAIN MATRIX
+  DOMAIN       STATUS  VERDICT  DRILLDOWN
+  connections  ok      OK       kbdiag session
+  license      ok      OK       kbdiag server license
+  disk         ok      OK       kbdiag space
+  replication  ok      OK       kbdiag ha repl
+  slots        ok      OK       kbdiag ha slots
+  archive      ok      OK       kbdiag wal archive
+    archive.ready=0
+  freeze       ok      OK       kbdiag maint freeze
+  locks        ok      OK       kbdiag lock
+  txn          ok      OK       kbdiag txn
+  indexes      ok      OK       kbdiag object index --invalid --all-schemas
+```
 
 ## Related Commands
 

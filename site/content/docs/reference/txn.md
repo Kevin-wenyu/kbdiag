@@ -41,7 +41,7 @@ For `--xid` or `--gid`, compare sessions, locks and prepared transactions. `prep
 
 ## 2PC fixture with lowered thresholds (`--xact-warn 1 --prepared-warn 1`)
 
-The header lists alerts and gaps in horizon coverage. A missing source can hide an older holder. Open transactions show `user@client/db`, the application and SQL when visible. For 2PC, start with `lock` and inspect the quoted GID. NEXT omits the GID command for non-ASCII or control characters.
+Regression fixture `internal/scenario/testdata/txn_prepared.txt.golden`
 
 ```text
 txn WARN  primary  system@local  2026-09-26 19:42:53+08

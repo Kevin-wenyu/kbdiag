@@ -40,6 +40,8 @@ kbdiag lock --tree --limit 100    # 调整等待 PID 展示上限（0 不限制�
 
 ## 示例（测试夹具，`--limit 3`）
 
+回归测试夹具 `internal/scenario/testdata/locks_pileup.txt.golden`
+
 ```text
 lock WARN  primary  system@local  2026-09-26 19:40:48+08
 WARN  PID 100  state=idle in transaction  xact=3m3s  holds AccessExclusiveLock on public.orders  blocks=3  longest 2m

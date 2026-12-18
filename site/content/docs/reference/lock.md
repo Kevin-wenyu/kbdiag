@@ -40,6 +40,8 @@ Several roots may contribute to a warning. A waiter over the threshold can still
 
 ## Example (test fixture, `--limit 3`)
 
+Regression fixture `internal/scenario/testdata/locks_pileup.txt.golden`
+
 ```text
 lock WARN  primary  system@local  2026-09-26 19:40:48+08
 WARN  PID 100  state=idle in transaction  xact=3m3s  holds AccessExclusiveLock on public.orders  blocks=3  longest 2m

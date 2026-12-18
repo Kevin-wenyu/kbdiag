@@ -6,32 +6,41 @@ weight: 10
 
 ## 输出结构
 
-每条命令均以包含命令（或 operation ID）、结论、目标身份与采集时间的首行头部开头，按需展示未采探针 `COVERAGE`（`skipped`/`error`）、权限遮蔽 `REDACTED`、各命令专有明细区块（`TITLE` + `----` 下划线、冒号对齐的 `key : value` 键值组与无边框 `---` 表格）、告警汇总 `FINDINGS` 以及可执行后续命令 `NEXT`。
+先核对命令、判定、目标与采集时间，再看告警和证据覆盖率。下面的磁盘权限不足和锁查询超时使覆盖率降至 8/10。即使没有 FAIL 或 WARN，也只能判 UNKNOWN。终端会按宽度换行，自动化请解析 `--json`。
+
+回归测试夹具 `internal/scenario/testdata/check_partial_unknown.txt.golden`
 
 ```text
-<command>  <VERDICT>  (<version>, <role>, <user>@<host>, endpoint=<target>, <collected_at>)
-COVERAGE
---------
-  <probe_id> : skipped|error (<reason>)
+check UNKNOWN  primary  system@local  2026-09-27 21:20:09+08
+UNKNOWN  disk: insufficient_privilege
+UNKNOWN  locks: 57014: statement timeout
+  Access: ask the DBA to verify sys_monitor membership and probe permissions.
 
-REDACTED
---------
-  <probe_id>.<field> : <reason>
+SUMMARY
+  version  : KingbaseES V008R006C009B0014
+  findings : 0 FAIL, 0 WARN
+  recovery : unverified (coverage measures evidence only)
+  coverage : 8/10 covered, 2 missing
 
-<SECTION>
----------
-  <冒号对齐键值或无边框表格>
-
-FINDINGS
---------
-  [<LEVEL>] <finding_id>  <symptom>
+DOMAIN MATRIX
+  DOMAIN       STATUS   VERDICT  DRILLDOWN
+  connections  ok       OK       kbdiag session
+  license      ok       OK       kbdiag server license
+  disk         skipped  UNKNOWN  kbdiag space
+    incomplete evidence; missing: space.disk=skipped
+  replication  ok       OK       kbdiag ha repl
+  slots        ok       OK       kbdiag ha slots
+  archive      ok       OK       kbdiag wal archive
+    archive.ready=0
+  freeze       ok       OK       kbdiag maint freeze
+  locks        error    UNKNOWN  kbdiag lock
+    incomplete evidence; missing: lock.list=error
+  txn          ok       OK       kbdiag txn
+  indexes      ok       OK       kbdiag object index --invalid --all-schemas
 
 NEXT
-----
-  <建议执行的后续命令或人工处置动作>
+  kbdiag lock
 ```
-
-窄终端下长上下文头部会自动换行对齐 80 列。脚本集成请读取 `--json` 输出的稳定字段（`command`、`verdict`、`context`、`findings`、`data`、`redacted`），不要直接解析终端文案；旧版 operation ID（如 `server` 的 `inst.summary`）在 JSON 中保持兼容。
 
 ## 结论、作用域与缺失证据
 
@@ -39,7 +48,7 @@ NEXT
 
 - **`point`** 为瞬时快照；**`counter`** 为统计重置后累计值；**`delta`** 为差值；**`estimate`** 基于系统目录统计（`relpages`）低锁估算。
 - 当前库作用域（`object`、`maint vacuum`、`maint freeze` 表明细与锁表名解析）不能外推实例内其他数据库。
-- `redacted` / `REDACTED` 记录权限遮蔽（如缺少 `sys_monitor`、`sys_read_all_settings`）；`skipped`、`error` 表示未采成功；`not_applicable` 表示当前角色或环境不适用，不计为失败。
+- `redacted[]` 记录权限遮蔽（如缺少 `sys_monitor`、`sys_read_all_settings`）；`skipped`、`error` 表示未采成功；`not_applicable` 表示当前角色或环境不适用，不计为失败。
 
 | 值 | 含义 |
 |---|---|
@@ -60,7 +69,7 @@ NEXT
 
 ## 示例口径说明
 
-各命令手册展示 KES V9R2 实测输出样例，按命令特征体现正常、告警或受限权限分支。凡以 `...` 省略常规行或通过调低阈值参数复现告警的示例，均在示例标题中明确标注。
+各页标明示例来源。夹具中的时间、数值和兼容模式仅用于输出回归测试。分享前请检查 SQL、字面量和环境信息。
 
 ## JSON 与下一步动作
 

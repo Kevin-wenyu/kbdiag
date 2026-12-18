@@ -40,55 +40,61 @@ kbdiag wal --json
 
 `wal_keep` 是跨版本保留配置标签。`.ready` 统计待归档文件，`.done` 统计完成标记。`wal checkpoint` 展示 `checkpoint_lsn`，`checkpoint_warning=0` 表示关闭该告警。备库按 restartpoint 解读。
 
-## 实测示例（KES V9R2 主库，80 列）
+## 输出示例
+
+回归测试夹具 `internal/scenario/testdata/wal_primary.txt.golden`
 
 ```text
-wal  OK  (primary, system@local, endpoint=/tmp/.s.KINGBASE.54321,
-    2026-12-06T15:17:59Z)
+wal OK  primary  system@local  2026-09-27 21:20:09+08
 
 POSITION
---------
-  lsn  : 10/53013B68
-  file : 000000010000001000000053
+  lsn  : 0/A9128C08
+  file : 0000000300000000000000A9  current_tli=3
 
 SYS_WAL
--------
-  usage : 39 files, 608 MB
+  usage        : 179 files, 2688 MB
+  max_wal_size : 1024 MB
+  wal_keep     : 8192 MB  (512 x 16 MB)
 
-WHAT KEEPS WAL HERE
--------------------
-  max_wal_size      : 1024 MB
-  wal_keep_segments : 0 bytes  (0 x 16 MB)
-  archiving         : 0 .ready files waiting
+RETENTION
+  Slot spans and pending archives can overlap; do not sum them or add them to disk usage.
+  archiving : 1 .ready file waiting, 174 .done
   slots (1):
-    repmgr_slot_2: 5678 kB (inactive)
+    SLOT           STATE   RETAINED  RESTART_LSN
+    repmgr_slot_2  active   0 bytes  0/A9128C08
 
 NEXT
-----
-  kbdiag -h '/tmp' -p 54321 -U 'system' -d 'test' slots
-    # inspect inactive replication slot retaining WAL
+  kbdiag wal archive
 ```
 
+回归测试夹具 `internal/scenario/testdata/archive_primary.txt.golden`
+
 ```text
-wal archive  OK  (primary, system@local, endpoint=/tmp/.s.KINGBASE.54321,
-    2026-12-06T15:17:59Z)
+wal archive WARN  primary  system@local  2026-09-27 21:22:49+08
+WARN archiving is failing: the last attempt failed (0000000300000000000000A3, 43s ago) and the last success was 11d 7h
+  ago (0000000300000000000000A2); 17961 failures since the statistics reset. WAL that is not archived stays in sys_wal
+  and is missing from the backups
 
 SETTINGS
---------
   archive_mode    : always
-  archive_command : exit 0
+  archive_command : export TZ=Asia/Shanghai;/home/kingbase/cluster/install/kingbase/bin/sys_rman --config
+    /rman/kbbr_repo/sys_rman.conf --stanza=kingbase archive-push %p
   archive_timeout : 0 (off)
+  last reported success: 2026-09-16T13:49:51+08:00
+  last reported failure: 2026-09-27T21:22:07+08:00
+  Recoverability unverified: verify archived WAL and restore tests.
 
-ARCHIVER  (COUNTING SINCE 2026-12-05T14:35:42Z)
------------------------------------------------
-  status    count  last_wal                      age
-  --------  -----  ------------------------  -------
-  archived     19  000000010000001000000052  50s ago
-  failed        0  -                               -
+ARCHIVER  (counting since 2026-09-15T23:12:34+08:00)
+  STATUS    COUNT  LAST_WAL                         AGE
+  archived     35  0000000300000000000000A2  11d 7h ago
+  failed    17961  0000000300000000000000A3     43s ago
 
-WAITING
--------
-  files : 0 .ready, 2 .done
+QUEUE
+  .ready : 1
+  .done  : 174
+
+NEXT
+  kbdiag space  # how big sys_wal has grown; why archive_command fails is in the server log (log_directory)
 ```
 
 ## 关联命令

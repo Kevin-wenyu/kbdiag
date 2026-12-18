@@ -54,37 +54,38 @@ Start with a dedicated read-only login and `CONNECT` on the target database. A n
 
 Avoid `SUPERUSER` and write privileges. This is a permission checklist. No grant script has been retested for this release.
 
-## Real Output Preview
+## Partition tree example
 
-Captured on KES V9R2 (`kbdiag object partition -d kbdiag_lab_shop xpart_p.audit24_trade --tree --bounds --group-by schema`):
+`kbdiag object partition -d test xpart_p.audit24_trade --tree --bounds --group-by schema`
+
+Regression fixture `internal/scenario/testdata/partition_tree.txt.golden`
 
 ```text
-object partition  OK  (primary, system@local, endpoint=/tmp/.s.KINGBASE.54321,
-    db=kbdiag_lab_shop, 2026-12-16T04:49:32Z)
+object partition OK  primary  system@local  db=test  1970-01-01 00:00:00Z
 
 PARTITION SUMMARY
------------------
-  roots=1  branches=2  leaves=5  scope=non-system  descendants=all schemas
-  Leaf heap estimates only (relpages). Parent/branch pages, indexes and TOAST excluded.
+  Counts   : roots=1  branches=2  leaves=5
+  Scope    : non-system  descendants=all schemas
+  Estimate : Leaf heap estimates only (relpages). Parent/branch pages, indexes and TOAST excluded.
   xpart_p.audit24_trade [root] RANGE (trade_day)
-  depth=2 direct=3 level2=4 branches=2 leaves=5 default=true cross_schema=true
-  tree=0 bytes  in_scope=0 bytes
+    depth=2 direct=3 level2=4 branches=2 leaves=5 default=true cross_schema=true
+    tree=88 kB  in_scope=88 kB
 
 PARTITION TREE
---------------
   xpart_p.audit24_trade [root] RANGE (trade_day) direct=3 level2=4 branches=2 leaves=5
-    xpart_c.audit24_default [leaf] 0 bytes  DEFAULT
-    xpart_c.audit24_feb [branch] LIST (region) direct=2 level2=0 branches=0 leaves=2  FOR VALUES FROM (20260201) TO (20260301)
-      xpart_c.audit24_east [leaf] 0 bytes  FOR VALUES IN (1, 2)
-      xpart_p.audit24_other [leaf] 0 bytes  DEFAULT
-    xpart_p.audit24_jan [branch] HASH (account_id) direct=2 level2=0 branches=0 leaves=2  FOR VALUES FROM (20260101) TO (20260201)
-      xpart_c.audit24_h1 [leaf] 0 bytes  FOR VALUES WITH (modulus 2, remainder 1)
-      xpart_p.audit24_h0 [leaf] 0 bytes  FOR VALUES WITH (modulus 2, remainder 0)
+    xpart_p.audit24_jan [branch] HASH (account_id) direct=2 level2=0 branches=0 leaves=2 FOR VALUES FROM (20260101) TO
+      (20260201)
+      xpart_p.audit24_h0 [leaf] 16 kB  FOR VALUES WITH (modulus 2, remainder 0)
+      xpart_c.audit24_h1 [leaf] 32 kB  FOR VALUES WITH (modulus 2, remainder 1)
+    xpart_c.audit24_feb [branch] LIST (region) direct=2 level2=0 branches=0 leaves=2 FOR VALUES FROM (20260201) TO
+      (20260301)
+      xpart_c.audit24_east [leaf] 8192 bytes  FOR VALUES IN (1, 2)
+      xpart_p.audit24_other [leaf] 8192 bytes  DEFAULT
+    xpart_c.audit24_default [leaf] 24 kB  DEFAULT
 
 CAPACITY BY LEAF SCHEMA
------------------------
-  xpart_c  leaves=3  heap=0 bytes
-  xpart_p  leaves=2  heap=0 bytes
+  xpart_c  leaves=3  heap=64 kB
+  xpart_p  leaves=2  heap=24 kB
 ```
 
 ## Commands

@@ -38,6 +38,53 @@ kbdiag ha --json
 
 On the primary, `max_replay_lag_bytes` and `max_replay_lag_time` may come from different standbys. `ha repl` shows sender PID, sync priority and write/flush lag. Slot detail floors negative retained bytes at zero. A visible `.ready` queue is reported even if archive status is unavailable.
 
+## Example output
+
+Regression fixture `internal/scenario/testdata/ha_summary_primary.txt.golden`
+
+```text
+ha OK  primary  system@local  db=esrep  2026-09-27 21:23:05+08
+
+CLUSTER
+  nodes=2  active_primaries=1  local=node1 (primary)
+
+REPLICATION
+  synchronous_standby_names=ANY 1( node2)  synchronous_commit=remote_apply
+  downstreams=1  synchronous_now=1  max_replay_lag_bytes=0 bytes
+
+SLOTS
+  count=1  inactive=0  largest_slot_span=0 bytes
+
+WAL & ARCHIVE
+  lsn=0/A9128C08  file=0000000300000000000000A9  current_tli=3
+  sys_wal=179 files, 2688 MB  max_wal_size=1024 MB  wal_keep=8192 MB
+  archive_mode=off  .ready=0
+
+NEXT
+  kbdiag ha cluster
+  kbdiag ha repl
+  kbdiag ha slots
+  kbdiag wal
+  kbdiag wal archive
+```
+
+Regression fixture `internal/scenario/testdata/repl_primary.txt.golden`
+
+```text
+ha repl OK  primary  system@local  2026-09-27 21:23:05+08
+
+SYNC
+  synchronous_standby_names : ANY 1( node2)  (any 1 of node2 must confirm)
+  synchronous_commit        : remote_apply
+  synchronous now           : 1 (node2)
+
+DOWNSTREAMS
+  NAME   ADDRESS         STATE      SYNC       SENT  FLUSHED  REPLAYED  REPLAY_LAG  LAST_REPLY
+  node2  192.168.105.11  streaming  quorum  0 bytes  0 bytes   0 bytes           -      1s ago
+    pid=1084078  sync_priority=1  write_lag=-  flush_lag=-
+  1 downstream; lag columns are bytes/seconds behind this node's position
+```
+
 ## Next Steps
 
 - Inactive slot holding `xmin` or WAL: inspect `kbdiag wal retention` and `kbdiag txn --xid=<xmin>`.

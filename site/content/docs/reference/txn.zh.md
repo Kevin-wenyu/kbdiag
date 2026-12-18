@@ -41,7 +41,7 @@ kbdiag txn --json                       # 查看 txn.target 64 位字符串 XID 
 
 ## 2PC 测试夹具，2 秒告警使用降低的阈值（`--xact-warn 1 --prepared-warn 1`）
 
-顶部列出告警和视界采集缺口。缺失的数据源可能藏有更早的持有者。开放事务按权限显示 `user@client/db`、应用名和 SQL。排查两阶段事务时先看 `lock`，再按加引号的 GID 下钻。GID 含非 ASCII 字符或控制字符时，NEXT 省略该下钻命令。
+回归测试夹具 `internal/scenario/testdata/txn_prepared.txt.golden`
 
 ```text
 txn WARN  primary  system@local  2026-09-26 19:42:53+08

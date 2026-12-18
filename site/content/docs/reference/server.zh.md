@@ -35,72 +35,38 @@ kbdiag server --json
 - **UNKNOWN（3）** 探针失败或参数可见性不足，即使可见变更为零也可能出现。核查当前实例支持的 `sys_read_all_settings` 或 `pg_read_all_settings` 角色。
 - **隐私提示**：`license.dat` 路径与绑定 `mac` 默认原样输出（不遮蔽），外发报告前请按需脱敏。
 
-## 实测示例（KES V9R2 主库节选，80 列）
+## 输出示例
+
+此夹具的 `mode=pg` 仅用于展示字段。实测矩阵使用 Oracle 兼容模式。
+
+回归测试夹具 `internal/scenario/testdata/inst_summary_primary.txt.golden`
 
 ```text
-server  OK  (KingbaseES V009R002C016, primary, system@local,
-    endpoint=/tmp/.s.KINGBASE.54321, 2026-12-06T15:17:52Z)
+server UNKNOWN  primary  system@local  2026-09-27 21:20:09+08
+UNKNOWN  parameters: masked=1
 
-INST.IDENTITY
--------------
-  ok, 1 rows
-  full_version=KingbaseES V009R002C016 | server_version_num=120001 |
-    database_mode=oracle | role=primary
-
-INST.INFO
----------
-  ok, 1 rows
-  version=V009R002C016 | start_time=2026-12-06T15:17:09Z | uptime_s=43.4 |
-    connections=4 | max_connections=100 | superuser_reserved_connections=3 |
-    data_directory=/data/kingbase/data | port=54321 | usable_connections=97
-...
-```
-
-```text
-server params  OK  (KingbaseES V009R002C016, primary, system@local,
-    endpoint=/tmp/.s.KINGBASE.54321, 2026-12-06T15:17:53Z)
-
-PENDING RESTART
----------------
-  count : 0
-
-CHANGED
--------
-  count : 45 parameters not at their default (sources other than default,
-    override and this connection)
-  row 1
-    name    : archive_command
-    setting : exit 0
-    source  : configuration file
-    file    : kingbase.conf:236
-  row 2
-    name    : archive_mode
-    setting : always
-    source  : configuration file
-    file    : kingbase.conf:234
-  ...
-```
-
-```text
-server license  OK  (KingbaseES V009R002C016, primary, system@local,
-    endpoint=/tmp/.s.KINGBASE.54321, 2026-12-06T15:17:54Z)
+INSTANCE
+  version     : KingbaseES V009R002C016
+  mode        : pg
+  role        : primary
+  started     : -
+  uptime      : -
+  connections : 8/100
+  data_dir    : -
 
 LICENSE
--------
-  left            : 168 days
-  file            : /data/kingbase/app/KESRealPro/V009R002C016/Server/bin/../../
-    license.dat
-  product         : KingbaseES
-  edition         : -
-  version         : V009
-  produced on     : 2026-01-14
-  validity        : 180
-  floating base   : -
-  mac             : 00:00:00:00:00:00
-  max connections : 0
-  KES checks the license only when the instance starts
-  note: file path and MAC are shown verbatim (not redacted); scrub before
-    sharing
+  left            : permanent
+  edition         : Enterprise
+  file            : -
+  max connections : -
+
+PARAMETERS  changed=1  pending_restart=0
+  NAME      SETTING  UNIT  PENDING
+  work_mem  64MB     -     false
+
+NEXT
+  kbdiag server params
+  kbdiag server license
 ```
 
 ## 关联命令

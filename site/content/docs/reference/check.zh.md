@@ -29,8 +29,36 @@ kbdiag check --html ./patrol.html --html-raw-sql
 ## 判定与输出解读
 
 - **`FAIL`（`exit=2`）** / **`WARN`（`exit=1`）**：任一域命中异常规则；`NEXT` 优先排入 `FAIL`、其次 `WARN`，再补缺失域提示，避免已确认故障被缺覆盖条目挤掉。
-- **`UNKNOWN`（`exit=3`）**：无更高严重度告警但存在未采集/权限遮蔽；顶部 `COVERAGE` 列出异常/跳过探针，受影响域汇总于 `SUMMARY`（`Missing domains`）下，矩阵在窄终端自动换行。
+- **UNKNOWN（3）** 无更高等级告警且证据缺失时，先读顶部原因，再看 `SUMMARY` 的 `coverage` 和 `DOMAIN MATRIX` 中各域缺失的探针。
 - **`--html` 安全边界**：完全静态（`script-src 'none'`），非 SQL 探针列完整保留，且会单独列出权限遮蔽字段（`Redacted fields`）。
+
+## 输出示例
+
+回归测试夹具 `internal/scenario/testdata/check_ok.txt.golden`
+
+```text
+check OK  primary  system@local  2026-09-27 21:20:09+08
+
+SUMMARY
+  version  : KingbaseES V008R006C009B0014
+  findings : 0 FAIL, 0 WARN
+  recovery : unverified (coverage measures evidence only)
+  coverage : 10/10 covered, 0 missing
+
+DOMAIN MATRIX
+  DOMAIN       STATUS  VERDICT  DRILLDOWN
+  connections  ok      OK       kbdiag session
+  license      ok      OK       kbdiag server license
+  disk         ok      OK       kbdiag space
+  replication  ok      OK       kbdiag ha repl
+  slots        ok      OK       kbdiag ha slots
+  archive      ok      OK       kbdiag wal archive
+    archive.ready=0
+  freeze       ok      OK       kbdiag maint freeze
+  locks        ok      OK       kbdiag lock
+  txn          ok      OK       kbdiag txn
+  indexes      ok      OK       kbdiag object index --invalid --all-schemas
+```
 
 ## 关联命令
 

@@ -42,6 +42,8 @@ kbdiag session progress          # 查看正在运行的 VACUUM / CREATE INDEX /
 
 ## 示例（测试夹具，`--idle-in-txn-warn 1`）
 
+回归测试夹具 `internal/scenario/testdata/sessions_primary_injected.txt.golden`
+
 ```text
 session WARN  primary  system@local  2026-09-26 19:26:45+08
 WARN  session 795860 has been idle in transaction for 1s
