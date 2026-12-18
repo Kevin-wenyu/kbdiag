@@ -2,6 +2,7 @@
 """Build and validate bilingual sources, canonical cards and local output links."""
 import argparse
 import json
+import math
 import posixpath
 import re
 import shlex
@@ -329,20 +330,56 @@ ENUM_VALUES = {
 }
 
 SIGNED_VALUE_FLAGS = frozenset({'id', 'sql-len', 'min-xact-age', 'limit', 'events-limit'})
+GO_BOOL_TRUE = frozenset({'1', 't', 'T', 'TRUE', 'true', 'True'})
+GO_BOOL_FALSE = frozenset({'0', 'f', 'F', 'FALSE', 'false', 'False'})
+GO_DURATION_RE = re.compile(r'^[+-]?(?:0|(?:\d+(?:\.\d*)?|\.\d+)(?:ns|us|µs|μs|ms|s|m|h))+$')
+INT64_MIN = -(1 << 63)
+INT64_MAX = (1 << 63) - 1
 
 
 def _is_placeholder_value(val):
+    if not val:
+        return False
     return (
-        not val
-        or (val.startswith('<') and val.endswith('>'))
+        (val.startswith('<') and val.endswith('>'))
         or (val.startswith('[') and val.endswith(']'))
         or ('{{' in val and '}}' in val)
     )
 
 
+def _is_decimal_int64(val):
+    if not re.fullmatch(r'[+-]?\d+', val):
+        return False
+    n = int(val, 10)
+    return INT64_MIN <= n <= INT64_MAX
+
+
+def _validate_typed_flag_value(fl, ftype, val, canon, source_label, raw_cmd):
+    """Validate concrete flag value against pflag/Go type semantics."""
+    if val is None or _is_placeholder_value(val):
+        return None
+    if ftype == 'bool':
+        if val not in GO_BOOL_TRUE and val not in GO_BOOL_FALSE:
+            return f'{source_label}: invalid boolean value {val!r} for {fl} on {canon!r} in {raw_cmd!r}'
+    elif ftype in ('int', 'int64', 'uint', 'uint64'):
+        if not re.fullmatch(r'[+-]?\d+', val):
+            return f'{source_label}: invalid integer value {val!r} for {fl} on {canon!r} in {raw_cmd!r}'
+    elif ftype == 'float64':
+        try:
+            if not math.isfinite(float(val)):
+                return f'{source_label}: non-finite float value {val!r} for {fl} on {canon!r} in {raw_cmd!r}'
+        except ValueError:
+            return f'{source_label}: invalid float value {val!r} for {fl} on {canon!r} in {raw_cmd!r}'
+    elif ftype == 'duration':
+        if not GO_DURATION_RE.fullmatch(val):
+            return f'{source_label}: invalid duration value {val!r} for {fl} on {canon!r} in {raw_cmd!r}'
+    return None
+
+
 def _build_cli_spec(entries):
-    """Build machine-readable command routes, flag types, shorthands, and arity from cli-manifest.json."""
+    """Build machine-readable command routes, segment aliases, flag types, shorthands, and arity from cli-manifest.json."""
     entries_by_path = {}
+    children = {}
     flag_types = {'help': 'bool', 'version': 'bool'}
     short_flags = {'-v': 'version'}
     root_flags = {'help', 'version'}
@@ -353,11 +390,7 @@ def _build_cli_spec(entries):
         if cpath == 'kbdiag':
             root_flags |= flags
         use = entry.get('use') or ''
-        # Use strings with `[...]` (e.g. `session [pid]`, `table [name]`, `show [signed-int64]`) accept <= 1 arg.
-        max_args = 1 if '[' in use else 0
-        # Legacy hidden single-target commands like `table <name>` / `session <pid>` / `slots [name]`.
-        if '<' in use:
-            max_args = max(max_args, 1)
+        max_args = 1 if ('[' in use or '<' in use) else 0
         info = {
             'canonical_path': cpath,
             'hidden': bool(entry.get('hidden')),
@@ -366,8 +399,11 @@ def _build_cli_spec(entries):
         }
         entries_by_path[cpath] = info
         parts = cpath.split()
-        for alias in (entry.get('aliases') or []):
-            entries_by_path[' '.join(parts[:-1] + [alias])] = info
+        if len(parts) >= 2:
+            parent = ' '.join(parts[:-1])
+            children.setdefault(parent, {})[parts[-1]] = cpath
+            for alias in (entry.get('aliases') or []):
+                children.setdefault(parent, {})[alias] = cpath
         for lf in entry.get('local_flags') or []:
             fname = lf['name']
             ftype = lf.get('type')
@@ -380,6 +416,7 @@ def _build_cli_spec(entries):
 
     return {
         'entries': entries_by_path,
+        'children': children,
         'flag_types': flag_types,
         'short_flags': short_flags,
         'root_flags': root_flags,
@@ -407,12 +444,14 @@ def _validate_cli_invocation(raw_cmd, cli_spec, source_label, allow_hidden=False
         return None
 
     entries = cli_spec['entries']
+    children = cli_spec['children']
     flag_types = cli_spec['flag_types']
     short_flags = cli_spec['short_flags']
     root_flags = cli_spec['root_flags']
 
     used_flags = []  # list of (raw_flag, canonical_name, value_or_None)
-    cmd_toks = []
+    cur_canon = 'kbdiag'
+    has_route = False
     pos_args = []
     i = 0
     while i < len(toks):
@@ -443,50 +482,55 @@ def _validate_cli_invocation(raw_cmd, cli_spec, source_label, allow_hidden=False
             i += 1
             continue
 
-        if not cmd_toks:
-            cmd_toks.append(t)
+        nxt_canon = None if pos_args else children.get(cur_canon, {}).get(t)
+        if nxt_canon is not None:
+            cur_canon = nxt_canon
+            has_route = True
             i += 1
             continue
 
-        candidate = 'kbdiag ' + ' '.join(cmd_toks + [t])
-        if not pos_args and candidate in entries:
-            cmd_toks.append(t)
-            i += 1
-            continue
+        if not has_route:
+            return f'{source_label}: unknown command route {"kbdiag " + t!r} in {raw_cmd!r}'
 
-        cur_path = 'kbdiag ' + ' '.join(cmd_toks)
-        cur_info = entries.get(cur_path)
+        cur_info = entries.get(cur_canon)
         if cur_info and cur_info['max_args'] > 0:
             pos_args.append(t)
             i += 1
             continue
-        return f'{source_label}: unknown subcommand or unexpected argument {t!r} for {cur_path!r} in {raw_cmd!r}'
+        return f'{source_label}: unknown subcommand or unexpected argument {t!r} for {cur_canon!r} in {raw_cmd!r}'
 
-    if not cmd_toks:
+    if not has_route:
         fnames = {fn for _, fn, _ in used_flags}
-        for fl, fn, _ in used_flags:
+        for fl, fn, val in used_flags:
             if fn not in root_flags:
                 return f'{source_label}: unknown root flag {fl!r} in {raw_cmd!r}'
+            terr = _validate_typed_flag_value(fl, flag_types.get(fn), val, 'kbdiag', source_label, raw_cmd)
+            if terr:
+                return terr
         if fnames & {'help', 'version'}:
             return None
         return f'{source_label}: unrecognized root invocation {raw_cmd!r}'
 
-    cpath = 'kbdiag ' + ' '.join(cmd_toks)
-    info = entries.get(cpath)
+    info = entries.get(cur_canon)
     if info is None:
-        return f'{source_label}: unknown command route {cpath!r} in {raw_cmd!r}'
+        return f'{source_label}: unknown command route {cur_canon!r} in {raw_cmd!r}'
     if not allow_hidden and info['hidden']:
-        return f'{source_label}: hidden compatibility command {cpath!r} disallowed in prose/examples ({raw_cmd!r})'
+        return f'{source_label}: hidden compatibility command {cur_canon!r} disallowed in prose/examples ({raw_cmd!r})'
 
     canon = info['canonical_path']
     allowed = info['flags']
     used_fnames = set()
+    flag_vals = {}
     for fl, fn, val in used_flags:
         if fn == 'version':
-            return f'{source_label}: {fl} is root-only, invalid on {cpath!r}'
+            return f'{source_label}: {fl} is root-only, invalid on {canon!r}'
         if fn not in allowed:
-            return f'{source_label}: unknown flag {fl!r} for {cpath!r} in {raw_cmd!r}'
+            return f'{source_label}: unknown flag {fl!r} for {canon!r} in {raw_cmd!r}'
         used_fnames.add(fn)
+        flag_vals[fn] = val
+        terr = _validate_typed_flag_value(fl, flag_types.get(fn), val, canon, source_label, raw_cmd)
+        if terr:
+            return terr
         if val is not None and not _is_placeholder_value(val):
             enum_allowed = ENUM_VALUES.get((canon, fn)) or ENUM_VALUES.get((None, fn))
             if enum_allowed is not None and val not in enum_allowed:
@@ -503,6 +547,9 @@ def _validate_cli_invocation(raw_cmd, cli_spec, source_label, allow_hidden=False
             return f'{source_label}: --id and positional query ID are mutually exclusive on {canon!r} in {raw_cmd!r}'
         if 'id' not in used_fnames and not pos_args:
             return f'{source_label}: {canon!r} requires --id=<signed-int64> or one positional query ID in {raw_cmd!r}'
+        raw_id = flag_vals['id'] if 'id' in used_fnames else pos_args[0]
+        if raw_id is None or (not _is_placeholder_value(raw_id) and not _is_decimal_int64(raw_id)):
+            return f'{source_label}: query ID must be a decimal signed int64, got {raw_id!r} in {raw_cmd!r}'
 
     if canon == 'kbdiag txn' and 'xid' in used_fnames and 'gid' in used_fnames:
         return f'{source_label}: --xid and --gid are mutually exclusive on {canon!r} in {raw_cmd!r}'
@@ -512,7 +559,7 @@ def _validate_cli_invocation(raw_cmd, cli_spec, source_label, allow_hidden=False
             bad = sorted(used_fnames & {'exact', 'exact-budget', 'limit', 'by', 'partitioned'})
             if bad:
                 return f'{source_label}: list-only flags {bad} cannot be used with single-table target on {canon!r} in {raw_cmd!r}'
-        elif 'catalog-only' in used_fnames:
+        elif 'catalog-only' in used_fnames and (flag_vals.get('catalog-only') is None or flag_vals['catalog-only'] in GO_BOOL_TRUE):
             return f'{source_label}: --catalog-only requires a single-table target on {canon!r} in {raw_cmd!r}'
 
     if canon == 'kbdiag object index' and pos_args:
@@ -520,7 +567,10 @@ def _validate_cli_invocation(raw_cmd, cli_spec, source_label, allow_hidden=False
         if bad:
             return f'{source_label}: list-only flags {bad} cannot be used with single-index target on {canon!r} in {raw_cmd!r}'
 
-    if 'schema' in used_fnames and 'all-schemas' in used_fnames:
+    all_schemas_enabled = 'all-schemas' in used_fnames and (
+        flag_vals.get('all-schemas') is None or flag_vals['all-schemas'] in GO_BOOL_TRUE
+    )
+    if 'schema' in used_fnames and all_schemas_enabled:
         return f'{source_label}: --schema and --all-schemas are mutually exclusive on {canon!r} in {raw_cmd!r}'
 
     return None
@@ -665,7 +715,7 @@ TRANSITION_GAPS = frozenset({
             'kbdiag ha summary',
         )
     ),
-    # L3 missing local (path, flag) pairs on current compact reference cards (37 EN + 37 ZH = 74)
+    # L3 missing route-scoped local (path, flag) pairs on current compact reference cards (58 EN + 58 ZH = 116)
     *(
         f'l3_flag:{lang}:{path}:{flag}'
         for lang in ('en', 'zh')
@@ -680,13 +730,26 @@ TRANSITION_GAPS = frozenset({
             ('kbdiag session', '--wait-type'),
             ('kbdiag lock', '--lock-wait-warn'),
             ('kbdiag txn', '--limit'),
+            ('kbdiag sql', '--by'),
+            ('kbdiag sql', '--limit'),
+            ('kbdiag sql', '--sql-db'),
+            ('kbdiag sql', '--sql-user'),
+            ('kbdiag sql show', '--sql-db'),
+            ('kbdiag sql show', '--sql-user'),
             ('kbdiag space db', '--limit'),
             ('kbdiag space tablespace', '--limit'),
             ('kbdiag object', '--all-schemas'),
+            ('kbdiag object', '--exact'),
+            ('kbdiag object', '--exact-budget'),
             ('kbdiag object', '--schema'),
             ('kbdiag object summary', '--all-schemas'),
+            ('kbdiag object summary', '--exact'),
+            ('kbdiag object summary', '--exact-budget'),
             ('kbdiag object summary', '--schema'),
             ('kbdiag object table', '--all-schemas'),
+            ('kbdiag object table', '--by'),
+            ('kbdiag object table', '--exact'),
+            ('kbdiag object table', '--exact-budget'),
             ('kbdiag object table', '--limit'),
             ('kbdiag object table', '--partitioned'),
             ('kbdiag object table', '--schema'),
@@ -697,6 +760,9 @@ TRANSITION_GAPS = frozenset({
             ('kbdiag object partition', '--schema'),
             ('kbdiag object partition', '--tree'),
             ('kbdiag object index', '--all-schemas'),
+            ('kbdiag object index', '--by'),
+            ('kbdiag object index', '--exact'),
+            ('kbdiag object index', '--exact-budget'),
             ('kbdiag object index', '--invalid'),
             ('kbdiag object index', '--limit'),
             ('kbdiag object index', '--schema'),
@@ -704,9 +770,14 @@ TRANSITION_GAPS = frozenset({
             ('kbdiag object seq', '--limit'),
             ('kbdiag object seq', '--schema'),
             ('kbdiag maint', '--all-schemas'),
+            ('kbdiag maint', '--schema'),
             ('kbdiag maint summary', '--all-schemas'),
+            ('kbdiag maint summary', '--schema'),
             ('kbdiag maint vacuum', '--all-schemas'),
+            ('kbdiag maint vacuum', '--limit'),
+            ('kbdiag maint vacuum', '--schema'),
             ('kbdiag maint freeze', '--all-schemas'),
+            ('kbdiag maint freeze', '--limit'),
         )
     ),
     # L2 planned new playbooks not yet authored (5 EN + 5 ZH = 10 files, 5 EN + 5 ZH = 10 index links)
@@ -723,10 +794,74 @@ TRANSITION_GAPS = frozenset({
 })
 
 
+def _extract_scoped_route_flags(card_text, cli_spec):
+    """Extract (canonical_path, --flag) pairs attributed to specific routes in examples or scoped rows."""
+    pairs = set()
+    children = cli_spec['children']
+    flag_types = cli_spec['flag_types']
+    short_flags = cli_spec['short_flags']
+    in_fence = False
+    for line in card_text.splitlines():
+        s = line.strip()
+        if s.startswith('```'):
+            in_fence = not in_fence
+            continue
+        cands = []
+        if in_fence:
+            cand = re.sub(r'^\s*(?:\$\s*)?', '', line)
+            if re.match(r'^(?:~/|\./)?kbdiag\s+\S', cand):
+                cands.append(cand)
+        else:
+            scoped_row = re.match(r'^\|\s*`(kbdiag(?:\s+[a-z-]+)+)`\s*\|\s*`(--[a-z0-9-]+)`\s*\|', s)
+            if scoped_row:
+                pairs.add((scoped_row.group(1), scoped_row.group(2)))
+            for span in re.findall(r'`([^`\n]+)`', line):
+                tok = span.strip()
+                if re.match(r'^(?:~/|\./)?kbdiag\s+\S', tok):
+                    cands.append(tok)
+        for raw in cands:
+            raw = re.sub(r'\s+#.*$', '', raw).strip()
+            for sep in (' | ', ' > ', ' >> ', ' 2>&1', ' && ', '; '):
+                if sep in raw:
+                    raw = raw.split(sep, 1)[0].strip()
+            m2 = re.match(r'^(?:~/|\./)?kbdiag(?:\s+(.*))?$', raw)
+            if not m2:
+                continue
+            try:
+                toks = shlex.split(m2.group(1) or '')
+            except ValueError:
+                toks = (m2.group(1) or '').split()
+            cur = 'kbdiag'
+            used = set()
+            i = 0
+            while i < len(toks):
+                t = toks[i]
+                if t == '--':
+                    break
+                if t.startswith('-') and t != '-':
+                    fl, has_eq, _ = t.partition('=')
+                    fn = short_flags.get(fl, fl.lstrip('-'))
+                    used.add('--' + fn)
+                    if not has_eq and flag_types.get(fn) and flag_types[fn] != 'bool':
+                        i += 2
+                    else:
+                        i += 1
+                else:
+                    nxt = children.get(cur, {}).get(t)
+                    if nxt:
+                        cur = nxt
+                    i += 1
+            if cur != 'kbdiag':
+                for fl in used:
+                    pairs.add((cur, fl))
+    return pairs
+
+
 def compute_coverage_gaps(repo_root, manifest_path=MANIFEST_PATH, cases_path=CASES_PATH):
     """Independently compute actual L2/L3/L4/JSON-op/matrix coverage gaps from manifest and cases.json."""
     gaps = set()
     entries = json.loads(manifest_path.read_text(encoding='utf-8'))
+    cli_spec = _build_cli_spec(entries)
     root_entry = next((e for e in entries if e.get('path') == 'kbdiag'), {})
     visible_non_root = [e for e in entries[1:] if not e.get('hidden')]
     global_flags = [gf['name'] for gf in (root_entry.get('local_flags') or [])]
@@ -734,20 +869,38 @@ def compute_coverage_gaps(repo_root, manifest_path=MANIFEST_PATH, cases_path=CAS
     cases = json.loads(cases_path.read_text(encoding='utf-8')) if cases_path.is_file() else []
     case_ids = [c['id'] for c in cases]
 
+    family_flag_routes = {}
+    for e in visible_non_root:
+        top = e['path'].split()[1]
+        for lf in e.get('local_flags') or []:
+            family_flag_routes.setdefault((top, lf['name']), []).append(e['path'])
+
     for lang, suffix in (('en', '.md'), ('zh', '.zh.md')):
-        # 1. L3 visible non-root paths (36) & local (path, flag) pairs (84)
+        # 1. L3 visible non-root paths (36) & route-scoped local (path, flag) pairs (84)
+        card_cache = {}
+        scoped_cache = {}
         for e in visible_non_root:
             parts = e['path'].split()
             top = parts[1]
             sub = ' '.join(parts[1:])
-            card_path = repo_root / f'content/docs/reference/{top}{suffix}'
-            card_text = card_path.read_text(encoding='utf-8') if card_path.is_file() else ''
+            if top not in card_cache:
+                card_path = repo_root / f'content/docs/reference/{top}{suffix}'
+                text = card_path.read_text(encoding='utf-8') if card_path.is_file() else ''
+                card_cache[top] = text
+                scoped_cache[top] = _extract_scoped_route_flags(text, cli_spec)
+            card_text = card_cache[top]
+            scoped_pairs = scoped_cache[top]
             if sub not in card_text and e['path'] not in card_text:
                 gaps.add(f'l3_path:{lang}:{e["path"]}')
             for lf in e.get('local_flags') or []:
                 fname = f'--{lf["name"]}'
-                if not re.search(rf'(?<![A-Za-z0-9-]){re.escape(fname)}(?![A-Za-z0-9-])', card_text):
-                    gaps.add(f'l3_flag:{lang}:{e["path"]}:{fname}')
+                if (e['path'], fname) in scoped_pairs:
+                    continue
+                # A prose mention covers a route unambiguously only when no sibling route in the same family declares that flag.
+                sole_owner = len(family_flag_routes[(top, lf['name'])]) == 1
+                if sole_owner and re.search(rf'(?<![A-Za-z0-9-]){re.escape(fname)}(?![A-Za-z0-9-])', card_text):
+                    continue
+                gaps.add(f'l3_flag:{lang}:{e["path"]}:{fname}')
 
         # 2. L4 global flags (10) in cli-reference
         cli_ref_path = repo_root / f'content/docs/cli-reference{suffix}'

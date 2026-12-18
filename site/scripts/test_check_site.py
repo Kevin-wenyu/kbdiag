@@ -465,6 +465,14 @@ class ReconciliationTests(unittest.TestCase):
             'kbdiag progress',
             'kbdiag repl',
             'kbdiag vacuum',
+            'kbdiag session --limit=ten',
+            'kbdiag session --limit ten',
+            'kbdiag status sample --duration=bogus',
+            'kbdiag lock --tree=maybe',
+            'kbdiag sql show --id=',
+            'kbdiag sql show --id=abc',
+            'kbdiag sql show abc',
+            'kbdiag object table --schema=public --all-schemas=true',
         ]
         for cmd in must_reject:
             with self.subTest(reject=cmd):
@@ -476,6 +484,8 @@ class ReconciliationTests(unittest.TestCase):
             'kbdiag sql show --id=0',
             'kbdiag object index --invalid --unused',
             'kbdiag check --json --html ./patrol.html',
+            'kbdiag obj tables',
+            'kbdiag object table --schema=public --all-schemas=false',
         ]
         for cmd in must_allow:
             with self.subTest(allow=cmd):
@@ -539,6 +549,11 @@ class ReconciliationTests(unittest.TestCase):
             self.assertTrue(
                 any('Stale TRANSITION_GAPS exemption' in e and 'l3_path:en:kbdiag ha summary' in e for e in stale_errors)
             )
+
+            # 2c. A flag documented only on a sibling route (`sql top --limit`) must NOT credit `kbdiag sql --limit`
+            gaps = module.compute_coverage_gaps(self.REPO_ROOT, self.MANIFEST_PATH, module.CASES_PATH)
+            self.assertIn('l3_flag:en:kbdiag sql:--limit', gaps)
+            self.assertNotIn('l3_flag:en:kbdiag sql top:--limit', gaps)
 
 if __name__=='__main__':
     unittest.main()
