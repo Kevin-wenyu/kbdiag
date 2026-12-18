@@ -580,21 +580,22 @@ class ReconciliationTests(unittest.TestCase):
             cli_ref.write_text((self.REPO_ROOT / 'content/docs/cli-reference.md').read_text(encoding='utf-8'))
             rr.write_text((self.REPO_ROOT / 'content/docs/get-started/reading-results.md').read_text(encoding='utf-8'))
             mx.write_text((self.REPO_ROOT / 'content/docs/command-matrix.md').read_text(encoding='utf-8'))
-            ha_card = root / 'content/docs/reference/ha.md'
-            ha_card.write_text(ha_card.read_text(encoding='utf-8') + '\nUse `kbdiag ha summary`.\n', encoding='utf-8')
+            new_pb = root / 'content/docs/scenarios/disk-and-wal.md'
+            new_pb.write_text('# Disk and WAL\n', encoding='utf-8')
             stale_errors = module.validate_coverage_gaps(root, self.MANIFEST_PATH, module.CASES_PATH)
             self.assertTrue(
-                any('Stale TRANSITION_GAPS exemption' in e and 'l3_path:en:kbdiag ha summary' in e for e in stale_errors)
+                any('Stale TRANSITION_GAPS exemption' in e and 'l2_playbook:en:disk-and-wal' in e for e in stale_errors)
             )
+            new_pb.unlink()
 
-            # 2c. A flag documented only on a sibling route (`sql top --limit`) must NOT credit `kbdiag sql --limit`,
-            # while prose explicitly naming routes (`vacuum` and `freeze` with `--limit`) credits only those named routes.
+            # 2c. Real repo has ZERO L3 gaps (only the 20 planned L2 items remain), and a flag documented only on a sibling route (`sql top --limit`) must NOT credit `kbdiag sql --limit`.
             gaps = module.compute_coverage_gaps(self.REPO_ROOT, self.MANIFEST_PATH, module.CASES_PATH)
-            self.assertIn('l3_flag:en:kbdiag sql:--limit', gaps)
-            self.assertNotIn('l3_flag:en:kbdiag sql top:--limit', gaps)
-            for lang in ('en', 'zh'):
-                self.assertNotIn(f'l3_flag:{lang}:kbdiag maint vacuum:--limit', gaps)
-                self.assertNotIn(f'l3_flag:{lang}:kbdiag maint freeze:--limit', gaps)
+            self.assertEqual(len(gaps), 20)
+            self.assertFalse(any(g.startswith('l3_') for g in gaps))
+            cli_spec = module._build_cli_spec(json.loads(self.MANIFEST_PATH.read_text(encoding='utf-8')))
+            sql_top_only_pairs = module._extract_scoped_route_flags('```bash\nkbdiag sql top --limit 10\n```\n', 'sql', cli_spec)
+            self.assertIn(('kbdiag sql top', '--limit'), sql_top_only_pairs)
+            self.assertNotIn(('kbdiag sql', '--limit'), sql_top_only_pairs)
 
             # 2d. Scoped flag rows on reference cards pass example validation (even for `sql show`) while still checking description examples and rejecting `---flag`.
             sql_card = root / 'content/docs/reference/sql.md'
@@ -640,6 +641,9 @@ class ReconciliationTests(unittest.TestCase):
             # 2f. P1-03 adversarial coverage checks: no prose-substring path credit, standalone parent vs subcommand, no wrong-sibling sole-owner credit
             ha_en_orig = (self.REPO_ROOT / 'content/docs/reference/ha.md').read_text(encoding='utf-8')
             ha_card = root / 'content/docs/reference/ha.md'
+            ha_no_events = '\n'.join(
+                ln for ln in ha_en_orig.splitlines() if '--events-limit' not in ln
+            ) + '\n'
 
             # (a) Removing `kbdiag ha repl` and writing plain prose "Compare ha replication lag across nodes." must report gap
             ha_no_repl = re.sub(r'kbdiag ha repl[^\n]*', 'Compare ha replication lag across nodes.', ha_en_orig)
@@ -652,7 +656,8 @@ class ReconciliationTests(unittest.TestCase):
 
             # (b) Removing standalone `kbdiag ha` while retaining subcommands must report gap for `kbdiag ha`
             ha_no_parent = '\n'.join(
-                ln for ln in ha_en_orig.splitlines() if ln.strip() != 'kbdiag ha'
+                ln for ln in ha_en_orig.splitlines()
+                if not re.search(r'(?:^|`)(?:kbdiag ha)(?:`|\s*$)', ln.strip())
             ) + '\n'
             ha_card.write_text(ha_no_parent, encoding='utf-8')
             self.assertIn(
@@ -660,8 +665,8 @@ class ReconciliationTests(unittest.TestCase):
                 module.compute_coverage_gaps(root, self.MANIFEST_PATH, module.CASES_PATH),
             )
 
-            # (c) Removing `--events-limit 5` on `ha cluster` and writing "`slots` supports `--events-limit`." must report gap
-            ha_wrong_sibling = ha_en_orig.replace('--events-limit 5', '') + '\n`slots` supports `--events-limit`.\n'
+            # (c) Removing `--events-limit` on `ha cluster` and writing "`slots` supports `--events-limit`." must report gap
+            ha_wrong_sibling = ha_no_events + '\n`slots` supports `--events-limit`.\n'
             ha_card.write_text(ha_wrong_sibling, encoding='utf-8')
             self.assertIn(
                 'l3_flag:en:kbdiag ha cluster:--events-limit',
@@ -669,10 +674,7 @@ class ReconciliationTests(unittest.TestCase):
             )
 
             # (d) Invalid compound fenced example (`export ...; kbdiag ... --events-limit=-5`) must fail BOTH example validation AND earn NO coverage credit
-            ha_bad_export = ha_en_orig.replace(
-                'kbdiag ha cluster -d esrep --events-limit 5',
-                'export KINGBASE_HOST=localhost; kbdiag ha cluster -d esrep --events-limit=-5',
-            )
+            ha_bad_export = ha_no_events + '\n```bash\nexport KINGBASE_HOST=localhost; kbdiag ha cluster -d esrep --events-limit=-5\n```\n'
             ha_card.write_text(ha_bad_export, encoding='utf-8')
             self.assertTrue(
                 any('--events-limit' in e for e in module.validate_examples_and_format(root, self.MANIFEST_PATH, module.CASES_PATH))
@@ -683,10 +685,7 @@ class ReconciliationTests(unittest.TestCase):
             )
 
             # (e) Redirected fenced example with trailing bogus flag must fail BOTH example validation AND earn NO coverage credit
-            ha_bad_redir = ha_en_orig.replace(
-                'kbdiag ha cluster -d esrep --events-limit 5',
-                'kbdiag ha cluster -d esrep --events-limit 5 >/dev/null --bogus',
-            )
+            ha_bad_redir = ha_no_events + '\n```bash\nkbdiag ha cluster -d esrep --events-limit 5 >/dev/null --bogus\n```\n'
             ha_card.write_text(ha_bad_redir, encoding='utf-8')
             self.assertTrue(
                 any('--bogus' in e for e in module.validate_examples_and_format(root, self.MANIFEST_PATH, module.CASES_PATH))
@@ -697,17 +696,14 @@ class ReconciliationTests(unittest.TestCase):
             )
 
             # (f) Annotated shell fences (`bash {linenos=true}`) must be validated AND earn coverage when valid
-            ha_annotated_ok = ha_en_orig.replace('```bash', '```bash {linenos=true}')
+            ha_annotated_ok = ha_no_events + '\n```bash {linenos=true}\nkbdiag ha cluster -d esrep --events-limit 5\n```\n'
             ha_card.write_text(ha_annotated_ok, encoding='utf-8')
             self.assertEqual(module.validate_examples_and_format(root, self.MANIFEST_PATH, module.CASES_PATH), [])
             self.assertNotIn(
                 'l3_flag:en:kbdiag ha cluster:--events-limit',
                 module.compute_coverage_gaps(root, self.MANIFEST_PATH, module.CASES_PATH),
             )
-            ha_annotated_bad = ha_annotated_ok.replace(
-                'kbdiag ha cluster -d esrep --events-limit 5',
-                'kbdiag ha cluster -d esrep --events-limit 5 --bogus',
-            )
+            ha_annotated_bad = ha_no_events + '\n```bash {linenos=true}\nkbdiag ha cluster -d esrep --events-limit 5 --bogus\n```\n'
             ha_card.write_text(ha_annotated_bad, encoding='utf-8')
             self.assertTrue(
                 any('--bogus' in e for e in module.validate_examples_and_format(root, self.MANIFEST_PATH, module.CASES_PATH))
@@ -723,7 +719,7 @@ class ReconciliationTests(unittest.TestCase):
                 'kbdiag ha cluster -d esrep --events-limit 5 >',
             ):
                 ha_card.write_text(
-                    ha_en_orig.replace('kbdiag ha cluster -d esrep --events-limit 5', bad_line),
+                    ha_no_events + f'\n```bash\n{bad_line}\n```\n',
                     encoding='utf-8',
                 )
                 self.assertTrue(
@@ -736,7 +732,6 @@ class ReconciliationTests(unittest.TestCase):
                 )
 
             # (h) Four-backtick `text` fence is NOT shell (no validation/coverage), while four-backtick `bash {linenos=true}` IS shell
-            ha_no_events = ha_en_orig.replace('--events-limit 5', '')
             ha_card.write_text(
                 ha_no_events + '\n````text\nkbdiag ha cluster -d esrep --events-limit 5\n````\n',
                 encoding='utf-8',

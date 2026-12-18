@@ -1,5 +1,23 @@
 // Project stylesheet overrides loaded at the end of OINK's `assets/scss/td/_main.scss`.
 //
+// Ensure WCAG AA (>= 4.5:1) contrast on Light-mode muted shell chrome, TOC/sidebar links,
+// active pill labels, and inline code without altering Dark mode.
+:root:not([data-bs-theme='dark']),
+[data-bs-theme='light'] {
+  --bs-secondary-color: #46576b;
+  --bs-tertiary-color: #46576b;
+  --td-shell-muted-fg: #46576b;
+  --td-muted: #46576b;
+  --td-accent: #1e5788;
+  --td-accent-rgb: 30, 87, 136;
+  --bs-link-color: #1e5788;
+  --bs-link-color-rgb: 30, 87, 136;
+  --td-shell-primary: #1e5788;
+  --td-shell-row-selected-fg: #1b4f7c;
+  --bs-code-color: #1e5788;
+  --td-code-inline-fg: #1e5788;
+}
+
 // Fix Light-mode readability of the dark terminal `code-plate` on the home page:
 // OINK's `[data-bs-theme='dark'] .chroma` sets `color: inherit` (specificity 0,2,0),
 // which outranks `.td-landing-codeplate pre` (0,1,1) and inherits Light-mode body ink

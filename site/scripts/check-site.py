@@ -1090,90 +1090,12 @@ PLANNED_L2_PLAYBOOKS = (
     'patrol-and-inventory',
 )
 
-# Exact transitional coverage exemptions tracked during docs refactor Phase 1.
+# Exact transitional coverage exemptions tracked during docs refactor Phase 2.
+# All L1/L3/L4 exemptions (36/36 canonical routes, 84/84 scoped local flags, 10/10 global flags,
+# 34/34 JSON ops, 175/175 matrix cases) are now zeroed out; only PR #44's 5 planned L2 playbooks
+# and their 5 index links remain (10 EN + 10 ZH = 20 items).
 # Bidirectional gate: adding an untracked gap OR fixing an item without removing its exemption fails CI.
 TRANSITION_GAPS = frozenset({
-    # L3 missing canonical subcommand routes (3 EN + 3 ZH = 6)
-    *(
-        f'l3_path:{lang}:{path}'
-        for lang in ('en', 'zh')
-        for path in (
-            'kbdiag object summary',
-            'kbdiag maint summary',
-            'kbdiag ha summary',
-        )
-    ),
-    # L3 missing route-scoped local (path, flag) pairs on current compact reference cards (64 EN + 64 ZH = 128)
-    *(
-        f'l3_flag:{lang}:{path}:{flag}'
-        for lang in ('en', 'zh')
-        for path, flag in (
-            ('kbdiag check', '--html-raw-sql'),
-            ('kbdiag session', '--app'),
-            ('kbdiag session', '--idle-in-txn-warn'),
-            ('kbdiag session', '--limit'),
-            ('kbdiag session', '--lock-wait-warn'),
-            ('kbdiag session', '--min-xact-age'),
-            ('kbdiag session', '--session-db'),
-            ('kbdiag session', '--session-user'),
-            ('kbdiag session', '--sort'),
-            ('kbdiag session', '--sql-len'),
-            ('kbdiag session', '--state'),
-            ('kbdiag session', '--wait-type'),
-            ('kbdiag lock', '--limit'),
-            ('kbdiag lock', '--lock-wait-warn'),
-            ('kbdiag txn', '--limit'),
-            ('kbdiag txn', '--prepared-warn'),
-            ('kbdiag txn', '--xact-warn'),
-            ('kbdiag sql', '--by'),
-            ('kbdiag sql', '--limit'),
-            ('kbdiag sql', '--sql-db'),
-            ('kbdiag sql', '--sql-user'),
-            ('kbdiag sql show', '--sql-db'),
-            ('kbdiag sql show', '--sql-user'),
-            ('kbdiag space db', '--limit'),
-            ('kbdiag space tablespace', '--limit'),
-            ('kbdiag object', '--all-schemas'),
-            ('kbdiag object', '--exact'),
-            ('kbdiag object', '--exact-budget'),
-            ('kbdiag object', '--schema'),
-            ('kbdiag object summary', '--all-schemas'),
-            ('kbdiag object summary', '--exact'),
-            ('kbdiag object summary', '--exact-budget'),
-            ('kbdiag object summary', '--schema'),
-            ('kbdiag object table', '--all-schemas'),
-            ('kbdiag object table', '--by'),
-            ('kbdiag object table', '--catalog-only'),
-            ('kbdiag object table', '--exact'),
-            ('kbdiag object table', '--exact-budget'),
-            ('kbdiag object table', '--limit'),
-            ('kbdiag object table', '--partitioned'),
-            ('kbdiag object table', '--schema'),
-            ('kbdiag object partition', '--all-schemas'),
-            ('kbdiag object partition', '--bounds'),
-            ('kbdiag object partition', '--group-by'),
-            ('kbdiag object partition', '--limit'),
-            ('kbdiag object partition', '--schema'),
-            ('kbdiag object partition', '--tree'),
-            ('kbdiag object index', '--all-schemas'),
-            ('kbdiag object index', '--by'),
-            ('kbdiag object index', '--exact'),
-            ('kbdiag object index', '--exact-budget'),
-            ('kbdiag object index', '--invalid'),
-            ('kbdiag object index', '--limit'),
-            ('kbdiag object index', '--schema'),
-            ('kbdiag object seq', '--all-schemas'),
-            ('kbdiag object seq', '--limit'),
-            ('kbdiag object seq', '--schema'),
-            ('kbdiag maint', '--all-schemas'),
-            ('kbdiag maint', '--schema'),
-            ('kbdiag maint summary', '--all-schemas'),
-            ('kbdiag maint summary', '--schema'),
-            ('kbdiag maint vacuum', '--all-schemas'),
-            ('kbdiag maint vacuum', '--schema'),
-            ('kbdiag maint freeze', '--all-schemas'),
-        )
-    ),
     # L2 planned new playbooks not yet authored (5 EN + 5 ZH = 10 files, 5 EN + 5 ZH = 10 index links)
     *(
         f'l2_playbook:{lang}:{slug}'
