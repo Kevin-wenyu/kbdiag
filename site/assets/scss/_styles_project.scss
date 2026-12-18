@@ -1,0 +1,34 @@
+// Project stylesheet overrides loaded at the end of OINK's `assets/scss/td/_main.scss`.
+//
+// Fix Light-mode readability of the dark terminal `code-plate` on the home page:
+// OINK's `[data-bs-theme='dark'] .chroma` sets `color: inherit` (specificity 0,2,0),
+// which outranks `.td-landing-codeplate pre` (0,1,1) and inherits Light-mode body ink
+// (#16222e) onto the dark `--td-terminal` canvas (#0a0f16, contrast 1.19:1).
+.td-landing-codeplate {
+  color: #e6edf3;
+
+  &__head b {
+    color: rgba(226, 234, 244, 0.84);
+  }
+
+  &[data-bs-theme='dark'] .chroma,
+  pre.chroma,
+  pre.chroma code {
+    color: #e6edf3;
+  }
+
+  &[data-bs-theme='dark'] .chroma {
+    .c,
+    .ch,
+    .cm,
+    .c1,
+    .cs,
+    .cp,
+    .cpf,
+    .go,
+    .ln,
+    .lnt {
+      color: #a6b5c8;
+    }
+  }
+}

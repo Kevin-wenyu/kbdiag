@@ -536,6 +536,51 @@ class Page(HTMLParser):
         self.text.append(text)
 
 
+CODEPLATE_RULE_RE = re.compile(r'([^{}]+)\{([^{}]*)\}')
+CODEPLATE_TARGET_SELECTOR_RE = re.compile(
+    r'^\.td-landing-codeplate\[data-bs-theme=["\']?dark["\']?\]\s+\.chroma$'
+)
+CSS_COLOR_DECL_RE = re.compile(r'(?:^|;)\s*color\s*:\s*#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})\b')
+
+
+def _hex_contrast_on_terminal(hex_color):
+    """Compute WCAG 2.1 contrast ratio of #RGB/#RRGGBB against dark terminal #0a0f16."""
+    if len(hex_color) == 3:
+        hex_color = ''.join(ch * 2 for ch in hex_color)
+    rgb = tuple(int(hex_color[i:i + 2], 16) for i in (0, 2, 4))
+
+    def rel_lum(c):
+        vals = []
+        for v in c:
+            s = v / 255.0
+            vals.append(s / 12.92 if s <= 0.04045 else ((s + 0.055) / 1.055) ** 2.4)
+        return 0.2126 * vals[0] + 0.7152 * vals[1] + 0.0722 * vals[2]
+
+    l1, l2 = rel_lum(rgb), rel_lum((10, 15, 22))
+    return (max(l1, l2) + 0.05) / (min(l1, l2) + 0.05)
+
+
+def validate_built_css_contrast(root, css_paths):
+    """Verify compiled main CSS sets a high-contrast (>=7.0) foreground on dark code-plate .chroma."""
+    main_css = [p for p in css_paths if p.name.startswith('main') and p.suffix == '.css' and p.is_file()]
+    if not main_css:
+        return ['Built HTML does not reference a compiled main*.css stylesheet']
+    for css_path in main_css:
+        text = css_path.read_text(encoding='utf-8')
+        last_color = None
+        for selectors, body in CODEPLATE_RULE_RE.findall(text):
+            members = [' '.join(s.strip().split()) for s in selectors.split(',')]
+            if any(CODEPLATE_TARGET_SELECTOR_RE.match(m) for m in members):
+                for match in CSS_COLOR_DECL_RE.finditer(body):
+                    last_color = match.group(1)
+        if last_color is not None and _hex_contrast_on_terminal(last_color) >= 7.0:
+            return []
+    return [
+        f'Compiled main CSS ({main_css[0].relative_to(root).as_posix()}) missing '
+        f'high-contrast (>=7.0) color on .td-landing-codeplate[data-bs-theme=dark] .chroma'
+    ]
+
+
 def validate(root, base, required=None):
     root = root.resolve()
     base = base.rstrip('/') + '/'
@@ -561,6 +606,7 @@ def validate(root, base, required=None):
         return path, unquote(target.fragment)
 
     indexes = set()
+    css_paths = set()
     for path, page in pages.items():
         rel = path.relative_to(root).as_posix()
         for tag in sorted(page.bad_tags):
@@ -573,8 +619,11 @@ def validate(root, base, required=None):
             checks += 1
             if not target.is_file():
                 errors.append(f'{rel}: missing target {link}')
-            elif anchor and target in pages and anchor not in pages[target].ids:
-                errors.append(f'{rel}: missing anchor {link}')
+            else:
+                if target.suffix == '.css' and rel == 'index.html':
+                    css_paths.add(target)
+                if anchor and target in pages and anchor not in pages[target].ids:
+                    errors.append(f'{rel}: missing anchor {link}')
         for link in page.indexes:
             target, _ = local_target(source, link)
             if target:
@@ -609,6 +658,8 @@ def validate(root, base, required=None):
                 errors.append(f'Unexpected reference output: {prefix}{unexpected}')
     if required and not indexes:
         errors.append('No search indexes referenced by rendered HTML')
+    if required:
+        errors.extend(validate_built_css_contrast(root, sorted(css_paths)))
     for index in indexes:
         try:
             data = json.loads(index.read_text())

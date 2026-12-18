@@ -59,6 +59,41 @@ class ValidationTests(unittest.TestCase):
         errors = self.check('<p>run kbdiag session <pid></p>')
         self.assertTrue(any('<pid>' in e for e in errors))
 
+    def test_built_css_contrast_guard_accepts_override_and_rejects_missing(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            css = root / 'scss' / 'main.min.deadbeef.css'
+            css.parent.mkdir(parents=True, exist_ok=True)
+            css.write_text(
+                '.td-landing-codeplate{color:#e6edf3}'
+                '.td-landing-codeplate[data-bs-theme=dark] .chroma,.td-landing-codeplate pre.chroma{color:#e6edf3}',
+                encoding='utf-8',
+            )
+            self.assertEqual(module.validate_built_css_contrast(root, [css]), [])
+
+            bad_cases = [
+                ('missing override', '[data-bs-theme=dark] .chroma{color:inherit}'),
+                ('dark foreground', '.td-landing-codeplate[data-bs-theme=dark] .chroma{color:#16222e}'),
+                ('token-only descendant', '.td-landing-codeplate[data-bs-theme=dark] .chroma .c{color:#a6b5c8}'),
+                ('background-color only', '.td-landing-codeplate[data-bs-theme=dark] .chroma{background-color:#e6edf3}'),
+            ]
+            for label, content in bad_cases:
+                with self.subTest(case=label):
+                    css.write_text(content, encoding='utf-8')
+                    errors = module.validate_built_css_contrast(root, [css])
+                    self.assertTrue(any('td-landing-codeplate' in e for e in errors), f'{label} should fail: {errors}')
+
+            missing_errors = module.validate_built_css_contrast(root, [])
+            self.assertTrue(any('main*.css' in e for e in missing_errors))
+
+    def test_project_scss_defines_codeplate_contrast_override(self):
+        scss_path = Path(__file__).resolve().parent.parent / 'assets' / 'scss' / '_styles_project.scss'
+        self.assertTrue(scss_path.is_file(), 'Missing OINK override site/assets/scss/_styles_project.scss')
+        text = scss_path.read_text(encoding='utf-8')
+        self.assertIn('.td-landing-codeplate', text)
+        self.assertIn("[data-bs-theme='dark'] .chroma", text)
+        self.assertIn('#e6edf3', text)
+
 
 class SourceTests(unittest.TestCase):
     def fixture(self, root):
