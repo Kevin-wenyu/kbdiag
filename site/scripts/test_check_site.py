@@ -872,6 +872,8 @@ class ReconciliationTests(unittest.TestCase):
                 '\n> ```markdown\n> [Lock waits]({{< relref "/docs/scenarios/lock-waits" >}})\n> ```\n',
                 '\n- example:\n  ~~~text\n  [Lock waits]({{< relref "/docs/scenarios/lock-waits" >}})\n  ~~~\n',
                 '\n``\n[Lock waits]({{< relref "/docs/scenarios/lock-waits" >}})\n``\n',
+                '\n```text\n- ```\n[Lock waits]({{< relref "/docs/scenarios/lock-waits" >}})\n```\n',
+                '\nShow `` ` `` here. <!-- draft\n[Lock waits]({{< relref "/docs/scenarios/lock-waits" >}})\n-->\n',
             ):
                 docs_idx.write_text(
                     docs_idx_saved.replace(
@@ -885,14 +887,37 @@ class ReconciliationTests(unittest.TestCase):
                     any('Coverage regression' in e and 'l1_playbook_link:en:lock-waits' in e for e in reg),
                     f'expected l1_playbook_link regression for replacement {replacement!r}, got {reg}',
                 )
+            # Valid edge cases that MUST keep passing:
+            # 1) code-only link label, 2) commented unmatched fence, 3) 4-space indented ``` before table,
+            # 4) literal `<!--` inside double-backtick span, 5) unclosed fence inside prior list item,
+            # 6) unmatched backticks in adjacent bullets around a real link.
             docs_idx.write_text(
                 docs_idx_saved.replace(
                     '[Lock waits & blocking chains]({{< relref "/docs/scenarios/lock-waits" >}})',
                     '[`lock-waits`]({{< relref "/docs/scenarios/lock-waits" >}})',
                 ).replace(
                     '## Jump by symptom {#symptoms}',
-                    '<!--\n```bash\ncommented unmatched fence\n-->\n\n## Jump by symptom {#symptoms}',
+                    '<!--\n```bash\ncommented unmatched fence\n-->\n\n'
+                    '    ```\n\n'
+                    'Show ``<!--`` here.\n\n'
+                    '- ```text\n  unclosed fence in prior bullet\n'
+                    '- unmatched ` backtick in bullet 1\n'
+                    '- real text bullet 2\n'
+                    '- unmatched ` backtick in bullet 3\n\n'
+                    '## Jump by symptom {#symptoms}',
                 ),
+                encoding='utf-8',
+            )
+            self.assertEqual(module.validate_coverage_gaps(root, self.MANIFEST_PATH, module.CASES_PATH), [])
+            # Link in a list item between adjacent list items containing unmatched backticks must still count.
+            docs_idx.write_text(
+                docs_idx_saved.replace(
+                    '[Lock waits & blocking chains]({{< relref "/docs/scenarios/lock-waits" >}})',
+                    'plain text',
+                )
+                + '\n- unmatched ` backtick 1\n'
+                + '- [Lock waits]({{< relref "/docs/scenarios/lock-waits" >}})\n'
+                + '- unmatched ` backtick 2\n',
                 encoding='utf-8',
             )
             self.assertEqual(module.validate_coverage_gaps(root, self.MANIFEST_PATH, module.CASES_PATH), [])

@@ -1286,40 +1286,162 @@ _MD_RELREF_LINK_RE = re.compile(
 )
 
 
-_CONTAINER_PREFIX_RE = re.compile(r'^(?P<bq>(?:\s*>\s*)*)(?:(?:\s*(?:[-*+]|\d+[.)])\s+)|\s*)')
+_LIST_ITEM_RE = re.compile(r'^ {0,3}(?:[-*+]|\d+[.)])(?: +|$)')
+
+
+def _strip_bq_prefixes(line, max_count=10):
+    """Strip up to max_count CommonMark blockquote '>' prefixes."""
+    rest = line
+    count = 0
+    while count < max_count:
+        m = re.match(r'^ {0,3}> ?', rest)
+        if not m:
+            break
+        rest = rest[m.end():]
+        count += 1
+    return count, rest
+
+
+def _mask_inline_code_and_comments(text):
+    """Mask inline code spans (honoring matching backtick runs and escapes) and strip HTML comments left-to-right."""
+    out = []
+    i = 0
+    n = len(text)
+    while i < n:
+        ch = text[i]
+        if ch == '\\' and i + 1 < n:
+            out.append(text[i:i + 2])
+            i += 2
+            continue
+        if ch == '`':
+            j = i
+            while j < n and text[j] == '`':
+                j += 1
+            ticks = text[i:j]
+            k = j
+            found = -1
+            while True:
+                pos = text.find(ticks, k)
+                if pos == -1:
+                    break
+                before_ok = (pos == j) or (text[pos - 1] != '`')
+                after_ok = (pos + len(ticks) == n) or (text[pos + len(ticks)] != '`')
+                if before_ok and after_ok:
+                    found = pos
+                    break
+                k = pos + 1
+            if found != -1:
+                out.append('CODE')
+                i = found + len(ticks)
+            else:
+                out.append(ticks)
+                i = j
+            continue
+        if text.startswith('<!--', i):
+            end = text.find('-->', i + 4)
+            if end == -1:
+                return ''.join(out), True
+            i = end + 3
+            continue
+        out.append(ch)
+        i += 1
+    return ''.join(out), False
+
+
+def _scan_line_comments(line):
+    """Strip complete single-line HTML comments outside inline code spans/escapes and report whether an unclosed '<!--' starts."""
+    out = []
+    i = 0
+    n = len(line)
+    while i < n:
+        ch = line[i]
+        if ch == '\\' and i + 1 < n:
+            out.append(line[i:i + 2])
+            i += 2
+            continue
+        if ch == '`':
+            j = i
+            while j < n and line[j] == '`':
+                j += 1
+            ticks = line[i:j]
+            k = j
+            found = -1
+            while True:
+                pos = line.find(ticks, k)
+                if pos == -1:
+                    break
+                before_ok = (pos == j) or (line[pos - 1] != '`')
+                after_ok = (pos + len(ticks) == n) or (line[pos + len(ticks)] != '`')
+                if before_ok and after_ok:
+                    found = pos
+                    break
+                k = pos + 1
+            if found != -1:
+                out.append(line[i:found + len(ticks)])
+                i = found + len(ticks)
+            else:
+                out.append(ticks)
+                i = j
+            continue
+        if line.startswith('<!--', i):
+            end = line.find('-->', i + 4)
+            if end == -1:
+                return ''.join(out), True
+            i = end + 3
+            continue
+        out.append(ch)
+        i += 1
+    return ''.join(out), False
 
 
 def _extract_markdown_relref_targets(text):
-    """Return normalized target paths of clickable Markdown relref links, excluding fences (incl. nested), code spans (incl. multiline), HTML comments, escaped brackets, and images."""
+    """Return normalized target paths of clickable Markdown relref links, respecting CommonMark fences, containers, comments, inline code spans, escapes, and images."""
     body = text
     if body.startswith('---\n'):
         parts = body.split('\n---\n', 1)
         if len(parts) == 2:
             body = parts[1]
-    # Track HTML comments and fenced blocks (including fences nested inside blockquotes/lists) in a single pass.
-    kept_lines = []
+
+    blocks = []
+    cur_block = []
+
+    def flush_block():
+        if cur_block:
+            blocks.append('\n'.join(cur_block))
+            cur_block.clear()
+
     in_fence = False
     fence_char = ''
     fence_len = 0
     fence_bq_depth = 0
+    fence_min_indent = 0
     in_comment = False
+    list_indent = 0
+    prev_bq_depth = 0
+
     for raw_line in body.splitlines():
         if in_fence:
-            cm = _CONTAINER_PREFIX_RE.match(raw_line)
-            bq_depth = cm.group('bq').count('>') if cm else 0
-            if fence_bq_depth > 0 and bq_depth < fence_bq_depth:
-                # Leaving the enclosing blockquote closes the nested fence.
+            bq_n, rest = _strip_bq_prefixes(raw_line, fence_bq_depth)
+            if fence_bq_depth > 0 and bq_n < fence_bq_depth:
                 in_fence = False
-                fence_char = ''
-                fence_len = 0
-                fence_bq_depth = 0
+                flush_block()
+            elif fence_min_indent > 0:
+                if rest.strip():
+                    lead = len(rest) - len(rest.lstrip(' '))
+                    if lead < fence_min_indent:
+                        in_fence = False
+                        flush_block()
+                    else:
+                        if _is_fence_close(rest[fence_min_indent:], fence_char, fence_len):
+                            in_fence = False
+                            flush_block()
+                        continue
+                else:
+                    continue
             else:
-                inner = raw_line[cm.end():] if cm else raw_line
-                if _is_fence_close(inner, fence_char, fence_len):
+                if _is_fence_close(rest, fence_char, fence_len):
                     in_fence = False
-                    fence_char = ''
-                    fence_len = 0
-                    fence_bq_depth = 0
+                    flush_block()
                 continue
 
         line = raw_line
@@ -1329,55 +1451,103 @@ def _extract_markdown_relref_targets(text):
                 continue
             line = line[end_idx + 3:]
             in_comment = False
+            flush_block()
 
-        # Strip complete single-line HTML comments; if an unclosed '<!--' starts outside inline code, keep only the prefix before it.
-        line = re.sub(r'<!--[\s\S]*?-->', '', line)
-        start_idx = line.find('<!--')
-        if start_idx != -1 and line[:start_idx].count('`') % 2 == 0:
-            line = line[:start_idx]
+        line, opens_comment = _scan_line_comments(line)
+        if opens_comment:
             in_comment = True
 
-        cm = _CONTAINER_PREFIX_RE.match(line)
-        inner = line[cm.end():] if cm else line
-        opened = _parse_fence_open(inner)
+        bq_depth, after_bq = _strip_bq_prefixes(line)
+        if bq_depth != prev_bq_depth:
+            flush_block()
+            list_indent = 0
+            prev_bq_depth = bq_depth
+
+        if not after_bq.strip():
+            flush_block()
+            continue
+
+        lm = _LIST_ITEM_RE.match(after_bq)
+        if lm:
+            flush_block()
+            list_indent = len(lm.group(0))
+            content = after_bq[list_indent:]
+            opened = _parse_fence_open(content)
+            if opened is not None:
+                in_fence = True
+                fence_char, fence_len, _ = opened
+                fence_bq_depth = bq_depth
+                fence_min_indent = list_indent
+                continue
+            cur_block.append(content)
+            continue
+
+        lead = len(after_bq) - len(after_bq.lstrip(' '))
+        if list_indent > 0 and lead >= list_indent:
+            inner = after_bq[list_indent:]
+            opened = _parse_fence_open(inner)
+            if opened is not None:
+                flush_block()
+                in_fence = True
+                fence_char, fence_len, _ = opened
+                fence_bq_depth = bq_depth
+                fence_min_indent = list_indent
+                continue
+            cur_block.append(inner)
+            continue
+
+        list_indent = 0
+        # 4+ space indented line outside a list/paragraph is an indented code block, not a fence opener or link.
+        if lead >= 4 and not cur_block:
+            flush_block()
+            continue
+
+        opened = _parse_fence_open(after_bq)
         if opened is not None:
+            flush_block()
             in_fence = True
             fence_char, fence_len, _ = opened
-            fence_bq_depth = cm.group('bq').count('>') if cm else 0
+            fence_bq_depth = bq_depth
+            fence_min_indent = 0
             continue
-        kept_lines.append(line)
 
-    # Mask inline code spans (including multiline spans within a paragraph) with a neutral placeholder
-    # so code-only link labels like [`lock-waits`]({{< relref "..." >}}) stay clickable while relref syntax inside code is ignored.
-    paragraphs = re.split(r'\n[ \t]*\n', '\n'.join(kept_lines))
-    masked_paragraphs = [
-        re.sub(r'(?<!`)(`+)(?!`)([\s\S]+?)(?<!`)\1(?!`)', 'CODE', para)
-        for para in paragraphs
-    ]
-    cleaned = '\n\n'.join(masked_paragraphs)
+        stripped = after_bq.lstrip(' ')
+        if stripped.startswith('#'):
+            flush_block()
+            blocks.append(after_bq)
+            continue
+        if stripped.startswith('|'):
+            flush_block()
+            # Keep each table cell as its own inline parsing unit so unmatched backticks in one cell never mask another.
+            blocks.extend(re.split(r'(?<!\\)\|', after_bq))
+            continue
+
+        cur_block.append(after_bq)
+
+    flush_block()
 
     targets = set()
-    for m in _MD_RELREF_LINK_RE.finditer(cleaned):
-        pos = m.start()
-        # Reject escaped left brackets (\[...](...)) while allowing escaped backslashes (\\[...](...)).
-        bs = 0
-        while pos - 1 - bs >= 0 and cleaned[pos - 1 - bs] == '\\':
-            bs += 1
-        if bs % 2 == 1:
-            continue
-        # Reject Markdown images (![...](...)) while allowing escaped exclamation marks (\![...](...)).
-        if pos > 0 and cleaned[pos - 1] == '!':
-            ebs = 0
-            while pos - 2 - ebs >= 0 and cleaned[pos - 2 - ebs] == '\\':
-                ebs += 1
-            if ebs % 2 == 0:
+    for blk in blocks:
+        cleaned, _ = _mask_inline_code_and_comments(blk)
+        for m in _MD_RELREF_LINK_RE.finditer(cleaned):
+            pos = m.start()
+            bs = 0
+            while pos - 1 - bs >= 0 and cleaned[pos - 1 - bs] == '\\':
+                bs += 1
+            if bs % 2 == 1:
                 continue
-        raw = m.group(1)
-        norm = raw.strip().rstrip('/')
-        norm = re.sub(r'(?:\.zh)?\.md$', '', norm)
-        norm = norm.removesuffix('/_index')
-        if norm:
-            targets.add(norm)
+            if pos > 0 and cleaned[pos - 1] == '!':
+                ebs = 0
+                while pos - 2 - ebs >= 0 and cleaned[pos - 2 - ebs] == '\\':
+                    ebs += 1
+                if ebs % 2 == 0:
+                    continue
+            raw = m.group(1)
+            norm = raw.strip().rstrip('/')
+            norm = re.sub(r'(?:\.zh)?\.md$', '', norm)
+            norm = norm.removesuffix('/_index')
+            if norm:
+                targets.add(norm)
     return targets
 
 
