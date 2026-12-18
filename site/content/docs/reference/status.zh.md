@@ -31,7 +31,7 @@ kbdiag status --json
 | 作用域路径 | 本地参数 | 默认值 | 说明 |
 |---|---|---|---|
 | `kbdiag status` | — | — | 单次实例概况快照（`point` + `counter` 事实）。 |
-| `kbdiag status sample` | `--duration` | `10s` | 有界采样窗口，范围 `1s`..`60s`（每秒 1 个 tick）。硬校验要求 `--total-timeout > duration + 2s`（例如 `60s` 须大于 `62s`，至少 `63s`）；报错提示建议 `duration + 5s`（如 `65s`）作为安全余量。 |
+| `kbdiag status sample` | `--duration` | `10s` | 有界采样窗口，范围 `1s`..`60s`（每秒 1 个 tick）。硬校验要求 `--total-timeout` 严格大于 `duration + 2s`（支持小数秒，例如 `60s` 须严格大于 `62s`，如 `62.5s` 或整数秒 `63s`）；报错提示建议预留 `duration + 5s`（如 `65s`）作为安全余量。 |
 
 ## 真实输出与字段解读 {#output}
 
@@ -78,7 +78,7 @@ NEXT
 
 > [!WARNING] 采样一致性与连接边界
 > - **远程 TCP / 回环连接**：`localhost`、`127.0.0.1`、`::1` 走 TCP（`location: "remote"`），本机 `data_disk` 与 `wal_disk` 会记为 `not_applicable`。
-> - **`status sample --duration 60s`**：默认 `--total-timeout` 为 `30s`。硬校验要求 `--total-timeout > --duration + 2s`（`--duration >= 28s` 必须调大，例如 `60s` 至少需 `63s`）；报错文案给出的 `duration + 5s`（如 `65s`）是安全建议值而非硬下限。
+> - **`status sample --duration 60s`**：默认 `--total-timeout` 为 `30s`。硬校验要求 `--total-timeout` 严格大于 `--duration + 2s`（`--total-timeout` 支持小数秒，因此 `--duration >= 28s` 必须调大，例如 `60s` 须严格大于 `62s`，如 `62.5s` 或整数秒 `63s`）；报错文案给出的 `duration + 5s`（如 `65s`）是安全建议值而非硬下限。
 > - **采样窗口异常降级**：窗口内发生主备角色切换、`stats_reset` 变化、计数回退、建库/删库、`track_counts=off`、`track_activities=off`、丢采样点或等待事件被权限遮蔽时，在无 `WARN` 时降级为 `UNKNOWN`。
 > - **WAL 速率口径**：主库采样 WAL **生成速率**，备库采样 WAL **回放速率**。
 

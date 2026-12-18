@@ -31,7 +31,7 @@ kbdiag status --json
 | Command route | Local flag | Default | Description |
 |---|---|---|---|
 | `kbdiag status` | — | — | Single-pass instance overview (`point` + `counter` facts). |
-| `kbdiag status sample` | `--duration` | `10s` | Bounded sampling window in `1s`..`60s` (`1s` ticks). Validation requires `--total-timeout > duration + 2s` (e.g. `--duration 60s` requires `> 62s`, at least `63s`); error hints recommend `duration + 5s` (e.g. `65s`) as a safe margin. |
+| `kbdiag status sample` | `--duration` | `10s` | Bounded sampling window in `1s`..`60s` (`1s` ticks). Validation requires `--total-timeout` strictly `> duration + 2s` (fractional seconds accepted, e.g. `--duration 60s` requires `> 62s`, such as `62.5s` or integer `63s`); error hints recommend `duration + 5s` (e.g. `65s`) as a safe margin. |
 
 ## Real output and field guide {#output}
 
@@ -78,7 +78,7 @@ NEXT
 
 > [!WARNING] Sampling consistency and connection boundaries
 > - **Remote TCP / loopback**: `localhost`, `127.0.0.1`, and `::1` are TCP (`location: "remote"`). `data_disk` and `wal_disk` become `not_applicable` on remote connections.
-> - **`status sample` `--duration 60s`**: default `--total-timeout` is `30s`. Hard validation requires `--total-timeout > --duration + 2s` (so `--duration >= 28s` fails unless `--total-timeout` is raised, e.g. `>= 63s` for `60s`); `duration + 5s` (e.g. `65s`) is the safe margin recommended in error messages, not the hard lower bound.
+> - **`status sample` `--duration 60s`**: default `--total-timeout` is `30s`. Hard validation requires `--total-timeout` strictly `> --duration + 2s` (`--total-timeout` accepts fractional seconds, so `--duration >= 28s` fails unless `--total-timeout` is raised, e.g. strictly `> 62s` such as `62.5s` or integer `63s` for `60s`); `duration + 5s` (e.g. `65s`) is the safe margin recommended in error messages, not the hard lower bound.
 > - **`status sample` invalidation**: role switch (`InRecovery` change), `stats_reset` change, counter decrease, database create/drop, `track_counts=off`, `track_activities=off`, missed ticks, or masked waits degrade the window to `UNKNOWN` (unless a `WARN` is already confirmed).
 > - **WAL rate direction**: `status sample` measures WAL **generation** on primary and WAL **replay** on standby.
 

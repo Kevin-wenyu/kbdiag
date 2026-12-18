@@ -106,8 +106,8 @@ NEXT
 | `obj.index_invalid` | `WARN` | 索引满足 `!indisvalid || !indisready`（单索引钻取还检查 `!indislive`）。 |
 | `seq.exhausted` | `FAIL` | 非循环序列剩余可用值 `left <= 0`（仅主库判定，采用 `math/big` 精确 `int64` 算术）。 |
 | `freeze.table_age` / `vacuum.disabled` / `vacuum.table_disabled` | `WARN` / `FAIL` | 在具名单表钻取（`object table <name>`）中复用表级冻结与清理规则。 |
-| `obj.exact.partial` / `obj.subtree.incomplete` | `WARN` finding（顶层多为 `UNKNOWN`） | 超出 `--exact-budget`、精确测量超时/失败，或分区后代落在所选 schema 之外；会附带说明性 `WARN` finding，但顶层 `verdict` 仍为 `UNKNOWN`（若同报告还确认了无效索引等告警，顶层仍可为 `WARN`/`FAIL`）。 |
-| `obj.indexes.unused_standby` | `WARN` finding（顶层多为 `UNKNOWN`） | 在备库执行 `object index --unused`（备库 `idx_scan` 不可靠）；顶层 `verdict` 为 `UNKNOWN`，但若同时确认了无效索引（`obj.index_invalid`），总体仍可为 `WARN`。 |
+| `obj.exact.partial` / `obj.subtree.incomplete` | `WARN` finding（顶层多为 `UNKNOWN`） | 超出 `--exact-budget`、精确测量超时/失败，或分区后代落在所选 schema 之外；会附带说明性 `WARN` finding，但顶层 `verdict` 仍为 `UNKNOWN`（若同报告还确认了无效索引等告警，顶层可提升为 `WARN`）。 |
+| `obj.indexes.unused_standby` | `WARN` finding（顶层恒为 `UNKNOWN`） | 在备库执行 `object index --unused`（备库 `idx_scan` 不可靠）；总是输出该说明性 `WARN` finding 且顶层 `verdict` 恒为 `UNKNOWN`（退出码 `3`）。 |
 
 ## 权限、主备、版本与边界 {#boundaries}
 
@@ -115,7 +115,7 @@ NEXT
 > - **`--catalog-only` 仅用于具名单表**：`kbdiag object table <name>` 默认调用 `table.size` 与 `pg_get_indexdef`（可能申请 `AccessShareLock`）；表被长锁占住时可加 `--catalog-only` 退回纯目录读取。无表名传 `--catalog-only`，或有表名传列表参数（`--exact`/`--exact-budget`/`--limit`/`--by`/`--partitioned`）均报退出码 `64`。
 > - **具名索引 `pg_get_indexdef` / `--exact` 局部失败**：`kbdiag object index <name>` 会调用 `pg_get_indexdef(c.oid)`，遇重锁可能触发 `500ms` `lock_timeout`；定义获取失败会产生独立的 `obj.index_definition_unavailable` finding，`--exact` 大小失败会产生 `obj.index_exact_partial`，同时保留目录画像不丢弃，最终 `verdict` 由采集缺口与已确认告警（如 `obj.index_invalid`）共同决定。
 > - **`object index --invalid --unused` 为交集**：同时传入仅保留既无效又零扫描的索引；传具名 `<name>` 时禁止使用这两个参数（退出码 `64`）。
-> - **备库 `--unused` 结论边界**：备库 `idx_scan` 为 NULL 或不可靠，`object index --unused` 会输出 `obj.indexes.unused_standby` 且顶层为 `UNKNOWN`；但若同报告同时确认无效索引，总体 `verdict` 仍可为 `WARN`。
+> - **备库 `--unused` 结论边界**：备库 `idx_scan` 为 NULL 或不可靠，在备库执行 `object index --unused` **总是**输出说明性 `obj.indexes.unused_standby` `WARN` finding 且顶层 `verdict` 恒为 `UNKNOWN`（退出码 `3`）；无效索引将总体提升为 `WARN` 仅适用于 `--exact` 精确测量不完整等其他缺口，不适用于备库 `--unused`。
 > - **`object partition --bounds` 按窗口加载**：仅在 `--limit` 展示窗口内通过 `pg_get_expr(c.relpartbound, 0::oid)` 零 OID 解码边界（避免逐表加锁），且 `object partition` 不接受 `--exact`。
 > - **序列权限与备库**：`sys_monitor` 不含序列 `SELECT` 权限。权限遮蔽按 `has_sequence_privilege(..., 'SELECT, USAGE')`（`Readable`）判定，而非仅凭 `last_value` 为 NULL：可读但尚未调用的序列可判 `OK`；不可读且无其他异常时判 `UNKNOWN`；不可读的同时存在已耗尽序列时总体判 `FAIL`。备库不判定序列耗尽（WAL 预记账最多提前 32 个值）。
 

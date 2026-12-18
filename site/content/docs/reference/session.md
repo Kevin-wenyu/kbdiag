@@ -98,7 +98,7 @@ NEXT
 > - **`--sql-len` boundary**: default is `auto` (internal `-1`); explicitly passing `--sql-len=-1` fails with exit code `64`. `--sql-len=0` disables CLI truncation, though KingbaseES still truncates queries at `track_activity_query_size`.
 > - **Blocker lookup budget**: `sys_blocking_pids()` is capped at **50** distinct lock-waiting PIDs (`DefaultBlockerBudget`).
 > - **Missing PID (`session <pid>`)**: if the PID is absent (or already exited), verdict is **`UNKNOWN`** with a stderr notice.
-> - **Privileges & `track_activities`**: on `session`, `session <pid>`, and `session waits`, non-`sys_monitor` accounts see `<insufficient privilege>` for other users' SQL/state (`redacted[]` -> `UNKNOWN`), and `track_activities=off` also produces `UNKNOWN`. On `session progress`, `UNKNOWN` is driven instead by failure/skip of its two progress probes or masked phase fields (when probes succeed with no masking and 0 rows, `session progress` is `OK`).
+> - **Privileges & `track_activities`**: on `session`, `session <pid>`, and `session waits`, non-`sys_monitor` accounts see `<insufficient privilege>` for other users' SQL/state (`redacted[]`), and `track_activities=off` also creates a coverage gap; these gaps degrade top-level `verdict` to `UNKNOWN` only when no confirmed alert exists — if a confirmed `WARN` is already present (such as a visible `idle in transaction` breach or lock wait; `session <pid>` merges lock-wait evaluation), top-level `verdict` stays `WARN`. On `session progress`, `UNKNOWN` is driven instead by failure/skip of its two progress probes or masked phase fields (when probes succeed with no masking and 0 rows, `session progress` is `OK`).
 
 ## JSON operation IDs {#json}
 

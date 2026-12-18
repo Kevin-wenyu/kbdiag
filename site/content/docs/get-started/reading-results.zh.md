@@ -11,7 +11,7 @@ weight: 10
 对已确认的业务/运行告警，结论遵循 **`FAIL > WARN > UNKNOWN > OK`**；但**自动化脚本必须直接读取顶层 `verdict` 与进程退出码**，不能按 `findings[].level` 的最大值反推总体结论。
 
 - 同一份报告中，已确认的 `FAIL` 或 `WARN` 告警**绝不会**被局部采集缺口掩盖。
-- 部分覆盖降级场景（例如 `object` 精确测量不完整，或备库执行 `object index --unused`）会附带说明性的 `WARN` finding，但顶层 `verdict` 仍为 `UNKNOWN`（除非同报告中还确认了其他告警）。
+- 部分覆盖降级场景会附带说明性的 `WARN` finding，同时将顶层 `verdict` 设为 `UNKNOWN`（例如 `object` 精确测量不完整在无其他已确认告警如 `obj.index_invalid` 时保持 `UNKNOWN`，而备库执行 `object index --unused` 顶层 `verdict` 恒为 `UNKNOWN`）。
 - 当没有已确认告警覆盖时，只要存在任意 `skipped`/`error` 探针、权限遮蔽或预算截断，结论就会降级为 `UNKNOWN`，绝不假装 `OK`。
 - `not_applicable` 表示探针不适用于当前角色或连接方式（如主库查 `sys_stat_wal_receiver`），本身不触发 `UNKNOWN`；但如果某域因此缺少必需证据（如远程 TCP 执行 `check` 缺少本机 `disk`），该域仍会判为 `UNKNOWN`。
 

@@ -11,7 +11,7 @@ Every `kbdiag` command emits a consistent evidence model in text, JSON (`--json`
 Verdicts generally follow **`FAIL > WARN > UNKNOWN > OK`** for confirmed operational findings, and **automation scripts must always read top-level `verdict` and the process exit code** rather than inferring overall status from the highest `findings[].level`.
 
 - Confirmed `FAIL` or `WARN` operational findings are **never** hidden by partial coverage gaps in the same report.
-- Certain coverage-degradation scenarios (such as partial `--exact` measurement on `object` or `object index --unused` on a standby) intentionally attach an explanatory `WARN` finding while setting the top-level `verdict` to `UNKNOWN` (unless another confirmed finding elevates it).
+- Certain coverage-degradation scenarios intentionally attach an explanatory `WARN` finding while setting top-level `verdict` to `UNKNOWN` (for example, partial `--exact` measurement on `object` stays `UNKNOWN` unless another confirmed finding like `obj.index_invalid` elevates it, while `object index --unused` on a standby always sets top-level `verdict` to `UNKNOWN`).
 - Any `skipped` or `error` probe, permission redaction, or budget truncation triggers `UNKNOWN` whenever no confirmed `FAIL`/`WARN` supersedes it.
 - `not_applicable` means a probe does not apply to the node's role or transport (for example, `sys_stat_wal_receiver` on a primary) and does **not** by itself cause `UNKNOWN` — unless a domain still lacks required evidence (such as `disk` over remote TCP in `check`).
 

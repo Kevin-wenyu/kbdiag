@@ -98,7 +98,7 @@ NEXT
 > - **`--sql-len` 边界**：默认 `auto`（内部 `-1`），显式传 `--sql-len=-1` 返回退出码 `64`；`--sql-len=0` 关闭命令行截断，但仍受数据库参数 `track_activity_query_size` 限制。
 > - **阻塞源探测预算**：`sys_blocking_pids()` 上限为 **50** 个独立锁等待 PID。
 > - **目标 PID 不存在**：`session <pid>` 查不到该 PID（可能已退出）时判 **`UNKNOWN`** 并在 stderr 提示。
-> - **权限与 `track_activities` 区分**：在 `session`、`session <pid>` 与 `session waits` 上，非 `sys_monitor` 账号查看他人会话会出现 `<insufficient privilege>`（记入 `redacted[]` 并判 `UNKNOWN`），`track_activities=off` 同样判 `UNKNOWN`。而在 `session progress` 上，`UNKNOWN` 取决于两个进度探针是否失败/跳过以及阶段字段是否被遮蔽（两探针成功、无遮蔽且零行时仍判 `OK`）。
+> - **权限与 `track_activities` 区分**：在 `session`、`session <pid>` 与 `session waits` 上，非 `sys_monitor` 账号查看他人会话会出现 `<insufficient privilege>`（记入 `redacted[]`），`track_activities=off` 同样会产生覆盖缺口；此类缺口仅在**无已确认告警**时将顶层降级为 `UNKNOWN`——若已确认存在 `WARN`（例如可见的超时空闲事务或锁等待；单 PID 钻取同时合并锁等待判定），顶层仍保留 `WARN`。而在 `session progress` 上，`UNKNOWN` 取决于两个进度探针是否失败/跳过以及阶段字段是否被遮蔽（两探针成功、无遮蔽且零行时仍判 `OK`）。
 
 ## JSON 操作 ID {#json}
 
