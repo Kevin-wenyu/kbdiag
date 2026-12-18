@@ -72,7 +72,7 @@ kbdiag ha slots
   - **`oldest`**：全部已采集视界来源中的最老 XID。
   - **`user_table`**：影响普通业务表死元组回收的视界。
   - **`catalog`**：影响系统目录清理的视界（例如仅持有 `catalog_xmin` 的逻辑复制槽）。
-  - **覆盖度与主备判定规则**：文本 `HORIZON` 行展示 `oldest`、`user_table`、`catalog`，采集缺口见顶部的缺失探针提示（例如 `UNKNOWN  repl_feedback, slots: horizon not collected`）；结构化 `coverage` 字段（`complete` / `partial`）通过 `kbdiag txn --json` 查看。在**主库**上，视界覆盖缺口**仅在无已确认告警时**降级为 `UNKNOWN`——若同时存在已确认 `WARN`（如长事务或非活跃复制槽告警），顶层仍保留 `WARN`。在**备库**上，因无法确认主库清理视界，按独立规则强制返回 `UNKNOWN`。
+  - **覆盖度与主备判定规则**：文本 `HORIZON` 行展示 `oldest`、`user_table`、`catalog`，采集缺口见顶部的缺失探针提示（例如 `UNKNOWN  repl_feedback, slots: horizon not collected`）；结构化 `coverage` 字段（`complete` / `partial`）通过 `kbdiag txn --json` 查看。在**主库**上，视界覆盖缺口**仅在无已确认告警时**降级为 `UNKNOWN`——若同时存在已确认 `WARN`（如长事务或非活跃复制槽告警），顶层仍保留 `WARN`。在**备库**上，强制固定为 `UNKNOWN` 的是 `txn.horizon`（主库清理视界判定），因为备库无法确认主库清理覆盖度；而顶层 `kbdiag txn` 的 `verdict` 仍按备库本地事务与采集证据独立判定，可返回 `OK` 或 `WARN`。
 - **候选持有人不能直接证明业务表死元组无法回收**（例如仅卡住 `catalog` 视界的候选对象并不会直接阻止普通业务表清理）。按以下三类核对 `HORIZON` 下列出的候选持有人：
   1. 持有老 `backend_xmin` 的活跃长事务或 `idle in transaction` 会话。
   2. 孤儿两阶段提交（`2PC`，仅在主库可见）。
