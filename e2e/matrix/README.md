@@ -1,6 +1,6 @@
 # kbdiag E2E Matrix & Fault-Injection Guide
 
-> **Scope & honesty notice**: `e2e/matrix/run.py` (lines 19–81) is wired specifically to our isolated 4-node `barn` lab (`kes8-node1` / `kes8-node2` at standby `10.10.10.12`, `kes9-node1` / `kes9-node2` at standby `10.10.10.22`), `barn exec ... sudo -iu kingbase`, lab accounts (`kbdiag_lab_order` ordinary non-monitor workload role, `kbdiag_lab_mon` `sys_monitor` role, and `system` privileged role; credentials injected by `e2e/matrix/run.py:132`), and the `/home/kingbase/kbdiag` (`linux/arm64`) deployment path.
+> **Scope & honesty notice**: `e2e/matrix/run.py` (lines 19–81) is wired specifically to our isolated 4-node `barn` lab (`kes8-node1` / `kes8-node2` at standby `10.10.10.12`, `kes9-node1` / `kes9-node2` at standby `10.10.10.22`), `barn exec ... sudo -iu kingbase`, lab accounts (`kbdiag_lab_order` ordinary non-monitor workload role with business-table DML grants, see `cmd/kbdiag-lab/init_clean.go:208,241`; `kbdiag_lab_mon` `sys_monitor` role; and `system` privileged role; credentials injected by `e2e/matrix/run.py:132`), and the `/home/kingbase/kbdiag` (`linux/arm64`) deployment path.
 >
 > **Do not expect out-of-the-box execution on arbitrary customer or self-hosted KingbaseES instances**, and **never run `kbdiag-lab` or `e2e/inject/` against production**. Adaptation and reruns are permitted **only** in an isolated lab environment running KES V8R6 (`V008R006C009B0014`) or V9R2 (`V009R002C016`) in Oracle mode (`database_mode=oracle`) with explicit written authorization for write operations.
 
