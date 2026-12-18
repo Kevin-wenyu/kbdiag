@@ -4,7 +4,7 @@ description: "按运维场景分组的 12 个诊断命令。"
 weight: 10
 ---
 
-`kbdiag` 提供 **12** 个顶层命令，按排障工作流分为六组（与 `kbdiag --help` 一致）。旧版本扁平命令路径仍作为隐藏兼容别名保留；完整参数列表见[命令与参数速查]({{< relref "/docs/cli-reference" >}})。
+按任务选择 12 个命令之一。完整参数和别名见[命令与参数速查]({{< relref "/docs/cli-reference" >}})。
 
 <!-- GENERATED:CLI-GROUPS-ZH:START -->
 ## 总入口 {#group-0}
