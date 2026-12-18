@@ -96,6 +96,9 @@ NEXT
 |---|---|
 | `kbdiag txn` | `txn` |
 
-## Related scenarios {#scenarios}
+## Related playbooks {#scenarios}
 
-- [Investigate lock waits]({{< relref "/docs/scenarios/lock-waits" >}})
+- [Lock waits & blocking chains]({{< relref "/docs/scenarios/lock-waits" >}})
+- [Connections & session pressure]({{< relref "/docs/scenarios/connections-and-sessions" >}})
+- [Vacuum, bloat & freeze horizon]({{< relref "/docs/scenarios/vacuum-and-freeze" >}})
+- [HA, replication & slots]({{< relref "/docs/scenarios/ha-and-replication" >}})

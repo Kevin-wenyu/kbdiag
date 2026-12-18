@@ -109,7 +109,9 @@ NEXT
 | `kbdiag session waits` | `waits` |
 | `kbdiag session progress` | `progress` |
 
-## 关联排查场景 {#scenarios}
+## 相关排查剧本 {#scenarios}
 
-- [排查锁等待与阻塞链]({{< relref "/docs/scenarios/lock-waits" >}})
-- [排查慢 SQL 与累计热点]({{< relref "/docs/scenarios/slow-sql" >}})
+- [连接打满与会话排查]({{< relref "/docs/scenarios/connections-and-sessions" >}})
+- [锁等待与阻塞链]({{< relref "/docs/scenarios/lock-waits" >}})
+- [慢 SQL 与负载分析]({{< relref "/docs/scenarios/slow-sql" >}})
+- [表清理、膨胀与冻结水位]({{< relref "/docs/scenarios/vacuum-and-freeze" >}})

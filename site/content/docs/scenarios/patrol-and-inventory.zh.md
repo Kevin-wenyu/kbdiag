@@ -16,7 +16,7 @@ weight: 70
   - **始终读取顶层 `verdict` 与进程退出码（`0`/`1`/`2`/`3`/`64`/`69`）**，不要凭 `findings[].level` 最大值反推总体结论。
   - 经 TCP（含 `localhost`）运行 `kbdiag check` 时，`disk` 域记为 `not_applicable`（若无其他 `WARN`/`FAIL` 则总体降级 `UNKNOWN`）；需要磁盘巡检时请在数据库本机通过 Unix 套接字运行。
   - 在**备库**执行 `kbdiag object index --unused` **总是**输出说明性 `WARN` finding（`obj.indexes.unused_standby`），且顶层 `verdict` 恒为 `UNKNOWN`（退出码 `3`），因为备库索引扫描计数无法证明主库未使用该索引。
-  - `kbdiag object sequence` 按 `has_sequence_privilege(..., 'SELECT, USAGE')` 判定权限遮蔽；`sys_monitor` **不**授予序列 `SELECT` 权限，不可读序列会记入 `redacted[]`（无其他故障时判 `UNKNOWN`，若同时存在已耗尽的可读序列则判 `FAIL`）。
+  - `kbdiag object seq` 按 `has_sequence_privilege(..., 'SELECT, USAGE')` 判定权限遮蔽；`sys_monitor` **不**授予序列 `SELECT` 权限，不可读序列会记入 `redacted[]`（无其他故障时判 `UNKNOWN`，若同时存在已耗尽的可读序列则判 `FAIL`）。
 
 ## 巡检与盘点流程 {#workflow}
 
@@ -84,7 +84,7 @@ kbdiag -d <db> object table --partitioned --all-schemas --limit 30
 kbdiag -d <db> object partition --bounds --limit 30
 kbdiag -d <db> object index --invalid --all-schemas
 kbdiag -d <db> object index --invalid --unused --all-schemas
-kbdiag -d <db> object sequence --all-schemas
+kbdiag -d <db> object seq --all-schemas
 ```
 
 - `kbdiag object`（与 `kbdiag object summary` 等价）默认基于系统目录估算输出对象规模与头部清单。

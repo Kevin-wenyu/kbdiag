@@ -115,7 +115,9 @@ NEXT
 | `kbdiag maint vacuum` | `vacuum` |
 | `kbdiag maint freeze` | `freeze` |
 
-## 关联手册 {#scenarios}
+## 相关排查剧本 {#scenarios}
 
+- [表清理、膨胀与冻结水位]({{< relref "/docs/scenarios/vacuum-and-freeze" >}})
+- [日常巡检与基线盘点]({{< relref "/docs/scenarios/patrol-and-inventory" >}})
 - [`txn` 手册]({{< relref "/docs/reference/txn" >}}) — 排查拖住清理视界的长事务、2PC 与非活跃复制槽
 - [`wal` 手册]({{< relref "/docs/reference/wal" >}}) — 核查检查点频率与 WAL 刷盘压力

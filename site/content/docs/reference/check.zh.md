@@ -111,7 +111,9 @@ NEXT
 |---|---|
 | `kbdiag check` | `check` |
 
-## 关联排查场景 {#scenarios}
+## 相关排查剧本 {#scenarios}
 
-- [排查锁等待与阻塞链]({{< relref "/docs/scenarios/lock-waits" >}})
-- [排查慢 SQL 与累计热点]({{< relref "/docs/scenarios/slow-sql" >}})
+- [日常巡检与基线盘点]({{< relref "/docs/scenarios/patrol-and-inventory" >}})
+- [锁等待与阻塞链]({{< relref "/docs/scenarios/lock-waits" >}})
+- [慢 SQL 与负载分析]({{< relref "/docs/scenarios/slow-sql" >}})
+- [磁盘暴涨与 WAL 堆积]({{< relref "/docs/scenarios/disk-and-wal" >}})

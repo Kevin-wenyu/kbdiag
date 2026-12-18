@@ -96,6 +96,6 @@ NEXT
 | `kbdiag sql`, `kbdiag sql top` | `top` |
 | `kbdiag sql show <signed-int64>` | `sql.show` |
 
-## Related scenarios {#scenarios}
+## Related playbooks {#scenarios}
 
-- [Investigate slow SQL]({{< relref "/docs/scenarios/slow-sql" >}})
+- [Slow SQL & workload analysis]({{< relref "/docs/scenarios/slow-sql" >}})

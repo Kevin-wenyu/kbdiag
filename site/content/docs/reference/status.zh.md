@@ -89,7 +89,10 @@ NEXT
 | `kbdiag status` | `status` |
 | `kbdiag status sample` | `profile` |
 
-## 关联排查场景 {#scenarios}
+## 相关排查剧本 {#scenarios}
 
-- [排查锁等待与阻塞链]({{< relref "/docs/scenarios/lock-waits" >}})
-- [排查慢 SQL 与累计热点]({{< relref "/docs/scenarios/slow-sql" >}})
+- [连接打满与会话排查]({{< relref "/docs/scenarios/connections-and-sessions" >}})
+- [日常巡检与基线盘点]({{< relref "/docs/scenarios/patrol-and-inventory" >}})
+- [锁等待与阻塞链]({{< relref "/docs/scenarios/lock-waits" >}})
+- [慢 SQL 与负载分析]({{< relref "/docs/scenarios/slow-sql" >}})
+- [主备复制、复制槽与集群状态]({{< relref "/docs/scenarios/ha-and-replication" >}})

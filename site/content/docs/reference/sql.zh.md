@@ -96,6 +96,6 @@ NEXT
 | `kbdiag sql`、`kbdiag sql top` | `top` |
 | `kbdiag sql show <signed-int64>` | `sql.show` |
 
-## 关联排查场景 {#scenarios}
+## 相关排查剧本 {#scenarios}
 
-- [排查慢 SQL 与累计热点]({{< relref "/docs/scenarios/slow-sql" >}})
+- [慢 SQL 与负载分析]({{< relref "/docs/scenarios/slow-sql" >}})

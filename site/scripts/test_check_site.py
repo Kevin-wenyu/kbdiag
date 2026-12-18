@@ -576,22 +576,38 @@ class ReconciliationTests(unittest.TestCase):
             self.assertTrue(any('Coverage regression' in e and 'json_op:en:wal.retention' in e for e in reg_errors))
             self.assertTrue(any('Coverage regression' in e and 'matrix_case:en:A-global-help' in e for e in reg_errors))
 
-            # 2b. Fixing a gap in TRANSITION_GAPS without removing its exemption must fail as stale
+            # 2b. Deleting a required L2 playbook or index link must fail as a regression,
+            # and passing a non-empty exemption for an already-covered item must fail as stale.
             cli_ref.write_text((self.REPO_ROOT / 'content/docs/cli-reference.md').read_text(encoding='utf-8'))
             rr.write_text((self.REPO_ROOT / 'content/docs/get-started/reading-results.md').read_text(encoding='utf-8'))
             mx.write_text((self.REPO_ROOT / 'content/docs/command-matrix.md').read_text(encoding='utf-8'))
-            new_pb = root / 'content/docs/scenarios/disk-and-wal.md'
-            new_pb.write_text('# Disk and WAL\n', encoding='utf-8')
-            stale_errors = module.validate_coverage_gaps(root, self.MANIFEST_PATH, module.CASES_PATH)
+            pb = root / 'content/docs/scenarios/disk-and-wal.md'
+            pb_saved = pb.read_text(encoding='utf-8')
+            pb.unlink()
+            pb_reg_errors = module.validate_coverage_gaps(root, self.MANIFEST_PATH, module.CASES_PATH)
+            self.assertTrue(
+                any('Coverage regression' in e and 'l2_playbook:en:disk-and-wal' in e for e in pb_reg_errors)
+            )
+            pb.write_text(pb_saved, encoding='utf-8')
+
+            stale_errors = module.validate_coverage_gaps(
+                root,
+                self.MANIFEST_PATH,
+                module.CASES_PATH,
+                transition_gaps=frozenset({'l2_playbook:en:disk-and-wal'}),
+            )
             self.assertTrue(
                 any('Stale TRANSITION_GAPS exemption' in e and 'l2_playbook:en:disk-and-wal' in e for e in stale_errors)
             )
-            new_pb.unlink()
 
-            # 2c. Real repo has ZERO L3 gaps (only the 20 planned L2 items remain), and a flag documented only on a sibling route (`sql top --limit`) must NOT credit `kbdiag sql --limit`.
+            # 2c. Real repo has ZERO coverage gaps (TRANSITION_GAPS locked to empty frozenset, CORE covers all 29 routes),
+            # and a flag documented only on a sibling route (`sql top --limit`) must NOT credit `kbdiag sql --limit`.
+            self.assertEqual(module.TRANSITION_GAPS, frozenset())
+            self.assertEqual(len(module.CORE), 29)
+            for slug in module.PLANNED_L2_PLAYBOOKS:
+                self.assertIn(f'docs/scenarios/{slug}/', module.CORE)
             gaps = module.compute_coverage_gaps(self.REPO_ROOT, self.MANIFEST_PATH, module.CASES_PATH)
-            self.assertEqual(len(gaps), 20)
-            self.assertFalse(any(g.startswith('l3_') for g in gaps))
+            self.assertEqual(gaps, set())
             cli_spec = module._build_cli_spec(json.loads(self.MANIFEST_PATH.read_text(encoding='utf-8')))
             sql_top_only_pairs = module._extract_scoped_route_flags('```bash\nkbdiag sql top --limit 10\n```\n', 'sql', cli_spec)
             self.assertIn(('kbdiag sql top', '--limit'), sql_top_only_pairs)

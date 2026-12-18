@@ -16,7 +16,7 @@ Use this playbook for scheduled daily/pre-change patrols, short workload baselin
   - **Read top-level `verdict` and exit code (`0`/`1`/`2`/`3`/`64`/`69`)**, never infer overall status from the maximum `findings[].level`.
   - Running `kbdiag check` over TCP (including `localhost`) marks the `disk` domain `not_applicable` (`UNKNOWN` if no `WARN`/`FAIL` dominates). Run locally via Unix socket whenever host disk checks are required.
   - On a **standby**, `kbdiag object index --unused` **always** emits an explanatory `WARN` finding (`obj.indexes.unused_standby`) with top-level `verdict = UNKNOWN` (exit `3`) because standby scan counts do not prove primary-side disuse.
-  - `kbdiag object sequence` checks `has_sequence_privilege(..., 'SELECT, USAGE')`; `sys_monitor` does **not** grant `SELECT` on sequences, so unreadable sequences are recorded in `redacted[]` (`UNKNOWN` if no other failure, `FAIL` if another readable sequence is exhausted).
+  - `kbdiag object seq` checks `has_sequence_privilege(..., 'SELECT, USAGE')`; `sys_monitor` does **not** grant `SELECT` on sequences, so unreadable sequences are recorded in `redacted[]` (`UNKNOWN` if no other failure, `FAIL` if another readable sequence is exhausted).
 
 ## Decision workflow {#workflow}
 
@@ -84,7 +84,7 @@ kbdiag -d <db> object table --partitioned --all-schemas --limit 30
 kbdiag -d <db> object partition --bounds --limit 30
 kbdiag -d <db> object index --invalid --all-schemas
 kbdiag -d <db> object index --invalid --unused --all-schemas
-kbdiag -d <db> object sequence --all-schemas
+kbdiag -d <db> object seq --all-schemas
 ```
 
 - `kbdiag object` (equivalent to `kbdiag object summary`) summarizes object counts and top sizes using catalog estimates.

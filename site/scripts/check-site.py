@@ -34,8 +34,11 @@ LEGACY = {
 CORE = {route: () for route in (
     '', 'docs/', 'docs/about/', 'docs/connection/', 'docs/get-started/',
     'docs/get-started/reading-results/', 'docs/scenarios/',
-    'docs/scenarios/slow-sql/', 'docs/scenarios/lock-waits/', 'docs/reference/',
-    'docs/cli-reference/', 'docs/command-matrix/',
+    'docs/scenarios/slow-sql/', 'docs/scenarios/lock-waits/',
+    'docs/scenarios/disk-and-wal/', 'docs/scenarios/ha-and-replication/',
+    'docs/scenarios/vacuum-and-freeze/', 'docs/scenarios/connections-and-sessions/',
+    'docs/scenarios/patrol-and-inventory/',
+    'docs/reference/', 'docs/cli-reference/', 'docs/command-matrix/',
     *(f'docs/reference/{command}/' for command in sorted(DEFAULT_COMMANDS)),
 )}
 MANIFEST_PATH = Path(__file__).resolve().parents[2] / 'cmd' / 'kbdiag' / 'testdata' / 'cli-manifest.json'
@@ -1090,24 +1093,11 @@ PLANNED_L2_PLAYBOOKS = (
     'patrol-and-inventory',
 )
 
-# Exact transitional coverage exemptions tracked during docs refactor Phase 2.
-# All L1/L3/L4 exemptions (36/36 canonical routes, 84/84 scoped local flags, 10/10 global flags,
-# 34/34 JSON ops, 175/175 matrix cases) are now zeroed out; only PR #44's 5 planned L2 playbooks
-# and their 5 index links remain (10 EN + 10 ZH = 20 items).
-# Bidirectional gate: adding an untracked gap OR fixing an item without removing its exemption fails CI.
-TRANSITION_GAPS = frozenset({
-    # L2 planned new playbooks not yet authored (5 EN + 5 ZH = 10 files, 5 EN + 5 ZH = 10 index links)
-    *(
-        f'l2_playbook:{lang}:{slug}'
-        for lang in ('en', 'zh')
-        for slug in PLANNED_L2_PLAYBOOKS
-    ),
-    *(
-        f'l2_index_link:{lang}:{slug}'
-        for lang in ('en', 'zh')
-        for slug in PLANNED_L2_PLAYBOOKS
-    ),
-})
+# Zero transitional exemptions: full-site L1/L2/L3/L4/JSON-op/matrix bidirectional coverage
+# (36/36 canonical routes, 84/84 scoped local flags, 10/10 global flags, 34/34 visible JSON ops,
+# 175/175 matrix cases, and 7/7 bilingual L2 playbooks + index links) is now locked at 100%.
+# Bidirectional gate: any new gap OR any stale exemption fails CI immediately.
+TRANSITION_GAPS = frozenset()
 
 
 def _extract_card_coverage(card_text, top_cmd, cli_spec):

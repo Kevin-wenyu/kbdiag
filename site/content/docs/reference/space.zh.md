@@ -94,7 +94,10 @@ NEXT
 | `kbdiag space db` | `space.db` |
 | `kbdiag space tablespace` | `space.tablespace` |
 
-## 关联手册 {#scenarios}
+## 相关排查剧本 {#scenarios}
 
+- [磁盘暴涨与 WAL 堆积]({{< relref "/docs/scenarios/disk-and-wal" >}})
+- [日常巡检与基线盘点]({{< relref "/docs/scenarios/patrol-and-inventory" >}})
+- [慢 SQL 与负载分析]({{< relref "/docs/scenarios/slow-sql" >}})
 - [`wal` 手册]({{< relref "/docs/reference/wal" >}}) — 排查 `sys_wal` 滞留原因
 - [`object` 手册]({{< relref "/docs/reference/object" >}}) — 切换 `-d <db>` 下钻大表、分区与索引
