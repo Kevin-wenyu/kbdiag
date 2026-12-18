@@ -94,12 +94,16 @@ func TestSeqStandbyAndFix(t *testing.T) {
 		{facts.Sequence{Schemaname: "public", Sequencename: "big_up", DataType: "bigint", StartValue: 1, MinValue: 1, MaxValue: math.MaxInt64, IncrementBy: 1, LastValue: v(math.MaxInt64), Readable: true}, ""},
 		{facts.Sequence{Schemaname: "public", Sequencename: "big_dn", DataType: "bigint", StartValue: -1, MinValue: math.MinInt64, MaxValue: -1, IncrementBy: -1, LastValue: v(math.MinInt64), Readable: true}, ""},
 	} {
-		n := seqFix(c.s)
-		if n.SQL != c.sql {
-			t.Errorf("%+v: %q, want %q", c.s, n.SQL, c.sql)
+		cause, n := seqFix(c.s)
+		gotSQL := ""
+		if n != nil {
+			gotSQL = n.SQL
 		}
-		if c.sql == "" && (!strings.Contains(n.Note, "bigint") || strings.Contains(n.Note, "MAXVALUE <higher>")) {
-			t.Errorf("bigint bound note missing explanation: %+v", n)
+		if gotSQL != c.sql {
+			t.Errorf("%+v: %q, want %q", c.s, gotSQL, c.sql)
+		}
+		if c.sql == "" && (n != nil || !strings.Contains(cause, "bigint") || strings.Contains(cause, "MAXVALUE <higher>")) {
+			t.Errorf("bigint bound must move explanation to cause with nil next: cause=%q next=%+v", cause, n)
 		}
 	}
 	// wrapped below its start: nothing used, not negative

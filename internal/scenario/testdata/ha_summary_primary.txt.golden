@@ -5,7 +5,7 @@ CLUSTER
 
 REPLICATION
   synchronous_standby_names=ANY 1( node2)  synchronous_commit=remote_apply
-  downstreams=1  synchronous_now=1  max_replay_lag=0 bytes
+  downstreams=1  synchronous_now=1  max_replay_lag_bytes=0 bytes
 
 SLOTS
   count=1  inactive=0  largest_slot_span=0 bytes

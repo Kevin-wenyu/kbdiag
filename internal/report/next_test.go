@@ -158,3 +158,26 @@ func TestWrapCommandTokensLongIndivisibleTokenRoundTrip(t *testing.T) {
 		t.Fatalf("shell token reconstruction lost target: got %v, want last=%q\n%s", args, wantLast, got)
 	}
 }
+
+func TestNormalizePublicCommandAndSingleTokenWrap(t *testing.T) {
+	for _, tc := range []struct {
+		in, want string
+	}{
+		{"kbdiag -d archive freeze", "kbdiag -d archive maint freeze"},
+		{"kbdiag -d maint freeze", "kbdiag -d maint maint freeze"},
+		{"kbdiag -d maint maint freeze", "kbdiag -d maint maint freeze"},
+		{"kbdiag -h 'db.example' -p 54321 -d maint freeze", "kbdiag -h 'db.example' -p 54321 -d maint maint freeze"},
+		{"kbdiag -d freeze object table", "kbdiag -d freeze object table"},
+		{"kbdiag freeze", "kbdiag maint freeze"},
+	} {
+		if got := normalizePublicCommand(tc.in); got != tc.want {
+			t.Errorf("normalizePublicCommand(%q) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+
+	single := "'" + strings.Repeat("a", 63) + "'"
+	lines := wrapShellTokens("  ", single, "    ", 40)
+	if len(lines) != 1 || lines[0] != "  "+single || strings.HasSuffix(lines[0], "\\") {
+		t.Fatalf("oversized single token should stay intact without continuation slash: %q", lines)
+	}
+}

@@ -92,7 +92,51 @@ func (r *Report) targetContext() facts.Context {
 	return tc
 }
 
+// normalizePublicCommand rewrites legacy hidden aliases (such as "kbdiag ... freeze")
+// to their public command paths in text rendering without mutating JSON findings.
+func normalizePublicCommand(cmd string) string {
+	if !strings.HasPrefix(cmd, "kbdiag ") {
+		return cmd
+	}
+	toks := splitShellTokens(cmd)
+	if len(toks) < 2 || toks[0] != "kbdiag" {
+		return cmd
+	}
+	i := 1
+	for i < len(toks) {
+		t := toks[i]
+		if !strings.HasPrefix(t, "-") {
+			break
+		}
+		if strings.Contains(t, "=") {
+			i++
+			continue
+		}
+		switch t {
+		case "-h", "--host", "-p", "--port", "-U", "--user", "-d", "--dbname", "--sslmode", "--timeout", "--total-timeout":
+			if i+1 < len(toks) {
+				i += 2
+				continue
+			}
+		}
+		i++
+	}
+	if i < len(toks) && toks[i] == "freeze" {
+		out := make([]string, 0, len(toks)+1)
+		out = append(out, toks[:i]...)
+		out = append(out, "maint", "freeze")
+		out = append(out, toks[i+1:]...)
+		return strings.Join(out, " ")
+	}
+	return cmd
+}
+
+func normalizePublicNote(note string) string {
+	return strings.ReplaceAll(note, "kbdiag -d <name> freeze", "kbdiag -d <name> maint freeze")
+}
+
 func (r *Report) formatNextCommand(cmd string) (string, bool) {
+	cmd = normalizePublicCommand(cmd)
 	if !strings.HasPrefix(cmd, "kbdiag ") {
 		return cmd, true
 	}
@@ -174,10 +218,13 @@ func wrapShellTokens(prefix, cmd, contIndent string, width int) []string {
 		if strings.HasSuffix(trimmed, "+-") {
 			cmdIndent = "  "
 		}
-		if displayWidth(cmdIndent+safe) <= width {
+		if displayWidth(cmdIndent+safe) <= width || len(toks) == 1 {
 			return append(labelLines, cmdIndent+safe)
 		}
 		return append(labelLines, wrapCommandTokens(cmdIndent, toks, "    ", width)...)
+	}
+	if len(toks) == 1 {
+		return []string{prefix + toks[0]}
 	}
 	return wrapCommandTokens(prefix, toks, contIndent, width)
 }
@@ -238,11 +285,13 @@ func wrapCommandTokens(firstIndent string, toks []string, contIndent string, wid
 	if len(toks) == 0 {
 		return nil
 	}
+	if len(toks) == 1 {
+		return []string{firstIndent + toks[0]}
+	}
 	var lines []string
 	cur := firstIndent + toks[0]
 	for idx, tok := range toks[1:] {
-		_ = idx
-		// Only break if adding tok (plus a trailing " \\" if more tokens remain) would exceed width.
+		// Only break if adding tok (plus a trailing " \" if more tokens remain) would exceed width.
 		needSlash := idx < len(toks)-2
 		candidate := cur + " " + tok
 		checkWidth := displayWidth(candidate)

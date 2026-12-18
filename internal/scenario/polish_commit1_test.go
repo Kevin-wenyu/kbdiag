@@ -2,7 +2,10 @@ package scenario
 
 import (
 	"bytes"
+	"encoding/json"
+	"fmt"
 	"math"
+	"os/exec"
 	"strings"
 	"testing"
 
@@ -85,23 +88,77 @@ func TestPolishTableParentFindingsLockedAndSchemaDegrade(t *testing.T) {
 func TestPolishSeqBigintBoundNoIllegalSQL(t *testing.T) {
 	t.Setenv("COLUMNS", "120")
 	maxV := int64(math.MaxInt64)
-	r := Seq(v02Context("primary", "system", "local"), facts.SeqList{
-		Status: facts.StatusOK,
-		Rows: []facts.Sequence{{
-			Schemaname: "public", Sequencename: "big_id", DataType: "bigint",
-			StartValue: 1, MinValue: 1, MaxValue: math.MaxInt64, IncrementBy: 1,
-			LastValue: &maxV, Readable: true,
-		}},
-	}, SeqOptions{Limit: 10})
-	if r.Verdict != rule.VerdictFAIL || len(r.Findings) != 1 || r.Findings[0].Next[0].SQL != "" {
-		t.Fatalf("bigint bound must not emit SQL: %+v", r.Findings)
-	}
-	var b bytes.Buffer
-	if err := r.WriteText(&b); err != nil {
-		t.Fatal(err)
-	}
-	if strings.Contains(b.String(), "ALTER SEQUENCE") || !strings.Contains(b.String(), "int64 max") {
-		t.Fatalf("unexpected bigint seq text:\n%s", b.String())
+	minV := int64(math.MinInt64)
+	for _, tc := range []struct {
+		name      string
+		seq       facts.Sequence
+		wantBound string
+	}{
+		{
+			name: "ascending_max_int64",
+			seq: facts.Sequence{
+				Schemaname: "public", Sequencename: "big_up", DataType: "bigint",
+				StartValue: 1, MinValue: 1, MaxValue: math.MaxInt64, IncrementBy: 1,
+				LastValue: &maxV, Readable: true,
+			},
+			wantBound: "int64 max (9223372036854775807)",
+		},
+		{
+			name: "descending_min_int64",
+			seq: facts.Sequence{
+				Schemaname: "public", Sequencename: "big_dn", DataType: "bigint",
+				StartValue: -1, MinValue: math.MinInt64, MaxValue: -1, IncrementBy: -1,
+				LastValue: &minV, Readable: true,
+			},
+			wantBound: "int64 min (-9223372036854775808)",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := Seq(v02Context("primary", "system", "local"), facts.SeqList{
+				Status: facts.StatusOK,
+				Rows:   []facts.Sequence{tc.seq},
+			}, SeqOptions{Limit: 10})
+			if r.Verdict != rule.VerdictFAIL || len(r.Findings) != 1 {
+				t.Fatalf("unexpected finding: %+v", r.Findings)
+			}
+			var jb bytes.Buffer
+			if err := r.WriteJSON(&jb); err != nil {
+				t.Fatal(err)
+			}
+			var parsed struct {
+				Findings []struct {
+					ID    string  `json:"id"`
+					Cause *string `json:"cause"`
+					Next  []struct {
+						Kind    string `json:"kind"`
+						Command string `json:"command"`
+						SQL     string `json:"sql"`
+						Note    string `json:"note"`
+					} `json:"next"`
+				} `json:"findings"`
+			}
+			if err := json.Unmarshal(jb.Bytes(), &parsed); err != nil {
+				t.Fatalf("unmarshal json: %v\n%s", err, jb.String())
+			}
+			if len(parsed.Findings) != 1 || parsed.Findings[0].Cause == nil || !strings.Contains(*parsed.Findings[0].Cause, tc.wantBound) {
+				t.Fatalf("expected bigint bound in JSON cause, got: %s", jb.String())
+			}
+			for _, n := range parsed.Findings[0].Next {
+				if n.Command == "" && n.SQL == "" {
+					t.Fatalf("PRD violation: JSON findings[].next[] has neither command nor sql: %s", jb.String())
+				}
+			}
+			if strings.Contains(jb.String(), "ALTER SEQUENCE") {
+				t.Fatalf("illegal ALTER SEQUENCE in JSON:\n%s", jb.String())
+			}
+			var tb bytes.Buffer
+			if err := r.WriteText(&tb); err != nil {
+				t.Fatal(err)
+			}
+			if strings.Contains(tb.String(), "ALTER SEQUENCE") || !strings.Contains(tb.String(), tc.wantBound) {
+				t.Fatalf("unexpected bigint seq text:\n%s", tb.String())
+			}
+		})
 	}
 }
 
@@ -256,16 +313,112 @@ func TestPolishClosedNextLinks(t *testing.T) {
 		t.Fatalf("space db hidden should not suggest object table:\n%s", b.String())
 	}
 
-	// 6. freeze text rewrites legacy alias while JSON keeps original finding.
-	fRep := Freeze(v02Context("primary", "system", "local"), facts.FreezeDatabases{
-		Status: facts.StatusOK,
-		Rows:   []facts.FrozenDatabase{{Datname: "app", XIDAge: 210_000_000, AllowConn: true}},
-	}, facts.FreezeTables{Status: facts.StatusOK}, freezeLimitsLab(), FreezeOptions{})
-	var jf, tf bytes.Buffer
-	_ = fRep.WriteJSON(&jf)
-	_ = fRep.WriteText(&tf)
-	if !strings.Contains(tf.String(), "kbdiag -d app maint freeze") || !strings.Contains(jf.String(), `"kbdiag -d app freeze"`) {
-		t.Fatalf("freeze text/JSON rewrite mismatch:\ntext:\n%s\njson:\n%s", tf.String(), jf.String())
+	// 6. freeze & maint summary rewrite legacy alias (including db named "maint") while JSON keeps original finding.
+	for _, dbName := range []string{"app", "maint"} {
+		fRep := Freeze(v02Context("primary", "system", "local"), facts.FreezeDatabases{
+			Status: facts.StatusOK,
+			Rows:   []facts.FrozenDatabase{{Datname: dbName, XIDAge: 210_000_000, AllowConn: true}},
+		}, facts.FreezeTables{Status: facts.StatusOK}, freezeLimitsLab(), FreezeOptions{})
+		var jf, tf bytes.Buffer
+		_ = fRep.WriteJSON(&jf)
+		_ = fRep.WriteText(&tf)
+		wantText := "kbdiag -d " + dbName + " maint freeze"
+		wantJSON := `"kbdiag -d ` + dbName + ` freeze"`
+		if !strings.Contains(tf.String(), wantText) || !strings.Contains(jf.String(), wantJSON) {
+			t.Fatalf("freeze (%s) text/JSON rewrite mismatch:\ntext:\n%s\njson:\n%s", dbName, tf.String(), jf.String())
+		}
+		dSum := CollectMaintSummary(t.Context(), MaintSummarySources{})
+		dSum.Limits = freezeLimitsLab()
+		dSum.Databases = facts.FreezeDatabases{Status: facts.StatusOK, Rows: []facts.FrozenDatabase{{Datname: dbName, XIDAge: 210_000_000, AllowConn: true}}}
+		dSum.Tables = facts.FreezeTables{Status: facts.StatusOK}
+		mRep := MaintSummary(v02Context("primary", "system", "local"), dSum, MaintSummaryOptions{})
+		var jm, tm bytes.Buffer
+		_ = mRep.WriteJSON(&jm)
+		_ = mRep.WriteText(&tm)
+		if !strings.Contains(tm.String(), wantText) || !strings.Contains(jm.String(), wantJSON) {
+			t.Fatalf("maint summary (%s) text/JSON rewrite mismatch:\ntext:\n%s\njson:\n%s", dbName, tm.String(), jm.String())
+		}
 	}
-	_ = report.ExitCode(fRep.Verdict)
+	_ = report.ExitCode(vis.Verdict)
+}
+
+func TestPolishCommit1FiveWidthsAndLongHostSlot(t *testing.T) {
+	host63 := strings.Repeat("h", 47) + ".db.example.com" // 63-char valid hostname
+	slot63 := "slot_" + strings.Repeat("s", 58)            // 63-char valid slot name
+	c, i, d, _, _, _ := statusFacts("standby")
+	c.Host = host63
+	c.Port = 54322
+	c.User = "kbdiag_ro"
+	c.Database = "prod"
+	c.Endpoint = host63 + ":54322"
+	c.SSLMode = "verify-full"
+
+	statusRep := Status(c, i, d, facts.ReplDownstreams{Status: facts.StatusOK}, facts.InstUpstream{Status: facts.StatusOK},
+		quietSignals(facts.InstDisk{Status: facts.StatusNotApplicable, Reason: "remote"}),
+		facts.LicenseInfo{Status: facts.StatusOK, Rows: []facts.License{{ValidDays: i64(-2)}}},
+		facts.ReplReplay{Status: facts.StatusOK}, facts.WaitSummary{Status: facts.StatusOK})
+
+	slotsRep := Slots(c, facts.SlotList{
+		Status: facts.StatusOK,
+		Rows:   []facts.Slot{{Name: slot63, Type: "physical", Active: false, RetainedWALBytes: i64(2 << 20)}},
+	})
+
+	for _, w := range []int{40, 60, 80, 100, 120} {
+		t.Run(fmt.Sprintf("width_%d", w), func(t *testing.T) {
+			t.Setenv("COLUMNS", fmt.Sprint(w))
+			for _, tc := range []struct {
+				name       string
+				rep        *report.Report
+				mustTokens []string
+			}{
+				{"status", statusRep, []string{host63}},
+				{"slots", slotsRep, []string{host63, slot63}},
+			} {
+				var b bytes.Buffer
+				if err := tc.rep.WriteTextAt(&b, c.Endpoint); err != nil {
+					t.Fatal(err)
+				}
+				out := b.String()
+				head, nextSec, hasNext := strings.Cut(out, "\nNEXT\n")
+				if !hasNext {
+					t.Fatalf("%s@%d missing NEXT:\n%s", tc.name, w, out)
+				}
+				// All status header/alert lines (before blank separator to KV body) must fit <= w.
+				if tc.name == "status" {
+					headerAndAlerts, _, _ := strings.Cut(head, "\n\n")
+					for _, ln := range strings.Split(headerAndAlerts, "\n") {
+						if textWidth(ln) > w {
+							t.Errorf("status@%d header/alert line exceeds width (%d > %d): %q", w, textWidth(ln), w, ln)
+						}
+					}
+				}
+				// Indivisible 63-char tokens in NEXT must stay completely intact and copy-paste valid in sh.
+				for _, tok := range tc.mustTokens {
+					if !strings.Contains(nextSec, "'"+tok+"'") {
+						t.Errorf("%s@%d truncated or missing token %q in NEXT:\n%s", tc.name, w, tok, nextSec)
+					}
+				}
+				var cmdBlock []string
+				for _, ln := range strings.Split(strings.TrimSuffix(nextSec, "\n"), "\n") {
+					if strings.HasPrefix(strings.TrimSpace(ln), "#") || strings.TrimSpace(ln) == "" {
+						continue
+					}
+					if !strings.Contains(ln, host63) && !strings.Contains(ln, slot63) && textWidth(ln) > w {
+						t.Errorf("%s@%d wrappable NEXT line exceeds width (%d > %d): %q", tc.name, w, textWidth(ln), w, ln)
+					}
+					cmdBlock = append(cmdBlock, ln)
+					if !strings.HasSuffix(ln, " \\") {
+						script := "set -- " + strings.TrimPrefix(strings.Join(cmdBlock, "\n"), "  ") + "\nprintf '%s\\n' \"$@\""
+						if err := exec.Command("sh", "-n", "-c", script).Run(); err != nil {
+							t.Errorf("%s@%d NEXT failed sh -n (%v):\n%s", tc.name, w, err, strings.Join(cmdBlock, "\n"))
+						}
+						cmdBlock = nil
+					}
+				}
+				if len(cmdBlock) > 0 {
+					t.Errorf("%s@%d dangling trailing continuation backslash:\n%s", tc.name, w, strings.Join(cmdBlock, "\n"))
+				}
+			}
+		})
+	}
 }

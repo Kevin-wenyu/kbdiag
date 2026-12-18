@@ -466,13 +466,58 @@ func (r *Report) statusBody(info map[string]any, width int, healthy, masked bool
 	return body
 }
 
+func wrapHeaderFields(header string, width int) []string {
+	safe := escapeControl(header)
+	if width <= 0 || displayWidth(safe) <= width {
+		return []string{safe}
+	}
+	parts := strings.Split(safe, "  ")
+	var out []string
+	cur := ""
+	indent := ""
+	flush := func() {
+		if cur == "" {
+			return
+		}
+		if displayWidth(cur) > width {
+			var b strings.Builder
+			_ = writeDefinition(&b, indent, strings.TrimPrefix(cur, indent), width)
+			for _, ln := range strings.Split(strings.TrimSuffix(b.String(), "\n"), "\n") {
+				out = append(out, ln)
+			}
+		} else {
+			out = append(out, cur)
+		}
+		cur = ""
+		indent = "  "
+	}
+	for _, p := range parts {
+		if p == "" {
+			continue
+		}
+		if cur == "" {
+			cur = indent + p
+			continue
+		}
+		cand := cur + "  " + p
+		if displayWidth(cand) <= width {
+			cur = cand
+			continue
+		}
+		flush()
+		cur = indent + p
+	}
+	flush()
+	return out
+}
+
 func (r *Report) writeStatus(w io.Writer, endpoint string) error {
 	width := termWidth(w)
 	var info map[string]any
 	if rows := r.Data["inst.info"].rows(); len(rows) > 0 {
 		info = rows[0]
 	}
-	lines := []string{r.commandHeader("status", endpoint, info)}
+	lines := wrapHeaderFields(r.commandHeader("status", endpoint, info), width)
 	alerts, coverage, masked := r.statusAlerts()
 	body := r.statusBody(info, width, len(alerts)+len(coverage) == 0, masked)
 	next := r.statusNext(width)
@@ -483,7 +528,13 @@ func (r *Report) writeStatus(w io.Writer, endpoint string) error {
 	if len(alerts)+len(coverage) > 0 {
 		// Reserve the urgent evidence before spending the remaining lines on detail.
 		room := max(6, budget-len(body)-len(next)-2)
-		lines = append(lines, alertLines(alerts, coverage, room)...)
+		for _, s := range alertLines(alerts, coverage, room) {
+			if displayWidth(escapeControl(s)) <= width {
+				lines = append(lines, escapeControl(s))
+			} else {
+				lines = append(lines, viewLine(s, width)...)
+			}
+		}
 		lines = append(lines, "")
 	}
 	if len(lines)+len(body)+len(next) > budget {

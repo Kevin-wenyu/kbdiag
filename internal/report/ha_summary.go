@@ -160,12 +160,10 @@ func haSummaryReplication(r *Report, w io.Writer) error {
 			}
 			line := fmt.Sprintf("downstreams=%d  synchronous_now%s%s", len(p.Rows), sep, count)
 			if hasLagBytes {
-				line += "  max_replay_lag=" + size(maxLagBytes)
-				if hasLagS {
-					line += " (" + duration(maxLagS) + ")"
-				}
-			} else if hasLagS {
-				line += "  max_replay_lag=" + duration(maxLagS)
+				line += "  max_replay_lag_bytes=" + size(maxLagBytes)
+			}
+			if hasLagS {
+				line += "  max_replay_lag_time=" + duration(maxLagS)
 			}
 			lines = append(lines, line)
 		}

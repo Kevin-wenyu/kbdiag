@@ -118,7 +118,8 @@ func writeNextSteps(w io.Writer, r *Report, steps []Next, width, limit int) erro
 	out.WriteString("\nNEXT\n")
 	seen := map[string]bool{}
 	for _, step := range steps {
-		cmd := step.Command
+		cmd := normalizePublicCommand(step.Command)
+		step.Note = normalizePublicNote(step.Note)
 		key := cmd
 		if cmd == "" {
 			if step.SQL == "" {

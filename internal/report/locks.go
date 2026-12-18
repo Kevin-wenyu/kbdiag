@@ -377,6 +377,27 @@ func (v *locksView) graph(waiting []facts.Lock, warned map[int32]bool) (roots, w
 	return
 }
 
+func hasUpstreamCycle(start *lockNode) bool {
+	state := map[*lockNode]uint8{} // 0=unvisited, 1=visiting, 2=done
+	var dfs func(*lockNode) bool
+	dfs = func(cur *lockNode) bool {
+		state[cur] = 1
+		for _, p := range cur.parents {
+			switch state[p] {
+			case 1:
+				return true
+			case 0:
+				if dfs(p) {
+					return true
+				}
+			}
+		}
+		state[cur] = 2
+		return false
+	}
+	return dfs(start)
+}
+
 func (v *locksView) age(x *facts.Lock) string {
 	if x == nil || x.WaitS == nil {
 		if x != nil && x.Masked {
@@ -528,8 +549,10 @@ func (v *locksView) write(r *Report, w io.Writer, endpoint string) error {
 		switch {
 		case longest.BlockedBy == nil:
 			reason = "blocker unprobed"
-		case len(n.parents) > 0:
+		case hasUpstreamCycle(n):
 			reason = "blocking cycle"
+		case len(n.parents) > 0:
+			reason = "incomplete blocking chain"
 		}
 		warn(fmt.Sprintf("PID %d waiting %s on %s  waited %s (%s)", n.pid, longest.Mode, objectOf(*longest).label(), v.age(longest), reason))
 	}

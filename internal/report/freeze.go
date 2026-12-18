@@ -3,7 +3,7 @@ package report
 import (
 	"fmt"
 	"io"
-	"math"
+	"math/big"
 	"sort"
 	"strings"
 
@@ -89,29 +89,7 @@ func writeFreeze(r *Report, w io.Writer) error {
 		for _, row := range dbs {
 			xAge, xOK := row["xid_age"].(int64)
 			mAge, mOK := row["mxid_age"].(int64)
-			of := "?"
-			margin := "?"
-			hasRatio := false
-			bestRatio := 0.0
-			var bestMargin int64
-			if xOK && maxAge > 0 {
-				bestRatio = float64(xAge) / float64(maxAge)
-				bestMargin = max(0, maxAge-xAge)
-				hasRatio = true
-			}
-			if mOK && mxMaxAge > 0 {
-				mRatio := float64(mAge) / float64(mxMaxAge)
-				mMargin := max(0, mxMaxAge-mAge)
-				if !hasRatio || mRatio > bestRatio || (mRatio == bestRatio && mMargin < bestMargin) {
-					bestRatio = mRatio
-					bestMargin = mMargin
-					hasRatio = true
-				}
-			}
-			if hasRatio {
-				margin = fmt.Sprint(bestMargin)
-				of = fmt.Sprintf("%.0f%%", math.Floor(bestRatio*100))
-			}
+			of, margin := freezeUrgency(xAge, xOK, maxAge, mAge, mOK, mxMaxAge)
 			left := "?"
 			if bits == 32 {
 				hasStop := false
@@ -160,7 +138,7 @@ func writeFreeze(r *Report, w io.Writer) error {
 		return err
 	}
 	if p.Status != facts.StatusOK {
-		return writeFreezeNext(w, r, width)
+		return writeConstitutionNext(w, r, nil, width, 4)
 	}
 	var rows [][]string
 	for _, row := range p.rows() {
@@ -176,25 +154,39 @@ func writeFreeze(r *Report, w io.Writer) error {
 		}
 	}
 	writeTruncated(w, p.Truncated)
-	return writeFreezeNext(w, r, width)
+	return writeConstitutionNext(w, r, nil, width, 4)
 }
 
-func writeFreezeNext(w io.Writer, r *Report, width int) error {
-	var steps []Next
-	for _, f := range r.Findings {
-		for _, n := range f.Next {
-			if n.Command == "" && n.SQL == "" && n.Note == "" {
-				continue
-			}
-			if strings.HasPrefix(n.Command, "kbdiag ") && strings.HasSuffix(n.Command, " freeze") && !strings.HasSuffix(n.Command, " maint freeze") {
-				n.Command = strings.TrimSuffix(n.Command, " freeze") + " maint freeze"
-			}
-			n.Note = strings.ReplaceAll(n.Note, "kbdiag -d <name> freeze", "kbdiag -d <name> maint freeze")
-			steps = append(steps, n)
+// freezeUrgency picks the more urgent of (xAge/maxAge) and (mAge/mxMaxAge)
+// using exact integer arithmetic (big.Int) so ratios like 58000000/200000000
+// never lose precision to float64 rounding and large ages never overflow int64.
+func freezeUrgency(xAge int64, xOK bool, maxAge int64, mAge int64, mOK bool, mxMaxAge int64) (pct string, margin string) {
+	type cand struct {
+		age, limit int64
+	}
+	var best *cand
+	better := func(a, b cand) bool {
+		lhs := new(big.Int).Mul(big.NewInt(a.age), big.NewInt(b.limit))
+		rhs := new(big.Int).Mul(big.NewInt(b.age), big.NewInt(a.limit))
+		if cmp := lhs.Cmp(rhs); cmp != 0 {
+			return cmp > 0
+		}
+		return max(0, a.limit-a.age) < max(0, b.limit-b.age)
+	}
+	if xOK && maxAge > 0 {
+		c := cand{xAge, maxAge}
+		best = &c
+	}
+	if mOK && mxMaxAge > 0 {
+		c := cand{mAge, mxMaxAge}
+		if best == nil || better(c, *best) {
+			best = &c
 		}
 	}
-	if len(steps) == 0 {
-		return nil
+	if best == nil {
+		return "?", "?"
 	}
-	return writeNextSteps(w, r, steps, width, 4)
+	num := new(big.Int).Mul(big.NewInt(max(0, best.age)), big.NewInt(100))
+	pctVal := new(big.Int).Quo(num, big.NewInt(best.limit))
+	return pctVal.String() + "%", fmt.Sprint(max(0, best.limit-best.age))
 }
