@@ -11,7 +11,7 @@
 1. **绝不对生产带来二次伤害（默认低干扰、有预算、可取消、超限主动降级）**：单并发诊断连接、`default_transaction_read_only = on`、`lock_timeout = 500ms`、从连接开始的全生命周期 `--total-timeout` + `signal.NotifyContext` 取消闭环；默认禁止全库逐对象加 `AccessShareLock` 或 `COUNT(*)`；永不自动执行写修复或 `EXPLAIN ANALYZE`；未来任何进程追踪能力均明确排除会 `ptrace` 暂停进程的 `pstack`/`gdb`。
 2. **双版本单二进制、按能力自适应**：通过 Identify 探测完整 KES build、`database_mode`、`xid` 字节宽（4/8）、实际视图列与函数存在性选明确 SQL 变体，不靠猜测版本号，未知能力安全降级。
 3. **分证据等级诚实验收**：真实故障注入 + 阴性对照 + 诱饵 + 主备角色 + 三档权限矩阵；无法在实验集群安全造出的危险分支诚实标 `L1/L2_only`，未测组合标 `not_run`，绝不假绿。
-4. **全透明与凭据安全**：`--debug` 仅输出元信息白名单（`probe_id`/变体/SQL 模板/耗时/行数/SQLSTATE），绝不输出绑定参数、DSN、密码或结果行；敏感字段默认白名单脱敏；离线 HTML 与未来取证包严格零 JS、CSP、Unix `0600` 原子落盘。
+4. **全透明与凭据安全**：`--debug` 输出 `probe_id`/`variant`/`SQL hash`/耗时/行数/SQLSTATE/剩余预算，绝不输出绑定参数、DSN、密码或结果行；敏感字段（密码散列、FDW/DBLink options、原始业务 SQL）默认白名单脱敏；离线 HTML 与未来取证包严格零 JS、CSP、Unix `0600` 原子落盘。
 
 ---
 
@@ -20,7 +20,7 @@
 1. **单事实源与全局 Verdict 优先级**：每个 `probe_id` 与规则保持唯一归属，单次执行内复用不重采；严格保持 `FAIL > WARN > UNKNOWN > OK`，局部缺失/遮蔽（`redacted[]`/`skipped`/`not_applicable`）不得掩盖同报告已确认的 `FAIL`/`WARN`。
 2. **Output-First 防机械开发**：任何新增命令或 L2 实体钻取，写代码前须先产出 1 屏 4 态输出样本（健康 / 异常 / 权限遮蔽 / 超时部分）+ KES 数据源可行性核对，经用户拍板后再实施编码、单测与双版本实测。
 3. **单仓单一 Manifest CI 护栏**：以 [`cmd/kbdiag/testdata/cli-manifest.json`](../cmd/kbdiag/testdata/cli-manifest.json) 为公开命令树、别名与参数的唯一权威，由 `consistency_test.go`、`matrix_coverage_test.go`、`scripts/sync-cli-docs.py --check`、`e2e/matrix/export_docs.py --check` 与 `site/scripts/check-site.py` 共同守门；门面与双语文档未通过护栏前绝不打发布 Tag。
-4. **三档权限验证口径**：文档中的 `kbdiag_ro` 仅为示例角色名；自动化验证严格区分三档真实身份——裸只读（矩阵 `kbdiag_lab_order` / 注入 `kbdiag_inj_ro`）、监控账号（`kbdiag_lab_mon` / `kbdiag_inj_monitor`，含 `sys_monitor`）、特权账号（`system`）。未实测的角色/命令组合一律标 `not_run`，见 [`README.md`](../README.md) 与 [`docs/queries.md`](queries.md)。
+4. **三档权限验证口径**：当前 MECE 矩阵（`e2e/matrix/cases.json`）与权限注入套件（`e2e/inject/permissions.sh`、`e2e/v202_test.go`）严格区分三档身份——普通非监控账号（矩阵中 `kbdiag_lab_order` 具实验业务表 DML 权限，见 `cmd/kbdiag-lab/init_clean.go:208,241`；注入中 `kbdiag_inj_ro` 为显式设置 `default_transaction_read_only=on` 的专用只读账号，见 `e2e/inject/permissions.sh:7-11`）、监控账号（`kbdiag_lab_mon` / `kbdiag_inj_monitor`，含 `sys_monitor`）、特权账号（`system`）。总览表中的 `not_run` 指该 `cases.json` + `permissions.sh` 统计范围内未覆盖；历史 `e2e/*_test.go` 与 [`docs/queries.md`](queries.md) 中另保留使用 `kbdiag_ro` 的既有实测记录，见 [`README.md`](../README.md) 与 [`docs/queries.md`](queries.md)。
 5. **`L1/L2_only` 与安全边界**：破坏性停止线分支（`space.disk_full` 真实磁盘打满、`freeze` 2^31 XID 冻结停写线、真实授权过期）永不在真实集群制造，继续诚实保留 `L1/L2_only`（由 L1/L2 单测与 golden 覆盖）；`barn` 节点仅 `linux/arm64`，`linux/amd64` 真机运行标 `NOT RUN`（经 `GOOS=linux GOARCH=amd64 go vet ./...` 与单测守门）。复跑与注入安全流程见 [`e2e/matrix/README.md`](../e2e/matrix/README.md)。
 6. **L6 用户验收与两类审批留痕**：编译成功、本地单测与冒烟均不替代 L4/L5 真机实测；最终 L6 验收由用户依据可复现命令与证据确认。「批准设计/范围」与「批准合入/发布」严格分开留痕，以 GitHub 原始留言链接 + 完整提交 SHA 为唯一权威凭证；批准后新增提交须就最新 SHA 重新获批。
 
@@ -61,7 +61,7 @@
 仅承接现场缺陷修复、测试矩阵补齐与文档/工具收口：
 
 - 现场反馈的高优先级缺陷与 KES 兼容小修（单点纵向闭环 + 回归测试）。
-- 补齐 `e2e/matrix/cases.json` 中当前标 `not_run` 的裸只读（`kbdiag_lab_order`/`kbdiag_inj_ro`）与监控账号（`kbdiag_lab_mon`/`kbdiag_inj_monitor`）组合覆盖（如 `lock`/`txn`/`space`/`wal`）。
+- 补齐 `e2e/matrix/cases.json` 中当前标 `not_run` 的普通非监控账号（`kbdiag_lab_order`/`kbdiag_inj_ro`）与监控账号（`kbdiag_lab_mon`/`kbdiag_inj_monitor`）组合覆盖（如 `lock`/`txn`/`space`/`wal`）。
 - 按需为 `e2e/matrix/run.py` 增补单用例过滤参数（如 `--case`）与同步刷新 `docs/queries.md` 验证台账。
 
 ---

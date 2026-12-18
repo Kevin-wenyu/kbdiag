@@ -391,7 +391,7 @@ def main():
 
         lines.extend(["## Case Execution Detail", "", "| Target | Case ID | Command | Expected Exits | Actual Exit | Status |", "|---|---|---|---|---|---|"])
         for target, c, argv, rc, fails, _, _ in results:
-            cmd_str = f"`{c['command_path']} {' '.join(argv)}`"
+            cmd_str = f"`kbdiag {' '.join(argv)}`" if argv else "`kbdiag`"
             status = "PASS" if not fails else "FAIL"
             lines.append(f"| `{target}` | `{c['id']}` | {cmd_str} | `{c['expected_exits']}` | `{rc}` | {status} |")
         lines.append("")

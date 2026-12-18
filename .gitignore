@@ -6,6 +6,7 @@
 .omx/
 .omx-state-locks*
 /.claude/
+e2e/matrix/last-report.md
 __pycache__/
 CLAUDE.local.md
 

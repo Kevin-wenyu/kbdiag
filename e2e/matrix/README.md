@@ -1,6 +1,6 @@
 # kbdiag E2E Matrix & Fault-Injection Guide
 
-> **Scope & honesty notice**: `e2e/matrix/run.py` (lines 19–81) is wired specifically to our isolated 4-node `barn` lab (`kes8-node1` / `kes8-node2` at standby `10.10.10.12`, `kes9-node1` / `kes9-node2` at standby `10.10.10.22`), `barn exec ... sudo -iu kingbase`, lab accounts (`kbdiag_lab_order`, `kbdiag_lab_mon`, `system`, password `KbLab_T3st9`), and the `/home/kingbase/kbdiag` (`linux/arm64`) deployment path.
+> **Scope & honesty notice**: `e2e/matrix/run.py` (lines 19–81) is wired specifically to our isolated 4-node `barn` lab (`kes8-node1` / `kes8-node2` at standby `10.10.10.12`, `kes9-node1` / `kes9-node2` at standby `10.10.10.22`), `barn exec ... sudo -iu kingbase`, lab accounts (`kbdiag_lab_order` ordinary non-monitor workload role, `kbdiag_lab_mon` `sys_monitor` role, and `system` privileged role; credentials injected by `e2e/matrix/run.py:132`), and the `/home/kingbase/kbdiag` (`linux/arm64`) deployment path.
 >
 > **Do not expect out-of-the-box execution on arbitrary customer or self-hosted KingbaseES instances**, and **never run `kbdiag-lab` or `e2e/inject/` against production**. Adaptation and reruns are permitted **only** in an isolated lab environment running KES V8R6 (`V008R006C009B0014`) or V9R2 (`V009R002C016`) in Oracle mode (`database_mode=oracle`) with explicit written authorization for write operations.
 
@@ -41,13 +41,13 @@ Before running either the MECE matrix or fault injections:
 
 ### Full run & temporary `--out` report workflow
 
-Always write to a temporary report path first (`--out /tmp/...`) and inspect the summary before replacing `e2e/matrix/last-report.md`:
+By default `run.py` writes to the gitignored scratch path `e2e/matrix/last-report.md` so day-to-day local runs never dirty the working tree or overwrite archived evidence. For auditable runs, always write to a temporary report path first (`--out /tmp/...`) and inspect the summary before promoting it to a versioned archive report (such as [`e2e/matrix/post-v250-report.md`](post-v250-report.md)):
 
 ```bash
 python3 e2e/matrix/run.py --out /tmp/kbdiag-matrix-report.md
 ```
 
-Replace `e2e/matrix/last-report.md` only after confirming all of the following in the temporary report:
+Promote the temporary report into a versioned archive report (e.g. `e2e/matrix/post-v250-report.md`) only after confirming all of the following:
 - `Total executions: 320` (`host=30, v8=145, v9=145`)
 - `Passed: 320`, `Failed: 0`
 - `Missing expected pairs: 0 | Duplicates: 0 | Unexpected: 0`
@@ -87,7 +87,7 @@ Scripts in `e2e/inject/` execute **write operations** (`CREATE ROLE`, `CREATE DA
 | Prepared (2PC) | `e2e/inject/prepared.sh` | Primary | Uncommitted `kbdiag_inj_2pc` transaction on `kbdiag_inj_2pc` table; verify `kbdiag txn --gid=kbdiag_inj_2pc` |
 | Inactive physical slot | `e2e/inject/slot.sh` | Primary + `KB_STANDBY_NODE` | `SIGSTOP`s standby `walreceiver` until physical slot turns inactive with retained `xmin` (~30–40s); `down` sends `SIGCONT` and waits for active slot + `synchronous_standby_names` restoration |
 | SQL identity & active decoys | `e2e/inject/sql_identity.sh` | Primary | Creates `kbdiag_inj_sql_user` & `kbdiag_inj_sql_db`, runs session-local `sys_stat_statements.track='all'` without mutating global config; verifies `kbdiag sql top` / `sql show` |
-| 3-tier privilege matrix | `e2e/inject/permissions.sh` | Primary (replicates roles to standby) | Creates bare read-only `kbdiag_inj_ro` (`default_transaction_read_only=on`) and `kbdiag_inj_monitor` (`+ sys_monitor`) without modifying any other lab role; verifies `redacted[]` / `skipped` degradation across `check`, `object`, `sql show` |
+| 3-tier privilege matrix | `e2e/inject/permissions.sh` | Primary (replicates roles to standby) | Creates dedicated read-only non-monitor `kbdiag_inj_ro` (`default_transaction_read_only=on`, `e2e/inject/permissions.sh:7-11`) and `kbdiag_inj_monitor` (`+ sys_monitor`) without modifying any other lab role; verifies `redacted[]` / `skipped` degradation across `check`, `object`, `sql show` |
 
 Usage pattern (always run `down` even if a check fails):
 
