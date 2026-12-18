@@ -1498,13 +1498,22 @@ def validate(root, base, required=None):
             ref_dest = f'{prefix}docs/reference/'
             if features_redirect not in pages:
                 errors.append(f'Missing legacy redirect: {prefix}docs/features/')
-            elif ref_dest not in features_redirect.read_text():
-                errors.append(f'Wrong legacy redirect: {prefix}docs/features/ -> {ref_dest}')
+            else:
+                redir_html = features_redirect.read_text()
+                if ref_dest not in redir_html:
+                    errors.append(f'Wrong legacy redirect: {prefix}docs/features/ -> {ref_dest}')
+                if 'window.location.hash' not in redir_html:
+                    errors.append(f'Legacy redirect loses URL fragment: {prefix}docs/features/')
             ref_page = root / prefix / 'docs/reference/index.html'
             if ref_page in pages:
                 for gidx in range(6):
                     if f'group-{gidx}' not in pages[ref_page].ids:
                         errors.append(f'{prefix}docs/reference/: missing group anchor #group-{gidx}')
+            gs_page = root / prefix / 'docs/get-started/index.html'
+            if gs_page in pages:
+                for anchor in ('connection', 'run-check'):
+                    if anchor not in pages[gs_page].ids:
+                        errors.append(f'{prefix}docs/get-started/: missing anchor #{anchor}')
             for command, aliases in LEGACY.items():
                 destination = f'{prefix}docs/reference/{command}/'
                 for alias in aliases:

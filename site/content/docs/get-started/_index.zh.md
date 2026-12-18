@@ -21,6 +21,8 @@ kbdiag --version
 
 建议准备专用只读账号并授予目标库 `CONNECT` 权限；授予 `sys_monitor` 可解除其他会话 SQL 与等待细节的 `<insufficient privilege>` 遮蔽。
 
+<a id="connection"></a>
+
 ### 连接实例并执行首次巡检 {#run-check}
 
 {{< tabs group="connect" default="socket" >}}

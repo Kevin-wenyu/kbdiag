@@ -21,6 +21,8 @@ kbdiag --version
 
 Use a dedicated read-only database user with `CONNECT` on the target database. Grant `sys_monitor` so other sessions' SQL and wait details are not masked as `<insufficient privilege>`.
 
+<a id="connection"></a>
+
 ### Connect and run your first patrol {#run-check}
 
 {{< tabs group="connect" default="socket" >}}

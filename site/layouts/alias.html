@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="{{ site.Language.Locale }}">
+<head>
+  <meta charset="utf-8">
+  <title>{{ .Permalink }}</title>
+  <link rel="canonical" href="{{ .Permalink }}">
+  <script>
+    (function () {
+      var h = window.location.hash || "";
+      window.location.replace({{ .Permalink }} + (/^#[A-Za-z0-9._-]+$/.test(h) ? h : ""));
+    })();
+  </script>
+  <noscript><meta http-equiv="refresh" content="0; url={{ .Permalink }}"></noscript>
+</head>
+<body>
+  <p>Redirecting to <a href="{{ .Permalink }}">{{ .Permalink }}</a>…</p>
+</body>
+</html>
