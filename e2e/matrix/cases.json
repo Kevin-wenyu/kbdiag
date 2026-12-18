@@ -1987,7 +1987,7 @@
       1
     ],
     "assert_contains": [
-      "obj.index_invalid",
+      "is invalid, not ready or not live",
       "valid=false"
     ],
     "purpose": "Detect failed CONCURRENTLY unique index and report WARN (1).",
@@ -2009,7 +2009,7 @@
       3
     ],
     "assert_contains": [
-      "obj.index_ambiguous",
+      "ambiguous target; specify <schema>.<name>",
       "kbdiag_lab_s1.idx_shared",
       "kbdiag_lab_s2.idx_shared"
     ],
@@ -2307,7 +2307,7 @@
       1
     ],
     "assert_contains": [
-      "slot.inactive",
+      "is inactive, retaining",
       "kbdiag_lab_standby_slot"
     ],
     "purpose": "Drill down into inactive kbdiag_lab_standby_slot retaining WAL and assert WARN (1).",
@@ -2329,7 +2329,7 @@
       3
     ],
     "assert_contains": [
-      "slot.not_found"
+      "no slot named kbdiag_lab_no_such_slot"
     ],
     "purpose": "Confirm missing slot returns slot.not_found and exit 3 on standby.",
     "purpose_zh": "确认备库查不存在槽位返回 slot.not_found 与退出码 3。",
@@ -2486,8 +2486,8 @@
     ],
     "assert_contains": [
       "server",
-      "INST.IDENTITY",
-      "INST.INFO"
+      "INSTANCE",
+      "LICENSE"
     ],
     "purpose": "Run server summary (instance info, changed parameters, license status).",
     "purpose_zh": "运行 server 默认摘要（实例信息、修改参数与许可状态）。",
@@ -3417,7 +3417,7 @@
       1
     ],
     "assert_contains": [
-      "slot.inactive",
+      "is inactive, retaining",
       "kbdiag_lab_standby_slot"
     ],
     "purpose": "Drill down into inactive kbdiag_lab_standby_slot retaining WAL and assert WARN (1).",
@@ -3439,7 +3439,7 @@
       3
     ],
     "assert_contains": [
-      "slot.not_found"
+      "no slot named kbdiag_lab_no_such_slot"
     ],
     "purpose": "Confirm missing slot returns slot.not_found and exit 3 on standby.",
     "purpose_zh": "确认备库查不存在槽位返回 slot.not_found 与退出码 3。",
@@ -3921,8 +3921,8 @@
       3
     ],
     "assert_contains": [
-      "Do not sum",
-      "restart LSN"
+      "do not sum",
+      "RESTART_LSN"
     ],
     "purpose": "Verify wal retention ",
     "purpose_zh": "核验 wal retention ",
@@ -4134,7 +4134,7 @@
     ],
     "assert_contains": [
       "object partition",
-      "scope=all"
+      "Scope    : all"
     ],
     "purpose": "Include all schemas to compute complete cross-schema partition leaf totals.",
     "purpose_zh": "使用 --all-schemas 覆盖全库 schema 获取完整跨 schema 叶子汇总。",
