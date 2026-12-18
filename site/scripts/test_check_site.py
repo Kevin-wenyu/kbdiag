@@ -473,6 +473,8 @@ class ReconciliationTests(unittest.TestCase):
             'kbdiag sql show --id=abc',
             'kbdiag sql show abc',
             'kbdiag object table --schema=public --all-schemas=true',
+            'kbdiag object table --catalog-only=false',
+            'kbdiag session --limit=',
         ]
         for cmd in must_reject:
             with self.subTest(reject=cmd):
@@ -486,6 +488,8 @@ class ReconciliationTests(unittest.TestCase):
             'kbdiag check --json --html ./patrol.html',
             'kbdiag obj tables',
             'kbdiag object table --schema=public --all-schemas=false',
+            'kbdiag session --state=',
+            'kbdiag object partition --group-by=',
         ]
         for cmd in must_allow:
             with self.subTest(allow=cmd):
@@ -550,10 +554,30 @@ class ReconciliationTests(unittest.TestCase):
                 any('Stale TRANSITION_GAPS exemption' in e and 'l3_path:en:kbdiag ha summary' in e for e in stale_errors)
             )
 
-            # 2c. A flag documented only on a sibling route (`sql top --limit`) must NOT credit `kbdiag sql --limit`
+            # 2c. A flag documented only on a sibling route (`sql top --limit`) must NOT credit `kbdiag sql --limit`,
+            # while prose explicitly naming routes (`vacuum` and `freeze` with `--limit`) credits only those named routes.
             gaps = module.compute_coverage_gaps(self.REPO_ROOT, self.MANIFEST_PATH, module.CASES_PATH)
             self.assertIn('l3_flag:en:kbdiag sql:--limit', gaps)
             self.assertNotIn('l3_flag:en:kbdiag sql top:--limit', gaps)
+            for lang in ('en', 'zh'):
+                self.assertNotIn(f'l3_flag:{lang}:kbdiag maint vacuum:--limit', gaps)
+                self.assertNotIn(f'l3_flag:{lang}:kbdiag maint freeze:--limit', gaps)
+
+            # 2d. Scoped flag rows on reference cards pass example validation (even for `sql show`) while still checking description examples.
+            sql_card = root / 'content/docs/reference/sql.md'
+            sql_card.write_text(
+                sql_card.read_text(encoding='utf-8')
+                + '\n| `kbdiag sql show` | `--sql-db` | Filter by DB, e.g. `kbdiag sql show --id=42` |\n',
+                encoding='utf-8',
+            )
+            self.assertEqual(module.validate_examples_and_format(root, self.MANIFEST_PATH, module.CASES_PATH), [])
+            sql_card.write_text(
+                sql_card.read_text(encoding='utf-8')
+                + '| `kbdiag sql show` | `--sql-user` | Bad example `kbdiag ha nonsense` |\n',
+                encoding='utf-8',
+            )
+            bad_desc_errors = module.validate_examples_and_format(root, self.MANIFEST_PATH, module.CASES_PATH)
+            self.assertTrue(any('nonsense' in e for e in bad_desc_errors))
 
 if __name__=='__main__':
     unittest.main()

@@ -317,15 +317,15 @@ def _display_flag_default(lf):
 
 
 ENUM_VALUES = {
-    (None, 'sslmode'): frozenset({'disable', 'allow', 'prefer', 'require', 'verify-ca', 'verify-full'}),
-    ('kbdiag session', 'sort'): frozenset({'xact', 'query'}),
-    ('kbdiag session', 'state'): frozenset({'active', 'idle', 'idle-in-txn', 'waiting'}),
+    (None, 'sslmode'): frozenset({'', 'disable', 'allow', 'prefer', 'require', 'verify-ca', 'verify-full'}),
+    ('kbdiag session', 'sort'): frozenset({'', 'xact', 'query'}),
+    ('kbdiag session', 'state'): frozenset({'', 'active', 'idle', 'idle-in-txn', 'waiting'}),
     ('kbdiag sql', 'by'): frozenset({'time', 'mean', 'calls', 'io', 'temp'}),
     ('kbdiag sql top', 'by'): frozenset({'time', 'mean', 'calls', 'io', 'temp'}),
     ('kbdiag top', 'by'): frozenset({'time', 'mean', 'calls', 'io', 'temp'}),
     ('kbdiag object table', 'by'): frozenset({'size', 'rows', 'dead', 'seq_scan'}),
     ('kbdiag object partition', 'by'): frozenset({'leaves', 'size'}),
-    ('kbdiag object partition', 'group-by'): frozenset({'schema'}),
+    ('kbdiag object partition', 'group-by'): frozenset({'', 'schema'}),
     ('kbdiag object index', 'by'): frozenset({'size', 'scans'}),
 }
 
@@ -559,7 +559,7 @@ def _validate_cli_invocation(raw_cmd, cli_spec, source_label, allow_hidden=False
             bad = sorted(used_fnames & {'exact', 'exact-budget', 'limit', 'by', 'partitioned'})
             if bad:
                 return f'{source_label}: list-only flags {bad} cannot be used with single-table target on {canon!r} in {raw_cmd!r}'
-        elif 'catalog-only' in used_fnames and (flag_vals.get('catalog-only') is None or flag_vals['catalog-only'] in GO_BOOL_TRUE):
+        elif 'catalog-only' in used_fnames:
             return f'{source_label}: --catalog-only requires a single-table target on {canon!r} in {raw_cmd!r}'
 
     if canon == 'kbdiag object index' and pos_args:
@@ -577,7 +577,7 @@ def _validate_cli_invocation(raw_cmd, cli_spec, source_label, allow_hidden=False
 
 
 MATRIX_ROW_RE = re.compile(r'^\|\s*`([^`|]+)`\s*\|\s*`([^`\n]+)`\s*\|')
-CLI_REF_FLAG_ROW_RE = re.compile(r'^\|\s*`kbdiag(?:\s+[a-z-]+)+`\s*\|\s*`--[a-z0-9-]+`\s*\|')
+SCOPED_FLAG_ROW_RE = re.compile(r'^\|\s*`(kbdiag(?:\s+[a-z-]+)+)`\s*\|\s*`(--[a-z0-9-]+)`\s*\|(.*)$')
 
 
 def validate_examples_and_format(repo_root, manifest_path=MANIFEST_PATH, cases_path=CASES_PATH):
@@ -634,7 +634,7 @@ def validate_examples_and_format(repo_root, manifest_path=MANIFEST_PATH, cases_p
         rel = md.relative_to(repo_root).as_posix()
         text = md.read_text()
         is_matrix = rel in ('content/docs/command-matrix.md', 'content/docs/command-matrix.zh.md')
-        is_cli_ref = rel in ('content/docs/cli-reference.md', 'content/docs/cli-reference.zh.md')
+        is_scoped_flag_table_doc = rel in ('content/docs/cli-reference.md', 'content/docs/cli-reference.zh.md') or '/reference/' in rel
         if '/reference/' in rel and re.search(r'(?m)^\s*verify:\s*kbdiag\b', text):
             errors.append(f'{rel}: contains legacy "verify: kbdiag" prefix')
 
@@ -679,10 +679,19 @@ def validate_examples_and_format(repo_root, manifest_path=MANIFEST_PATH, cases_p
                             if err:
                                 errors.append(err)
                         continue
-                if is_cli_ref and CLI_REF_FLAG_ROW_RE.match(stripped):
-                    # Scoped command-path label column in auto-generated flag tables.
-                    continue
-                for span in re.findall(r'`([^`\n]+)`', line):
+                scan_line = line
+                if is_scoped_flag_table_doc:
+                    srow = SCOPED_FLAG_ROW_RE.match(stripped)
+                    if srow:
+                        rpath, rflag, rest_cells = srow.group(1), srow.group(2), srow.group(3)
+                        rinfo = cli_spec['entries'].get(rpath)
+                        if rinfo is None or rinfo['hidden']:
+                            errors.append(f'{rel}:{lineno}: invalid scoped flag table route {rpath!r}')
+                        elif rflag.lstrip('-') not in rinfo['flags']:
+                            errors.append(f'{rel}:{lineno}: unknown flag {rflag!r} for {rpath!r} in scoped flag table')
+                        # Still validate any runnable examples inside description cells (column 3+).
+                        scan_line = rest_cells
+                for span in re.findall(r'`([^`\n]+)`', scan_line):
                     token = span.strip()
                     if re.match(r'^\[[A-Z][A-Z0-9 _.-]+\]$', token) and token[1:-1] not in {'OK', 'WARN', 'FAIL', 'UNKNOWN', 'INFO'}:
                         errors.append(f'{rel}:{lineno}: legacy bracket section reference in prose: `{token}`')
@@ -774,10 +783,8 @@ TRANSITION_GAPS = frozenset({
             ('kbdiag maint summary', '--all-schemas'),
             ('kbdiag maint summary', '--schema'),
             ('kbdiag maint vacuum', '--all-schemas'),
-            ('kbdiag maint vacuum', '--limit'),
             ('kbdiag maint vacuum', '--schema'),
             ('kbdiag maint freeze', '--all-schemas'),
-            ('kbdiag maint freeze', '--limit'),
         )
     ),
     # L2 planned new playbooks not yet authored (5 EN + 5 ZH = 10 files, 5 EN + 5 ZH = 10 index links)
@@ -794,12 +801,15 @@ TRANSITION_GAPS = frozenset({
 })
 
 
-def _extract_scoped_route_flags(card_text, cli_spec):
-    """Extract (canonical_path, --flag) pairs attributed to specific routes in examples or scoped rows."""
+def _extract_scoped_route_flags(card_text, top_cmd, cli_spec):
+    """Extract (canonical_path, --flag) pairs attributed to specific routes in examples, scoped rows, or named-route prose."""
     pairs = set()
+    entries = cli_spec['entries']
     children = cli_spec['children']
     flag_types = cli_spec['flag_types']
     short_flags = cli_spec['short_flags']
+    family_root = f'kbdiag {top_cmd}'
+    sub_children = children.get(family_root, {})
     in_fence = False
     for line in card_text.splitlines():
         s = line.strip()
@@ -812,9 +822,29 @@ def _extract_scoped_route_flags(card_text, cli_spec):
             if re.match(r'^(?:~/|\./)?kbdiag\s+\S', cand):
                 cands.append(cand)
         else:
-            scoped_row = re.match(r'^\|\s*`(kbdiag(?:\s+[a-z-]+)+)`\s*\|\s*`(--[a-z0-9-]+)`\s*\|', s)
+            scoped_row = SCOPED_FLAG_ROW_RE.match(s)
             if scoped_row:
                 pairs.add((scoped_row.group(1), scoped_row.group(2)))
+            else:
+                # Prose sentence explicitly naming subcommand route(s) and flag(s) together (e.g. "Only `vacuum` and `freeze` take `--limit`").
+                for sent in re.split(r'(?:\.\s+|。)', line):
+                    spans = [sp.strip() for sp in re.findall(r'`([^`\n]+)`', sent)]
+                    named_routes = set()
+                    named_flags = set()
+                    for sp in spans:
+                        if sp.startswith('--') and re.fullmatch(r'--[a-z0-9-]+', sp):
+                            named_flags.add(sp)
+                        elif sp in sub_children:
+                            named_routes.add(sub_children[sp])
+                        elif sp.startswith(f'{top_cmd} ') and f'kbdiag {sp}' in entries:
+                            named_routes.add(f'kbdiag {sp}')
+                    if named_routes and named_flags:
+                        for rpath in named_routes:
+                            rinfo = entries.get(rpath)
+                            if rinfo:
+                                for fl in named_flags:
+                                    if fl.lstrip('-') in rinfo['flags']:
+                                        pairs.add((rpath, fl))
             for span in re.findall(r'`([^`\n]+)`', line):
                 tok = span.strip()
                 if re.match(r'^(?:~/|\./)?kbdiag\s+\S', tok):
@@ -887,7 +917,7 @@ def compute_coverage_gaps(repo_root, manifest_path=MANIFEST_PATH, cases_path=CAS
                 card_path = repo_root / f'content/docs/reference/{top}{suffix}'
                 text = card_path.read_text(encoding='utf-8') if card_path.is_file() else ''
                 card_cache[top] = text
-                scoped_cache[top] = _extract_scoped_route_flags(text, cli_spec)
+                scoped_cache[top] = _extract_scoped_route_flags(text, top, cli_spec)
             card_text = card_cache[top]
             scoped_pairs = scoped_cache[top]
             if sub not in card_text and e['path'] not in card_text:
