@@ -39,6 +39,7 @@ CORE = {route: () for route in (
     *(f'docs/reference/{command}/' for command in sorted(DEFAULT_COMMANDS)),
 )}
 MANIFEST_PATH = Path(__file__).resolve().parents[2] / 'cmd' / 'kbdiag' / 'testdata' / 'cli-manifest.json'
+GOLDEN_CHECK_PATH = Path(__file__).resolve().parents[2] / 'internal' / 'scenario' / 'testdata' / 'check_warn_fail.txt.golden'
 
 
 def load_manifest_spec(manifest_path=MANIFEST_PATH):
@@ -142,7 +143,7 @@ def _split_group_sections(text):
     return sections
 
 
-def validate_reconciliation(repo_root, manifest_path=MANIFEST_PATH):
+def validate_reconciliation(repo_root, manifest_path=MANIFEST_PATH, golden_path=GOLDEN_CHECK_PATH):
     """Verify home cards, group overview pages, CLI reference, prose pages, and README match cli-manifest.json."""
     errors = []
     visible_top, groups, details = load_manifest_spec(manifest_path)
@@ -151,8 +152,14 @@ def validate_reconciliation(repo_root, manifest_path=MANIFEST_PATH):
 
     expected_count = len(visible_top)
     expected_groups = len(groups)
+    expected_code_bytes = None
+    if golden_path is not None:
+        if not golden_path.is_file():
+            errors.append(f'Missing golden fixture: {golden_path.name}')
+        else:
+            expected_code_bytes = golden_path.read_bytes()
 
-    # 1. Home YAML cards & hero lead
+    # 1. Home YAML cards, hero lead, and code-plate golden parity
     for lang, rel in (('en', 'data/home/en.yaml'), ('zh', 'data/home/zh.yaml')):
         path = repo_root / rel
         if not path.is_file():
@@ -163,6 +170,17 @@ def validate_reconciliation(repo_root, manifest_path=MANIFEST_PATH):
         except (OSError, ValueError) as exc:
             errors.append(f'Invalid home data {rel}: {exc}')
             continue
+        if expected_code_bytes is not None:
+            code = data.get('code-plate', {}).get('code')
+            if not isinstance(code, str):
+                errors.append(f'{rel}: code-plate.code missing or not a string')
+            else:
+                got_bytes = code.encode('utf-8')
+                if got_bytes != expected_code_bytes:
+                    errors.append(
+                        f'{rel}: code-plate.code byte mismatch with {golden_path.name} '
+                        f'(got {len(got_bytes)} bytes, want {len(expected_code_bytes)} bytes)'
+                    )
         lead = data.get('hero', {}).get('lead', '')
         lead_token = f'{expected_count} canonical commands' if lang == 'en' else f'{expected_count} 个规范命令'
         if lead_token not in lead:
@@ -178,14 +196,22 @@ def validate_reconciliation(repo_root, manifest_path=MANIFEST_PATH):
         for idx, (item, grp) in enumerate(zip(items, groups)):
             want_title = grp['title'] if lang == 'en' else GROUP_ZH.get(grp['id'], '')
             want_url = f'docs/reference/#group-{idx}'
-            cmd_part = item.get('desc', '').split(' — ', 1)[0]
-            got_cmds = [c.strip() for c in cmd_part.split(',') if c.strip()]
             if item.get('title') != want_title:
                 errors.append(f'{rel}: card[{idx}] title {item.get("title")!r} != {want_title!r}')
             if item.get('url') != want_url:
                 errors.append(f'{rel}: card[{idx}] url {item.get("url")!r} != {want_url!r}')
-            if got_cmds != grp['commands']:
-                errors.append(f'{rel}: card[{idx}] commands {got_cmds} != {grp["commands"]}')
+            desc = item.get('desc', '')
+            if not isinstance(desc, str) or ' — ' not in desc:
+                errors.append(f'{rel}: card[{idx}] desc {desc!r} missing " — " summary separator')
+                continue
+            cmd_part, note = desc.split(' — ', 1)
+            if not note.strip():
+                errors.append(f'{rel}: card[{idx}] desc {desc!r} has empty summary after " — "')
+            raw_cmds = [c.strip() for c in cmd_part.split(',')]
+            if any(not c for c in raw_cmds):
+                errors.append(f'{rel}: card[{idx}] desc {desc!r} has empty command entry')
+            elif raw_cmds != grp['commands']:
+                errors.append(f'{rel}: card[{idx}] commands {raw_cmds} != {grp["commands"]}')
 
     # 2. Scoped per-section check for group overview pages (reference/_index & features/_index)
     for rel, lang in (
