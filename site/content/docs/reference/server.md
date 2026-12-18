@@ -33,7 +33,7 @@ kbdiag server --json
 - **`UNKNOWN` (`exit=3`)**: Probe failure or missing `sys_read_all_settings` / superuser privilege (even when visible file-backed rows are empty).
 - **Privacy note**: `license.dat` path and `mac` print verbatim (`not redacted`); scrub before external sharing.
 
-## Examples (KES V9 Primary, excerpt, `COLUMNS=80`)
+## Examples (KES V9R2 Primary, excerpt, `COLUMNS=80`)
 
 ```text
 server  OK  (KingbaseES V009R002C016, primary, system@local,

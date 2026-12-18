@@ -9,7 +9,7 @@
   ],
   "hero": {
     "align": "center",
-    "eyebrow": "KINGBASEES V8R6 + V9 · SINGLE STATIC BINARY",
+    "eyebrow": "KINGBASEES V8R6 + V9R2 · SINGLE STATIC BINARY",
     "title_lines": [
       {
         "words": [
@@ -26,7 +26,7 @@
         ]
       }
     ],
-    "lead": "One static binary for KES V8R6 + V9. 12 canonical commands across 6 orthogonal groups: a verdict, the evidence, and the next step.",
+    "lead": "One static binary for KES V8R6 + V9R2. 12 canonical commands across 6 orthogonal groups: a verdict, the evidence, and the next step.",
     "actions": [
       {
         "label": "Quick Start",
@@ -49,7 +49,7 @@
   "code-plate": {
     "eyebrow": "LIVE DIAGNOSTIC OUTPUT",
     "title": "Verdict first, structured evidence, executable next step",
-    "desc": "Pure-catalog lock-free partition inspection on KES V9 — zero relation locks, three-tier accounting, and leaf schema capacity.",
+    "desc": "Partition hierarchy and estimated leaf capacity by schema.",
     "lang": "text",
     "code": "$ kbdiag object partition -d shop app.trade --tree --bounds --group-by schema\nobject partition  OK  (primary, system@local, db=shop)\n\nPARTITION SUMMARY\n-----------------\n  roots=1  branches=2  leaves=5  scope=non-system  descendants=all schemas\n  app.trade [root] RANGE (trade_day)  depth=2  direct=3  level2=4  branches=2  leaves=5  default=true  tree=88 kB\n\nPARTITION TREE\n--------------\n  app.trade [root] RANGE (trade_day) direct=3 level2=4 branches=2 leaves=5\n    app.trade_jan [branch] HASH (account_id) direct=2 level2=0 branches=0 leaves=2  FOR VALUES FROM (20260101) TO (20260201)\n      app.trade_h0 [leaf] 16 kB  FOR VALUES WITH (modulus 2, remainder 0)\n      archive.trade_h1 [leaf] 32 kB  FOR VALUES WITH (modulus 2, remainder 1)\n    archive.trade_feb [branch] LIST (region) direct=2 level2=0 branches=0 leaves=2  FOR VALUES FROM (20260201) TO (20260301)\n      archive.trade_east [leaf] 8 kB  FOR VALUES IN (1, 2)\n      app.trade_other [leaf] 8 kB  DEFAULT\n    archive.trade_default [leaf] 24 kB  DEFAULT\n\nCAPACITY BY LEAF SCHEMA\n-----------------------\n  app      leaves=2  heap=24 kB\n  archive  leaves=3  heap=64 kB"
   },
@@ -101,16 +101,16 @@
     "title": "Safe under lock storms, honest about blind spots",
     "items": [
       {
-        "ref": "01 / READ-ONLY & LOCK-FREE",
+        "ref": "01 / READ-ONLY & LOW-LOCK",
         "title": "Zero-mutation guardrails under DDL locks",
         "bullets": [
           "Forces read-only transactions, 500ms lock_timeout, and a single serial connection.",
-          "Use --catalog-only on locked tables and pure-catalog object partition without AccessShareLock."
+          "Use --catalog-only to skip single-table size and index definition lookups."
         ],
         "url": "docs/reference/object/",
         "visual": {
           "type": "code",
-          "title": "lock-free escape hatch",
+          "title": "catalog-only inspection",
           "lines": [
             {
               "text": "kbdiag object table app.orders --catalog-only"
@@ -178,17 +178,17 @@
       },
       {
         "question": "Can kbdiag block traffic or modify my database?",
-        "answer": "No. Every session sets default_transaction_read_only = on and lock_timeout = 500ms, never runs pg_terminate_backend or EXPLAIN ANALYZE, and offers pure-catalog modes (--catalog-only, object partition) when tables hold exclusive locks."
+        "answer": "Diagnostics never write to the database. Default inventory uses catalog estimates to avoid taking size-measurement locks on every table. --exact and individual object lookups can acquire relation locks. Each connection sets lock_timeout=500ms."
       },
       {
         "question": "Which KingbaseES versions and topologies are supported?",
-        "answer": "KES V8R6 and V9 (standalone and repmgr primary/standby clusters). Queries adapt by capability probing, including 32-bit vs 64-bit XIDs and standby recovery functions."
+        "answer": "The primary/standby matrix used KES V8R6 (V008R006C009B0014) and V9R2 (V009R002C016) in Oracle compatibility mode (database_mode=oracle). Other compatibility modes have not had equivalent matrix testing."
       }
     ]
   },
   "cta": {
     "title": "Inspect your first KingbaseES instance in 30 seconds",
-    "text": "Drop one static binary onto a KES V8R6 or V9 host, run status, and export a bounded offline HTML patrol.",
+    "text": "Drop one static binary onto a KES V8R6 or V9R2 host, run status, and export a bounded offline HTML patrol.",
     "label": "Open Quick Start",
     "url": "docs/get-started/",
     "style": "primary"

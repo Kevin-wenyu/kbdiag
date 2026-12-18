@@ -33,7 +33,7 @@ kbdiag server --json
 - **`UNKNOWN`（`exit=3`）**：探针失败或权限不足（即使可见配置行数为零，缺少超管或 `sys_read_all_settings` 权限仍标 `UNKNOWN`）。
 - **隐私提示**：`license.dat` 路径与绑定 `mac` 默认原样输出（不遮蔽），外发报告前请按需脱敏。
 
-## 实测示例（KES V9 主库节选，80 列）
+## 实测示例（KES V9R2 主库节选，80 列）
 
 ```text
 server  OK  (KingbaseES V009R002C016, primary, system@local,

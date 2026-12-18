@@ -15,8 +15,8 @@ kbdiag object                                     # schema & type est. summary +
 kbdiag object summary --schema app --exact        # bounded exact sizing
 kbdiag object table --schema app --by=dead        # size | rows | dead | seq_scan
 kbdiag object table app.orders                    # 6-clue single-table inspect
-kbdiag object table app.orders --catalog-only     # lock-free catalog-only single-table inspect
-kbdiag object partition --by=size                 # lock-free partition root summary
+kbdiag object table app.orders --catalog-only     # catalog-only table inspection
+kbdiag object partition --by=size                 # catalog-based partition root summary
 kbdiag object partition app.trade --tree --bounds --group-by schema # 2-level tree, bounds & leaf schema breakdown
 kbdiag object index app.idx_orders_created        # thin single-index profile (scan, def, parent table)
 kbdiag object index --schema app --unused         # zero-scan index review list
@@ -29,7 +29,7 @@ kbdiag object seq --schema app                    # sequences ordered by range
 |---|---|
 | `object` / `object summary` | Inventory object counts and estimated size by schema/kind, plus total and empty schema counts |
 | `object table [name]` | Rank tables (`--by=size\|rows\|dead\|seq_scan`, `--limit N` default `20` / `0` unlimited, `--partitioned`) or inspect one table in 6 clues (`--catalog-only` skips `AccessShareLock` size/`pg_get_indexdef` probes and uses `relpages` estimates; list-only flags rejected with exit `64` when `[name]` is given) |
-| `object partition [name]` | Lock-free pure-catalog partition topology (`partitions`/`part` aliases): separates `root`/`branch`/`leaf` tiers, never double-counts parent/branch `relpages`, degrades to `UNKNOWN` when cross-schema leaves lie outside `--schema`; supports `--by=leaves\|size`, `--limit`, `--tree`, `--bounds` (`pg_get_expr(..., 0::oid)`), and `--group-by=schema` |
+| `object partition [name]` | Catalog-based partition topology (`partitions`/`part` aliases): separates `root`/`branch`/`leaf` tiers, never double-counts parent/branch `relpages`, degrades to `UNKNOWN` when cross-schema leaves lie outside `--schema`; supports `--by=leaves\|size`, `--limit`, `--tree`, `--bounds` (`pg_get_expr(..., 0::oid)`), and `--group-by=schema` |
 | `object index [name]` | Rank indexes (`--by=size\|scans`, `--limit N` default `20` / `0` unlimited, `--unused`, `--invalid`) or inspect one uniquely resolved index (`obj.index.detail`; `--unused`/`--invalid` cannot be combined with a target name, exit `64`) |
 | `object seq [name]` | Check integer/range exhaustion risk across sequences (`--limit N` default `20` / `0` unlimited) |
 | `--schema`, `--all-schemas`, `--exact` | Filter schema scope; opt in to locked/exact `pg_relation_size` / `pg_table_size` within `--exact-budget` (default `20`; standby scan counters remain `NULL`; `NEXT` preserves `-d` and connection context) |
@@ -40,7 +40,7 @@ kbdiag object seq --schema app                    # sequences ordered by range
 - **`WARN` (`exit=1`)**: Invalid/unready/non-live indexes (`obj.index_invalid`) or autovacuum disabled past dead-tuple threshold (single-index view presents factual profile only without bloat or `DROP INDEX` guesses).
 - **`UNKNOWN` (`exit=3`)**: `--exact` exceeded budget or failed on lock, missing or ambiguous multi-schema index target (`obj.index_not_found`, `obj.index_ambiguous`, even with `--all-schemas`), `--unused` run on a standby (node-local scan counters), restricted sequences, or incomplete probes.
 
-## Example (KES V9 Primary, excerpt)
+## Example (KES V9R2 Primary, excerpt)
 
 ```text
 object table  OK  (primary, system@local, endpoint=/tmp/.s.KINGBASE.54321,

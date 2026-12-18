@@ -1,6 +1,6 @@
 ---
 title: "使用文档"
-description: "KES V8R6 + V9：入门、诊断与证据深钻。"
+description: "KES V8R6 + V9R2：入门、诊断与证据深钻。"
 weight: 10
 type: docs
 menus:

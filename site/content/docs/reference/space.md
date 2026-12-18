@@ -31,7 +31,7 @@ kbdiag space --json
 - **`OK` (`exit=0`)**: All probes collected cleanly with no redacted sizes and at least one WAL segment free on `data_directory` and `wal` filesystems.
 - **`UNKNOWN` (`exit=3`)**: Remote connection (`space.disk: not_applicable`), missing `sys_wal` or `tablespace` `statfs` permission (`partial: skipped`), denied `sys_ls_waldir()` (`kbdiag_ro`), or missing segment size. Surviving mounts remain visible under `DISK` even on partial skips.
 
-## Example (KES V9 Primary, `COLUMNS=80`)
+## Example (KES V9R2 Primary, `COLUMNS=80`)
 
 ```text
 space  OK  (primary, system@local, endpoint=/tmp/.s.KINGBASE.54321,

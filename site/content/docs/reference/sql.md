@@ -33,7 +33,7 @@ kbdiag sql show -- -8006383000735440858    # negative positional ID after --
 - **`UNKNOWN` (`exit=3`)**: `sys_stat_statements` missing/`track=none` with no rows, hidden `queryid` for non-monitoring accounts, or missing `sys_stat_activity.queryid` capability (e.g. KES V8R6, where `sql show` explicitly marks active matching unavailable).
 - **Cumulative window caveat**: Counters accumulate since the last statistics reset (or retain older rows when `sys_stat_statements.track=none`).
 
-## Example (KES V9 Primary)
+## Example (KES V9R2 Primary)
 
 ```text
 sql show  OK  (primary, system@local, endpoint=/tmp/.s.KINGBASE.54321,

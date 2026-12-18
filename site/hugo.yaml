@@ -13,7 +13,7 @@ languages:
     weight: 1
     title: *siteTitle
     params:
-      description: "Read-only CLI diagnostics for KingbaseES V8R6 + V9 across 12 canonical commands and 6 groups: entry, runtime, workload, storage/objects/maintenance, WAL, and replication/server."
+      description: "Read-only CLI diagnostics for KingbaseES V8R6 + V9R2 across 12 canonical commands and 6 groups: entry, runtime, workload, storage/objects/maintenance, WAL, and replication/server."
   zh:
     label: 简体中文
     locale: zh-CN
@@ -21,7 +21,7 @@ languages:
     title: *siteTitle
     hasCJKLanguage: true
     params:
-      description: 面向 KingbaseES V8R6 + V9 的只读命令行诊断工具，涵盖 6 组 12 个规范命令：总入口、运行与并发、工作负载、存储/对象与维护、持久化与刷盘、复制与实例。
+      description: 面向 KingbaseES V8R6 + V9R2 的只读命令行诊断工具，涵盖 6 组 12 个规范命令：总入口、运行与并发、工作负载、存储/对象与维护、持久化与刷盘、复制与实例。
   # Keep French declared so Hugo recognizes .fr.md as a disabled translation.
   fr:
     label: Français

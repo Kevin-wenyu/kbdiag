@@ -38,7 +38,7 @@ kbdiag wal --json
   - **`OK` (`exit=0`)**: Archiving healthy, intentionally disabled (`off` or standby `on`).
   - **`UNKNOWN` (`exit=3`)**: `archive.status` or `archive.ready` failed/skipped.
 
-## Example (KES V9 Primary, `COLUMNS=80`)
+## Example (KES V9R2 Primary, `COLUMNS=80`)
 
 ```text
 wal  OK  (primary, system@local, endpoint=/tmp/.s.KINGBASE.54321,

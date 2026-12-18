@@ -30,7 +30,7 @@ kbdiag check --html ./patrol.html --html-raw-sql
 - **`UNKNOWN` (`exit=3`)**: Missing/skipped/error/redacted coverage without a higher-severity finding; failed/skipped probes are listed in top `COVERAGE` and affected domains are summarized under `SUMMARY` (`missing` / `Missing domains`) and wrapped cleanly inside `DOMAIN MATRIX`.
 - **`--html` security**: Zero JavaScript/external resources (`script-src 'none'`); HTML preserves non-SQL cells alongside `<redacted>` SQL placeholders and renders `redacted[]` privilege gaps.
 
-## Example (KES V9 Primary, excerpt, `COLUMNS=80`)
+## Example (KES V9R2 Primary, excerpt, `COLUMNS=80`)
 
 ```text
 check  WARN  (KingbaseES V009R002C016, primary, system@local,

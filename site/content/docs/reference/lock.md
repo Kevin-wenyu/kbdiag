@@ -32,7 +32,7 @@ kbdiag lock --tree --limit 100    # raise waiter display cap (0 for all)
 A clean snapshot shows the instance header and `No lock waits observed.` Otherwise, read the alerts and `SUMMARY`, then inspect the state, transaction age, application and SQL under `ROOT BLOCKERS`. The `blocks` count includes each downstream session once.
 
 - A wait at or above the threshold yields WARN (1). A DDL queue or 2PC warning appears above the summary only when at least one downstream waiter reaches the threshold. The chain remains visible below the threshold. If the GID is unavailable, check `gid=?` with `kbdiag txn`.
-- Only a non-null V9 `waitstart` gives an exact duration. V8R6 and V9 rows without a start use `state_change`. Read `<=2m (est.)` as an estimated upper bound. Hidden durations appear as `? (masked)`. Masked transaction ages and SQL are omitted.
+- Only a non-null V9R2 `waitstart` gives an exact duration. V8R6 and V9R2 rows without a start use `state_change`. Read `<=2m (est.)` as an estimated upper bound. Hidden durations appear as `? (masked)`. Masked transaction ages and SQL are omitted.
 - `UNPROBED WAITERS` groups PIDs whose blockers were never queried. A completed lookup with no visible blocker has a separate label. Incomplete evidence yields UNKNOWN (3) unless a warning is confirmed.
 - A shared waiter expands once under the parent affecting the most sessions. Cycles stop at `[cycle -> PID …]`. PID and table filters intersect connected components. The verdict covers all collected requests. For a remote database name followed by an OID, use `NEXT` to resolve the relation in that database.
 

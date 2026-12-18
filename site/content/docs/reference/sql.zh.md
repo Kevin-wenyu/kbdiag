@@ -33,7 +33,7 @@ kbdiag sql show -- -8006383000735440858    # 负数位置参数前需加 --
 - **`UNKNOWN`（`exit=3`）**：缺少统计扩展、`track=none` 且无记录、非监控账号看不到 `queryid`，或服务端缺少 `sys_stat_activity.queryid`（如 KES V8R6 上 `sql show` 明确标记活跃关联 `unavailable`，绝不伪报零活跃）。
 - **统计窗口提示**：累计值自上次重置起累加；`track=none` 时仍可能保留此前采集的历史记录。
 
-## 实测示例（KES V9 主库）
+## 实测示例（KES V9R2 主库）
 
 ```text
 sql show  OK  (primary, system@local, endpoint=/tmp/.s.KINGBASE.54321,

@@ -44,7 +44,7 @@ Always verify target identity, collection time, and coverage before interpreting
 
 ## Example interpretation & safety
 
-Reference pages show captured KES V9 terminal outputs illustrating healthy, alert, or restricted-privilege paths depending on the command. Where a card omits routine rows with `...` or lowers threshold flags to capture a warning sample, the example heading states it explicitly.
+Reference pages show captured KES V9R2 terminal outputs illustrating healthy, alert, or restricted-privilege paths depending on the command. Where a card omits routine rows with `...` or lowers threshold flags to capture a warning sample, the example heading states it explicitly.
 
 ## JSON and follow-up actions
 

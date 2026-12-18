@@ -1,6 +1,6 @@
 ---
 title: "Documentation"
-description: "Start, diagnose and follow evidence on KES V8R6 + V9."
+description: "Start, diagnose and follow evidence on KES V8R6 + V9R2."
 weight: 10
 type: docs
 menus:

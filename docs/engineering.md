@@ -1,12 +1,14 @@
-# kbdiag 2.0 工程方案
+# kbdiag v2.5 工程方案
 
-状态: active | 最后核对: 2026-12-06（同步 `cmd/kbdiag-lab` 与 `e2e/matrix`）
+状态: active | 发布前文档核对 2026-12-18
 
 **职责**：技术选型、包架构、工程约定、测试分层与 `barn` 双版本验证方式。
 
 ---
 
 ## 1. 选型与依赖：Go + pgx/v5
+
+主模块使用 Go 1.27.1+。未注入 main.version 时，`--version` 显示 `dev`。
 
 - **单一静态二进制**：`CGO_ENABLED=0` 交叉编译 `linux/amd64`、`linux/arm64`，零运行时依赖，目标机拷过去即跑。
 - **直连线协议**：不调 `ksql` 子进程；自定义 `DialFunc` 直连 `/tmp/.s.KINGBASE.<port>`，兼容 TCP + SCRAM。
@@ -19,7 +21,7 @@
 ```text
 cmd/
   kbdiag/             入口：cobra 命令定义、参数解析与组装，不含业务逻辑
-  kbdiag-lab/         有界 V8/V9 真实负载与故障模拟器（init / run / status / clean）
+  kbdiag-lab/         有界 V8/V9R2 真实负载与故障模拟器（init / run / status / clean）
 e2e/
   commands_test.go    L3/L4/L5 VM 集成测试（`vm` build tag）与故障注入脚本 `inject/`
   matrix/             MECE 全量命令回归矩阵（`cases.json` + `run.py` + `export_docs.py`）
@@ -52,10 +54,10 @@ internal/
 
 ## 4. `barn` 双版本验证环境
 
-本地通过 `barn` 管理两套两节点 QEMU 集群：
+当前 barn 四节点为 linux/arm64。主备矩阵实测 KES V8R6（`V008R006C009B0014`）和 V9R2（`V009R002C016`），均为 Oracle 兼容模式（`database_mode=oracle`）。其他兼容模式尚未完成同等级矩阵验证。
 
 - **KES V8 集群**：`kes8-node1` (`10.10.10.11`)、`kes8-node2` (`10.10.10.12`)
-- **KES V9 集群**：`kes9-node1` (`10.10.10.21`)、`kes9-node2` (`10.10.10.22`)
+- **KES V9R2 集群**：`kes9-node1` (`10.10.10.21`)、`kes9-node2` (`10.10.10.22`)
 
 常用命令：
 ```bash

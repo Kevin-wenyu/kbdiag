@@ -24,6 +24,6 @@ Snapshots can change between commands. `--table` and `<pid>` filter displayed ch
 
 ## Verify before acting
 
-Without monitoring privileges (`sys_monitor`), SQL for other users is masked; where wait-start timestamps are unavailable (such as versions relying on `state_change`), wait durations can also be hidden and yield `UNKNOWN` (while V9 `sys_locks.waitstart` may still expose wait duration even with SQL redacted). Coordinate with the application or transaction owner before committing, rolling back, or cancelling a backend; `kbdiag` never executes session termination.
+Without monitoring privileges (`sys_monitor`), SQL for other users is masked; where wait-start timestamps are unavailable (such as versions relying on `state_change`), wait durations can also be hidden and yield `UNKNOWN` (while V9R2 `sys_locks.waitstart` may still expose wait duration even with SQL redacted). Coordinate with the application or transaction owner before committing, rolling back, or cancelling a backend; `kbdiag` never executes session termination.
 
 [Lock evidence and rules]({{< relref "/docs/reference/lock" >}}) · [Session evidence]({{< relref "/docs/reference/session" >}}) · [Transaction horizons]({{< relref "/docs/reference/txn" >}})

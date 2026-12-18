@@ -25,7 +25,7 @@ kbdiag ha --json
 |---|---|
 | `kbdiag ha` | High-availability overview combining replication, slots, WAL, and archive status |
 | `kbdiag ha repl` | Primary downstream list (`sys_stat_replication`) or standby upstream/replay status (`sys_stat_wal_receiver`) |
-| `kbdiag ha slots [name]` | Slot WAL retention (`restart_lsn`), `xmin`/`catalog_xmin`, active state, and V9 `wal_status` (V8 notes version capability) |
+| `kbdiag ha slots [name]` | Slot WAL retention (`restart_lsn`), `xmin`/`catalog_xmin`, active state, and V9R2 `wal_status` (V8 notes version capability) |
 | `kbdiag ha cluster` | `repmgr` node topology, recent events (`--events-limit`, default `20`), and local `repmgr.conf` sync check (default `-d esrep`) |
 | `--json` | Structured JSON (`repl.*`, `slot.list`, `slot.detail`, `cluster.*`) |
 

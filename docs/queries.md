@@ -2,9 +2,9 @@
 
 状态: active | 最后核对: 2026-12-16（同步 12 顶层命令 / 6 组规范体系、`object partition` 与 `--catalog-only`、及四节点 320/320 Matrix 实测结果）
 
-**职责**：统一记录所有命令的 `probe_id`、依赖开关、采集策略与风险级别、以及在 `barn` 双版本集群（`kes8`: `V008R006C009B0014`；`kes9`: `V009R002C016`）上的真实证据状态。
+**职责**：记录 probe_id、数据源、权限、风险与验证状态。主备矩阵实测 KES V8R6（`V008R006C009B0014`）和 V9R2（`V009R002C016`），均为 Oracle 兼容模式（`database_mode=oracle`）。其他兼容模式尚未完成同等级矩阵验证。
 
-> 状态口径：`passed`（在真实 V8/V9 集群注入或 MECE 实测通过并有证据） / `smoke_ok`（仅主库或备库常规运行通过） / `L1/L2_only`（2c4g 无法安全造出，仅靠单测/golden 覆盖） / `not_run`（尚未实测） / `not_applicable`（该角色或版本不适用）。
+> 状态口径：`passed`（在真实 V8/V9R2 集群注入或 MECE 实测通过并有证据） / `smoke_ok`（仅主库或备库常规运行通过） / `L1/L2_only`（2c4g 无法安全造出，仅靠单测/golden 覆盖） / `not_run`（尚未实测） / `not_applicable`（该角色或版本不适用）。
 
 ## 0. 当前 CLI 路由（6 个帮助分组，与 `README.md` / `cli-manifest.json` 同步）
 
@@ -25,7 +25,7 @@
 | `ha` | `summary; repl; slots [name]; cluster (default database: esrep)` | 复制与实例 |
 | `server` | `params; license` | 复制与实例 |
 
-对象与维护（`object`、`maint vacuum`/`maint freeze`）支持可重复的 `--schema`；与 `--all-schemas` 互斥。带 schema 的目标必须在所选范围内。默认低锁目录估算；`object partition` 与 `object table --catalog-only` 保持纯目录无锁，显式 `--exact` 才在预算内测量精确大小。
+对象与维护（`object`、`maint vacuum`/`maint freeze`）支持可重复的 `--schema`；与 `--all-schemas` 互斥。带 schema 的目标必须在所选范围内。默认低锁目录估算；`object partition` 与 `object table --catalog-only` 保持低锁目录，显式 `--exact` 才在预算内测量精确大小。
 
 兼容：`obj`（`object` 别名）、`inst params/license`、`profile`（`status sample`）、`progress`、`vacuum`、`freeze`、`checkpoint`、`repl`、`slots`、`cluster` 以及历史扁平入口 `sessions`、`locks`、`top`、`top-objects`、`archive`、`params`、`license`、`waits`、`table`、`seq` 继续可用，兼容命令不显示在帮助中。
 JSON 的 `Report.Command`、probe_id、finding.id 与 evidence 契约保持兼容。
@@ -34,21 +34,21 @@ JSON 的 `Report.Command`、probe_id、finding.id 与 evidence 契约保持兼�
 
 ## 1. 现有命令与双版本验证矩阵
 
-| 命令 | probe_id | 依赖开关 / 权限 | 备库行为 | 采集风险与预算 | KES V8 (`kes8`) | KES V9 (`kes9`) |
+| 命令 | probe_id | 依赖开关 / 权限 | 备库行为 | 采集风险与预算 | KES V8 (`kes8`) | KES V9R2 (`kes9`) |
 |---|---|---|---|---|---|---|
 | `status` | `inst.info`、`inst.downstreams`、`inst.upstream`、`inst.databases`、`inst.disk`、`license.info`、`repl.replay`、`wait.summary`、`repl.downstreams` | 活动分布复用 `wait.summary`（排除自身，受 `track_activities` 与权限约束）；本机磁盘仅 Unix socket（已修 loopback 误判） | `inst.upstream` 仅备库有效 | 低（仅系统目录 `AccessShareLock` + 本地 statfs；`pg_database_size` 扫描库目录，不逐表加锁；库大小后置且受预算约束） | `passed`（四节点含普通账号 TCP `status` 实跑通过） | `passed`（四节点含普通账号 TCP `status` 实跑通过） |
 | `status`（v2.5 增量） | `wait.summary` 元数据、`status.lock_wait`、`status.wal_disk`、`repl.sync`、`slot.list`、`archive.status` | 最老可见客户端事务复用活动快照；仅有活跃客户端锁等待且支持 `waitstart` 时按 PID 聚合 `sys_locks`；独立 WAL 盘仅本机 statfs | 备库仅 `archive_mode=always` 判归档 | 低，复用目录与统计视图；不查 `archive.ready`，不遍历 WAL 文件；归档命令判定后输出 null | 主备 system / kbdiag_ro 实跑，均识别 archive.noop。无 waitstart 能力 | 主备两账号实跑，主库时钟异常且授权过期。waitstart SQL 空样本通过，未注入真实等待 |
 | `check` | `inst.info`、`license.info`、`space.disk`、`space.wal`、`inst.downstreams`、`inst.upstream`、`repl.sync`、`repl.replay`、`slot.list`、`archive.status`、`archive.ready`、`freeze.databases`、`freeze.limits`、`lock.list`、`session.activity`、`txn.prepared`；`check.domains` 为派生矩阵 | 复用各域权限；disk 域仅 Unix socket，远程两个输入均 not_applicable / 域 UNKNOWN | sync / 2PC 不适用不算缺失 | 固定白名单，按致命优先顺序串行单次采集；复用 inst.info 与 downstreams；总预算耗尽后不启动后续 probe；无整套长事务 | `passed`（连接耗尽 FAIL+缺失域、预算/取消零残留、三权限矩阵） | `passed`（连接耗尽 FAIL+缺失域、预算/取消零残留、三权限矩阵） |
 | `session`（兼容 `sessions`） | `session.activity` (+ 按需有界采边) | `track_activities`；别人 SQL 需 `sys_monitor` | 正常 | 低（采边上限 50 PID） | `passed`（主库并发筛选 + `kbdiag-lab` 全量矩阵通过） | `passed`（主备实跑与 MECE 矩阵通过） |
 | `session <pid>` | `session.activity`、`lock.list` | 同 `session` | 正常 | 低（跨库锁 OID 已修；优先采目标 PID 阻塞边） | `passed`（四节点超 50 等待 PID 定点钻取实跑通过） | `passed`（四节点超 50 等待 PID 定点钻取实跑通过） |
-| `lock`（兼容 `locks`） | `lock.list` | V8 `wait_s` 需 `sys_monitor`；V9 可读 `waitstart` | 正常 | 低（跨库 OID 已修；复用活动视图关联采集持锁者上下文，遮蔽时事务年龄为空。V9 非空 `waitstart` 精确计时，否则与 V8 一样按 `state_change` 估算上界；5000 行 / 50 等待 PID 预算，超限标 `blocked_by` redacted/UNKNOWN） | `passed`（主库多库 OID 诱饵 + 四节点 55 等待者/定点钻取） | `passed`（主库多库 OID 诱饵 + 四节点 55 等待者/`waitstart`） |
-| `txn` | `txn.feedback`、`txn.horizon`、`txn.horizon_holders`、`slot.list`、`txn.long`、`txn.prepared`、`txn.target`、`session.activity`、`lock.list` | `--xid`/`--gid` 参数前置校验 | `txn.prepared` `not_applicable` | 低（64位 xid 已兼容） | `passed`（V8 主备 + Chain 2/3 实测通过） | `passed`（V9 主备 + Chain 2/3 实测通过） |
+| `lock`（兼容 `locks`） | `lock.list` | V8 `wait_s` 需 `sys_monitor`；V9R2 可读 `waitstart` | 正常 | 低（跨库 OID 已修；复用活动视图关联采集持锁者上下文，遮蔽时事务年龄为空。V9R2 非空 `waitstart` 精确计时，否则与 V8 一样按 `state_change` 估算上界；5000 行 / 50 等待 PID 预算，超限标 `blocked_by` redacted/UNKNOWN） | `passed`（主库多库 OID 诱饵 + 四节点 55 等待者/定点钻取） | `passed`（主库多库 OID 诱饵 + 四节点 55 等待者/`waitstart`） |
+| `txn` | `txn.feedback`、`txn.horizon`、`txn.horizon_holders`、`slot.list`、`txn.long`、`txn.prepared`、`txn.target`、`session.activity`、`lock.list` | `--xid`/`--gid` 参数前置校验 | `txn.prepared` `not_applicable` | 低（64位 xid 已兼容） | `passed`（V8 主备 + Chain 2/3 实测通过） | `passed`（V9R2 主备 + Chain 2/3 实测通过） |
 | `session waits`（兼容 `waits`） | `wait.summary` | `track_activities`；需 `sys_monitor` | 正常 | 低 | `passed`（MECE 矩阵主备通过） | `passed`（MECE 矩阵主备通过） |
-| `slots` | `slot.list`、`slot.detail` | 非监控只读可查元数据 | 按 `sys_last_wal_replay_lsn()` 算 | 低（64位 xid 已兼容；`sys_attribute` 探测 `wal_status`） | `passed`（V8 主备 + Chain 3 实测通过） | `passed`（V9 主备 + Chain 3 实测通过） |
+| `slots` | `slot.list`、`slot.detail` | 非监控只读可查元数据 | 按 `sys_last_wal_replay_lsn()` 算 | 低（64位 xid 已兼容；`sys_attribute` 探测 `wal_status`） | `passed`（V8 主备 + Chain 3 实测通过） | `passed`（V9R2 主备 + Chain 3 实测通过） |
 | `repl` | `repl.downstreams`、`repl.sync`、`repl.replay`、`inst.upstream` | `inst.upstream.received_tli` 为末列，取自 `sys_stat_wal_receiver.received_tli`，表示接收端最后收到的 WAL 时间线。NULL 保留为未知，无接收进程时允许零行。新增列未单独复测真机 | 自动切换备库视角 | 低 | `passed`（主备矩阵通过） | `passed`（主备矩阵通过） |
 | `cluster` | `cluster.nodes`、`cluster.events`、`inst.downstreams`、`cluster.sync` | `esrep` 权限 + 主库本机 `repmgr.conf`（仅 Unix socket） | `detached`/`sync` 仅主库判 | 低（已支持无 repmgrd 主库识别及 TCP 回路隔离） | `smoke_ok`（主备实跑通过） | `smoke_ok`（主备实跑通过） |
 | `space` | `space.disk`、`space.wal`、`inst.databases`、`space.tablespaces` | `sys_ls_waldir` 需高权限；盘仅 Unix socket | 正常 | 低（仅系统目录 `AccessShareLock`；`pg_database_size` / `pg_tablespace_size` 扫描目录，不逐表加锁；目录扫描仍有 I/O 成本，受采集预算约束；`disk_full` 仅 `L1/L2_only`） | `passed`（主机与临时空间实跑通过） | `passed`（主机与临时空间实跑通过） |
-| `freeze` | `freeze.databases`、`freeze.tables`、`freeze.limits` | — | 正常（VACUUM 在主库跑） | 低（V9 64位已降级跳过 PG12 停止线；缺表探测并入 Verdict） | `smoke_ok`（主备；停止线 `L1/L2_only`） | `smoke_ok`（主备；64位停止线 `L1/L2_only`） |
+| `freeze` | `freeze.databases`、`freeze.tables`、`freeze.limits` | — | 正常（VACUUM 在主库跑） | 低（V9R2 64位已降级跳过 PG12 停止线；缺表探测并入 Verdict） | `smoke_ok`（主备；停止线 `L1/L2_only`） | `smoke_ok`（主备；64位停止线 `L1/L2_only`） |
 | `vacuum` | `vacuum.tables`、`vacuum.progress`、`vacuum.settings` | `track_counts`、`autovacuum` | 表与进度 `not_applicable` | 中（随表数线性；默认排除内置 `sys_hm`/`kdb_schedule`） | `passed`（`kbdiag-lab` 死元组注入实测通过） | `passed`（`kbdiag-lab` 死元组注入实测通过） |
 | `wal archive`（兼容 `archive`） | `archive.status`、`archive.ready` | `archive_mode`；`ready` 需目录权限 | `archive_mode=on` 不判 | 低（`ready` 权限缺失并入 Verdict） | `smoke_ok`（主备） | `smoke_ok`（主备） |
 | `server params`（兼容 `params`） | `params.changed` | 超级用户参数与来源文件需高权限 | 正常 | 低 | `smoke_ok`（主备） | `smoke_ok`（主备） |
@@ -85,23 +85,23 @@ JSON 的 `Report.Command`、probe_id、finding.id 与 evidence 契约保持兼�
 | 规范入口 | probe_id | 策略与证据状态 |
 |---|---|---|
 | object summary | obj.summary | 默认目录估算，仅系统目录 `AccessShareLock`；显式 `--exact` 的大小函数触碰用户对象 `AccessShareLock`，受 `lock_timeout=500ms` 与精确预算约束；主备冒烟通过 |
-| object table | obj.tables；table.info；table.size；table.stats；table.indexes | 列表默认目录估算，仅系统目录 `AccessShareLock`；显式 `--exact` / 单表定点的 `pg_*_size` 与 `pg_get_indexdef` 触碰用户对象 `AccessShareLock`，受 `lock_timeout=500ms` 约束；`--catalog-only` 跳过 `table.size` 与 `pg_get_indexdef`/`pg_relation_size`，仅走纯目录 `relpages` 估算与 `sys_stat_user_tables`，表被 `AccessExclusiveLock` 持锁时仍可秒级返回；V8+V9 四节点通过 |
-| object partition（别名 `partitions`、`part`） | obj.partition.summary；obj.partition.nodes；obj.partition.schemas；obj.partition.bounds | 纯目录无锁优先（`sys_class`/`sys_inherits`/`sys_partitioned_table`/`sys_attribute`）；三层严格分账（root/branch/leaf），根/中间分区 `relpages` 绝不与叶子重复计容；全拓扑构建后再做 schema 作用域展示，跨 schema 缺失叶子强制标缺口并降级 `UNKNOWN`；`--bounds` 使用无锁 `pg_get_expr(c.relpartbound, 0::oid)`（单条异常降级不拖垮整表）；V8+V9 四节点实测 |
-| object index | obj.indexes；obj.index.detail | 列表默认目录估算，仅系统目录 `AccessShareLock`；显式 `--exact` 才调用 `pg_relation_size`；单索引详情始终查询 `pg_get_indexdef`，触碰用户对象 `AccessShareLock`（受 `lock_timeout=500ms` 约束），不等同列表低锁估算；无 SQL `to_regclass`；备库扫描为 NULL；同名歧义/未找到 UNKNOWN(3)；`--unused`/`--invalid` 互斥(64)；V8+V9 四节点通过（Chain 4） |
+| object table | obj.tables；table.info；table.size；table.stats；table.indexes | 列表默认目录估算，仅系统目录 `AccessShareLock`；显式 `--exact` / 单表定点的 `pg_*_size` 与 `pg_get_indexdef` 触碰用户对象 `AccessShareLock`，受 `lock_timeout=500ms` 约束；`--catalog-only` 跳过 `table.size` 与 `pg_get_indexdef`/`pg_relation_size`，仅走纯目录 `relpages` 估算与 `sys_stat_user_tables`，表被 `AccessExclusiveLock` 持锁时可避开这些测量锁；V8+V9R2 四节点通过 |
+| object partition（别名 `partitions`、`part`） | obj.partition.summary；obj.partition.nodes；obj.partition.schemas；obj.partition.bounds | 低锁目录优先（`sys_class`/`sys_inherits`/`sys_partitioned_table`/`sys_attribute`）；三层严格分账（root/branch/leaf），根/中间分区 `relpages` 绝不与叶子重复计容；全拓扑构建后再做 schema 作用域展示，跨 schema 缺失叶子强制标缺口并降级 `UNKNOWN`；`--bounds` 使用低锁 `pg_get_expr(c.relpartbound, 0::oid)`（单条异常降级不拖垮整表）；V8+V9R2 四节点实测 |
+| object index | obj.indexes；obj.index.detail | 列表默认目录估算，仅系统目录 `AccessShareLock`；显式 `--exact` 才调用 `pg_relation_size`；单索引详情始终查询 `pg_get_indexdef`，触碰用户对象 `AccessShareLock`（受 `lock_timeout=500ms` 约束），不等同列表低锁估算；无 SQL `to_regclass`；备库扫描为 NULL；同名歧义/未找到 UNKNOWN(3)；`--unused`/`--invalid` 互斥(64)；V8+V9R2 四节点通过（Chain 4） |
 | object seq | seq.list | 按 `--schema`/`--all-schemas`/目标过滤；权限缺失明确报告；主备冒烟通过 |
-| sql show / top | sql.top；sql.show；sql.show.active | `sql top` 默认加全实例作用域提示（保留 `track=none`）；累计画像与活跃关联，不自动 EXPLAIN；V8+V9 四节点通过（Chain 1/4） |
-| slots | slot.list；slot.detail | 列出全量或钻取单槽明细（`sys_attribute` 探测 `wal_status`，V8 按版本能力缺失而非 `redacted`）；未找到 `Status=ok, Rows=[], UNKNOWN(3)`；V8+V9 四节点通过（Chain 3） |
-| txn | txn.long；txn.prepared；txn.target | 支持 `--xid`/`--gid` 定点钻取与 `owner` vs `horizon_reference` 分离；单/多并发 2PC 诚实归因；64-bit XID 字符串高精度与原始 GID；V8+V9 四节点通过（Chain 2/3） |
-| lock | lock.list | `lock --tree` 区分未采边（`[blocker unprobed]`）与快照空边（`[no visible blocker at snapshot]`）及未采上游中间持锁者；V8+V9 四节点通过（Chain 1） |
+| sql show / top | sql.top；sql.show；sql.show.active | `sql top` 默认加全实例作用域提示（保留 `track=none`）；累计画像与活跃关联，不自动 EXPLAIN；V8+V9R2 四节点通过（Chain 1/4） |
+| slots | slot.list；slot.detail | 列出全量或钻取单槽明细（`sys_attribute` 探测 `wal_status`，V8 按版本能力缺失而非 `redacted`）；未找到 `Status=ok, Rows=[], UNKNOWN(3)`；V8+V9R2 四节点通过（Chain 3） |
+| txn | txn.long；txn.prepared；txn.target | 支持 `--xid`/`--gid` 定点钻取与 `owner` vs `horizon_reference` 分离；单/多并发 2PC 诚实归因；64-bit XID 字符串高精度与原始 GID；V8+V9R2 四节点通过（Chain 2/3） |
+| lock | lock.list | `lock --tree` 区分未采边（`[blocker unprobed]`）与快照空边（`[no visible blocker at snapshot]`）及未采上游中间持锁者；V8+V9R2 四节点通过（Chain 1） |
 | server（兼容 inst） | inst.info；params.changed；license.info | 复用既有 probe，operation ID `inst.summary` 稳定；仅系统目录 `AccessShareLock`，不调用用户对象大小函数（库大小采集属于 `status` / `space`）；主备冒烟通过；license 到期等危险分支保持 `L1/L2_only` |
 | check | check.domains（派生） | 复用 §1 白名单 probe，零重复注册；主备冒烟 + 离线 HTML 通过；磁盘满等危险分支保持 `L1/L2_only` |
 
 ### xmin 归因新增查询（2026-12-07）
 
-| 命令 | probe_id | 数据源 / 风险 / 覆盖 | V8 | V9 |
+| 命令 | probe_id | 数据源 / 风险 / 覆盖 | V8 | V9R2 |
 |---|---|---|---|---|
-| txn | `txn.feedback` | sys_stat_replication：pid、backend_xmin::text、state::text；排除 sys_backend_pid；全活跃复制连接，无 LIMIT / snapshot 函数；低风险目录只读、单连接串行、受既有 timeout / total-timeout 约束；NULL state 或查询错误诚实降级，不按账号名猜权限。**拓扑限制**：`repmgr` 带槽拓扑下备库反馈记录在物理槽 `xmin`（`slot.list`），`sys_stat_replication.backend_xmin` 为 `NULL`；仅无槽物理备库产生非空 `backend_xmin` | `passed`（带槽 NULL+streaming 三权限实测；临时无槽备库实测非空 `backend_xmin`=`"372628"` 与 `feedback_retainer`） | `partial`（带槽 `repmgr_slot_2` 下 `NULL` + `streaming` 三权限实测；V9 无槽非空 `backend_xmin` 分支**仅单元测试验证**） |
-| txn | `txn.horizon`、`txn.horizon_holders` | 纯函数派生，无 SQL；区分用户表 / catalog 候选及 owner / snapshot_reference / slot_retainer / feedback_retainer（`feedback_retainer` 仅无槽物理备库可触发）；备库子 verdict UNKNOWN、不覆盖普通 txn 顶层 | `passed`（V8 干净/多源/三权限/备库/无槽反馈 + 226 矩阵通过） | `passed`（V9 干净/多源/三权限/备库 + 226 矩阵通过；无槽非空 `backend_xmin` 仅单元测试验证） |
+| txn | `txn.feedback` | sys_stat_replication：pid、backend_xmin::text、state::text；排除 sys_backend_pid；全活跃复制连接，无 LIMIT / snapshot 函数；低风险目录只读、单连接串行、受既有 timeout / total-timeout 约束；NULL state 或查询错误诚实降级，不按账号名猜权限。**拓扑限制**：`repmgr` 带槽拓扑下备库反馈记录在物理槽 `xmin`（`slot.list`），`sys_stat_replication.backend_xmin` 为 `NULL`；仅无槽物理备库产生非空 `backend_xmin` | `passed`（带槽 NULL+streaming 三权限实测；临时无槽备库实测非空 `backend_xmin`=`"372628"` 与 `feedback_retainer`） | `partial`（带槽 `repmgr_slot_2` 下 `NULL` + `streaming` 三权限实测；V9R2 无槽非空 `backend_xmin` 分支**仅单元测试验证**） |
+| txn | `txn.horizon`、`txn.horizon_holders` | 纯函数派生，无 SQL；区分用户表 / catalog 候选及 owner / snapshot_reference / slot_retainer / feedback_retainer（`feedback_retainer` 仅无槽物理备库可触发）；备库子 verdict UNKNOWN、不覆盖普通 txn 顶层 | `passed`（V8 干净/多源/三权限/备库/无槽反馈 + 226 矩阵通过） | `passed`（V9R2 干净/多源/三权限/备库 + 226 矩阵通过；无槽非空 `backend_xmin` 仅单元测试验证） |
 
 ### v2-ready 巡检
 复用 obj.indexes 的 invalid-witness 目录查询，当前库所有 schema 先过滤无效或未就绪索引，最多取一个告警样本，非清单。超时降级 UNKNOWN。无关系大小调用。

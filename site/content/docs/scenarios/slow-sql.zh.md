@@ -21,7 +21,7 @@ kbdiag session <pid>
 
 ## 核对身份与能力
 
-不同 `(dbid, userid)` 下的相同 `queryid` 独立统计，绝不混并。在 KES V9 上 `sql show` 可通过 `sys_stat_activity.queryid` 直接关联活跃会话 PID；在缺少活动 `queryid` 列的内核（如 KES V8R6）上会明确标记 `unavailable` 并返回 `UNKNOWN`，不因文本相似做模糊匹配，也不误报“零活跃”。
+不同 `(dbid, userid)` 下的相同 `queryid` 独立统计，绝不混并。在 KES V9R2 上 `sql show` 可通过 `sys_stat_activity.queryid` 直接关联活跃会话 PID；在缺少活动 `queryid` 列的内核（如 KES V8R6）上会明确标记 `unavailable` 并返回 `UNKNOWN`，不因文本相似做模糊匹配，也不误报“零活跃”。
 
 ## 沿瓶颈深钻
 

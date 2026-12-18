@@ -25,7 +25,7 @@ kbdiag ha --json
 |---|---|
 | `kbdiag ha` | 高可用综合摘要（汇总复制、槽、WAL 与归档状态） |
 | `kbdiag ha repl` | 主库下游流复制状态（`sys_stat_replication`）或备库接收/回放状态（`sys_stat_wal_receiver`） |
-| `kbdiag ha slots [name]` | 复制槽 `restart_lsn` 保留 WAL 体积、`xmin`/`catalog_xmin`、活跃状态及 V9 `wal_status`（V8 按版本能力说明） |
+| `kbdiag ha slots [name]` | 复制槽 `restart_lsn` 保留 WAL 体积、`xmin`/`catalog_xmin`、活跃状态及 V9R2 `wal_status`（V8 按版本能力说明） |
 | `kbdiag ha cluster` | `repmgr` 节点拓扑、最近事件（`--events-limit`，默认 `20`）与本机 `repmgr.conf` 同步核对（默认 `-d esrep`） |
 | `--json` | 输出结构化 JSON（`repl.*`、`slot.list`、`slot.detail`、`cluster.*`） |
 

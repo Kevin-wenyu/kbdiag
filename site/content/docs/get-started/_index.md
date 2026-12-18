@@ -6,7 +6,9 @@ weight: 30
 
 ## 1. Prepare and install {#install}
 
-Use a KES V8R6 or V9 instance. Build using the Go version required by the source repository's go.mod, then copy the static binary to the database host. Choose GOARCH=arm64 for ARM.
+The primary/standby matrix used KES V8R6 (`V008R006C009B0014`) and V9R2 (`V009R002C016`) in Oracle compatibility mode (`database_mode=oracle`). Other compatibility modes have not had equivalent matrix testing.
+
+Build with Go 1.27.1+ and use `GOARCH=arm64` for Linux ARM64.
 
 ```bash
 git clone https://github.com/Kevin-wenyu/kbdiag.git

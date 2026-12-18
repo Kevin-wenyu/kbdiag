@@ -32,7 +32,7 @@ kbdiag maint --json
 
 ## 判定与输出解读
 
-- **`FAIL`（`exit=2`）**：库或表 XID/MXID 年龄逼近回卷停止线（KES V8 32 位 XID；KES V9 64 位 XID 自动跳过 32 位停止线误报）。
+- **`FAIL`（`exit=2`）**：库或表 XID/MXID 年龄逼近回卷停止线（KES V8 32 位 XID；KES V9R2 64 位 XID 自动跳过 32 位停止线误报）。
 - **`WARN`（`exit=1`）**：`vacuum.disabled`（实例级关闭 autovacuum/track_counts）、`vacuum.table_disabled`（表级关闭 autovacuum 且死元组超阈值）或 `freeze.table_age` / `freeze.db_age` 超过 `autovacuum_freeze_max_age`。
 - **`OK`（`exit=0`）**：自动清理开启，死元组与冻结年龄均在阈值内。
 - **`UNKNOWN`（`exit=3`）**：探针缺失或备库运行表级统计（`vacuum.tables` 在备库为 `not_applicable`，请在主库运行 `maint vacuum`）。

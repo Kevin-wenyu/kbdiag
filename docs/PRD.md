@@ -1,6 +1,6 @@
-# kbdiag 2.0 需求说明书（PRD）
+# kbdiag v2.5 需求说明书（PRD）
 
-状态: active | 最后核对: 2026-12-06（同步 v2.1.x 契约、探针列、帮助分组与能力状态）
+状态: active | 发布前文档核对 2026-12-18
 
 **职责**：需求、范围、输出契约、版本目标、DS 场景表。查询条目和它们属于哪个版本以 `docs/queries.md` 为准；选型、架构、测试以 `docs/engineering.md` 为准。
 
@@ -25,7 +25,7 @@
   - 也支持：从跳板机用 host/port/user/password 远程连（此时 OS 层指标不可用，必须明示而不是静默跳过）
 - **部署约束**：单一可执行文件，目标机不装任何运行时/依赖，拷过去就能跑；不假设 sudo
 - **集群形态**：单机、repmgr 主备；备库上运行必须可用（只读、无 `sys_stat_statements` 写入等）
-- **目标版本**：KingbaseES V8R6 + V9（测试环境实测 `V008R006C009B0014`，x86_64）。V9 测试构建为 `V009R002C016`；其他版本（如 V8R3）未承诺支持
+- **目标版本**：主备矩阵实测 KES V8R6（`V008R006C009B0014`）和 V9R2（`V009R002C016`），均为 Oracle 兼容模式（`database_mode=oracle`）。其他兼容模式尚未完成同等级矩阵验证。其他版本（如 V8R3）未承诺支持。
 
 ## 3. 产品原则（所有设计决策的裁判标准）
 
@@ -78,7 +78,7 @@
 | `ha` | `summary; repl; slots [name]; cluster (default database: esrep)` | Replication & Server（复制与实例） |
 | `server` | `params; license` | Replication & Server（复制与实例） |
 
-对象与维护（`object`、`maint vacuum`/`maint freeze`）支持可重复的 `--schema`；与 `--all-schemas` 互斥。带 schema 的目标必须在所选范围内。默认低锁目录估算；`object partition` 与 `object table --catalog-only` 保持纯目录无锁，显式 `--exact` 才在预算内测量精确大小。
+对象与维护（`object`、`maint vacuum`/`maint freeze`）支持可重复的 `--schema`；与 `--all-schemas` 互斥。带 schema 的目标必须在所选范围内。默认低锁目录估算；`object partition` 与 `object table --catalog-only` 保持低锁目录，显式 `--exact` 才在预算内测量精确大小。
 
 兼容：`obj`（`object` 别名）、`inst params/license`、`profile`（`status sample`）、`progress`、`vacuum`、`freeze`、`checkpoint`、`repl`、`slots`、`cluster` 以及历史扁平入口 `sessions`、`locks`、`top`、`top-objects`、`archive`、`params`、`license`、`waits`、`table`、`seq` 继续可用，兼容命令不显示在帮助中。
 JSON 的 `Report.Command`、probe_id、finding.id 与 evidence 契约保持兼容。
@@ -386,7 +386,7 @@ Report
 - 告警先于 `SUMMARY`。根阻塞者按去重后的下游会话数、最长可见等待排序。等待中的 AccessExclusiveLock 挡住同对象上的后续请求时提示 DDL 队列，PID 0 提示 2PC，无法关联的 GID 写作 `?`。这些文本提示不改变阈值、判定和退出码。
 - `ROOT BLOCKERS` 展示状态、可见事务时长、非普通后台类型、用户与来源、应用、持锁对象和可见 SQL。子节点按 PID 展示各请求与时长。`--tree` 补充等待者身份与 SQL。多父节点只在影响最大的父节点展开，列出其他父节点。环路标记回边并终止。未探测的等待者单列，与已探测但无可见阻塞者区分。
 - `--limit` 限制文本展示的等待 PID 数，0 不限。PID 和 `--table` 按连通分量取交集，判定仍覆盖采集全域。跨库 `db.oid` 提供保留连接参数的 `lock -d db`。中文可见，控制字符转义。
-- 仅非空 `waitstart` 给出精确时长。V8R6 和 V9 空起点逐行标 `<=… (est.)`，表示来自 `state_change` 的估计上界。被遮蔽的时间显示 `? (masked)`，隐藏事务时长与 SQL。JSON 保持 `locks`、`lock.list` 七列及 `lock.waiting` 证据结构，估算依据写入 symptom。
+- 仅非空 `waitstart` 给出精确时长。V8R6 和 V9R2 空起点逐行标 `<=… (est.)`，表示来自 `state_change` 的估计上界。被遮蔽的时间显示 `? (masked)`，隐藏事务时长与 SQL。JSON 保持 `locks`、`lock.list` 七列及 `lock.waiting` 证据结构，估算依据写入 symptom。
 
 #### v2.5 status 文本示例
 
@@ -612,7 +612,7 @@ node2（备库），同一次采集。`inst.upstream` 没有 repmgr 节点名，
 
 ### 5.2 v0.2 各命令的列契约
 
-xmin 归因（Kevin 批准 1A + 2A + 3A）：只在普通 `txn` 顶部显示 HORIZON / HOLDERS / HORIZON COVERAGE。`txn.feedback` 串行采集全量 `sys_stat_replication.backend_xmin::text`，不受显示上限影响，不调用 snapshot 函数。会话排除诊断连接；XID 按 Identify 的 4/8 字节能力比较（V8 回绕、V9 数值），新增 XID 字段均为十进制字符串，未知 null，集合为空时 []。
+xmin 归因（Kevin 批准 1A + 2A + 3A）：只在普通 `txn` 顶部显示 HORIZON / HOLDERS / HORIZON COVERAGE。`txn.feedback` 串行采集全量 `sys_stat_replication.backend_xmin::text`，不受显示上限影响，不调用 snapshot 函数。会话排除诊断连接；XID 按 Identify 的 4/8 字节能力比较（V8 回绕、V9R2 数值），新增 XID 字段均为十进制字符串，未知 null，集合为空时 []。
 
 `oldest_observed_xid` 包括全部来源；`user_table_candidate_xid` 排除 catalog_xmin；`catalog_candidate_xid` 仅来自 catalog_xmin。HOLDERS 分别记录 backend_xid/2PC 的 owner、backend_xmin 的 snapshot_reference、slot_retainer、feedback_retainer，包含同值的所有候选；候选不证明死元组滞留，也不宣称唯一根因。`scope=primary_cleanup`；`coverage=complete/partial`，`missing_sources` 列出未采来源或实际遮蔽字段。反馈的 NULL state 记列遮蔽，单独 NULL xmin 表示无反馈值而非遮蔽。
 
@@ -664,9 +664,9 @@ v0.2 的命令不再逐条写 JSON 示例（形状和 5.1 相同），这里登�
 | `txn.target` | txn（v2.1 定点钻取） | `target_kind`、`target_xid`（十进制字符串，保留 64 位精度）、`target_gid`（原始不裁剪）、`match_kind`（`owner`/`horizon_reference`/`none`）、`owner_pids`、`horizon_refs`、`prepared_gid`、`prepared_owner`、`prepared_database`、`prepared_age_s`、`blocking_pids`、`blocked_by_pids`（派生定位摘要探针：无论命中或未命中始终保留 1 行） |
 | `txn.long` | txn（v2.1 定点钻取筛选） | 复用 `session.activity` 列集（按 `--xid`/`--gid` 归属者过滤后的长事务行） |
 | `obj.summary` | object / object summary | `schema`、`object_type`、`partition_role`、`objects`、`estimated_bytes`、`exact_bytes`（文本模式另展示 `total` 与 `empty schemas`；`status="ok"` 时在可选 `meta.empty_schemas` 暴露按字典序排列的零统计关系对象 schema 列表，无则为 `[]`，非 `ok` 省略；该列表仍可能含视图/函数/类型，不代表可安全删除） |
-| `obj.partition.summary`、`obj.partition.nodes` | object partition | `oid`、`parent_oid`、`schema`、`name`、`role`（`root`/`branch`/`leaf`）、`level`、`strategy`、`keys`、`default_oid`、`has_default`、`depth`、`direct`、`second`、`branches`、`leaves`、`out_of_scope_leaves`、`cross_schema`、`estimated_heap_bytes`、`scope_heap_bytes`（纯目录无锁，零重复计容，跨 schema 缺失叶子强制降级 `UNKNOWN`） |
+| `obj.partition.summary`、`obj.partition.nodes` | object partition | `oid`、`parent_oid`、`schema`、`name`、`role`（`root`/`branch`/`leaf`）、`level`、`strategy`、`keys`、`default_oid`、`has_default`、`depth`、`direct`、`second`、`branches`、`leaves`、`out_of_scope_leaves`、`cross_schema`、`estimated_heap_bytes`、`scope_heap_bytes`（低锁目录，零重复计容，跨 schema 缺失叶子强制降级 `UNKNOWN`） |
 | `obj.partition.schemas` | object partition | `schema`、`leaves`、`estimated_heap_bytes`、`out_of_scope`（按叶子 schema 分组的容量分布） |
-| `obj.partition.bounds` | object partition（`--bounds`） | `oid`、`bound`（经无锁 `pg_get_expr(c.relpartbound, 0::oid)` 采集，单条异常降级标注） |
+| `obj.partition.bounds` | object partition（`--bounds`） | `oid`、`bound`（经低锁 `pg_get_expr(c.relpartbound, 0::oid)` 采集，单条异常降级标注） |
 | `obj.tables` | object table | `oid`、`schema`、`name`、`relkind`、`partition_role`、`estimated_bytes`、`subtree_bytes`、`exact_bytes`、`estimated_rows`、`live_tuples`、`dead_tuples`、`seq_scan`、`idx_scan` |
 | `obj.indexes` | object index | `oid`、`schema`、`name`、`table_schema`、`table_name`、`partition_role`、`estimated_bytes`、`exact_bytes`、`idx_scan`、`is_primary`、`is_unique`、`is_valid`、`is_ready`、`is_live` |
 | `obj.index.detail` | object index（v2.1 定点钻取） | `oid`、`schema`、`index_name`、`table_schema`、`table_name`、`table_oid`、`access_method`、`tablespace`、`estimated_bytes`、`exact_bytes`、`estimated_rows`、`idx_scan`、`idx_tup_read`、`idx_tup_fetch`、`table_seq_scan`、`table_idx_scan`、`is_primary`、`is_unique`、`is_valid`、`is_ready`、`is_live`、`stats_reset`、`indexdef`（备库扫描列保留 `NULL`；未找到或同名歧义保留 `Status=ok`、`Rows=[]`、`Verdict=UNKNOWN`） |
@@ -729,7 +729,7 @@ v0.2 的命令不再逐条写 JSON 示例（形状和 5.1 相同），这里登�
 | F-09 | HA 族：延迟、断连原因提示（崩溃 vs 网络）、切换就绪检查 | DS-20~24；修 GAP-7 | 已实现：`repl`、`cluster` 覆盖复制状态与 repmgr 角色/同步核对 |
 | F-10 | 综合巡检与跨域关联 | 9 域聚合 + 因果跳转 | 已实现：`check` 9 域健康检查 + 零 JS 离线 HTML |
 | F-11 | `kill`：终止会话 | — | 已弃用（按 `docs/PLAN.md` 铁律永不执行写操作） |
-| F-12 | 采集快照导出/回放：`--dump-facts` / `--from-facts` | DS-12~14 | 未做（现有场景可直接在 V8/V9 注入） |
+| F-12 | 采集快照导出/回放：`--dump-facts` / `--from-facts` | DS-12~14 | 未做（现有场景可直接在 V8/V9R2 注入） |
 
 ## 7. 非功能性需求
 
@@ -755,7 +755,7 @@ v0.2 的命令不再逐条写 JSON 示例（形状和 5.1 相同），这里登�
 | # | 问题 | 我的建议 | 理由 |
 |---|---|---|---|
 | Q1 | MVP 范围 | **已定（2026-09-23）**：v0.1 是 7 条单次查询命令（见 §10），不做 check/diagnose；`kill` 推到 v0.2 以后 | 用户纠正"简单查询优先"（§12）；取代原先"conn+lock+check+diagnose"的建议 |
-| Q2 | 版本支持范围 | 支持 V8R6 + V9，按能力选择 probe 变体 | barn 双版本环境验证；完整 build 与证据等级见 queries.md |
+| Q2 | 版本支持范围 | 支持 V8R6 + V9R2，按能力选择 probe 变体 | barn 双版本环境验证；完整 build 与证据等级见 queries.md |
 | Q3 | 旧代码处置 | 同仓库：旧 shell 打 tag `shell-final` 后整体删除，新代码从零开始 | 保留历史可追溯，又不让旧代码继续干扰 |
 | Q4 | 输出语言 | **已定（2026-09-26）**：全部英文，不做 `--lang` | 取代原先"finding 默认中文、`--lang en` 可选"：同一屏里 help、列名、状态值都是英文，只有 finding 是中文，混排不合理；两套文案也要两套测试 |
 | Q5 | 远程模式范围 | MVP 就支持 TCP，但 `host` 族在远程模式下进 `skipped` | 直连协议天然支持远程，成本低；OS 指标在远程不可得要明说 |

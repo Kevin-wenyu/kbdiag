@@ -30,7 +30,7 @@ kbdiag check --html ./patrol.html --html-raw-sql
 - **`UNKNOWN`（`exit=3`）**：无更高严重度告警但存在未采集/权限遮蔽；顶部 `COVERAGE` 列出异常/跳过探针，受影响域汇总于 `SUMMARY`（`Missing domains`）下，矩阵在窄终端自动换行。
 - **`--html` 安全边界**：完全静态（`script-src 'none'`），非 SQL 探针列完整保留，且会单独列出权限遮蔽字段（`Redacted fields`）。
 
-## 实测示例（KES V9 主库节选，80 列）
+## 实测示例（KES V9R2 主库节选，80 列）
 
 ```text
 check  WARN  (KingbaseES V009R002C016, primary, system@local,

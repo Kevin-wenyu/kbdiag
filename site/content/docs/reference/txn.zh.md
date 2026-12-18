@@ -34,7 +34,7 @@ kbdiag txn --json                       # 查看 txn.target 64 位字符串 XID 
 - **`WARN`（`exit=1`）**：`txn.long`、`txn.prepared`、非活跃复制槽阈值（`slot.inactive`）或涉及目标事务的已确认长锁等待。
 - **`UNKNOWN`（`exit=3`）**：`session.activity` 被遮蔽/失败、关键探针缺失、目标未找到（`txn.not_found`）、备库查 `--gid`（`txn.prepared = not_applicable`），或多 `2PC` 并发下出现 `sys_blocking_pids=0` 无法排他归因时诚实标为未知（绝不盲目错怪）。备库场景下 `HORIZON` 子摘要（`txn.horizon`）恒为 `UNKNOWN`（主库槽位/反馈/2PC 不可见），但不覆盖普通 `kbdiag txn` 的本地顶层 verdict。
 - **用法错误（`exit=64`）**：`--xid` 与 `--gid` 混用、`--xid` 非正整数或 `--gid=""`。
-- **Owner 与视界隔离及 `txn.feedback` 拓扑限制**：仅挂住 `backend_xmin` / 槽位 `xmin` / `catalog_xmin` 的会话或槽位与真实事务持有者（`backend_xid`/`2PC`）隔离展示，且 `catalog_candidate_xid` 与 `user_table_candidate_xid` 分域计算。在 `repmgr` 带槽拓扑（配置 `primary_slot_name`）下，备库 `hot_standby_feedback` 记录在物理槽 `xmin`（`slot_retainer`），主库 `sys_stat_replication.backend_xmin` 为 `NULL`；仅无槽物理备库产生非空 `backend_xmin`（`feedback_retainer`，已在临时无槽 KES V8 备库实测验证，KES V9 非空 `backend_xmin` 分支仅单元测试验证）。处置 `2PC` 或评估完整清理视界须在主库核查并先向协调者确认最终结果。
+- **Owner 与视界隔离及 `txn.feedback` 拓扑限制**：仅挂住 `backend_xmin` / 槽位 `xmin` / `catalog_xmin` 的会话或槽位与真实事务持有者（`backend_xid`/`2PC`）隔离展示，且 `catalog_candidate_xid` 与 `user_table_candidate_xid` 分域计算。在 `repmgr` 带槽拓扑（配置 `primary_slot_name`）下，备库 `hot_standby_feedback` 记录在物理槽 `xmin`（`slot_retainer`），主库 `sys_stat_replication.backend_xmin` 为 `NULL`；仅无槽物理备库产生非空 `backend_xmin`（`feedback_retainer`，已在临时无槽 KES V8 备库实测验证，KES V9R2 非空 `backend_xmin` 分支仅单元测试验证）。处置 `2PC` 或评估完整清理视界须在主库核查并先向协调者确认最终结果。
 
 ## 两阶段事务示例（测试样本）
 

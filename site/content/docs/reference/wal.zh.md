@@ -38,7 +38,7 @@ kbdiag wal --json
   - **`OK`（`exit=0`）**：归档正常或未启用（`off` 或备库 `on`）。
   - **`UNKNOWN`（`exit=3`）**：`archive.status` 或 `archive.ready` 采集失败或权限跳过。
 
-## 实测示例（KES V9 主库，80 列）
+## 实测示例（KES V9R2 主库，80 列）
 
 ```text
 wal  OK  (primary, system@local, endpoint=/tmp/.s.KINGBASE.54321,

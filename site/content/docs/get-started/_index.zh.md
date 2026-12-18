@@ -6,7 +6,9 @@ weight: 30
 
 ## 1. 准备与安装 {#install}
 
-准备 KES V8R6 或 V9 实例。使用源码 go.mod 要求的 Go 版本构建，将静态二进制复制到数据库主机。ARM 主机改用 GOARCH=arm64。
+主备矩阵实测 KES V8R6（`V008R006C009B0014`）和 V9R2（`V009R002C016`），均为 Oracle 兼容模式（`database_mode=oracle`）。其他兼容模式尚未完成同等级矩阵验证。
+
+源码构建需 Go 1.27.1+，Linux ARM64 使用 `GOARCH=arm64`。
 
 ```bash
 git clone https://github.com/Kevin-wenyu/kbdiag.git

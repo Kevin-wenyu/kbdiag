@@ -31,7 +31,7 @@ kbdiag space --json
 - **`OK`（`exit=0`）**：探针全部完整采集、无权限遮蔽列，且数据与 WAL 文件系统均保留至少 1 个 WAL 段空闲空间。
 - **`UNKNOWN`（`exit=3`）**：远程连接（`space.disk` 不适用）、无权限访问 `sys_wal`/表空间挂载点（`partial: skipped`）、无权限调 `sys_ls_waldir()`（如 `kbdiag_ro`）或缺少 WAL 段大小；局部目录无权访问时 `DISK` 仍会保留展示已采集的文件系统。
 
-## 实测示例（KES V9 主库，80 列）
+## 实测示例（KES V9R2 主库，80 列）
 
 ```text
 space  OK  (primary, system@local, endpoint=/tmp/.s.KINGBASE.54321,

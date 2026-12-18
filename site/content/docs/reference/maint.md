@@ -32,7 +32,7 @@ kbdiag maint --json
 
 ## Verdict & Reading Output
 
-- **`FAIL` (`exit=2`)**: Table or database XID/MXID age approaching wraparound stop limit (32-bit XID on KES V8; 64-bit XID on KES V9 skips PG12 32-bit stop-line false alarms).
+- **`FAIL` (`exit=2`)**: Table or database XID/MXID age approaching wraparound stop limit (32-bit XID on KES V8; 64-bit XID on KES V9R2 skips PG12 32-bit stop-line false alarms).
 - **`WARN` (`exit=1`)**: `vacuum.disabled` (instance autovacuum/track_counts off), `vacuum.table_disabled` (table past dead-tuple threshold with `autovacuum_enabled=off`), or `freeze.table_age` / `freeze.db_age` past `autovacuum_freeze_max_age`.
 - **`OK` (`exit=0`)**: Autovacuum active and all checked tables/databases within freeze and dead-tuple thresholds.
 - **`UNKNOWN` (`exit=3`)**: Missing settings/stats probes or standby `vacuum.tables` (`not_applicable` on standby; run `maint vacuum` on primary).

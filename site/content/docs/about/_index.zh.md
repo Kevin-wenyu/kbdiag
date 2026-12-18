@@ -10,7 +10,9 @@ kbdiag 将 KingbaseES 系统证据整理为结论、支撑事实和下一步建�
 
 ## 运行条件 {#requirements}
 
-单个 Linux amd64/arm64 静态二进制直连数据库线协议；数据库主机无需 ksql、Go 运行时或常驻 agent。支持 **KES V8R6 + V9**，运行时按实际系统视图、列、兼容模式与 XID 位宽自适应选择查询变体，而非按版本号猜测。repmgr 为可选项，由 `cluster` 命令独立检查。
+Linux amd64 或 arm64 单静态二进制直连，无需 ksql 或常驻代理。查询按能力选择，原生流复制诊断无需 repmgr。
+
+主备矩阵实测 KES V8R6（`V008R006C009B0014`）和 V9R2（`V009R002C016`），均为 Oracle 兼容模式（`database_mode=oracle`）。其他兼容模式尚未完成同等级矩阵验证。
 
 ## 运行边界 {#boundaries}
 
