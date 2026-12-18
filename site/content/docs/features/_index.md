@@ -52,6 +52,6 @@ Start with the question and scope. `check` is a bounded ten-domain patrol, not a
 
 ## Scope and interpretation
 
-`session`, `lock`, `txn`, `progress`, `repl`, `slots` and `server` describe the connected instance. Lock object names resolve only for the connected database or shared objects. `object` and `vacuum` describe the current database. `freeze` combines instance database ages with current-database tables. `space` includes local-only filesystem facts (Unix socket only). `cluster` queries the repmgr metadata database (`esrep` by default).
+`session`, `lock`, `txn`, `session progress`, `ha repl`, `ha slots` and `server` describe the connected instance. Lock object names resolve only for the connected database or shared objects. `object` and `maint vacuum` describe the current database. `maint freeze` combines instance database ages with current-database tables. `space` includes local-only filesystem facts (Unix socket only). `ha cluster` queries the repmgr metadata database (`esrep` by default).
 
-`sql` ranks cumulative `sys_stat_statements` statistics per `(dbid, userid, queryid)`; it is not a slow-query log. `profile` samples instance-wide database deltas, WAL rate, and wait distribution over a short window.
+`sql` ranks cumulative `sys_stat_statements` statistics per `(dbid, userid, queryid)`; it is not a slow-query log. `status sample` samples instance-wide database deltas, WAL rate, and wait distribution over a short window.

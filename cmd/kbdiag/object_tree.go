@@ -178,7 +178,7 @@ func newObjectCommands(g *globalFlags, out, stderr io.Writer) *cobra.Command {
 	partition.Flags().StringVar(&partBy, "by", "leaves", "order roots by leaves or size")
 	partition.Flags().IntVar(&partLimit, "limit", 20, "rows to display")
 	partition.Flags().BoolVar(&partTree, "tree", false, "show full partition hierarchy tree")
-	partition.Flags().BoolVar(&partBounds, "bounds", false, "show lock-free partition bound expressions")
+	partition.Flags().BoolVar(&partBounds, "bounds", false, "show partition bound expressions from system catalogs (no per-relation size locks; subject to catalog locks and timeouts)")
 	partition.Flags().StringVar(&partGroupBy, "group-by", "", "group leaf capacity by schema")
 	c.AddCommand(summary, tables, partition, indexes, seq)
 	return c

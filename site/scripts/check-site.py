@@ -40,6 +40,7 @@ CORE = {route: () for route in (
 )}
 MANIFEST_PATH = Path(__file__).resolve().parents[2] / 'cmd' / 'kbdiag' / 'testdata' / 'cli-manifest.json'
 GOLDEN_CHECK_PATH = Path(__file__).resolve().parents[2] / 'internal' / 'scenario' / 'testdata' / 'check_warn_fail.txt.golden'
+CASES_PATH = Path(__file__).resolve().parents[2] / 'e2e' / 'matrix' / 'cases.json'
 
 
 def load_manifest_spec(manifest_path=MANIFEST_PATH):
@@ -274,7 +275,7 @@ def validate_reconciliation(repo_root, manifest_path=MANIFEST_PATH, golden_path=
             for cmd in grp['commands']:
                 entry = top_by_cmd[cmd]
                 for lf in entry.get('local_flags') or []:
-                    default_cell = f'`{lf["default"]}`' if lf.get('default') else '—'
+                    default_cell = _display_flag_default(lf)
                     row_prefix = f'| `{entry["path"]}` | `--{lf["name"]}` | {default_cell} |'
                     if row_prefix not in sec_body:
                         errors.append(f'{rel}: group-{idx} missing or drifted flag row {row_prefix}')
@@ -282,7 +283,7 @@ def validate_reconciliation(repo_root, manifest_path=MANIFEST_PATH, golden_path=
                     if not re.search(rf'`{re.escape(sub["path"])}(?:\s|`|\))', sec_body):
                         errors.append(f'{rel}: group-{idx} missing subcommand {sub["path"]}')
                     for lf in sub.get('local_flags') or []:
-                        default_cell = f'`{lf["default"]}`' if lf.get('default') else '—'
+                        default_cell = _display_flag_default(lf)
                         row_prefix = f'| `{sub["path"]}` | `--{lf["name"]}` | {default_cell} |'
                         if row_prefix not in sec_body:
                             errors.append(f'{rel}: group-{idx} missing or drifted subcommand flag row {row_prefix}')
@@ -308,8 +309,85 @@ def validate_reconciliation(repo_root, manifest_path=MANIFEST_PATH, golden_path=
     return errors
 
 
-def _validate_cli_invocation(raw_cmd, cmd_flags, source_label):
-    """Validate one 'kbdiag ...' invocation against manifest routes and flags."""
+def _display_flag_default(lf):
+    if lf.get('name') == 'sql-len' and lf.get('default') == '-1':
+        return '`auto`'
+    return f'`{lf["default"]}`' if lf.get('default') else '—'
+
+
+ENUM_VALUES = {
+    (None, 'sslmode'): frozenset({'disable', 'allow', 'prefer', 'require', 'verify-ca', 'verify-full'}),
+    ('kbdiag session', 'sort'): frozenset({'xact', 'query'}),
+    ('kbdiag session', 'state'): frozenset({'active', 'idle', 'idle-in-txn', 'waiting'}),
+    ('kbdiag sql', 'by'): frozenset({'time', 'mean', 'calls', 'io', 'temp'}),
+    ('kbdiag sql top', 'by'): frozenset({'time', 'mean', 'calls', 'io', 'temp'}),
+    ('kbdiag top', 'by'): frozenset({'time', 'mean', 'calls', 'io', 'temp'}),
+    ('kbdiag object table', 'by'): frozenset({'size', 'rows', 'dead', 'seq_scan'}),
+    ('kbdiag object partition', 'by'): frozenset({'leaves', 'size'}),
+    ('kbdiag object partition', 'group-by'): frozenset({'schema'}),
+    ('kbdiag object index', 'by'): frozenset({'size', 'scans'}),
+}
+
+SIGNED_VALUE_FLAGS = frozenset({'id', 'sql-len', 'min-xact-age', 'limit', 'events-limit'})
+
+
+def _is_placeholder_value(val):
+    return (
+        not val
+        or (val.startswith('<') and val.endswith('>'))
+        or (val.startswith('[') and val.endswith(']'))
+        or ('{{' in val and '}}' in val)
+    )
+
+
+def _build_cli_spec(entries):
+    """Build machine-readable command routes, flag types, shorthands, and arity from cli-manifest.json."""
+    entries_by_path = {}
+    flag_types = {'help': 'bool', 'version': 'bool'}
+    short_flags = {'-v': 'version'}
+    root_flags = {'help', 'version'}
+
+    for entry in entries:
+        cpath = entry['path']
+        flags = set(entry.get('flags') or []) | {'help'}
+        if cpath == 'kbdiag':
+            root_flags |= flags
+        use = entry.get('use') or ''
+        # Use strings with `[...]` (e.g. `session [pid]`, `table [name]`, `show [signed-int64]`) accept <= 1 arg.
+        max_args = 1 if '[' in use else 0
+        # Legacy hidden single-target commands like `table <name>` / `session <pid>` / `slots [name]`.
+        if '<' in use:
+            max_args = max(max_args, 1)
+        info = {
+            'canonical_path': cpath,
+            'hidden': bool(entry.get('hidden')),
+            'flags': flags,
+            'max_args': max_args,
+        }
+        entries_by_path[cpath] = info
+        parts = cpath.split()
+        for alias in (entry.get('aliases') or []):
+            entries_by_path[' '.join(parts[:-1] + [alias])] = info
+        for lf in entry.get('local_flags') or []:
+            fname = lf['name']
+            ftype = lf.get('type')
+            if ftype:
+                flag_types[fname] = ftype
+            elif fname not in flag_types:
+                flag_types[fname] = 'bool' if lf.get('default') in ('false', 'true') else 'string'
+            if lf.get('shorthand'):
+                short_flags['-' + lf['shorthand']] = fname
+
+    return {
+        'entries': entries_by_path,
+        'flag_types': flag_types,
+        'short_flags': short_flags,
+        'root_flags': root_flags,
+    }
+
+
+def _validate_cli_invocation(raw_cmd, cli_spec, source_label, allow_hidden=False):
+    """Strictly validate one 'kbdiag ...' invocation against manifest routes, flag types, enums, and constraints."""
     line = raw_cmd.split('\n', 1)[0]
     line = re.sub(r'\s+#.*$', '', line).strip()
     for sep in (' | ', ' > ', ' >> ', ' 2>&1', ' && ', '; '):
@@ -328,57 +406,132 @@ def _validate_cli_invocation(raw_cmd, cmd_flags, source_label):
     if not toks:
         return None
 
-    short_flags = {'-h': 'host', '-p': 'port', '-d': 'dbname', '-U': 'user', '-W': 'password', '-v': 'version'}
-    value_flags = {'-h', '--host', '-p', '--port', '-d', '--dbname', '-U', '--user', '--sslmode', '--timeout', '--total-timeout'}
-    bool_flags = {'-W', '--password', '--json', '--debug', '--help', '--version', '-v', '--tree', '--bounds', '--catalog-only', '--all', '--wide', '--exact', '--all-schemas', '--partitioned', '--unused', '--invalid', '--html-raw-sql'}
+    entries = cli_spec['entries']
+    flag_types = cli_spec['flag_types']
+    short_flags = cli_spec['short_flags']
+    root_flags = cli_spec['root_flags']
 
-    used_flags = []
+    used_flags = []  # list of (raw_flag, canonical_name, value_or_None)
     cmd_toks = []
+    pos_args = []
     i = 0
     while i < len(toks):
         t = toks[i]
         if t == '--':
+            pos_args.extend(toks[i + 1:])
             break
-        if t.startswith('-'):
-            fl = t.split('=', 1)[0]
-            used_flags.append(fl)
-            if '=' not in t and fl in value_flags:
+        if t.startswith('-') and t != '-':
+            if '=' in t:
+                fl, val = t.split('=', 1)
+                fname = short_flags.get(fl, fl.lstrip('-'))
+                used_flags.append((fl, fname, val))
+                i += 1
+                continue
+            fl = t
+            fname = short_flags.get(fl, fl.lstrip('-'))
+            ftype = flag_types.get(fname)
+            if ftype and ftype != 'bool':
+                if i + 1 >= len(toks) or toks[i + 1] == '--':
+                    return f'{source_label}: flag {fl!r} requires a value in {raw_cmd!r}'
+                nxt = toks[i + 1]
+                if nxt.startswith('-') and not (fname in SIGNED_VALUE_FLAGS and re.fullmatch(r'-\d+', nxt)):
+                    return f'{source_label}: flag {fl!r} requires a value before {nxt!r} in {raw_cmd!r}'
+                used_flags.append((fl, fname, nxt))
                 i += 2
                 continue
-            if '=' not in t and fl not in bool_flags and i + 1 < len(toks) and not toks[i + 1].startswith('-'):
-                i += 2
-                continue
+            used_flags.append((fl, fname, None))
             i += 1
             continue
-        candidate = 'kbdiag ' + ' '.join(cmd_toks + [t])
-        if not cmd_toks or candidate in cmd_flags:
+
+        if not cmd_toks:
             cmd_toks.append(t)
-        i += 1
+            i += 1
+            continue
+
+        candidate = 'kbdiag ' + ' '.join(cmd_toks + [t])
+        if not pos_args and candidate in entries:
+            cmd_toks.append(t)
+            i += 1
+            continue
+
+        cur_path = 'kbdiag ' + ' '.join(cmd_toks)
+        cur_info = entries.get(cur_path)
+        if cur_info and cur_info['max_args'] > 0:
+            pos_args.append(t)
+            i += 1
+            continue
+        return f'{source_label}: unknown subcommand or unexpected argument {t!r} for {cur_path!r} in {raw_cmd!r}'
 
     if not cmd_toks:
-        if any(f in {'--help', '--version', '-v'} for f in used_flags):
+        fnames = {fn for _, fn, _ in used_flags}
+        for fl, fn, _ in used_flags:
+            if fn not in root_flags:
+                return f'{source_label}: unknown root flag {fl!r} in {raw_cmd!r}'
+        if fnames & {'help', 'version'}:
             return None
         return f'{source_label}: unrecognized root invocation {raw_cmd!r}'
 
     cpath = 'kbdiag ' + ' '.join(cmd_toks)
-    if cpath not in cmd_flags:
-        if ('kbdiag ' + cmd_toks[0]) in cmd_flags:
-            cpath = 'kbdiag ' + cmd_toks[0]
-        else:
-            return f'{source_label}: unknown command route {cpath!r} in {raw_cmd!r}'
+    info = entries.get(cpath)
+    if info is None:
+        return f'{source_label}: unknown command route {cpath!r} in {raw_cmd!r}'
+    if not allow_hidden and info['hidden']:
+        return f'{source_label}: hidden compatibility command {cpath!r} disallowed in prose/examples ({raw_cmd!r})'
 
-    allowed = cmd_flags[cpath]
-    for fl in used_flags:
-        if fl in ('--version', '-v'):
+    canon = info['canonical_path']
+    allowed = info['flags']
+    used_fnames = set()
+    for fl, fn, val in used_flags:
+        if fn == 'version':
             return f'{source_label}: {fl} is root-only, invalid on {cpath!r}'
-        fname = short_flags.get(fl, fl.lstrip('-'))
-        if fname not in allowed:
+        if fn not in allowed:
             return f'{source_label}: unknown flag {fl!r} for {cpath!r} in {raw_cmd!r}'
+        used_fnames.add(fn)
+        if val is not None and not _is_placeholder_value(val):
+            enum_allowed = ENUM_VALUES.get((canon, fn)) or ENUM_VALUES.get((None, fn))
+            if enum_allowed is not None and val not in enum_allowed:
+                return f'{source_label}: invalid value {val!r} for {fl} on {canon!r} (allowed: {sorted(enum_allowed)})'
+
+    if 'help' in used_fnames:
+        return None
+
+    if len(pos_args) > info['max_args']:
+        return f'{source_label}: too many positional arguments ({len(pos_args)} > {info["max_args"]}) for {canon!r} in {raw_cmd!r}'
+
+    if canon == 'kbdiag sql show':
+        if 'id' in used_fnames and pos_args:
+            return f'{source_label}: --id and positional query ID are mutually exclusive on {canon!r} in {raw_cmd!r}'
+        if 'id' not in used_fnames and not pos_args:
+            return f'{source_label}: {canon!r} requires --id=<signed-int64> or one positional query ID in {raw_cmd!r}'
+
+    if canon == 'kbdiag txn' and 'xid' in used_fnames and 'gid' in used_fnames:
+        return f'{source_label}: --xid and --gid are mutually exclusive on {canon!r} in {raw_cmd!r}'
+
+    if canon == 'kbdiag object table':
+        if pos_args:
+            bad = sorted(used_fnames & {'exact', 'exact-budget', 'limit', 'by', 'partitioned'})
+            if bad:
+                return f'{source_label}: list-only flags {bad} cannot be used with single-table target on {canon!r} in {raw_cmd!r}'
+        elif 'catalog-only' in used_fnames:
+            return f'{source_label}: --catalog-only requires a single-table target on {canon!r} in {raw_cmd!r}'
+
+    if canon == 'kbdiag object index' and pos_args:
+        bad = sorted(used_fnames & {'unused', 'invalid'})
+        if bad:
+            return f'{source_label}: list-only flags {bad} cannot be used with single-index target on {canon!r} in {raw_cmd!r}'
+
+    if 'schema' in used_fnames and 'all-schemas' in used_fnames:
+        return f'{source_label}: --schema and --all-schemas are mutually exclusive on {canon!r} in {raw_cmd!r}'
+
     return None
 
 
-def validate_examples_and_format(repo_root, manifest_path=MANIFEST_PATH):
-    """Validate CLI examples against manifest routes/flags and reject legacy verify: prefixes."""
+MATRIX_ROW_RE = re.compile(r'^\|\s*`([^`|]+)`\s*\|\s*`([^`\n]+)`\s*\|')
+CLI_REF_FLAG_ROW_RE = re.compile(r'^\|\s*`kbdiag(?:\s+[a-z-]+)+`\s*\|\s*`--[a-z0-9-]+`\s*\|')
+
+
+def validate_examples_and_format(repo_root, manifest_path=MANIFEST_PATH, cases_path=CASES_PATH):
+    """Validate CLI examples against manifest routes/flags/semantics and reject legacy verify: prefixes."""
     if not manifest_path.is_file():
         return []
     try:
@@ -386,13 +539,13 @@ def validate_examples_and_format(repo_root, manifest_path=MANIFEST_PATH):
     except (OSError, ValueError):
         return []
 
-    cmd_flags = {}
-    for entry in entries:
-        flags = set(entry.get('flags') or [])
-        cmd_flags[entry['path']] = flags
-        parts = entry['path'].split()
-        for alias in (entry.get('aliases') or []):
-            cmd_flags[' '.join(parts[:-1] + [alias])] = flags
+    cli_spec = _build_cli_spec(entries)
+    cases_by_id = {}
+    if cases_path is not None and cases_path.is_file():
+        try:
+            cases_by_id = {c['id']: c for c in json.loads(cases_path.read_text(encoding='utf-8'))}
+        except (OSError, ValueError):
+            cases_by_id = {}
 
     errors = []
     # 1. Home YAML code snippets & legacy prefix ban
@@ -413,53 +566,238 @@ def validate_examples_and_format(repo_root, manifest_path=MANIFEST_PATH):
                 snippets.append(ln.get('text') or '')
         for snip in snippets:
             if re.match(r'^\s*(?:~/|\./)?kbdiag\b', snip):
-                err = _validate_cli_invocation(snip.strip(), cmd_flags, rel)
+                err = _validate_cli_invocation(snip.strip(), cli_spec, rel)
                 if err:
                     errors.append(err)
 
-    # 2. Markdown docs examples & legacy verify: prefix ban on reference cards
-    content_docs = repo_root / 'content' / 'docs'
-    if content_docs.is_dir():
-        for md in sorted(content_docs.rglob('*.md')):
-            rel = md.relative_to(repo_root).as_posix()
-            text = md.read_text()
-            if '/reference/' in rel and re.search(r'(?m)^\s*verify:\s*kbdiag\b', text):
-                errors.append(f'{rel}: contains legacy "verify: kbdiag" prefix')
+    # 2. Markdown pages: content/_index*.md and all content/docs/**/*.md
+    md_files = []
+    content_dir = repo_root / 'content'
+    if content_dir.is_dir():
+        for idx_md in sorted(content_dir.glob('_index*.md')):
+            md_files.append(idx_md)
+        content_docs = content_dir / 'docs'
+        if content_docs.is_dir():
+            md_files.extend(sorted(content_docs.rglob('*.md')))
 
-            # Fenced code blocks
-            in_fence = False
-            fence_lang = ''
-            for lineno, line in enumerate(text.splitlines(), 1):
-                stripped = line.strip()
-                if stripped.startswith('```'):
-                    if not in_fence:
-                        in_fence = True
-                        fence_lang = stripped[3:].strip().lower()
-                    else:
-                        in_fence = False
-                        fence_lang = ''
-                    continue
-                if in_fence:
-                    if fence_lang in ('', 'text'):
-                        if re.match(r'^\[[A-Z][A-Z0-9 _.-]+(?:\s+\([^]]*\))?\]\s*$', line):
-                            errors.append(f'{rel}:{lineno}: legacy bracket section header in example output: {stripped}')
-                        elif re.match(r'^(?:inst\.summary|params|archive)\s+(?:OK|WARN|FAIL|UNKNOWN)\b', line):
-                            errors.append(f'{rel}:{lineno}: legacy command name in example header: {stripped}')
-                    cand = re.sub(r'^\s*(?:\$\s*)?', '', line)
-                    if re.match(r'^(?:~/|\./)?kbdiag\s+\S', cand):
-                        err = _validate_cli_invocation(cand, cmd_flags, f'{rel}:{lineno}')
-                        if err:
-                            errors.append(err)
+    for md in md_files:
+        rel = md.relative_to(repo_root).as_posix()
+        text = md.read_text()
+        is_matrix = rel in ('content/docs/command-matrix.md', 'content/docs/command-matrix.zh.md')
+        is_cli_ref = rel in ('content/docs/cli-reference.md', 'content/docs/cli-reference.zh.md')
+        if '/reference/' in rel and re.search(r'(?m)^\s*verify:\s*kbdiag\b', text):
+            errors.append(f'{rel}: contains legacy "verify: kbdiag" prefix')
+
+        in_fence = False
+        fence_lang = ''
+        for lineno, line in enumerate(text.splitlines(), 1):
+            stripped = line.strip()
+            if stripped.startswith('```'):
+                if not in_fence:
+                    in_fence = True
+                    fence_lang = stripped[3:].strip().lower()
                 else:
-                    for span in re.findall(r'`([^`\n]+)`', line):
-                        token = span.strip()
-                        if re.match(r'^\[[A-Z][A-Z0-9 _.-]+\]$', token) and token[1:-1] not in {'OK', 'WARN', 'FAIL', 'UNKNOWN', 'INFO'}:
-                            errors.append(f'{rel}:{lineno}: legacy bracket section reference in prose: `{token}`')
-                        if re.match(r'^(?:~/|\./)?kbdiag\s+\S', token):
-                            err = _validate_cli_invocation(token, cmd_flags, f'{rel}:{lineno}')
+                    in_fence = False
+                    fence_lang = ''
+                continue
+            if in_fence:
+                if fence_lang in ('', 'text'):
+                    if re.match(r'^\[[A-Z][A-Z0-9 _.-]+(?:\s+\([^]]*\))?\]\s*$', line):
+                        errors.append(f'{rel}:{lineno}: legacy bracket section header in example output: {stripped}')
+                    elif re.match(r'^(?:inst\.summary|params|archive)\s+(?:OK|WARN|FAIL|UNKNOWN)\b', line):
+                        errors.append(f'{rel}:{lineno}: legacy command name in example header: {stripped}')
+                cand = re.sub(r'^\s*(?:\$\s*)?', '', line)
+                if re.match(r'^(?:~/|\./)?kbdiag\s+\S', cand):
+                    err = _validate_cli_invocation(cand, cli_spec, f'{rel}:{lineno}')
+                    if err:
+                        errors.append(err)
+            else:
+                if is_matrix:
+                    mrow = MATRIX_ROW_RE.match(stripped)
+                    if mrow:
+                        cid, raw_cmd = mrow.group(1), mrow.group(2).replace('\\|', '|').replace('\\`', '`')
+                        case = cases_by_id.get(cid)
+                        if case is None:
+                            errors.append(f'{rel}:{lineno}: matrix case ID {cid!r} not found in cases.json')
+                        elif 64 in (case.get('expected_exits') or []):
+                            # Intentional exit-64 negative usage test case from cases.json.
+                            continue
+                        else:
+                            err = _validate_cli_invocation(
+                                raw_cmd, cli_spec, f'{rel}:{lineno}', allow_hidden=cid.startswith('C-compat-')
+                            )
                             if err:
                                 errors.append(err)
+                        continue
+                if is_cli_ref and CLI_REF_FLAG_ROW_RE.match(stripped):
+                    # Scoped command-path label column in auto-generated flag tables.
+                    continue
+                for span in re.findall(r'`([^`\n]+)`', line):
+                    token = span.strip()
+                    if re.match(r'^\[[A-Z][A-Z0-9 _.-]+\]$', token) and token[1:-1] not in {'OK', 'WARN', 'FAIL', 'UNKNOWN', 'INFO'}:
+                        errors.append(f'{rel}:{lineno}: legacy bracket section reference in prose: `{token}`')
+                    if re.match(r'^(?:~/|\./)?kbdiag\s+\S', token):
+                        err = _validate_cli_invocation(token, cli_spec, f'{rel}:{lineno}')
+                        if err:
+                            errors.append(err)
 
+    return errors
+
+
+PLANNED_L2_PLAYBOOKS = (
+    'disk-and-wal',
+    'replication-lag',
+    'vacuum-and-freeze',
+    'long-transactions',
+    'routine-patrol',
+)
+
+# Exact transitional coverage exemptions tracked during docs refactor Phase 1.
+# Bidirectional gate: adding an untracked gap OR fixing an item without removing its exemption fails CI.
+TRANSITION_GAPS = frozenset({
+    # L3 missing canonical subcommand routes (3 EN + 3 ZH = 6)
+    *(
+        f'l3_path:{lang}:{path}'
+        for lang in ('en', 'zh')
+        for path in (
+            'kbdiag object summary',
+            'kbdiag maint summary',
+            'kbdiag ha summary',
+        )
+    ),
+    # L3 missing local (path, flag) pairs on current compact reference cards (37 EN + 37 ZH = 74)
+    *(
+        f'l3_flag:{lang}:{path}:{flag}'
+        for lang in ('en', 'zh')
+        for path, flag in (
+            ('kbdiag session', '--limit'),
+            ('kbdiag session', '--lock-wait-warn'),
+            ('kbdiag session', '--min-xact-age'),
+            ('kbdiag session', '--session-db'),
+            ('kbdiag session', '--session-user'),
+            ('kbdiag session', '--sort'),
+            ('kbdiag session', '--sql-len'),
+            ('kbdiag session', '--wait-type'),
+            ('kbdiag lock', '--lock-wait-warn'),
+            ('kbdiag txn', '--limit'),
+            ('kbdiag space db', '--limit'),
+            ('kbdiag space tablespace', '--limit'),
+            ('kbdiag object', '--all-schemas'),
+            ('kbdiag object', '--schema'),
+            ('kbdiag object summary', '--all-schemas'),
+            ('kbdiag object summary', '--schema'),
+            ('kbdiag object table', '--all-schemas'),
+            ('kbdiag object table', '--limit'),
+            ('kbdiag object table', '--partitioned'),
+            ('kbdiag object table', '--schema'),
+            ('kbdiag object partition', '--all-schemas'),
+            ('kbdiag object partition', '--bounds'),
+            ('kbdiag object partition', '--group-by'),
+            ('kbdiag object partition', '--limit'),
+            ('kbdiag object partition', '--schema'),
+            ('kbdiag object partition', '--tree'),
+            ('kbdiag object index', '--all-schemas'),
+            ('kbdiag object index', '--invalid'),
+            ('kbdiag object index', '--limit'),
+            ('kbdiag object index', '--schema'),
+            ('kbdiag object seq', '--all-schemas'),
+            ('kbdiag object seq', '--limit'),
+            ('kbdiag object seq', '--schema'),
+            ('kbdiag maint', '--all-schemas'),
+            ('kbdiag maint summary', '--all-schemas'),
+            ('kbdiag maint vacuum', '--all-schemas'),
+            ('kbdiag maint freeze', '--all-schemas'),
+        )
+    ),
+    # L2 planned new playbooks not yet authored (5 EN + 5 ZH = 10 files, 5 EN + 5 ZH = 10 index links)
+    *(
+        f'l2_playbook:{lang}:{slug}'
+        for lang in ('en', 'zh')
+        for slug in PLANNED_L2_PLAYBOOKS
+    ),
+    *(
+        f'l2_index_link:{lang}:{slug}'
+        for lang in ('en', 'zh')
+        for slug in PLANNED_L2_PLAYBOOKS
+    ),
+})
+
+
+def compute_coverage_gaps(repo_root, manifest_path=MANIFEST_PATH, cases_path=CASES_PATH):
+    """Independently compute actual L2/L3/L4/JSON-op/matrix coverage gaps from manifest and cases.json."""
+    gaps = set()
+    entries = json.loads(manifest_path.read_text(encoding='utf-8'))
+    root_entry = next((e for e in entries if e.get('path') == 'kbdiag'), {})
+    visible_non_root = [e for e in entries[1:] if not e.get('hidden')]
+    global_flags = [gf['name'] for gf in (root_entry.get('local_flags') or [])]
+    visible_ops = sorted({op for e in visible_non_root for op in (e.get('operations') or [])})
+    cases = json.loads(cases_path.read_text(encoding='utf-8')) if cases_path.is_file() else []
+    case_ids = [c['id'] for c in cases]
+
+    for lang, suffix in (('en', '.md'), ('zh', '.zh.md')):
+        # 1. L3 visible non-root paths (36) & local (path, flag) pairs (84)
+        for e in visible_non_root:
+            parts = e['path'].split()
+            top = parts[1]
+            sub = ' '.join(parts[1:])
+            card_path = repo_root / f'content/docs/reference/{top}{suffix}'
+            card_text = card_path.read_text(encoding='utf-8') if card_path.is_file() else ''
+            if sub not in card_text and e['path'] not in card_text:
+                gaps.add(f'l3_path:{lang}:{e["path"]}')
+            for lf in e.get('local_flags') or []:
+                fname = f'--{lf["name"]}'
+                if not re.search(rf'(?<![A-Za-z0-9-]){re.escape(fname)}(?![A-Za-z0-9-])', card_text):
+                    gaps.add(f'l3_flag:{lang}:{e["path"]}:{fname}')
+
+        # 2. L4 global flags (10) in cli-reference
+        cli_ref_path = repo_root / f'content/docs/cli-reference{suffix}'
+        cli_ref_text = cli_ref_path.read_text(encoding='utf-8') if cli_ref_path.is_file() else ''
+        for gf_name in global_flags:
+            if f'| `--{gf_name}` |' not in cli_ref_text:
+                gaps.add(f'l4_global_flag:{lang}:--{gf_name}')
+
+        # 3. Visible JSON operation IDs (34) in reading-results CLI-to-JSON table
+        rr_path = repo_root / f'content/docs/get-started/reading-results{suffix}'
+        rr_text = rr_path.read_text(encoding='utf-8') if rr_path.is_file() else ''
+        found_ops = set(re.findall(r'(?m)^\|\s*[^|\n]+\|\s*`([a-z][a-z0-9._-]*)`\s*\|', rr_text))
+        for op in visible_ops:
+            if op not in found_ops:
+                gaps.add(f'json_op:{lang}:{op}')
+
+        # 4. Matrix case IDs (175) in command-matrix
+        mx_path = repo_root / f'content/docs/command-matrix{suffix}'
+        mx_text = mx_path.read_text(encoding='utf-8') if mx_path.is_file() else ''
+        found_cases = set(re.findall(r'(?m)^\|\s*`([^`|]+)`\s*\|', mx_text))
+        for cid in case_ids:
+            if cid not in found_cases:
+                gaps.add(f'matrix_case:{lang}:{cid}')
+
+        # 5. Planned L2 playbooks (5) & scenarios/_index relref links
+        sc_idx_path = repo_root / f'content/docs/scenarios/_index{suffix}'
+        sc_idx_text = sc_idx_path.read_text(encoding='utf-8') if sc_idx_path.is_file() else ''
+        for slug in PLANNED_L2_PLAYBOOKS:
+            if not (repo_root / f'content/docs/scenarios/{slug}{suffix}').is_file():
+                gaps.add(f'l2_playbook:{lang}:{slug}')
+            if f'/docs/scenarios/{slug}' not in sc_idx_text:
+                gaps.add(f'l2_index_link:{lang}:{slug}')
+
+    return gaps
+
+
+def validate_coverage_gaps(repo_root, manifest_path=MANIFEST_PATH, cases_path=CASES_PATH, transition_gaps=TRANSITION_GAPS):
+    """Enforce bidirectional coverage parity against exact TRANSITION_GAPS exemptions."""
+    if not manifest_path.is_file():
+        return [f'Missing manifest for coverage check: {manifest_path.name}']
+    if not cases_path.is_file():
+        return [f'Missing matrix cases for coverage check: {cases_path.name}']
+    actual_gaps = compute_coverage_gaps(repo_root, manifest_path, cases_path)
+    errors = []
+    new_gaps = sorted(actual_gaps - transition_gaps)
+    stale_exemptions = sorted(transition_gaps - actual_gaps)
+    for item in new_gaps:
+        errors.append(f'Coverage regression (not in TRANSITION_GAPS): {item}')
+    for item in stale_exemptions:
+        errors.append(f'Stale TRANSITION_GAPS exemption (now covered, remove from TRANSITION_GAPS): {item}')
     return errors
 
 
@@ -689,7 +1027,8 @@ def main():
     repo_root = args.content.resolve().parent
     errors, en_count, zh_count = validate_sources(args.content)
     errors.extend(validate_reconciliation(repo_root, MANIFEST_PATH))
-    errors.extend(validate_examples_and_format(repo_root, MANIFEST_PATH))
+    errors.extend(validate_examples_and_format(repo_root, MANIFEST_PATH, CASES_PATH))
+    errors.extend(validate_coverage_gaps(repo_root, MANIFEST_PATH, CASES_PATH))
     if not args.skip_build:
         try:
             build = subprocess.run(['hugo', '--minify', '--cleanDestinationDir', '--panicOnWarning',

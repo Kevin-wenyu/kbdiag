@@ -85,3 +85,28 @@ class CommandModeTests(unittest.TestCase):
                     cmds, note = item["desc"].split(" — ", 1)
                     self.assertTrue(cmds.strip())
                     self.assertTrue(note.strip())
+
+    def test_zh_generated_docs_have_no_english_mode_tags_or_passthrough(self):
+        manifest = sync_cli_docs.load_manifest(sync_cli_docs.DEFAULT_MANIFEST)
+        groups_zh = sync_cli_docs.render_groups_overview(manifest, zh=True)
+        cli_zh = sync_cli_docs.render_cli_reference(manifest, zh=True)
+        cli_en = sync_cli_docs.render_cli_reference(manifest, zh=False)
+        for text in (groups_zh, cli_zh):
+            self.assertNotRegex(text, r"\[(?:both|triage|inventory)\]")
+            self.assertIn("（排障）", text)
+            self.assertIn("（盘点）", text)
+            self.assertIn("（两者兼有）", text)
+        for doc in (cli_en, cli_zh):
+            self.assertIn("| `kbdiag session` | `--sql-len` | `auto` |", doc)
+            self.assertIn("--sql-len=-1", doc)
+            self.assertIn("--sql-len=0", doc)
+            self.assertNotIn("| `kbdiag session` | `--sql-len` | `-1` |", doc)
+
+    def test_missing_zh_translation_fails_fast_without_english_fallback(self):
+        manifest = sync_cli_docs.load_manifest(sync_cli_docs.DEFAULT_MANIFEST)
+        with self.assertRaisesRegex(ValueError, "missing ZH command summary"):
+            sync_cli_docs.format_command_short({"path": "kbdiag bogus", "short": "English fallback"}, zh=True)
+        with self.assertRaisesRegex(ValueError, "missing ZH global flag usage"):
+            sync_cli_docs.format_global_flag_usage({"name": "bogus", "usage": "English fallback"}, zh=True)
+        with self.assertRaisesRegex(ValueError, "missing ZH local flag usage"):
+            sync_cli_docs.format_local_flag_usage("kbdiag status", {"name": "bogus", "usage": "English fallback"}, zh=True)

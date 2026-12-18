@@ -207,6 +207,7 @@ class BuildTests(unittest.TestCase):
         with patch.object(module, 'validate_sources', return_value=([], 30, 30)), \
              patch.object(module, 'validate_reconciliation', return_value=[]), \
              patch.object(module, 'validate_examples_and_format', return_value=[]), \
+             patch.object(module, 'validate_coverage_gaps', return_value=[]), \
              patch.object(module.subprocess, 'run') as run, \
              patch.object(module, 'validate', return_value=([], 101, 5403)), \
              patch('sys.argv', ['check-site.py']), contextlib.redirect_stdout(io.StringIO()):
@@ -221,6 +222,7 @@ class BuildTests(unittest.TestCase):
         with patch.object(module, 'validate_sources', return_value=([], 30, 30)), \
              patch.object(module, 'validate_reconciliation', return_value=[]), \
              patch.object(module, 'validate_examples_and_format', return_value=[]), \
+             patch.object(module, 'validate_coverage_gaps', return_value=[]), \
              patch.object(module.subprocess, 'run') as run, \
              patch.object(module, 'validate') as validate, \
              patch('sys.argv', ['check-site.py']), contextlib.redirect_stdout(io.StringIO()):
@@ -433,6 +435,110 @@ class ReconciliationTests(unittest.TestCase):
                 'FINDINGS\n--------\n  [WARN] archive.sample\n```\n'
             )
             self.assertEqual(module.validate_examples_and_format(root, root / 'cli-manifest.json'), [])
+
+    def test_cli_reference_sql_len_sentinel_raw_default_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.copy_reconciled_files(root)
+            cli_ref = root / 'content/docs/cli-reference.md'
+            cli_ref.write_text(
+                cli_ref.read_text().replace(
+                    '| `kbdiag session` | `--sql-len` | `auto` |',
+                    '| `kbdiag session` | `--sql-len` | `-1` |',
+                )
+            )
+            errors = module.validate_reconciliation(root, root / 'cli-manifest.json')
+            self.assertTrue(any('`kbdiag session` | `--sql-len` | `auto`' in e for e in errors))
+
+    def test_strict_cli_examples_reject_nine_invalid_and_allow_four_valid(self):
+        cli_spec = module._build_cli_spec(json.loads(self.MANIFEST_PATH.read_text(encoding='utf-8')))
+        must_reject = [
+            'kbdiag ha nonsense',
+            'kbdiag status sample --duration',
+            'kbdiag --version --bad',
+            'kbdiag object partition --by=bogus',
+            'kbdiag session --state=garbage',
+            'kbdiag sql show',
+            'kbdiag sql show --id=42 42',
+            'kbdiag object table public.t --exact',
+            'kbdiag txn --gid=x --xid=1',
+            'kbdiag progress',
+            'kbdiag repl',
+            'kbdiag vacuum',
+        ]
+        for cmd in must_reject:
+            with self.subTest(reject=cmd):
+                err = module._validate_cli_invocation(cmd, cli_spec, 'test.md')
+                self.assertIsNotNone(err, f'expected {cmd!r} to be rejected')
+
+        must_allow = [
+            'kbdiag sql show -- -42',
+            'kbdiag sql show --id=0',
+            'kbdiag object index --invalid --unused',
+            'kbdiag check --json --html ./patrol.html',
+        ]
+        for cmd in must_allow:
+            with self.subTest(allow=cmd):
+                err = module._validate_cli_invocation(cmd, cli_spec, 'test.md')
+                self.assertIsNone(err, f'expected {cmd!r} to be allowed, got: {err}')
+
+    def test_validate_examples_scans_home_index_and_handles_matrix_exit64(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'cli-manifest.json').write_text(self.MANIFEST_PATH.read_text(encoding='utf-8'))
+            (root / 'content').mkdir(parents=True, exist_ok=True)
+            (root / 'content/_index.md').write_text('Try `kbdiag ha nonsense`.\n', encoding='utf-8')
+            mx = root / 'content/docs/command-matrix.md'
+            mx.parent.mkdir(parents=True, exist_ok=True)
+            mx.write_text(
+                '| `A-global-invalid-sslmode` | `kbdiag status --sslmode=bogus` | `host` | `64` | neg | [status](x) |\n'
+                '| `A-status-primary` | `kbdiag ha nonsense` | `primary` | `0, 1` | bad | [status](x) |\n',
+                encoding='utf-8',
+            )
+            errors = module.validate_examples_and_format(root, root / 'cli-manifest.json', module.CASES_PATH)
+            self.assertTrue(any('content/_index.md' in e and 'nonsense' in e for e in errors))
+            self.assertTrue(any('command-matrix.md:2' in e and 'nonsense' in e for e in errors))
+            self.assertFalse(any('command-matrix.md:1' in e for e in errors))
+
+    def test_coverage_gaps_bidirectional_gate_on_repo_and_mutations(self):
+        # 1. Real repo matches TRANSITION_GAPS bidirectionally (0 new gaps, 0 stale exemptions)
+        self.assertEqual(
+            module.validate_coverage_gaps(self.REPO_ROOT, self.MANIFEST_PATH, module.CASES_PATH),
+            [],
+        )
+
+        # 2. Copy content tree into temp dir and test BOTH directions
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            src_docs = self.REPO_ROOT / 'content' / 'docs'
+            for p in src_docs.rglob('*.md'):
+                dst = root / p.relative_to(self.REPO_ROOT)
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                dst.write_text(p.read_text(encoding='utf-8'), encoding='utf-8')
+
+            # 2a. Introducing a new coverage regression (drop a global flag, JSON op, and matrix case) must fail
+            cli_ref = root / 'content/docs/cli-reference.md'
+            cli_ref.write_text(cli_ref.read_text().replace('| `--timeout` |', '| `--removed` |'))
+            rr = root / 'content/docs/get-started/reading-results.md'
+            rr.write_text(rr.read_text().replace('| `wal.retention` |', '| `removed.op` |'))
+            mx = root / 'content/docs/command-matrix.md'
+            mx.write_text(mx.read_text().replace('| `A-global-help` |', '| `REMOVED-ID` |'))
+
+            reg_errors = module.validate_coverage_gaps(root, self.MANIFEST_PATH, module.CASES_PATH)
+            self.assertTrue(any('Coverage regression' in e and 'l4_global_flag:en:--timeout' in e for e in reg_errors))
+            self.assertTrue(any('Coverage regression' in e and 'json_op:en:wal.retention' in e for e in reg_errors))
+            self.assertTrue(any('Coverage regression' in e and 'matrix_case:en:A-global-help' in e for e in reg_errors))
+
+            # 2b. Fixing a gap in TRANSITION_GAPS without removing its exemption must fail as stale
+            cli_ref.write_text((self.REPO_ROOT / 'content/docs/cli-reference.md').read_text(encoding='utf-8'))
+            rr.write_text((self.REPO_ROOT / 'content/docs/get-started/reading-results.md').read_text(encoding='utf-8'))
+            mx.write_text((self.REPO_ROOT / 'content/docs/command-matrix.md').read_text(encoding='utf-8'))
+            ha_card = root / 'content/docs/reference/ha.md'
+            ha_card.write_text(ha_card.read_text(encoding='utf-8') + '\nUse `kbdiag ha summary`.\n', encoding='utf-8')
+            stale_errors = module.validate_coverage_gaps(root, self.MANIFEST_PATH, module.CASES_PATH)
+            self.assertTrue(
+                any('Stale TRANSITION_GAPS exemption' in e and 'l3_path:en:kbdiag ha summary' in e for e in stale_errors)
+            )
 
 if __name__=='__main__':
     unittest.main()
