@@ -6,20 +6,38 @@ weight: 120
 aliases: ["/docs/reference/archive/", "/docs/reference/checkpoint/"]
 ---
 
-When `sys_wal` grows, compare slot retention, archive backlog and checkpoint activity.
+## Purpose {#purpose}
 
-## Common commands
+`kbdiag wal` inspects current WAL LSN/timeline position, `sys_wal` directory volume, retention settings, replication slot spans, and archive `.ready` backlog. Subcommands focus on `wal archive`, `wal checkpoint`, and `wal retention`.
+
+## Common commands {#commands}
 
 ```bash
+# WAL position, sys_wal volume, limits, and retention overview
 kbdiag wal
+
+# Diagnose WAL retention blockers (largest slot span and oldest .ready archive file)
 kbdiag wal retention
+
+# Check archive_mode, archive_command (credential-redacted), and archiver failures
 kbdiag wal archive
+
+# Inspect last checkpoint / restartpoint and cumulative checkpoint statistics
 kbdiag wal checkpoint
 ```
 
-## Example output
+## Subcommands and local flags {#flags}
 
-Regression fixture excerpt · `internal/scenario/testdata/wal_primary.txt.golden`
+None of the four `wal` routes take local flags (use global flags such as `--json`, `--timeout`, `--total-timeout`):
+
+| Command route | Local flag | Default | Description |
+|---|---|---|---|
+| `kbdiag wal` | — | — | WAL LSN position, `sys_wal` file count/size, limits, slot spans, and archive queue overview. |
+| `kbdiag wal retention` | — | — | Same underlying probe set as `kbdiag wal`, formatted to highlight largest slot retention span and oldest `.ready` file. |
+| `kbdiag wal archive` | — | — | Archiver settings, last archived/failed WAL file, failure count, and `.ready`/`.done` queue counts. |
+| `kbdiag wal checkpoint` | — | — | Last checkpoint (`LAST RESTARTPOINT` on standby), timed vs requested counts, sync/write timings, and `max_wal_size`/`checkpoint_timeout`. |
+
+## Real output and field guide {#output}
 
 ```text
 wal OK  primary  system@local  2026-09-27 21:20:09+08
@@ -31,14 +49,49 @@ POSITION
 SYS_WAL
   usage        : 179 files, 2688 MB
   max_wal_size : 1024 MB
+  wal_keep     : 8192 MB  (512 x 16 MB)
+
+RETENTION
+  Slot spans and pending archives can overlap; do not sum them or add them to disk usage.
+  archiving : 1 .ready file waiting, 174 .done
+  slots (1):
+    SLOT           STATE   RETAINED  RESTART_LSN
+    repmgr_slot_2  active   0 bytes  0/A9128C08
+
+NEXT
+  kbdiag wal archive
 ```
 
-## Key signals and next steps
+- **Shared probe collection between `wal` and `wal retention`**: both commands collect the exact same underlying probes (`wal.position`, `space.wal`, `slot.list`, `archive.ready`); `wal retention` adds focused retention-blocker callouts (largest slot span + oldest `.ready` file).
+- **Do not sum slot spans**: multiple replication slots (and pending `.ready` archive files) can retain overlapping WAL ranges — summing their retained bytes overcounts actual `sys_wal` disk usage.
 
-- `OK` means retention evidence was collected. Compare slot restart positions without adding overlapping byte ranges.
-- For `UNKNOWN`, check access to `sys_ls_waldir()` and `sys_ls_archive_statusdir()`. Track pending `.ready` files against `.done` markers.
-- With archiving active (primary mode other than `off`, standby `always`), a configured command warns if failure follows the last success or it has failed without ever succeeding.
-- Active archiving with `true`, `:` or `exit 0` warns. An empty command skips failure checks. Verify recovery separately.
-- On standbys read checkpoints as restartpoints. A zero `checkpoint_warning` disables the warning.
+## Verdict rules and thresholds {#rules}
 
-[Read results]({{< relref "/docs/get-started/reading-results" >}}) · [Queries and privileges](https://github.com/Kevin-wenyu/kbdiag/blob/main/docs/queries.md)
+| Finding ID | Level | Trigger condition |
+|---|---|---|
+| `archive.noop` (`wal archive`) | `WARN` | Archiving is active (`archive_mode != off`, and `always` on standby) and normalized `archive_command` is a no-op (`exit 0`, `true`, `:`, `/bin/true`, `/usr/bin/true`). |
+| `archive.failing` (`wal archive`) | `WARN` | Archiving is active and `last_failed_time` is non-null and later than `last_archived_time` (or archiving has never succeeded). |
+| `wal` / `wal retention` / `wal checkpoint` | Display-only | No threshold alerts (`rule.Display`); degrades to **`UNKNOWN`** if directory-listing functions or control-data views fail or lack privileges. |
+
+## Boundaries and edge cases {#boundaries}
+
+> [!WARNING] Directory permissions, standby archiving, and checkpoint observation limits
+> - **`sys_ls_waldir()` / `sys_ls_archive_statusdir()` privileges**: non-privileged roles without directory-listing grants receive `42501` (`insufficient_privilege`) on `space.wal` or `archive.ready`, degrading `wal` / `wal retention` / `wal archive` to **`UNKNOWN`**.
+> - **Standby WAL position**: on standbys, `kbdiag` automatically queries `sys_last_wal_replay_lsn()` instead of `sys_current_wal_lsn()` (which fails during recovery).
+> - **Standby `wal archive`**: when `archive_mode = on` (not `always`), standby archiving is skipped cleanly (`OK`); rules evaluate on standby only when `archive_mode = always`.
+> - **`archive_command` privacy**: credentials embedded in `archive_command` (passwords, tokens, URIs) are redacted automatically before output.
+> - **`wal checkpoint` observation boundary**: reports cumulative counters since last bgwriter/checkpointer stats reset and the last recorded control-file checkpoint/restartpoint — it does not stream live write rates (pair with `kbdiag session progress` during an active checkpoint).
+
+## JSON operation IDs {#json}
+
+| CLI path | JSON `command` |
+|---|---|
+| `kbdiag wal` | `wal` |
+| `kbdiag wal archive` | `archive` |
+| `kbdiag wal checkpoint` | `checkpoint` |
+| `kbdiag wal retention` | `wal.retention` |
+
+## Related guides {#scenarios}
+
+- [`space` reference]({{< relref "/docs/reference/space" >}}) — check whether the WAL filesystem is approaching `< 1 WAL segment`
+- [`ha` reference]({{< relref "/docs/reference/ha" >}}) — drill into inactive replication slots pinning WAL
