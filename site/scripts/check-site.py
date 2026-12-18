@@ -945,7 +945,9 @@ PROSE_ROUTE_FLAG_RE = re.compile(
 )
 
 
-_MERMAID_SPLIT_RE = re.compile(r'(?:-->|-.->|==>|---|["&;|,、，；（）()\[\]{}]+|[\u4e00-\u9fff]+)')
+_MERMAID_SPLIT_RE = re.compile(
+    r'(?:-->|-.->|==>|---|,\s+|["&;|、，；（）()\[\]{}]+|\s+(?:与|或|并|和)(?:\s+|[\u4e00-\u9fff]+))'
+)
 
 
 def _iter_mermaid_kbdiag_commands(fence_lines):
@@ -958,7 +960,7 @@ def _iter_mermaid_kbdiag_commands(fence_lines):
             m = re.search(r'\bkbdiag\b.*', chunk)
             if not m:
                 continue
-            cmd = m.group(0).strip().rstrip(':.,?!')
+            cmd = m.group(0).strip().rstrip(':?!')
             if cmd:
                 yield lineno, cmd
 
@@ -1261,6 +1263,25 @@ def _extract_scoped_route_flags(card_text, top_cmd, cli_spec):
     return _extract_card_coverage(card_text, top_cmd, cli_spec)[1]
 
 
+_MD_RELREF_LINK_RE = re.compile(
+    r'\[[^\]\n]+\]\(\s*\{\{[<%]\s*relref\s+["\']([^"\'#]+)(?:#[^"\']*)?["\']\s*[>%]\}\}\s*\)'
+)
+
+
+def _extract_markdown_relref_targets(text):
+    """Return normalized target paths of clickable Markdown relref links, excluding code spans and HTML comments."""
+    cleaned = strip_markdown_code(text)
+    cleaned = re.sub(r'<!--[\s\S]*?-->', '', cleaned)
+    targets = set()
+    for raw in _MD_RELREF_LINK_RE.findall(cleaned):
+        norm = raw.strip().rstrip('/')
+        norm = re.sub(r'(?:\.zh)?\.md$', '', norm)
+        norm = norm.removesuffix('/_index')
+        if norm:
+            targets.add(norm)
+    return targets
+
+
 def compute_coverage_gaps(repo_root, manifest_path=MANIFEST_PATH, cases_path=CASES_PATH):
     """Independently compute actual L2/L3/L4/JSON-op/matrix coverage gaps from manifest and cases.json."""
     gaps = set()
@@ -1313,17 +1334,17 @@ def compute_coverage_gaps(repo_root, manifest_path=MANIFEST_PATH, cases_path=CAS
             if cid not in found_cases:
                 gaps.add(f'matrix_case:{lang}:{cid}')
 
-        # 5. All 7 L2 playbooks, scenarios/_index links, and L1 docs/_index links
+        # 5. All 7 L2 playbooks, scenarios/_index clickable relref links, and L1 docs/_index clickable relref links
         sc_idx_path = repo_root / f'content/docs/scenarios/_index{suffix}'
-        sc_idx_text = sc_idx_path.read_text(encoding='utf-8') if sc_idx_path.is_file() else ''
+        sc_idx_links = _extract_markdown_relref_targets(sc_idx_path.read_text(encoding='utf-8')) if sc_idx_path.is_file() else set()
         docs_idx_path = repo_root / f'content/docs/_index{suffix}'
-        docs_idx_text = docs_idx_path.read_text(encoding='utf-8') if docs_idx_path.is_file() else ''
+        docs_idx_links = _extract_markdown_relref_targets(docs_idx_path.read_text(encoding='utf-8')) if docs_idx_path.is_file() else set()
         for slug in ALL_L2_PLAYBOOKS:
             if not (repo_root / f'content/docs/scenarios/{slug}{suffix}').is_file():
                 gaps.add(f'l2_playbook:{lang}:{slug}')
-            if f'/docs/scenarios/{slug}' not in sc_idx_text:
+            if f'/docs/scenarios/{slug}' not in sc_idx_links:
                 gaps.add(f'l2_index_link:{lang}:{slug}')
-            if f'/docs/scenarios/{slug}' not in docs_idx_text:
+            if f'/docs/scenarios/{slug}' not in docs_idx_links:
                 gaps.add(f'l1_playbook_link:{lang}:{slug}')
 
     return gaps

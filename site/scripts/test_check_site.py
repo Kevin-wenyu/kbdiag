@@ -857,6 +857,18 @@ class ReconciliationTests(unittest.TestCase):
             self.assertTrue(any('Coverage regression' in e and 'l1_playbook_link:zh:lock-waits' in e for e in l1_zh_reg))
             docs_idx_zh.write_text(docs_idx_zh_saved, encoding='utf-8')
 
+            # Replacing a clickable relref link with plain inline code text must still fail as a coverage regression.
+            docs_idx.write_text(
+                docs_idx_saved.replace(
+                    '[Lock waits & blocking chains]({{< relref "/docs/scenarios/lock-waits" >}})',
+                    '`/docs/scenarios/lock-waits`',
+                ),
+                encoding='utf-8',
+            )
+            plain_text_reg = module.validate_coverage_gaps(root, self.MANIFEST_PATH, module.CASES_PATH)
+            self.assertTrue(any('Coverage regression' in e and 'l1_playbook_link:en:lock-waits' in e for e in plain_text_reg))
+            docs_idx.write_text(docs_idx_saved, encoding='utf-8')
+
     def test_mermaid_fence_cli_validation(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -870,6 +882,7 @@ class ReconciliationTests(unittest.TestCase):
                 '  A["Step 1: kbdiag ha (primary & standby)"] --> B["Step 2: kbdiag sql show --id=-42"]\n'
                 '  B --> C["Step 3: kbdiag object table public.orders --catalog-only"]\n'
                 '  C --> D["步骤 4：kbdiag wal archive 与 kbdiag wal checkpoint"]\n'
+                '  D --> E["步骤 5：kbdiag -d 业务库 object table --by size"]\n'
                 '```\n',
                 encoding='utf-8',
             )
@@ -879,12 +892,14 @@ class ReconciliationTests(unittest.TestCase):
                 '```mermaid\n'
                 'flowchart TD\n'
                 '  A["Step 1: kbdiag object table --catalog-only"] --> B["Step 2: kbdiag ha nonsense"]\n'
+                '  B --> C["Step 3: kbdiag sql show --id=-42,0"]\n'
                 '```\n',
                 encoding='utf-8',
             )
             errs = module.validate_examples_and_format(root, manifest, module.CASES_PATH)
             self.assertTrue(any('--catalog-only' in e for e in errs), f'expected --catalog-only error, got {errs}')
             self.assertTrue(any('nonsense' in e for e in errs), f'expected nonsense error, got {errs}')
+            self.assertTrue(any('-42,0' in e for e in errs), f'expected -42,0 error, got {errs}')
 
 if __name__=='__main__':
     unittest.main()
