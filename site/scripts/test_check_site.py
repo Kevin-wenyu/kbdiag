@@ -71,9 +71,17 @@ class ValidationTests(unittest.TestCase):
             )
             self.assertEqual(module.validate_built_css_contrast(root, [css]), [])
 
-            css.write_text('[data-bs-theme=dark] .chroma{color:inherit}', encoding='utf-8')
-            errors = module.validate_built_css_contrast(root, [css])
-            self.assertTrue(any('td-landing-codeplate' in e for e in errors))
+            bad_cases = [
+                ('missing override', '[data-bs-theme=dark] .chroma{color:inherit}'),
+                ('dark foreground', '.td-landing-codeplate[data-bs-theme=dark] .chroma{color:#16222e}'),
+                ('token-only descendant', '.td-landing-codeplate[data-bs-theme=dark] .chroma .c{color:#a6b5c8}'),
+                ('background-color only', '.td-landing-codeplate[data-bs-theme=dark] .chroma{background-color:#e6edf3}'),
+            ]
+            for label, content in bad_cases:
+                with self.subTest(case=label):
+                    css.write_text(content, encoding='utf-8')
+                    errors = module.validate_built_css_contrast(root, [css])
+                    self.assertTrue(any('td-landing-codeplate' in e for e in errors), f'{label} should fail: {errors}')
 
             missing_errors = module.validate_built_css_contrast(root, [])
             self.assertTrue(any('main*.css' in e for e in missing_errors))
