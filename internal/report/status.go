@@ -681,9 +681,6 @@ func (r *Report) writeStatus(w io.Writer, endpoint string) error {
 	var next []string
 	if len(nextBlocks) > 0 {
 		nextBudget := budget - len(lines) - minAlertLines
-		if minAlertLines > 0 {
-			nextBudget-- // allow blank separator after alerts when body follows, or before NEXT
-		}
 		var chosen [][]string
 		used := 2 // "" + "NEXT"
 		for _, blk := range nextBlocks {

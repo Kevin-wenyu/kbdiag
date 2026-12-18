@@ -522,5 +522,8 @@ func TestPolishCommit1FiveWidthsAndLongHostSlot(t *testing.T) {
 		if !strings.Contains(out, "archive failing") && !strings.Contains(out, "More  1 WARN") {
 			t.Fatalf("status@40 silently hid second warning without More notice:\n%s", out)
 		}
+		if !strings.Contains(out, "\nNEXT\n") {
+			t.Fatalf("status@40 dropped NEXT even when it fits within 22 lines:\n%s", out)
+		}
 	})
 }
