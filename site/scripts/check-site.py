@@ -536,6 +536,26 @@ class Page(HTMLParser):
         self.text.append(text)
 
 
+CODEPLATE_CONTRAST_RE = re.compile(
+    r'\.td-landing-codeplate\[data-bs-theme=["\']?dark["\']?\]\s+\.chroma[^{]*\{[^}]*color\s*:\s*#[0-9a-fA-F]{3,8}\b'
+)
+
+
+def validate_built_css_contrast(root, css_paths):
+    """Verify compiled main CSS bundles the dark code-plate Light-mode contrast fix."""
+    main_css = [p for p in css_paths if p.name.startswith('main') and p.suffix == '.css' and p.is_file()]
+    if not main_css:
+        return ['Built HTML does not reference a compiled main*.css stylesheet']
+    for css_path in main_css:
+        text = css_path.read_text(encoding='utf-8')
+        if CODEPLATE_CONTRAST_RE.search(text):
+            return []
+    return [
+        f'Compiled main CSS ({main_css[0].relative_to(root).as_posix()}) missing '
+        f'.td-landing-codeplate[data-bs-theme=dark] .chroma light text color override'
+    ]
+
+
 def validate(root, base, required=None):
     root = root.resolve()
     base = base.rstrip('/') + '/'
@@ -561,6 +581,7 @@ def validate(root, base, required=None):
         return path, unquote(target.fragment)
 
     indexes = set()
+    css_paths = set()
     for path, page in pages.items():
         rel = path.relative_to(root).as_posix()
         for tag in sorted(page.bad_tags):
@@ -573,8 +594,11 @@ def validate(root, base, required=None):
             checks += 1
             if not target.is_file():
                 errors.append(f'{rel}: missing target {link}')
-            elif anchor and target in pages and anchor not in pages[target].ids:
-                errors.append(f'{rel}: missing anchor {link}')
+            else:
+                if target.suffix == '.css' and rel == 'index.html':
+                    css_paths.add(target)
+                if anchor and target in pages and anchor not in pages[target].ids:
+                    errors.append(f'{rel}: missing anchor {link}')
         for link in page.indexes:
             target, _ = local_target(source, link)
             if target:
@@ -609,6 +633,8 @@ def validate(root, base, required=None):
                 errors.append(f'Unexpected reference output: {prefix}{unexpected}')
     if required and not indexes:
         errors.append('No search indexes referenced by rendered HTML')
+    if required:
+        errors.extend(validate_built_css_contrast(root, sorted(css_paths)))
     for index in indexes:
         try:
             data = json.loads(index.read_text())
