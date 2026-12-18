@@ -76,9 +76,9 @@ NEXT
 ## 权限、主备、版本与边界 {#boundaries}
 
 > [!WARNING] 目录权限、备库归档与检查点观测边界
-> - **`sys_ls_waldir()` / `sys_ls_archive_statusdir()` 权限**：无目录列表权限的低权限账号会报 `42501`（`insufficient_privilege`），导致 `wal`/`wal retention`/`wal archive` 降级为 **`UNKNOWN`**。
+> - **`sys_ls_waldir()` / `sys_ls_archive_statusdir()` 权限**：无目录列表权限的低权限账号会报 `42501`（`insufficient_privilege`），在没有已确认 `WARN` 告警覆盖时会导致 `wal`/`wal retention`/`wal archive` 降级为 **`UNKNOWN`**。
 > - **备库 WAL 位点自适应**：备库自动改用 `sys_last_wal_replay_lsn()`，避免调用主库专用的 `sys_current_wal_lsn()` 报错。
-> - **备库归档判定**：备库 `archive_mode = on`（非 `always`）时跳过归档告警判 `OK`；仅 `archive_mode = always` 时参与判定。
+> - **备库归档判定**：备库仅在 `archive_mode = always` 时参与归档规则判定（`archive.noop`/`archive.failing`）；当 `archive_mode = on` 时虽不适用归档规则，但若 `archive.ready`（`sys_ls_archive_statusdir()`）采集失败，仍会导致 `wal archive` 判 **`UNKNOWN`**。
 > - **`archive_command` 脱敏**：命令中嵌入的密码、token 或 URI 凭据在输出前自动脱敏。
 > - **`wal checkpoint` 观测边界**：展示自上次统计重置以来的累计值及控制文件记录的最近一次检查点/重启点，不输出实时刷盘速率；查看正在进行的检查点请配合 `kbdiag session progress`。
 

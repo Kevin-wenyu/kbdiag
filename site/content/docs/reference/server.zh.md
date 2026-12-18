@@ -76,7 +76,7 @@ NEXT
 
 > [!IMPORTANT] 敏感参数脱敏、超管可见性与逐节点授权核查
 > - **敏感参数与隐私边界**：敏感 GUC 与嵌入凭据（`password`/`secret`/`token`/`api_key`/URI 密码）会自动脱敏为 `<redacted>`；若某参数运行值已被脱敏，`NEXT` 中会自动省略 `ALTER SYSTEM SET` 回滚建议 SQL，避免将占位符写回配置文件。
-> - **非超管权限遮蔽**：非超管账号无法查看 superuser-only 参数的 `sourcefile`/值，会记入 `redacted[]` 并在无 `WARN` 时判 `UNKNOWN`；查阅 `sys_file_settings` 中等待生效的文件值亦需超管权限。
+> - **受限参数可见性**：未具备超管或 `sys_read_all_settings` / `pg_read_all_settings` 角色的账号无法读取 superuser-only 参数（`sys_settings` 中 `sourcefile`/值被遮蔽），会记入 `redacted[]` 并在无 `WARN` 时判 `UNKNOWN`；通过 `--name` 查询不可见的具名参数也可能返回 `skipped`。查阅 `sys_file_settings` 中等待生效的文件值需超管权限。
 > - **主备逐节点核查授权**：授权规则在**主库与备库均独立判定**；计划重启或主备切换前，务必对集群内每个节点分别执行 `kbdiag server license`。
 > - **授权函数缺失或返回 NULL**：若 `get_license_validdays()` 不可用或返回 NULL，诚实降级为 **`UNKNOWN`**。
 

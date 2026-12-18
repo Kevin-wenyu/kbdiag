@@ -76,7 +76,7 @@ NEXT
 
 > [!IMPORTANT] Privacy redaction, superuser-only settings, and per-node license checks
 > - **Credential redaction in `server params`**: private GUC values and embedded credentials (`password`, `secret`, `token`, `api_key`, URI passwords) are automatically redacted to `<redacted>`. When a parameter's running value is redacted, `kbdiag` omits `ALTER SYSTEM SET` rollback SQL from `NEXT` so no secret placeholder is ever written back.
-> - **Non-superuser visibility**: `sys_settings` masks superuser-only parameters (`sourcefile` / `setting` hidden) for non-superusers, recording `redacted[]` and degrading verdict to `UNKNOWN` when no `WARN` exists. Inspecting the waiting file value in `sys_file_settings` requires superuser privileges.
+> - **Restricted-parameter visibility**: roles without superuser or `sys_read_all_settings` / `pg_read_all_settings` privileges cannot see superuser-only parameters (`sourcefile` / `setting` masked in `sys_settings`), recording `redacted[]` and degrading verdict to `UNKNOWN` when no `WARN` exists; querying an invisible parameter by `--name` may return `skipped`. Inspecting waiting file values in `sys_file_settings` requires superuser privileges.
 > - **Check license on EVERY node**: license validity is judged independently on **both primary and standby** nodes; always verify `kbdiag server license` on every cluster member before a planned restart or switchover.
 > - **Missing license function / NULL value**: if `get_license_validdays()` is unavailable or returns NULL, verdict degrades cleanly to **`UNKNOWN`**.
 

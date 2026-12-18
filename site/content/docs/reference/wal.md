@@ -76,9 +76,9 @@ NEXT
 ## Boundaries and edge cases {#boundaries}
 
 > [!WARNING] Directory permissions, standby archiving, and checkpoint observation limits
-> - **`sys_ls_waldir()` / `sys_ls_archive_statusdir()` privileges**: non-privileged roles without directory-listing grants receive `42501` (`insufficient_privilege`) on `space.wal` or `archive.ready`, degrading `wal` / `wal retention` / `wal archive` to **`UNKNOWN`**.
+> - **`sys_ls_waldir()` / `sys_ls_archive_statusdir()` privileges**: non-privileged roles without directory-listing grants receive `42501` (`insufficient_privilege`) on `space.wal` or `archive.ready`, which degrades `wal` / `wal retention` / `wal archive` to **`UNKNOWN`** whenever no confirmed `WARN` finding supersedes it.
 > - **Standby WAL position**: on standbys, `kbdiag` automatically queries `sys_last_wal_replay_lsn()` instead of `sys_current_wal_lsn()` (which fails during recovery).
-> - **Standby `wal archive`**: when `archive_mode = on` (not `always`), standby archiving is skipped cleanly (`OK`); rules evaluate on standby only when `archive_mode = always`.
+> - **Standby `wal archive`**: archiving rules (`archive.noop` / `archive.failing`) evaluate on a standby only when `archive_mode = always`; when `archive_mode = on`, archiving rules do not fire, but a failed `archive.ready` probe (`sys_ls_archive_statusdir()`) can still degrade `wal archive` to **`UNKNOWN`**.
 > - **`archive_command` privacy**: credentials embedded in `archive_command` (passwords, tokens, URIs) are redacted automatically before output.
 > - **`wal checkpoint` observation boundary**: reports cumulative counters since last bgwriter/checkpointer stats reset and the last recorded control-file checkpoint/restartpoint — it does not stream live write rates (pair with `kbdiag session progress` during an active checkpoint).
 

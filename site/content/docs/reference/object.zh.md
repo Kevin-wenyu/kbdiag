@@ -58,7 +58,7 @@ kbdiag object seq public.orders_id_seq
 | `kbdiag object table` | `--exact` | `false` | 表清单显式开启有界精确大小测量（传 `<name>` 时拒绝）。 |
 | `kbdiag object table` | `--exact-budget` | `20` | 表清单精确测量预算（`> 0`；传 `<name>` 时拒绝）。 |
 | `kbdiag object table` | `--limit` | `20` | 最多展示表数量（`0` 为不限制；传 `<name>` 时拒绝）。 |
-| `kbdiag object table` | `--partitioned` | `false` | 仅展示分区父表（传 `<name>` 时拒绝）。 |
+| `kbdiag object table` | `--partitioned` | `false` | 仅保留分区父表及叶子分区（传 `<name>` 时拒绝）。 |
 | `kbdiag object table` | `--schema` | — | 按 schema 过滤表清单（可重复传入）。 |
 | `kbdiag object partition` | `--all-schemas` | `false` | 分区分析纳入系统 schema。 |
 | `kbdiag object partition` | `--bounds` | `false` | 通过 `pg_get_expr(c.relpartbound, 0::oid)` 为 `--limit` 展示窗口内的子分区解码边界表达式（不支持 `--exact`）。 |
@@ -106,18 +106,18 @@ NEXT
 | `obj.index_invalid` | `WARN` | 索引满足 `!indisvalid || !indisready`（单索引钻取还检查 `!indislive`）。 |
 | `seq.exhausted` | `FAIL` | 非循环序列剩余可用值 `left <= 0`（仅主库判定，采用 `math/big` 精确 `int64` 算术）。 |
 | `freeze.table_age` / `vacuum.disabled` / `vacuum.table_disabled` | `WARN` / `FAIL` | 在具名单表钻取（`object table <name>`）中复用表级冻结与清理规则。 |
-| `obj.exact.partial` / `obj.subtree.incomplete` | `WARN`（并降级 `UNKNOWN`） | 超出 `--exact-budget`、精确测量超时/失败，或分区后代落在所选 schema 之外。 |
-| `obj.indexes.unused_standby` | `WARN`（并降级 `UNKNOWN`） | 在备库执行 `object index --unused`（备库 `idx_scan` 不可靠）。 |
+| `obj.exact.partial` / `obj.subtree.incomplete` | `WARN` finding（顶层多为 `UNKNOWN`） | 超出 `--exact-budget`、精确测量超时/失败，或分区后代落在所选 schema 之外；会附带说明性 `WARN` finding，但顶层 `verdict` 仍为 `UNKNOWN`（若同报告还确认了无效索引等告警，顶层仍可为 `WARN`/`FAIL`）。 |
+| `obj.indexes.unused_standby` | `WARN` finding（顶层多为 `UNKNOWN`） | 在备库执行 `object index --unused`（备库 `idx_scan` 不可靠）；顶层 `verdict` 为 `UNKNOWN`，但若同时确认了无效索引（`obj.index_invalid`），总体仍可为 `WARN`。 |
 
 ## 权限、主备、版本与边界 {#boundaries}
 
 > [!WARNING] 锁风险、备库口径与参数作用域边界
 > - **`--catalog-only` 仅用于具名单表**：`kbdiag object table <name>` 默认调用 `table.size` 与 `pg_get_indexdef`（可能申请 `AccessShareLock`）；表被长锁占住时可加 `--catalog-only` 退回纯目录读取。无表名传 `--catalog-only`，或有表名传列表参数（`--exact`/`--exact-budget`/`--limit`/`--by`/`--partitioned`）均报退出码 `64`。
-> - **具名索引 `pg_get_indexdef` 锁风险**：`kbdiag object index <name>` 会调用 `pg_get_indexdef(c.oid)`，遇重锁可能触发 `500ms` `lock_timeout`；失败时输出 `obj.index_definition_unavailable` 并降级 `UNKNOWN`，但保留目录画像不丢弃。
+> - **具名索引 `pg_get_indexdef` / `--exact` 局部失败**：`kbdiag object index <name>` 会调用 `pg_get_indexdef(c.oid)`，遇重锁可能触发 `500ms` `lock_timeout`；定义获取失败会产生独立的 `obj.index_definition_unavailable` finding，`--exact` 大小失败会产生 `obj.index_exact_partial`，同时保留目录画像不丢弃，最终 `verdict` 由采集缺口与已确认告警（如 `obj.index_invalid`）共同决定。
 > - **`object index --invalid --unused` 为交集**：同时传入仅保留既无效又零扫描的索引；传具名 `<name>` 时禁止使用这两个参数（退出码 `64`）。
-> - **备库 `--unused` 判 `UNKNOWN`**：备库 `idx_scan` 为 NULL 或不可靠，执行 `object index --unused` 必然降级 `UNKNOWN`。
+> - **备库 `--unused` 结论边界**：备库 `idx_scan` 为 NULL 或不可靠，`object index --unused` 会输出 `obj.indexes.unused_standby` 且顶层为 `UNKNOWN`；但若同报告同时确认无效索引，总体 `verdict` 仍可为 `WARN`。
 > - **`object partition --bounds` 按窗口加载**：仅在 `--limit` 展示窗口内通过 `pg_get_expr(c.relpartbound, 0::oid)` 零 OID 解码边界（避免逐表加锁），且 `object partition` 不接受 `--exact`。
-> - **序列权限与备库**：`sys_monitor` 不含序列 `SELECT` 权限（`last_value` 为 NULL 时记入 `redacted[]` 并判 `UNKNOWN`）；备库不判定序列耗尽（WAL 预记账最多提前 32 个值）。
+> - **序列权限与备库**：`sys_monitor` 不含序列 `SELECT` 权限。权限遮蔽按 `has_sequence_privilege(..., 'SELECT, USAGE')`（`Readable`）判定，而非仅凭 `last_value` 为 NULL：可读但尚未调用的序列可判 `OK`；不可读且无其他异常时判 `UNKNOWN`；不可读的同时存在已耗尽序列时总体判 `FAIL`。备库不判定序列耗尽（WAL 预记账最多提前 32 个值）。
 
 ## JSON 操作 ID {#json}
 

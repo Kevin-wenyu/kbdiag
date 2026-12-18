@@ -74,7 +74,7 @@ NEXT
 
 | Finding ID | 级别 | 触发条件 |
 |---|---|---|
-| `inst.upstream`（`ha repl`） | `WARN` | 备库无 WAL receiver、`status != "streaming"`，或 `last_msg_age_s > wal_receiver_timeout_s`。 |
+| `inst.upstream`（`ha repl`） | `WARN` | 备库无 WAL receiver、`status != "streaming"`，或在 `streaming` 状态下同时满足 `wal_receiver_timeout_s > 0` 且 `last_msg_age_s > wal_receiver_timeout_s`（两值均有效；超时设为 `0` 时仍可为 `OK`）。 |
 | `repl.replay_paused`（`ha repl`） | `WARN` | 备库 `sys_is_wal_replay_paused()` 为 `true`。 |
 | `repl.sync_short`（`ha repl`） | `WARN` | 主库 `synchronous_commit` 为 `on`/`remote_write`/`remote_apply` 且 `synchronous_standby_names` 要求 `N > 0`，但当前 `sync`/`quorum` 状态的 walsender 数量 `< N`。 |
 | `slot.inactive`（`ha slots`） | `WARN` | 存在 `active = false` 的复制槽（同时列明滞留 WAL、`xmin` 与 `catalog_xmin`）。 |

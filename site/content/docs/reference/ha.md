@@ -74,7 +74,7 @@ NEXT
 
 | Finding ID | Level | Trigger condition |
 |---|---|---|
-| `inst.upstream` (`ha repl`) | `WARN` | Standby has no WAL receiver, `status != "streaming"`, or `last_msg_age_s > wal_receiver_timeout_s`. |
+| `inst.upstream` (`ha repl`) | `WARN` | Standby has no WAL receiver, `status != "streaming"`, or while streaming both `wal_receiver_timeout_s > 0` and `last_msg_age_s > wal_receiver_timeout_s` (both valid; when timeout is `0`, streaming can still be `OK`). |
 | `repl.replay_paused` (`ha repl`) | `WARN` | Standby `sys_is_wal_replay_paused()` is `true`. |
 | `repl.sync_short` (`ha repl`) | `WARN` | Primary `synchronous_commit` in (`on`, `remote_write`, `remote_apply`) and `synchronous_standby_names` requires `N > 0`, but fewer than `N` connected walsenders are `sync`/`quorum`. |
 | `slot.inactive` (`ha slots`) | `WARN` | Any replication slot has `active = false` (reports retained WAL, `xmin`, `catalog_xmin`). |

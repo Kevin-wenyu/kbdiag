@@ -58,7 +58,7 @@ All 6 canonical routes and all 34 route-scoped local flags (by default, built-in
 | `kbdiag object table` | `--exact` | `false` | Opt in to bounded exact sizes in table list (rejected with `<name>`). |
 | `kbdiag object table` | `--exact-budget` | `20` | Exact size budget for table list (`> 0`; rejected with `<name>`). |
 | `kbdiag object table` | `--limit` | `20` | Maximum tables displayed (`0` = unlimited; rejected with `<name>`). |
-| `kbdiag object table` | `--partitioned` | `false` | Show only partitioned parent tables (rejected with `<name>`). |
+| `kbdiag object table` | `--partitioned` | `false` | Restrict table list to partitioned parent tables and leaf partitions (rejected with `<name>`). |
 | `kbdiag object table` | `--schema` | — | Filter table list to specified schema(s) (repeatable). |
 | `kbdiag object partition` | `--all-schemas` | `false` | Include system schemas in partition analysis. |
 | `kbdiag object partition` | `--bounds` | `false` | Decode partition bound expressions via `pg_get_expr(c.relpartbound, 0::oid)` for children within the `--limit` display window (does not accept `--exact`). |
@@ -106,18 +106,18 @@ NEXT
 | `obj.index_invalid` | `WARN` | Index has `!indisvalid || !indisready` (or `!indislive` in single-index drill). |
 | `seq.exhausted` | `FAIL` | Non-cycling sequence has `left <= 0` (primary only; evaluated with exact `math/big` `int64` arithmetic). |
 | `freeze.table_age` / `vacuum.disabled` / `vacuum.table_disabled` | `WARN` / `FAIL` | Evaluated in single-table drill (`object table <name>`). |
-| `obj.exact.partial` / `obj.subtree.incomplete` | `WARN` (+ `UNKNOWN`) | `--exact-budget` exceeded, a size probe failed/timed out, or partitioned descendants lie outside the selected schemas. |
-| `obj.indexes.unused_standby` | `WARN` (+ `UNKNOWN`) | Running `object index --unused` on a standby (`idx_scan` is unavailable/unreliable on standbys). |
+| `obj.exact.partial` / `obj.subtree.incomplete` | `WARN` finding (top-level `UNKNOWN` unless elevated) | `--exact-budget` exceeded, a size probe failed/timed out, or partitioned descendants lie outside the selected schemas; emits an explanatory `WARN` finding while keeping top-level `verdict` at `UNKNOWN` unless another confirmed finding (such as `obj.index_invalid`) elevates it to `WARN`/`FAIL`. |
+| `obj.indexes.unused_standby` | `WARN` finding (top-level `UNKNOWN` unless elevated) | Running `object index --unused` on a standby (`idx_scan` is unreliable on standbys); top-level `verdict` stays `UNKNOWN` unless an invalid index (`obj.index_invalid`) is also confirmed, in which case overall `verdict` can still be `WARN`. |
 
 ## Boundaries and edge cases {#boundaries}
 
 > [!WARNING] Lock risks, standby limits, and mode-specific flags
 > - **`--catalog-only` is single-table only**: `kbdiag object table <name>` calls `table.size` and `pg_get_indexdef` (requiring `AccessShareLock`) by default; pass `--catalog-only` on locked tables to stay purely on catalogs. Passing `--catalog-only` without `<name>`, or passing list flags (`--exact`/`--exact-budget`/`--limit`/`--by`/`--partitioned`) with `<name>`, exits `64`.
-> - **Named index `pg_get_indexdef` lock risk**: `kbdiag object index <name>` invokes `pg_get_indexdef(c.oid)`, which can block behind an `AccessExclusiveLock` (bounded by `lock_timeout = 500ms`); failure emits `obj.index_definition_unavailable` (`UNKNOWN`) while preserving catalog metadata.
+> - **Named index `pg_get_indexdef` / `--exact` partial failures**: `kbdiag object index <name>` invokes `pg_get_indexdef(c.oid)`, which can block behind an `AccessExclusiveLock` (bounded by `lock_timeout = 500ms`). Definition failure emits an independent `obj.index_definition_unavailable` finding and `--exact` size failure emits `obj.index_exact_partial` while preserving catalog metadata; coverage gaps and any confirmed findings (such as `obj.index_invalid`) jointly determine the final `verdict`.
 > - **`object index --invalid --unused` intersection**: passing both flags returns only indexes that are **both** invalid/not-ready **and** unused; passing either flag with `<name>` exits `64`.
-> - **Standby `--unused` is `UNKNOWN`**: standby `idx_scan` counters are NULL/unreliable, so `object index --unused` always degrades to `UNKNOWN`.
+> - **Standby `--unused` verdict**: standby `idx_scan` counters are NULL/unreliable, so `object index --unused` emits `obj.indexes.unused_standby` with top-level `UNKNOWN` — unless an invalid index is also confirmed, in which case overall `verdict` remains `WARN`.
 > - **`object partition --bounds` window**: decodes bounds with `pg_get_expr(c.relpartbound, 0::oid)` (avoiding per-table lock) only for child nodes inside the `--limit` display window; `object partition` does not accept `--exact`.
-> - **Sequence permissions & standby**: `sys_monitor` does **not** grant `SELECT` on sequences (`last_value` NULL -> `redacted[]` -> `UNKNOWN`); sequence exhaustion is not judged on standbys (WAL logs up to 32 values ahead).
+> - **Sequence permissions & standby**: `sys_monitor` does **not** grant `SELECT` on sequences. Privilege masking is determined by `has_sequence_privilege(..., 'SELECT, USAGE')` (`Readable`), not merely by `last_value IS NULL`: a readable but never-called sequence can be `OK`; an unreadable sequence with no other anomaly yields `UNKNOWN`; an unreadable sequence alongside a confirmed exhausted sequence yields `FAIL`. Sequence exhaustion is not judged on standbys (WAL logs up to 32 values ahead).
 
 ## JSON operation IDs {#json}
 
