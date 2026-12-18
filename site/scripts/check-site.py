@@ -32,7 +32,7 @@ LEGACY = {
     'server': ('inst', 'params', 'license'),
 }
 CORE = {route: () for route in (
-    '', 'docs/', 'docs/about/', 'docs/features/', 'docs/get-started/',
+    '', 'docs/', 'docs/about/', 'docs/connection/', 'docs/get-started/',
     'docs/get-started/reading-results/', 'docs/scenarios/',
     'docs/scenarios/slow-sql/', 'docs/scenarios/lock-waits/', 'docs/reference/',
     'docs/cli-reference/', 'docs/command-matrix/',
@@ -214,12 +214,10 @@ def validate_reconciliation(repo_root, manifest_path=MANIFEST_PATH, golden_path=
             elif raw_cmds != grp['commands']:
                 errors.append(f'{rel}: card[{idx}] commands {raw_cmds} != {grp["commands"]}')
 
-    # 2. Scoped per-section check for group overview pages (reference/_index & features/_index)
+    # 2. Scoped per-section check for canonical group overview pages (reference/_index)
     for rel, lang in (
         ('content/docs/reference/_index.md', 'en'),
         ('content/docs/reference/_index.zh.md', 'zh'),
-        ('content/docs/features/_index.md', 'en'),
-        ('content/docs/features/_index.zh.md', 'zh'),
     ):
         path = repo_root / rel
         if not path.is_file():
@@ -288,23 +286,42 @@ def validate_reconciliation(repo_root, manifest_path=MANIFEST_PATH, golden_path=
                         if row_prefix not in sec_body:
                             errors.append(f'{rel}: group-{idx} missing or drifted subcommand flag row {row_prefix}')
 
-    # 4. Docs root / get-started prose claims
-    docs_en = repo_root / 'content/docs/_index.md'
-    if docs_en.is_file():
-        t = docs_en.read_text()
-        if f'{expected_count} canonical top-level commands in six groups' not in t:
-            errors.append(f'content/docs/_index.md: missing "{expected_count} canonical top-level commands in six groups"')
-    docs_zh = repo_root / 'content/docs/_index.zh.md'
-    if docs_zh.is_file():
-        t = docs_zh.read_text()
-        if '六组' not in t or f'{expected_count} 个规范顶层命令' not in t:
-            errors.append(f'content/docs/_index.zh.md: missing "六组" / "{expected_count} 个规范顶层命令"')
-    gs_en = repo_root / 'content/docs/get-started/_index.md'
-    if gs_en.is_file() and f'All {expected_count} command cards' not in gs_en.read_text():
-        errors.append(f'content/docs/get-started/_index.md: missing "All {expected_count} command cards"')
-    gs_zh = repo_root / 'content/docs/get-started/_index.zh.md'
-    if gs_zh.is_file() and f'全部 {expected_count} 张实战卡' not in gs_zh.read_text():
-        errors.append(f'content/docs/get-started/_index.zh.md: missing "全部 {expected_count} 张实战卡"')
+    # 4. Structural navigation links on docs/_index and get-started/_index
+    required_docs_links = (
+        '/docs/about',
+        '/docs/get-started',
+        '/docs/connection',
+        '/docs/scenarios',
+        '/docs/reference',
+        '/docs/cli-reference',
+        '/docs/command-matrix',
+    )
+    for rel in ('content/docs/_index.md', 'content/docs/_index.zh.md'):
+        path = repo_root / rel
+        if not path.is_file():
+            errors.append(f'Missing docs index page: {rel}')
+            continue
+        t = path.read_text()
+        if '/docs/features' in t:
+            errors.append(f'{rel}: must not link to removed /docs/features section')
+        for target_ref in required_docs_links:
+            if f'relref "{target_ref}"' not in t and f"relref '{target_ref}'" not in t:
+                errors.append(f'{rel}: missing structural link to {target_ref}')
+
+    required_gs_links = (
+        '/docs/get-started/reading-results',
+        '/docs/connection',
+        '/docs/reference',
+    )
+    for rel in ('content/docs/get-started/_index.md', 'content/docs/get-started/_index.zh.md'):
+        path = repo_root / rel
+        if not path.is_file():
+            errors.append(f'Missing get-started page: {rel}')
+            continue
+        t = path.read_text()
+        for target_ref in required_gs_links:
+            if f'relref "{target_ref}"' not in t and f"relref '{target_ref}'" not in t:
+                errors.append(f'{rel}: missing structural link to {target_ref}')
 
     return errors
 
@@ -1073,90 +1090,12 @@ PLANNED_L2_PLAYBOOKS = (
     'patrol-and-inventory',
 )
 
-# Exact transitional coverage exemptions tracked during docs refactor Phase 1.
+# Exact transitional coverage exemptions tracked during docs refactor Phase 2.
+# All L1/L3/L4 exemptions (36/36 canonical routes, 84/84 scoped local flags, 10/10 global flags,
+# 34/34 JSON ops, 175/175 matrix cases) are now zeroed out; only PR #44's 5 planned L2 playbooks
+# and their 5 index links remain (10 EN + 10 ZH = 20 items).
 # Bidirectional gate: adding an untracked gap OR fixing an item without removing its exemption fails CI.
 TRANSITION_GAPS = frozenset({
-    # L3 missing canonical subcommand routes (3 EN + 3 ZH = 6)
-    *(
-        f'l3_path:{lang}:{path}'
-        for lang in ('en', 'zh')
-        for path in (
-            'kbdiag object summary',
-            'kbdiag maint summary',
-            'kbdiag ha summary',
-        )
-    ),
-    # L3 missing route-scoped local (path, flag) pairs on current compact reference cards (64 EN + 64 ZH = 128)
-    *(
-        f'l3_flag:{lang}:{path}:{flag}'
-        for lang in ('en', 'zh')
-        for path, flag in (
-            ('kbdiag check', '--html-raw-sql'),
-            ('kbdiag session', '--app'),
-            ('kbdiag session', '--idle-in-txn-warn'),
-            ('kbdiag session', '--limit'),
-            ('kbdiag session', '--lock-wait-warn'),
-            ('kbdiag session', '--min-xact-age'),
-            ('kbdiag session', '--session-db'),
-            ('kbdiag session', '--session-user'),
-            ('kbdiag session', '--sort'),
-            ('kbdiag session', '--sql-len'),
-            ('kbdiag session', '--state'),
-            ('kbdiag session', '--wait-type'),
-            ('kbdiag lock', '--limit'),
-            ('kbdiag lock', '--lock-wait-warn'),
-            ('kbdiag txn', '--limit'),
-            ('kbdiag txn', '--prepared-warn'),
-            ('kbdiag txn', '--xact-warn'),
-            ('kbdiag sql', '--by'),
-            ('kbdiag sql', '--limit'),
-            ('kbdiag sql', '--sql-db'),
-            ('kbdiag sql', '--sql-user'),
-            ('kbdiag sql show', '--sql-db'),
-            ('kbdiag sql show', '--sql-user'),
-            ('kbdiag space db', '--limit'),
-            ('kbdiag space tablespace', '--limit'),
-            ('kbdiag object', '--all-schemas'),
-            ('kbdiag object', '--exact'),
-            ('kbdiag object', '--exact-budget'),
-            ('kbdiag object', '--schema'),
-            ('kbdiag object summary', '--all-schemas'),
-            ('kbdiag object summary', '--exact'),
-            ('kbdiag object summary', '--exact-budget'),
-            ('kbdiag object summary', '--schema'),
-            ('kbdiag object table', '--all-schemas'),
-            ('kbdiag object table', '--by'),
-            ('kbdiag object table', '--catalog-only'),
-            ('kbdiag object table', '--exact'),
-            ('kbdiag object table', '--exact-budget'),
-            ('kbdiag object table', '--limit'),
-            ('kbdiag object table', '--partitioned'),
-            ('kbdiag object table', '--schema'),
-            ('kbdiag object partition', '--all-schemas'),
-            ('kbdiag object partition', '--bounds'),
-            ('kbdiag object partition', '--group-by'),
-            ('kbdiag object partition', '--limit'),
-            ('kbdiag object partition', '--schema'),
-            ('kbdiag object partition', '--tree'),
-            ('kbdiag object index', '--all-schemas'),
-            ('kbdiag object index', '--by'),
-            ('kbdiag object index', '--exact'),
-            ('kbdiag object index', '--exact-budget'),
-            ('kbdiag object index', '--invalid'),
-            ('kbdiag object index', '--limit'),
-            ('kbdiag object index', '--schema'),
-            ('kbdiag object seq', '--all-schemas'),
-            ('kbdiag object seq', '--limit'),
-            ('kbdiag object seq', '--schema'),
-            ('kbdiag maint', '--all-schemas'),
-            ('kbdiag maint', '--schema'),
-            ('kbdiag maint summary', '--all-schemas'),
-            ('kbdiag maint summary', '--schema'),
-            ('kbdiag maint vacuum', '--all-schemas'),
-            ('kbdiag maint vacuum', '--schema'),
-            ('kbdiag maint freeze', '--all-schemas'),
-        )
-    ),
     # L2 planned new playbooks not yet authored (5 EN + 5 ZH = 10 files, 5 EN + 5 ZH = 10 index links)
     *(
         f'l2_playbook:{lang}:{slug}'
@@ -1555,6 +1494,26 @@ def validate(root, base, required=None):
                     errors.append(f'{prefix}{route}: missing evidence marker {token!r}')
         # Aliases must render to real destinations in both languages.
         if required:
+            features_redirect = root / prefix / 'docs/features/index.html'
+            ref_dest = f'{prefix}docs/reference/'
+            if features_redirect not in pages:
+                errors.append(f'Missing legacy redirect: {prefix}docs/features/')
+            else:
+                redir_html = features_redirect.read_text()
+                if ref_dest not in redir_html:
+                    errors.append(f'Wrong legacy redirect: {prefix}docs/features/ -> {ref_dest}')
+                if 'window.location.hash' not in redir_html:
+                    errors.append(f'Legacy redirect loses URL fragment: {prefix}docs/features/')
+            ref_page = root / prefix / 'docs/reference/index.html'
+            if ref_page in pages:
+                for gidx in range(6):
+                    if f'group-{gidx}' not in pages[ref_page].ids:
+                        errors.append(f'{prefix}docs/reference/: missing group anchor #group-{gidx}')
+            gs_page = root / prefix / 'docs/get-started/index.html'
+            if gs_page in pages:
+                for anchor in ('connection', 'run-check'):
+                    if anchor not in pages[gs_page].ids:
+                        errors.append(f'{prefix}docs/get-started/: missing anchor #{anchor}')
             for command, aliases in LEGACY.items():
                 destination = f'{prefix}docs/reference/{command}/'
                 for alias in aliases:
