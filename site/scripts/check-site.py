@@ -401,7 +401,8 @@ def _resolve_flag_token(fl, short_flags):
     return None
 
 
-_FENCE_OPEN_RE = re.compile(r'^(`{3,}|~{3,})(.*)$')
+_FENCE_OPEN_RE = re.compile(r'^ {0,3}(`{3,}|~{3,})(.*)$')
+_FENCE_CLOSE_RE = re.compile(r'^ {0,3}(`{3,}|~{3,})[ \t]*$')
 _ANGLE_PLACEHOLDER_PREFIX_RE = re.compile(r'^<[A-Za-z][A-Za-z0-9_./| -]*>')
 _SHELL_REDIR_OP_RE = re.compile(r'^(?:(?:\d+)?(?:>>|>&|<&|<>|>\||<<-?|>|<)|&>>?)')
 _ENV_ASSIGN_RE = re.compile(r'^[A-Za-z_][A-Za-z0-9_]*=')
@@ -415,9 +416,9 @@ def _fence_lang(info_str):
     return m.group(1).lower() if m else ''
 
 
-def _parse_fence_open(stripped):
-    """Return (fence_char, fence_len, fence_lang) if stripped opens a CommonMark fenced block, else None."""
-    m = _FENCE_OPEN_RE.match(stripped)
+def _parse_fence_open(line):
+    """Return (fence_char, fence_len, fence_lang) if raw line opens a CommonMark fenced block (0-3 spaces indent), else None."""
+    m = _FENCE_OPEN_RE.match(line)
     if not m:
         return None
     marker, info = m.group(1), m.group(2)
@@ -427,17 +428,23 @@ def _parse_fence_open(stripped):
     return fchar, len(marker), _fence_lang(info)
 
 
-def _is_fence_close(stripped, fence_char, fence_len):
-    """Return True if stripped closes a fenced block opened with (fence_char, fence_len)."""
-    return len(stripped) >= fence_len and set(stripped) == {fence_char}
+def _is_fence_close(line, fence_char, fence_len):
+    """Return True if raw line closes a fenced block opened with (fence_char, fence_len) (0-3 spaces indent)."""
+    m = _FENCE_CLOSE_RE.match(line)
+    if not m:
+        return False
+    marker = m.group(1)
+    return marker[0] == fence_char and len(marker) >= fence_len
 
 
-def _iter_shell_fence_commands(fence_lines):
-    """Assemble logical shell commands from (lineno, line) pairs, honoring quotes and backslash-newline continuations."""
+def _iter_shell_fence_commands(fence_lines, is_console=False):
+    """Assemble logical shell commands from (lineno, line) pairs, honoring quotes, comments, and backslash continuations."""
     buf = []
     start_lineno = None
     quote = None
     for lineno, line in fence_lines:
+        if is_console and not buf and not re.match(r'^\s*\$\s+', line):
+            continue
         if start_lineno is None:
             start_lineno = lineno
         i = 0
@@ -461,7 +468,7 @@ def _iter_shell_fence_commands(fence_lines):
                     quote = None
                 i += 1
             else:
-                if ch == '#' and (i == 0 or line[i - 1].isspace()):
+                if ch == '#' and (i == 0 or line[i - 1].isspace() or line[i - 1] in ';|&'):
                     in_comment = True
                     break
                 if ch == '\\':
@@ -516,7 +523,7 @@ def _split_shell_segments(line):
                 i += 2
             else:
                 i += 1
-        elif ch == '#' and (not cur or cur[-1].isspace()):
+        elif ch == '#' and (not cur or cur[-1].isspace() or cur[-1] in ';|&'):
             break
         elif ch in ("'", '"'):
             quote = ch
@@ -984,15 +991,15 @@ def validate_examples_and_format(repo_root, manifest_path=MANIFEST_PATH, cases_p
         for lineno, line in enumerate(text.splitlines(), 1):
             stripped = line.strip()
             if not in_fence:
-                opened = _parse_fence_open(stripped)
+                opened = _parse_fence_open(line)
                 if opened is not None:
                     in_fence = True
                     fence_char, fence_len, fence_lang = opened
                     fence_lines = []
                     continue
-            elif _is_fence_close(stripped, fence_char, fence_len):
+            elif _is_fence_close(line, fence_char, fence_len):
                 if fence_lang in _SHELL_FENCE_LANGS:
-                    for cmd_lineno, cmd_text in _iter_shell_fence_commands(fence_lines):
+                    for cmd_lineno, cmd_text in _iter_shell_fence_commands(fence_lines, is_console=(fence_lang == 'console')):
                         if 'kbdiag' in cmd_text:
                             err = _validate_cli_invocation(cmd_text, cli_spec, f'{rel}:{cmd_lineno}')
                             if err:
@@ -1049,7 +1056,7 @@ def validate_examples_and_format(repo_root, manifest_path=MANIFEST_PATH, cases_p
                         if err:
                             errors.append(err)
         if in_fence and fence_lang in _SHELL_FENCE_LANGS:
-            for cmd_lineno, cmd_text in _iter_shell_fence_commands(fence_lines):
+            for cmd_lineno, cmd_text in _iter_shell_fence_commands(fence_lines, is_console=(fence_lang == 'console')):
                 if 'kbdiag' in cmd_text:
                     err = _validate_cli_invocation(cmd_text, cli_spec, f'{rel}:{cmd_lineno}')
                     if err:
@@ -1219,15 +1226,19 @@ def _extract_card_coverage(card_text, top_cmd, cli_spec):
     for lineno, line in enumerate(card_text.splitlines(), 1):
         s = line.strip()
         if not in_fence:
-            opened = _parse_fence_open(s)
+            opened = _parse_fence_open(line)
             if opened is not None:
                 in_fence = True
                 fence_char, fence_len, fence_lang = opened
                 fence_lines = []
                 continue
-        elif _is_fence_close(s, fence_char, fence_len):
+        elif _is_fence_close(line, fence_char, fence_len):
             if fence_lang in _SHELL_FENCE_LANGS:
-                _credit_cands([cmd_text for _, cmd_text in _iter_shell_fence_commands(fence_lines) if 'kbdiag' in cmd_text])
+                _credit_cands([
+                    cmd_text
+                    for _, cmd_text in _iter_shell_fence_commands(fence_lines, is_console=(fence_lang == 'console'))
+                    if 'kbdiag' in cmd_text
+                ])
             in_fence = False
             fence_char = ''
             fence_len = 0
@@ -1271,7 +1282,11 @@ def _extract_card_coverage(card_text, top_cmd, cli_spec):
                 paths.add(f'kbdiag {tok}')
         _credit_cands(cands)
     if in_fence and fence_lang in _SHELL_FENCE_LANGS:
-        _credit_cands([cmd_text for _, cmd_text in _iter_shell_fence_commands(fence_lines) if 'kbdiag' in cmd_text])
+        _credit_cands([
+            cmd_text
+            for _, cmd_text in _iter_shell_fence_commands(fence_lines, is_console=(fence_lang == 'console'))
+            if 'kbdiag' in cmd_text
+        ])
     return paths, pairs
 
 

@@ -769,6 +769,40 @@ class ReconciliationTests(unittest.TestCase):
                 module.compute_coverage_gaps(root, self.MANIFEST_PATH, module.CASES_PATH),
             )
 
+            # (j) Comment with apostrophe after `;#`, console output with apostrophe, and 4-space indented fence markers must not hide invalid commands
+            ha_card.write_text(
+                ha_en_orig + "\n```bash\necho ready;# It's ready\nkbdiag ha cluster --events-limit=-1\n```\n",
+                encoding='utf-8',
+            )
+            self.assertTrue(
+                any('--events-limit' in e for e in module.validate_examples_and_format(root, self.MANIFEST_PATH, module.CASES_PATH))
+            )
+            ha_card.write_text(
+                ha_en_orig
+                + "\n```console\n$ kbdiag ha\nCan't reach the database\n$ kbdiag ha cluster --events-limit=-1\n```\n",
+                encoding='utf-8',
+            )
+            self.assertTrue(
+                any('--events-limit' in e for e in module.validate_examples_and_format(root, self.MANIFEST_PATH, module.CASES_PATH))
+            )
+            ha_card.write_text(
+                ha_no_events
+                + '\n    ~~~text\n\n```bash\nkbdiag ha cluster --events-limit=-1\n```\n',
+                encoding='utf-8',
+            )
+            self.assertTrue(
+                any('--events-limit' in e for e in module.validate_examples_and_format(root, self.MANIFEST_PATH, module.CASES_PATH))
+            )
+            ha_card.write_text(
+                ha_no_events
+                + '\n```text\n    ```\nkbdiag ha cluster -d esrep --events-limit 5\n```\n',
+                encoding='utf-8',
+            )
+            self.assertIn(
+                'l3_flag:en:kbdiag ha cluster:--events-limit',
+                module.compute_coverage_gaps(root, self.MANIFEST_PATH, module.CASES_PATH),
+            )
+
             # Verify P2-01 exact planned L2 playbook slugs
             self.assertEqual(
                 module.PLANNED_L2_PLAYBOOKS,
