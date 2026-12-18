@@ -3,6 +3,7 @@ import contextlib
 import io
 import json
 from pathlib import Path
+import re
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -475,6 +476,25 @@ class ReconciliationTests(unittest.TestCase):
             'kbdiag object table --schema=public --all-schemas=true',
             'kbdiag object table --catalog-only=false',
             'kbdiag session --limit=',
+            # P1-01: numeric ranges, PID type, and --help=false
+            'kbdiag session nope',
+            'kbdiag lock 0',
+            'kbdiag session --sql-len=-1',
+            'kbdiag session --limit=-1',
+            'kbdiag status --port=0',
+            'kbdiag txn --xid=0',
+            'kbdiag txn --gid=',
+            'kbdiag status sample --duration=61s',
+            'kbdiag object index --exact-budget=0',
+            'kbdiag sql show --help=false',
+            # P1-02: flag dash syntax, compound commands, and strict placeholders
+            'kbdiag session -limit 5',
+            'kbdiag session ---limit 5',
+            'kbdiag sql top ---by=time',
+            'kbdiag status -json',
+            'kbdiag status && kbdiag nonsense',
+            'kbdiag lock --tree && kbdiag profile',
+            'kbdiag sql show --id=abc{{foo}}xyz',
         ]
         for cmd in must_reject:
             with self.subTest(reject=cmd):
@@ -602,6 +622,49 @@ class ReconciliationTests(unittest.TestCase):
             )
             self.assertIn(('kbdiag maint vacuum', '--limit'), unrelated_pairs)
             self.assertNotIn(('kbdiag maint freeze', '--limit'), unrelated_pairs)
+
+            # 2f. P1-03 adversarial coverage checks: no prose-substring path credit, standalone parent vs subcommand, no wrong-sibling sole-owner credit
+            ha_en_orig = (self.REPO_ROOT / 'content/docs/reference/ha.md').read_text(encoding='utf-8')
+            ha_card = root / 'content/docs/reference/ha.md'
+
+            # (a) Removing `kbdiag ha repl` and writing plain prose "Compare ha replication lag across nodes." must report gap
+            ha_no_repl = re.sub(r'kbdiag ha repl[^\n]*', 'Compare ha replication lag across nodes.', ha_en_orig)
+            ha_no_repl = ha_no_repl.replace('`ha repl`', 'ha replication')
+            ha_card.write_text(ha_no_repl, encoding='utf-8')
+            self.assertIn(
+                'l3_path:en:kbdiag ha repl',
+                module.compute_coverage_gaps(root, self.MANIFEST_PATH, module.CASES_PATH),
+            )
+
+            # (b) Removing standalone `kbdiag ha` while retaining subcommands must report gap for `kbdiag ha`
+            ha_no_parent = '\n'.join(
+                ln for ln in ha_en_orig.splitlines() if ln.strip() != 'kbdiag ha'
+            ) + '\n'
+            ha_card.write_text(ha_no_parent, encoding='utf-8')
+            self.assertIn(
+                'l3_path:en:kbdiag ha',
+                module.compute_coverage_gaps(root, self.MANIFEST_PATH, module.CASES_PATH),
+            )
+
+            # (c) Removing `--events-limit 5` on `ha cluster` and writing "`slots` supports `--events-limit`." must report gap
+            ha_wrong_sibling = ha_en_orig.replace('--events-limit 5', '') + '\n`slots` supports `--events-limit`.\n'
+            ha_card.write_text(ha_wrong_sibling, encoding='utf-8')
+            self.assertIn(
+                'l3_flag:en:kbdiag ha cluster:--events-limit',
+                module.compute_coverage_gaps(root, self.MANIFEST_PATH, module.CASES_PATH),
+            )
+
+            # Verify P2-01 exact planned L2 playbook slugs
+            self.assertEqual(
+                module.PLANNED_L2_PLAYBOOKS,
+                (
+                    'disk-and-wal',
+                    'ha-and-replication',
+                    'vacuum-and-freeze',
+                    'connections-and-sessions',
+                    'patrol-and-inventory',
+                ),
+            )
 
 if __name__=='__main__':
     unittest.main()

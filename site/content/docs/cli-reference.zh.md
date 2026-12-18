@@ -33,7 +33,7 @@ weight: 45
 
 | 路径 | 别名 | 说明 |
 |---|---|---|
-| `kbdiag status sample` | — | 在短时有界窗口内采样每秒分库计数增量、WAL 生成速率与等待事件分布 |
+| `kbdiag status sample` | — | 在短时有界窗口内采样分库计数增量、WAL 速率（主库生成、备库回放）与等待事件分布 |
 
 | 作用域路径 | 本地参数 | 默认值 | 说明 |
 |---|---|---|---|
@@ -69,8 +69,8 @@ weight: 45
 | `kbdiag session` | `--limit` | `50` | 最多展示行数，`0` 为不限制（告警判定仍覆盖全量已采行） |
 | `kbdiag session` | `--lock-wait-warn` | `10` | 锁等待持续秒数告警阈值（WARN） |
 | `kbdiag session` | `--min-xact-age` | `0` | 仅文本输出：仅展示事务持续时间 `>= N` 秒的会话 |
-| `kbdiag session` | `--session-db` | — | 仅文本输出：按数据库名过滤展示会话（摘要、告警与 JSON 仍保持全量） |
-| `kbdiag session` | `--session-user` | — | 仅文本输出：按数据库用户过滤展示会话（摘要、告警与 JSON 仍保持全量） |
+| `kbdiag session` | `--session-db` | — | 按数据库名仅筛选文本展示行；摘要、告警与 JSON 不受该筛选影响，JSON 返回行数仍受 `--limit` 约束 |
+| `kbdiag session` | `--session-user` | — | 按数据库用户仅筛选文本展示行；摘要、告警与 JSON 不受该筛选影响，JSON 返回行数仍受 `--limit` 约束 |
 | `kbdiag session` | `--sort` | `xact` | 仅文本输出：按 `xact`（事务时长）或 `query`（当前/最近语句时长）排序展示会话 |
 | `kbdiag session` | `--sql-len` | `auto` | 仅文本输出：SQL 最大显示宽度（默认 `auto` 自动适配终端宽度；内部哨兵值为 `-1`，显式传入 `--sql-len=-1` 会被拒绝，`--sql-len=0` 不主动限制宽度，仍受 `track_activity_query_size` 约束） |
 | `kbdiag session` | `--state` | — | 仅文本输出：按会话状态过滤（`active`、`idle`、`idle-in-txn` 或 `waiting` 任意非空闲等待） |

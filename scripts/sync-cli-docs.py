@@ -61,7 +61,7 @@ MODE_LABELS = {
 
 COMMAND_SHORT_ZH = {
     "kbdiag status": "查看实例身份与基础健康状态：角色、复制、连接数、库容量与磁盘",
-    "kbdiag status sample": "在短时有界窗口内采样每秒分库计数增量、WAL 生成速率与等待事件分布",
+    "kbdiag status sample": "在短时有界窗口内采样分库计数增量、WAL 速率（主库生成、备库回放）与等待事件分布",
     "kbdiag check": "有界十域巡检：致命问题置顶，并显式报告各域覆盖情况",
     "kbdiag session": "列出活动会话或钻取单个 PID；展示等待摘要",
     "kbdiag session waits": "汇总当前所有会话的等待事件分布",
@@ -143,8 +143,8 @@ LOCAL_FLAG_USAGE_ZH = {
     ("prepared-warn", "prepared transaction age in seconds before WARN"): "两阶段预备事务存续秒数告警阈值（WARN）",
     ("schema", "filter table schemas (repeatable)"): "按表所属 schema 过滤（可重复传入）",
     ("schema", "include schema (repeatable)"): "指定纳入的 schema（可重复传入）",
-    ("session-db", "text-only: filter displayed sessions by database name (summary/findings/JSON remain unfiltered)"): "仅文本输出：按数据库名过滤展示会话（摘要、告警与 JSON 仍保持全量）",
-    ("session-user", "text-only: filter displayed sessions by database user (summary/findings/JSON remain unfiltered)"): "仅文本输出：按数据库用户过滤展示会话（摘要、告警与 JSON 仍保持全量）",
+    ("session-db", "text-only: filter displayed sessions by database name (summary/findings/JSON remain unfiltered)"): "按数据库名仅筛选文本展示行；摘要、告警与 JSON 不受该筛选影响，JSON 返回行数仍受 `--limit` 约束",
+    ("session-user", "text-only: filter displayed sessions by database user (summary/findings/JSON remain unfiltered)"): "按数据库用户仅筛选文本展示行；摘要、告警与 JSON 不受该筛选影响，JSON 返回行数仍受 `--limit` 约束",
     ("sort", "text-only: sort displayed sessions by xact (transaction age) or query (current/last statement start age)"): "仅文本输出：按 `xact`（事务时长）或 `query`（当前/最近语句时长）排序展示会话",
     ("sql-db", "filter by statement database"): "按语句所属数据库过滤",
     ("sql-db", "filter statement statistics by database name"): "按数据库名过滤语句统计",

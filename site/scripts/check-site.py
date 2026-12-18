@@ -333,17 +333,34 @@ SIGNED_VALUE_FLAGS = frozenset({'id', 'sql-len', 'min-xact-age', 'limit', 'event
 GO_BOOL_TRUE = frozenset({'1', 't', 'T', 'TRUE', 'true', 'True'})
 GO_BOOL_FALSE = frozenset({'0', 'f', 'F', 'FALSE', 'false', 'False'})
 GO_DURATION_RE = re.compile(r'^[+-]?(?:0|(?:\d+(?:\.\d*)?|\.\d+)(?:ns|us|µs|μs|ms|s|m|h))+$')
+GO_DURATION_PART_RE = re.compile(r'(\d+(?:\.\d*)?|\.\d+)(ns|us|µs|μs|ms|s|m|h)')
+GO_DURATION_UNITS_NS = {
+    'ns': 1,
+    'us': 1_000,
+    'µs': 1_000,
+    'μs': 1_000,
+    'ms': 1_000_000,
+    's': 1_000_000_000,
+    'm': 60 * 1_000_000_000,
+    'h': 3600 * 1_000_000_000,
+}
+INT32_MAX = (1 << 31) - 1
 INT64_MIN = -(1 << 63)
 INT64_MAX = (1 << 63) - 1
+UINT64_MAX = (1 << 64) - 1
+LONG_FLAG_TOKEN_RE = re.compile(r'^--[a-z0-9][a-z0-9-]*$')
+ANGLE_PLACEHOLDER_RE = re.compile(r'^<[A-Za-z][A-Za-z0-9_./| -]*>$')
+BRACKET_PLACEHOLDER_RE = re.compile(r'^\[[A-Za-z][A-Za-z0-9_./| -]*\]$')
+MATRIX_TOKEN_RE = re.compile(r'^\{\{(?:WAIT_PID|BLOCKER_PID|SLOT_XMIN|TOP_QUERYID)\}\}$')
 
 
 def _is_placeholder_value(val):
     if not val:
         return False
-    return (
-        (val.startswith('<') and val.endswith('>'))
-        or (val.startswith('[') and val.endswith(']'))
-        or ('{{' in val and '}}' in val)
+    return bool(
+        ANGLE_PLACEHOLDER_RE.fullmatch(val)
+        or BRACKET_PLACEHOLDER_RE.fullmatch(val)
+        or MATRIX_TOKEN_RE.fullmatch(val)
     )
 
 
@@ -354,8 +371,82 @@ def _is_decimal_int64(val):
     return INT64_MIN <= n <= INT64_MAX
 
 
-def _validate_typed_flag_value(fl, ftype, val, canon, source_label, raw_cmd):
-    """Validate concrete flag value against pflag/Go type semantics."""
+def _parse_go_duration_ns(val):
+    """Parse a Go time.ParseDuration string into nanoseconds, or return None if invalid."""
+    if not GO_DURATION_RE.fullmatch(val):
+        return None
+    if val in ('0', '+0', '-0'):
+        return 0
+    sign = -1 if val.startswith('-') else 1
+    body = val[1:] if val[0] in '+-' else val
+    total = 0.0
+    pos = 0
+    for m in GO_DURATION_PART_RE.finditer(body):
+        if m.start() != pos:
+            return None
+        total += float(m.group(1)) * GO_DURATION_UNITS_NS[m.group(2)]
+        pos = m.end()
+    if pos != len(body):
+        return None
+    return sign * total
+
+
+def _resolve_flag_token(fl, short_flags):
+    """Resolve a raw flag token strictly: --name (exact double dash) or declared single-dash shorthand."""
+    if fl.startswith('--'):
+        if not LONG_FLAG_TOKEN_RE.fullmatch(fl):
+            return None
+        return fl[2:]
+    if fl.startswith('-'):
+        return short_flags.get(fl)
+    return None
+
+
+def _split_shell_segments(line):
+    """Split a shell command line on &&, ||, ;, | outside single/double quotes."""
+    segs = []
+    cur = []
+    quote = None
+    i = 0
+    n = len(line)
+    while i < n:
+        ch = line[i]
+        if quote:
+            cur.append(ch)
+            if ch == '\\' and quote == '"' and i + 1 < n:
+                cur.append(line[i + 1])
+                i += 2
+                continue
+            if ch == quote:
+                quote = None
+            i += 1
+        elif ch in ("'", '"'):
+            quote = ch
+            cur.append(ch)
+            i += 1
+        elif line[i:i + 2] in ('&&', '||'):
+            seg = ''.join(cur).strip()
+            if seg:
+                segs.append(seg)
+            cur = []
+            i += 2
+        elif ch in (';', '|'):
+            seg = ''.join(cur).strip()
+            if seg:
+                segs.append(seg)
+            cur = []
+            i += 1
+        else:
+            cur.append(ch)
+            i += 1
+    tail = ''.join(cur).strip()
+    if tail:
+        segs.append(tail)
+    return segs
+
+
+def _validate_typed_flag_value(fl, fn, ftype, val, canon, source_label, raw_cmd):
+    """Validate concrete flag value against pflag/Go type and runtime range semantics."""
     if val is None or _is_placeholder_value(val):
         return None
     if ftype == 'bool':
@@ -364,15 +455,36 @@ def _validate_typed_flag_value(fl, ftype, val, canon, source_label, raw_cmd):
     elif ftype in ('int', 'int64', 'uint', 'uint64'):
         if not re.fullmatch(r'[+-]?\d+', val):
             return f'{source_label}: invalid integer value {val!r} for {fl} on {canon!r} in {raw_cmd!r}'
+        ival = int(val, 10)
+        if fn == 'port' and not (1 <= ival <= 65535):
+            return f'{source_label}: --port must be in 1..65535, got {ival} in {raw_cmd!r}'
+        if fn in ('sql-len', 'limit', 'events-limit') and ival < 0:
+            return f'{source_label}: {fl} must be non-negative, got {ival} in {raw_cmd!r}'
+        if fn == 'exact-budget' and ival <= 0:
+            return f'{source_label}: {fl} must be positive, got {ival} in {raw_cmd!r}'
     elif ftype == 'float64':
         try:
-            if not math.isfinite(float(val)):
+            fval = float(val)
+            if not math.isfinite(fval):
                 return f'{source_label}: non-finite float value {val!r} for {fl} on {canon!r} in {raw_cmd!r}'
         except ValueError:
             return f'{source_label}: invalid float value {val!r} for {fl} on {canon!r} in {raw_cmd!r}'
+        if fn in ('min-xact-age', 'idle-in-txn-warn', 'lock-wait-warn', 'xact-warn', 'prepared-warn') and fval < 0:
+            return f'{source_label}: {fl} must be non-negative, got {val!r} in {raw_cmd!r}'
     elif ftype == 'duration':
-        if not GO_DURATION_RE.fullmatch(val):
+        ns = _parse_go_duration_ns(val)
+        if ns is None:
             return f'{source_label}: invalid duration value {val!r} for {fl} on {canon!r} in {raw_cmd!r}'
+        if fn in ('timeout', 'total-timeout') and ns <= 0:
+            return f'{source_label}: {fl} must be positive, got {val!r} in {raw_cmd!r}'
+        if fn == 'duration' and not (1_000_000_000 <= ns <= 60_000_000_000):
+            return f'{source_label}: --duration must be between 1s and 60s, got {val!r} in {raw_cmd!r}'
+
+    if fn == 'xid':
+        if not re.fullmatch(r'\d+', val) or not (1 <= int(val, 10) <= UINT64_MAX):
+            return f'{source_label}: --xid must be a positive uint64, got {val!r} in {raw_cmd!r}'
+    if fn == 'gid' and not val.strip():
+        return f'{source_label}: --gid must not be empty in {raw_cmd!r}'
     return None
 
 
@@ -423,14 +535,10 @@ def _build_cli_spec(entries):
     }
 
 
-def _validate_cli_invocation(raw_cmd, cli_spec, source_label, allow_hidden=False):
-    """Strictly validate one 'kbdiag ...' invocation against manifest routes, flag types, enums, and constraints."""
-    line = raw_cmd.split('\n', 1)[0]
-    line = re.sub(r'\s+#.*$', '', line).strip()
-    for sep in (' | ', ' > ', ' >> ', ' 2>&1', ' && ', '; '):
-        if sep in line:
-            line = line.split(sep, 1)[0].strip()
-    m = re.match(r'^(?:~/|\./)?kbdiag(?:\s+(.*))?$', line)
+def _validate_single_cli_invocation(raw_cmd, cli_spec, source_label, allow_hidden=False):
+    """Strictly validate one single-command 'kbdiag ...' segment against manifest routes, flag types, ranges, and constraints."""
+    seg = re.sub(r'\s+(?:2>&1|2>/dev/null|>>?\s*\S+).*$', '', raw_cmd).strip()
+    m = re.match(r'^(?:~/|\./)?kbdiag(?:\s+(.*))?$', seg)
     if not m:
         return None
     rest = (m.group(1) or '').strip()
@@ -462,12 +570,16 @@ def _validate_cli_invocation(raw_cmd, cli_spec, source_label, allow_hidden=False
         if t.startswith('-') and t != '-':
             if '=' in t:
                 fl, val = t.split('=', 1)
-                fname = short_flags.get(fl, fl.lstrip('-'))
+                fname = _resolve_flag_token(fl, short_flags)
+                if fname is None:
+                    return f'{source_label}: invalid flag syntax {fl!r} in {raw_cmd!r}'
                 used_flags.append((fl, fname, val))
                 i += 1
                 continue
             fl = t
-            fname = short_flags.get(fl, fl.lstrip('-'))
+            fname = _resolve_flag_token(fl, short_flags)
+            if fname is None:
+                return f'{source_label}: invalid flag syntax {fl!r} in {raw_cmd!r}'
             ftype = flag_types.get(fname)
             if ftype and ftype != 'bool':
                 if i + 1 >= len(toks) or toks[i + 1] == '--':
@@ -500,14 +612,17 @@ def _validate_cli_invocation(raw_cmd, cli_spec, source_label, allow_hidden=False
         return f'{source_label}: unknown subcommand or unexpected argument {t!r} for {cur_canon!r} in {raw_cmd!r}'
 
     if not has_route:
-        fnames = {fn for _, fn, _ in used_flags}
+        root_vals = {}
         for fl, fn, val in used_flags:
             if fn not in root_flags:
                 return f'{source_label}: unknown root flag {fl!r} in {raw_cmd!r}'
-            terr = _validate_typed_flag_value(fl, flag_types.get(fn), val, 'kbdiag', source_label, raw_cmd)
+            terr = _validate_typed_flag_value(fl, fn, flag_types.get(fn), val, 'kbdiag', source_label, raw_cmd)
             if terr:
                 return terr
-        if fnames & {'help', 'version'}:
+            root_vals[fn] = val
+        help_on = 'help' in root_vals and (root_vals['help'] is None or root_vals['help'] in GO_BOOL_TRUE)
+        ver_on = 'version' in root_vals and (root_vals['version'] is None or root_vals['version'] in GO_BOOL_TRUE)
+        if help_on or ver_on:
             return None
         return f'{source_label}: unrecognized root invocation {raw_cmd!r}'
 
@@ -528,7 +643,7 @@ def _validate_cli_invocation(raw_cmd, cli_spec, source_label, allow_hidden=False
             return f'{source_label}: unknown flag {fl!r} for {canon!r} in {raw_cmd!r}'
         used_fnames.add(fn)
         flag_vals[fn] = val
-        terr = _validate_typed_flag_value(fl, flag_types.get(fn), val, canon, source_label, raw_cmd)
+        terr = _validate_typed_flag_value(fl, fn, flag_types.get(fn), val, canon, source_label, raw_cmd)
         if terr:
             return terr
         if val is not None and not _is_placeholder_value(val):
@@ -536,11 +651,20 @@ def _validate_cli_invocation(raw_cmd, cli_spec, source_label, allow_hidden=False
             if enum_allowed is not None and val not in enum_allowed:
                 return f'{source_label}: invalid value {val!r} for {fl} on {canon!r} (allowed: {sorted(enum_allowed)})'
 
-    if 'help' in used_fnames:
+    help_enabled = 'help' in used_fnames and (
+        flag_vals.get('help') is None or flag_vals['help'] in GO_BOOL_TRUE
+    )
+    if help_enabled:
         return None
 
     if len(pos_args) > info['max_args']:
         return f'{source_label}: too many positional arguments ({len(pos_args)} > {info["max_args"]}) for {canon!r} in {raw_cmd!r}'
+
+    if canon in ('kbdiag session', 'kbdiag lock', 'kbdiag locks') and pos_args:
+        pid_raw = pos_args[0]
+        if not _is_placeholder_value(pid_raw):
+            if not re.fullmatch(r'\d+', pid_raw) or not (1 <= int(pid_raw, 10) <= INT32_MAX):
+                return f'{source_label}: pid must be a positive int32, got {pid_raw!r} on {canon!r} in {raw_cmd!r}'
 
     if canon == 'kbdiag sql show':
         if 'id' in used_fnames and pos_args:
@@ -573,6 +697,19 @@ def _validate_cli_invocation(raw_cmd, cli_spec, source_label, allow_hidden=False
     if 'schema' in used_fnames and all_schemas_enabled:
         return f'{source_label}: --schema and --all-schemas are mutually exclusive on {canon!r} in {raw_cmd!r}'
 
+    return None
+
+
+def _validate_cli_invocation(raw_cmd, cli_spec, source_label, allow_hidden=False):
+    """Validate every 'kbdiag ...' command segment in a single or compound shell command line."""
+    line = raw_cmd.split('\n', 1)[0]
+    line = re.sub(r'\s+#.*$', '', line).strip()
+    for seg in _split_shell_segments(line):
+        seg = re.sub(r'^(?:\$\s*)?(?:[A-Za-z_][A-Za-z0-9_]*=\S+\s+)*', '', seg).strip()
+        if re.match(r'^(?:~/|\./)?kbdiag(?:\s|$)', seg):
+            err = _validate_single_cli_invocation(seg, cli_spec, source_label, allow_hidden=allow_hidden)
+            if err:
+                return err
     return None
 
 
@@ -711,10 +848,10 @@ def validate_examples_and_format(repo_root, manifest_path=MANIFEST_PATH, cases_p
 
 PLANNED_L2_PLAYBOOKS = (
     'disk-and-wal',
-    'replication-lag',
+    'ha-and-replication',
     'vacuum-and-freeze',
-    'long-transactions',
-    'routine-patrol',
+    'connections-and-sessions',
+    'patrol-and-inventory',
 )
 
 # Exact transitional coverage exemptions tracked during docs refactor Phase 1.
@@ -730,11 +867,14 @@ TRANSITION_GAPS = frozenset({
             'kbdiag ha summary',
         )
     ),
-    # L3 missing route-scoped local (path, flag) pairs on current compact reference cards (58 EN + 58 ZH = 116)
+    # L3 missing route-scoped local (path, flag) pairs on current compact reference cards (64 EN + 64 ZH = 128)
     *(
         f'l3_flag:{lang}:{path}:{flag}'
         for lang in ('en', 'zh')
         for path, flag in (
+            ('kbdiag check', '--html-raw-sql'),
+            ('kbdiag session', '--app'),
+            ('kbdiag session', '--idle-in-txn-warn'),
             ('kbdiag session', '--limit'),
             ('kbdiag session', '--lock-wait-warn'),
             ('kbdiag session', '--min-xact-age'),
@@ -742,9 +882,13 @@ TRANSITION_GAPS = frozenset({
             ('kbdiag session', '--session-user'),
             ('kbdiag session', '--sort'),
             ('kbdiag session', '--sql-len'),
+            ('kbdiag session', '--state'),
             ('kbdiag session', '--wait-type'),
+            ('kbdiag lock', '--limit'),
             ('kbdiag lock', '--lock-wait-warn'),
             ('kbdiag txn', '--limit'),
+            ('kbdiag txn', '--prepared-warn'),
+            ('kbdiag txn', '--xact-warn'),
             ('kbdiag sql', '--by'),
             ('kbdiag sql', '--limit'),
             ('kbdiag sql', '--sql-db'),
@@ -763,6 +907,7 @@ TRANSITION_GAPS = frozenset({
             ('kbdiag object summary', '--schema'),
             ('kbdiag object table', '--all-schemas'),
             ('kbdiag object table', '--by'),
+            ('kbdiag object table', '--catalog-only'),
             ('kbdiag object table', '--exact'),
             ('kbdiag object table', '--exact-budget'),
             ('kbdiag object table', '--limit'),
@@ -807,8 +952,9 @@ TRANSITION_GAPS = frozenset({
 })
 
 
-def _extract_scoped_route_flags(card_text, top_cmd, cli_spec):
-    """Extract (canonical_path, --flag) pairs attributed to specific routes in examples, scoped rows, or named-route prose."""
+def _extract_card_coverage(card_text, top_cmd, cli_spec):
+    """Extract exact covered canonical paths and route-bound (canonical_path, --flag) pairs without prose-substring or sole-owner fallback."""
+    paths = set()
     pairs = set()
     entries = cli_spec['entries']
     children = cli_spec['children']
@@ -825,12 +971,16 @@ def _extract_scoped_route_flags(card_text, top_cmd, cli_spec):
         cands = []
         if in_fence:
             cand = re.sub(r'^\s*(?:\$\s*)?', '', line)
-            if re.match(r'^(?:~/|\./)?kbdiag\s+\S', cand):
+            if re.search(r'(?:^|\s)(?:~/|\./)?kbdiag(?:\s|$)', cand):
                 cands.append(cand)
         else:
             scoped_row = SCOPED_FLAG_ROW_RE.match(s)
-            if scoped_row and re.fullmatch(r'--[a-z0-9][a-z0-9-]*', scoped_row.group(2)):
-                pairs.add((scoped_row.group(1), scoped_row.group(2)))
+            if scoped_row and LONG_FLAG_TOKEN_RE.fullmatch(scoped_row.group(2)):
+                rpath, rfl = scoped_row.group(1), scoped_row.group(2)
+                if rpath in entries and not entries[rpath]['hidden']:
+                    paths.add(rpath)
+                    if rfl[2:] in entries[rpath]['flags']:
+                        pairs.add((rpath, rfl))
             else:
                 # Only credit prose when a coordinated route list explicitly binds to a flag
                 # (e.g. "Only `vacuum` and `freeze` take `--limit`"), supporting child, family, and full canonical spellings.
@@ -851,44 +1001,54 @@ def _extract_scoped_route_flags(card_text, top_cmd, cli_spec):
                                     pairs.add((rpath, fl))
             for span in re.findall(r'`([^`\n]+)`', line):
                 tok = span.strip()
-                if re.match(r'^(?:~/|\./)?kbdiag\s+\S', tok):
+                if re.match(r'^(?:~/|\./)?kbdiag(?:\s|$)', tok):
                     cands.append(tok)
-        for raw in cands:
-            raw = re.sub(r'\s+#.*$', '', raw).strip()
-            for sep in (' | ', ' > ', ' >> ', ' 2>&1', ' && ', '; '):
-                if sep in raw:
-                    raw = raw.split(sep, 1)[0].strip()
-            m2 = re.match(r'^(?:~/|\./)?kbdiag(?:\s+(.*))?$', raw)
-            if not m2:
-                continue
-            try:
-                toks = shlex.split(m2.group(1) or '')
-            except ValueError:
-                toks = (m2.group(1) or '').split()
-            cur = 'kbdiag'
-            used = set()
-            i = 0
-            while i < len(toks):
-                t = toks[i]
-                if t == '--':
-                    break
-                if t.startswith('-') and t != '-':
-                    fl, has_eq, _ = t.partition('=')
-                    fn = short_flags.get(fl, fl.lstrip('-'))
-                    used.add('--' + fn)
-                    if not has_eq and flag_types.get(fn) and flag_types[fn] != 'bool':
-                        i += 2
-                    else:
+                elif tok.startswith(f'{top_cmd} ') and f'kbdiag {tok}' in entries and not entries[f'kbdiag {tok}']['hidden']:
+                    paths.add(f'kbdiag {tok}')
+        for raw_line in cands:
+            raw_line = re.sub(r'\s+#.*$', '', raw_line).strip()
+            for seg in _split_shell_segments(raw_line):
+                seg = re.sub(r'^(?:\$\s*)?(?:[A-Za-z_][A-Za-z0-9_]*=\S+\s+)*', '', seg).strip()
+                seg = re.sub(r'\s+(?:2>&1|2>/dev/null|>>?\s*\S+).*$', '', seg).strip()
+                m2 = re.match(r'^(?:~/|\./)?kbdiag(?:\s+(.*))?$', seg)
+                if not m2:
+                    continue
+                try:
+                    toks = shlex.split(m2.group(1) or '')
+                except ValueError:
+                    toks = (m2.group(1) or '').split()
+                cur = 'kbdiag'
+                used = set()
+                i = 0
+                while i < len(toks):
+                    t = toks[i]
+                    if t == '--':
+                        break
+                    if t.startswith('-') and t != '-':
+                        fl, has_eq, _ = t.partition('=')
+                        fn = _resolve_flag_token(fl, short_flags)
+                        if fn is not None:
+                            used.add('--' + fn)
+                            if not has_eq and flag_types.get(fn) and flag_types[fn] != 'bool':
+                                i += 2
+                                continue
                         i += 1
-                else:
-                    nxt = children.get(cur, {}).get(t)
-                    if nxt:
-                        cur = nxt
-                    i += 1
-            if cur != 'kbdiag':
-                for fl in used:
-                    pairs.add((cur, fl))
-    return pairs
+                    else:
+                        nxt = children.get(cur, {}).get(t)
+                        if nxt:
+                            cur = nxt
+                        i += 1
+                if cur != 'kbdiag' and cur in entries and not entries[cur]['hidden']:
+                    paths.add(cur)
+                    for fl in used:
+                        if fl[2:] in entries[cur]['flags']:
+                            pairs.add((cur, fl))
+    return paths, pairs
+
+
+def _extract_scoped_route_flags(card_text, top_cmd, cli_spec):
+    """Compatibility wrapper returning route-bound (canonical_path, --flag) pairs."""
+    return _extract_card_coverage(card_text, top_cmd, cli_spec)[1]
 
 
 def compute_coverage_gaps(repo_root, manifest_path=MANIFEST_PATH, cases_path=CASES_PATH):
@@ -903,38 +1063,22 @@ def compute_coverage_gaps(repo_root, manifest_path=MANIFEST_PATH, cases_path=CAS
     cases = json.loads(cases_path.read_text(encoding='utf-8')) if cases_path.is_file() else []
     case_ids = [c['id'] for c in cases]
 
-    family_flag_routes = {}
-    for e in visible_non_root:
-        top = e['path'].split()[1]
-        for lf in e.get('local_flags') or []:
-            family_flag_routes.setdefault((top, lf['name']), []).append(e['path'])
-
     for lang, suffix in (('en', '.md'), ('zh', '.zh.md')):
         # 1. L3 visible non-root paths (36) & route-scoped local (path, flag) pairs (84)
-        card_cache = {}
-        scoped_cache = {}
+        coverage_cache = {}
         for e in visible_non_root:
-            parts = e['path'].split()
-            top = parts[1]
-            sub = ' '.join(parts[1:])
-            if top not in card_cache:
+            top = e['path'].split()[1]
+            if top not in coverage_cache:
                 card_path = repo_root / f'content/docs/reference/{top}{suffix}'
                 text = card_path.read_text(encoding='utf-8') if card_path.is_file() else ''
-                card_cache[top] = text
-                scoped_cache[top] = _extract_scoped_route_flags(text, top, cli_spec)
-            card_text = card_cache[top]
-            scoped_pairs = scoped_cache[top]
-            if sub not in card_text and e['path'] not in card_text:
+                coverage_cache[top] = _extract_card_coverage(text, top, cli_spec)
+            covered_paths, scoped_pairs = coverage_cache[top]
+            if e['path'] not in covered_paths:
                 gaps.add(f'l3_path:{lang}:{e["path"]}')
             for lf in e.get('local_flags') or []:
                 fname = f'--{lf["name"]}'
-                if (e['path'], fname) in scoped_pairs:
-                    continue
-                # A prose mention covers a route unambiguously only when no sibling route in the same family declares that flag.
-                sole_owner = len(family_flag_routes[(top, lf['name'])]) == 1
-                if sole_owner and re.search(rf'(?<![A-Za-z0-9-]){re.escape(fname)}(?![A-Za-z0-9-])', card_text):
-                    continue
-                gaps.add(f'l3_flag:{lang}:{e["path"]}:{fname}')
+                if (e['path'], fname) not in scoped_pairs:
+                    gaps.add(f'l3_flag:{lang}:{e["path"]}:{fname}')
 
         # 2. L4 global flags (10) in cli-reference
         cli_ref_path = repo_root / f'content/docs/cli-reference{suffix}'
