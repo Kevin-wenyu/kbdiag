@@ -214,7 +214,7 @@ class DraftBindingTests(unittest.TestCase):
         self.assertEqual(self.actions, ["notes", "edit"])
         self.assertIn("DBA notes", self.body)
         self.assertNotIn("Verification: pending", self.body)
-        self.assertIn(f"Verified: 226/226 matrix PASS on KES V8R6 + V9R2 (Oracle compatibility matrix, database_mode=oracle, builds V008R006C009B0014 and V009R002C016, linux/arm64 SHA-256 {hashlib.sha256(b'arm64').hexdigest()})", self.body)
+        self.assertIn(f"Verified: 226/226 matrix PASS on KES V8R6 + V9R2 (linux/arm64 SHA-256 {hashlib.sha256(b'arm64').hexdigest()})", self.body.splitlines())
 
     def test_tag_moves_during_final_draft_read(self):
         self.change = "tag"
