@@ -3,7 +3,6 @@
     "hero",
     "code-plate",
     "cards",
-    "capabilities",
     "faq",
     "cta"
   ],
@@ -21,12 +20,12 @@
       {
         "words": [
           {
-            "text": "给结论、给证据、给下一步"
+            "text": "只读诊断"
           }
         ]
       }
     ],
-    "lead": "面向 KES V8R6 + V9R2 的单静态二进制只读诊断工具。12 个规范命令、6 组正交入口，出事沿证据链速查，日常用低锁目录估算摸底。",
+    "lead": "先用 status 看实例状态，再从 12 个规范命令中选一个追查原因。",
     "actions": [
       {
         "label": "快速开始",
@@ -47,14 +46,14 @@
     ]
   },
   "code-plate": {
-    "eyebrow": "回归测试夹具",
-    "title": "分区树输出示例",
-    "desc": "按叶子所在的 schema 估算容量。partition_tree.txt.golden",
+    "eyebrow": "回归测试夹具节选",
+    "title": "一条命令检查十个域",
+    "desc": "kbdiag check 显示证据覆盖率，不验证可恢复性。 · check_ok.txt.golden",
     "lang": "text",
-    "code": "object partition OK  primary  system@local  db=test  1970-01-01 00:00:00Z\n\nPARTITION SUMMARY\n  Counts   : roots=1  branches=2  leaves=5\n  Scope    : non-system  descendants=all schemas\n  Estimate : Leaf heap estimates only (relpages). Parent/branch pages, indexes and TOAST excluded.\n  xpart_p.audit24_trade [root] RANGE (trade_day)\n    depth=2 direct=3 level2=4 branches=2 leaves=5 default=true cross_schema=true\n    tree=88 kB  in_scope=88 kB\n\nPARTITION TREE\n  xpart_p.audit24_trade [root] RANGE (trade_day) direct=3 level2=4 branches=2 leaves=5\n    xpart_p.audit24_jan [branch] HASH (account_id) direct=2 level2=0 branches=0 leaves=2 FOR VALUES FROM (20260101) TO\n      (20260201)\n      xpart_p.audit24_h0 [leaf] 16 kB  FOR VALUES WITH (modulus 2, remainder 0)\n      xpart_c.audit24_h1 [leaf] 32 kB  FOR VALUES WITH (modulus 2, remainder 1)\n    xpart_c.audit24_feb [branch] LIST (region) direct=2 level2=0 branches=0 leaves=2 FOR VALUES FROM (20260201) TO\n      (20260301)\n      xpart_c.audit24_east [leaf] 8192 bytes  FOR VALUES IN (1, 2)\n      xpart_p.audit24_other [leaf] 8192 bytes  DEFAULT\n    xpart_c.audit24_default [leaf] 24 kB  DEFAULT\n\nCAPACITY BY LEAF SCHEMA\n  xpart_c  leaves=3  heap=64 kB\n  xpart_p  leaves=2  heap=24 kB"
+    "code": "check OK  primary  system@local  2026-09-27 21:20:09+08\n\nSUMMARY\n  version  : KingbaseES V008R006C009B0014\n  findings : 0 FAIL, 0 WARN\n  recovery : unverified (coverage measures evidence only)\n  coverage : 10/10 covered, 0 missing"
   },
   "cards": {
-    "eyebrow": "6 组正交入口",
+    "eyebrow": "命令手册",
     "title": "12 个命令，6 组入口",
     "columns": 3,
     "items": [
@@ -96,100 +95,28 @@
       }
     ]
   },
-  "capabilities": {
-    "eyebrow": "面向生产级 KES 运维",
-    "title": "高锁争用下依然安全，盲区从不伪装 OK",
-    "items": [
-      {
-        "ref": "01 / 只读与低锁采集",
-        "title": "DDL 持锁场景下的零侵入诊断",
-        "bullets": [
-          "强制只读事务、500ms lock_timeout 与单连接串行，绝不执行写操作或 EXPLAIN ANALYZE。",
-          "使用 --catalog-only 跳过单表大小和索引定义查询。"
-        ],
-        "url": "docs/reference/object/",
-        "visual": {
-          "type": "code",
-          "title": "低锁逃生阀",
-          "lines": [
-            {
-              "text": "kbdiag object table app.orders --catalog-only"
-            },
-            {
-              "text": "kbdiag object partition --by=size"
-            }
-          ]
-        }
-      },
-      {
-        "ref": "02 / 深度证据链",
-        "title": "复合分区树、锁等待链与事务地平线深钻",
-        "bullets": [
-          "多级 RANGE/HASH/LIST 分区零重复计容，跨 schema 缺失叶子强制标缺口并降级 UNKNOWN。",
-          "沿 lock --tree 锁定源头持锁会话，用 txn 拆解 2PC、复制槽与备库反馈 xmin 持有者。"
-        ],
-        "url": "docs/scenarios/lock-waits/",
-        "visual": {
-          "type": "code",
-          "title": "排障深钻",
-          "lines": [
-            {
-              "text": "kbdiag lock --tree"
-            },
-            {
-              "text": "kbdiag txn"
-            },
-            {
-              "text": "kbdiag object partition app.trade --tree --bounds"
-            }
-          ]
-        }
-      },
-      {
-        "ref": "03 / 离线巡检与自动化",
-        "title": "零 JS 离线 HTML 报告与标准退出码",
-        "bullets": [
-          "一条命令完成有界十域健康巡检，原子落盘 0600 权限、带 CSP 头的离线 HTML 报告。",
-          "稳定 JSON 契约与 Nagios 退出码（0 OK / 1 WARN / 2 FAIL / 3 UNKNOWN）直接对接监控脚本。"
-        ],
-        "url": "docs/reference/check/",
-        "visual": {
-          "type": "code",
-          "title": "巡检与自动化",
-          "lines": [
-            {
-              "text": "kbdiag check --html ./patrol.html"
-            },
-            {
-              "text": "kbdiag status --json"
-            }
-          ]
-        }
-      }
-    ]
-  },
   "faq": {
     "title": "常见问题",
     "style": "flat",
     "items": [
       {
-        "question": "数据库主机需要预装什么环境？",
-        "answer": "只需拷入单个 kbdiag 静态二进制。它直连 KingbaseES 线协议，不依赖 ksql、Python 或任何外部运行库。"
+        "question": "会加锁吗？",
+        "answer": "诊断只读，默认盘点用目录估算。--exact 和单对象查询可能获取关系锁。"
       },
       {
-        "question": "会阻塞线上业务或修改数据库状态吗？",
-        "answer": "诊断不写数据库。默认盘点使用低锁目录估算，避免逐表获取大小测量锁。--exact 和单对象查询可能获取关系锁。每个连接设置 lock_timeout=500ms。"
+        "question": "能直接分享输出吗？",
+        "answer": "请先检查。终端可能显示账号可见的 SQL 和字面量，check --html 默认隐藏 SQL。"
       },
       {
-        "question": "支持哪些 KingbaseES 版本与部署形态？",
-        "answer": "主备矩阵实测 KES V8R6（V008R006C009B0014）和 V9R2（V009R002C016），均为 Oracle 兼容模式（database_mode=oracle）。其他兼容模式尚未完成同等级矩阵验证。"
+        "question": "实测范围是什么？",
+        "answer": "主备矩阵实测 KES V8R6（V008R006C009B0014）和 V9R2（V009R002C016），仅限 Oracle 兼容模式（database_mode=oracle）。"
       }
     ]
   },
   "cta": {
-    "title": "30 秒完成第一次 KingbaseES 现场体检",
-    "text": "拷入单个静态二进制，运行 status 看首屏，再用 check --html 导出离线巡检报告。",
-    "label": "打开快速开始",
+    "title": "第一次检查",
+    "text": "连上实例，沿告警查原因。",
+    "label": "快速开始",
     "url": "docs/get-started/",
     "style": "primary"
   }

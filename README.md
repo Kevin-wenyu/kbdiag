@@ -1,113 +1,68 @@
 # kbdiag
 
-Read-only CLI diagnostics and baseline inventory for **KingbaseES (KES V8R6 + V9R2)** — one static binary, 12 canonical commands: a verdict, the evidence, and the next step.
+Check **KingbaseES (KES V8R6 + V9R2)** from one read-only CLI and trace a warning to the session behind it.
 
-**English** | [简体中文](README.zh-CN.md)
-
-[![CI](https://github.com/Kevin-wenyu/kbdiag/actions/workflows/ci.yml/badge.svg)](https://github.com/Kevin-wenyu/kbdiag/actions/workflows/ci.yml)
-[![Docs](https://github.com/Kevin-wenyu/kbdiag/actions/workflows/github-pages.yaml/badge.svg)](https://kevin-wenyu.github.io/kbdiag/)
 [![Go](https://img.shields.io/badge/Go-1.27.1%2B-00ADD8?logo=go&logoColor=white)](go.mod)
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![KingbaseES](https://img.shields.io/badge/KingbaseES-V8R6%20%7C%20V9R2-1f6feb)](docs/queries.md)
 
-> **Full Documentation & Field Guides**: **[https://kevin-wenyu.github.io/kbdiag/](https://kevin-wenyu.github.io/kbdiag/)**
+**English** | [简体中文](README.zh-CN.md) · [Quick start](https://kevin-wenyu.github.io/kbdiag/docs/get-started/)
 
-## Why kbdiag
+## Install
 
-- **Single static binary, zero host dependencies**: Speaks the KingbaseES wire protocol directly — no `ksql`, Python, or runtime required. Copy one binary to the DB host and run.
-- Diagnostics never write to the database. Default inventory uses catalog estimates to avoid taking size-measurement locks on every table. `--exact` and individual object lookups can acquire relation locks. Each connection sets `lock_timeout=500ms`.
-- **KES V8R6 & V9R2 adaptive**: Probes server capabilities instead of guessing versions; handles 32-bit/64-bit XIDs, standalone nodes, and `repmgr` primary/standby clusters with honest `UNKNOWN`/`redacted` degradation.
+Linux (amd64/arm64) — download the matching [release](https://github.com/Kevin-wenyu/kbdiag/releases), rename it `kbdiag` and run `chmod +x kbdiag`.
 
-The primary/standby matrix used KES V8R6 (`V008R006C009B0014`) and V9R2 (`V009R002C016`) in Oracle compatibility mode (`database_mode=oracle`). Other compatibility modes have not had equivalent matrix testing.
+macOS or Linux — from the repository root with Go 1.27.1+, run `CGO_ENABLED=0 go build -o kbdiag ./cmd/kbdiag`.
 
-## Install & Quick Start
+Verify with `./kbdiag --version`. Local builds default to `dev`.
 
-Download a prebuilt Linux static binary (`linux/amd64` or `linux/arm64`) from [GitHub Releases](https://github.com/Kevin-wenyu/kbdiag/releases), or build from source:
+## First check
 
-```bash
-CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o kbdiag ./cmd/kbdiag
-```
-
-Build with Go 1.27.1+ and set `GOARCH=arm64` for Linux ARM64. Check `./kbdiag --version` on the target host. This build prints `dev` without a version injected via `-ldflags`.
-
-Copy `kbdiag` to the database host and run as the `kingbase` OS user (local `/tmp/.s.KINGBASE.54321` socket by default):
+On the database host, check the instance, review ten health domains and list sessions.
 
 ```bash
-./kbdiag status                                                       # first look: role, connections (incl self), client activity (excl self), lag, local disk
-./kbdiag lock --tree                                                  # blocking chains and root blockers
-./kbdiag object partition -d app sales.trade --tree --bounds          # catalog-based composite partition tree & bounds
-./kbdiag wal retention                                                # slots, archive backlog, and WAL retention
-./kbdiag check --html ./patrol.html                                   # bounded 10-domain patrol + zero-JS offline HTML
+./kbdiag status
+./kbdiag check
+./kbdiag session
 ```
 
-**Exit codes (Nagios convention)**: `0` OK · `1` WARN · `2` FAIL · `3` UNKNOWN · `64` Usage error · `69` Unreachable
+`10/10` means all domains have evidence. Recovery remains unverified.
 
-In v2.5, `status` also checks long transactions, lock wait duration, a separate WAL filesystem, synchronous replication, slots and archiving. New alerts or missing evidence can change exit codes. Review `status --json` when upgrading monitoring scripts.
-
-## Minimum access
-
-Start with a dedicated read-only login and `CONNECT` on the target database. A name such as `kbdiag_ro` grants no special access. Review the gaps in `redacted[]` and skipped probes before requesting additional access.
-
-- For other users’ activity, consider `sys_monitor`. For restricted settings, check `sys_read_all_settings` or `pg_read_all_settings` where available.
-- Request `SELECT` only on required sequences. For repmgr, check access to its database, schema, `repmgr.nodes` and `repmgr.events`.
-- Check execution rights on `sys_ls_waldir()` and `sys_ls_archive_statusdir()` separately. Accept partial coverage when access is unnecessary.
-
-Avoid `SUPERUSER` and write privileges. This is a permission checklist. No grant script has been retested for this release.
-
-## Partition tree example
-
-`kbdiag object partition -d test xpart_p.audit24_trade --tree --bounds --group-by schema`
-
-Regression fixture `internal/scenario/testdata/partition_tree.txt.golden`
+Regression fixture excerpt · [check_ok.txt.golden](internal/scenario/testdata/check_ok.txt.golden)
 
 ```text
-object partition OK  primary  system@local  db=test  1970-01-01 00:00:00Z
+check OK  primary  system@local  2026-09-27 21:20:09+08
 
-PARTITION SUMMARY
-  Counts   : roots=1  branches=2  leaves=5
-  Scope    : non-system  descendants=all schemas
-  Estimate : Leaf heap estimates only (relpages). Parent/branch pages, indexes and TOAST excluded.
-  xpart_p.audit24_trade [root] RANGE (trade_day)
-    depth=2 direct=3 level2=4 branches=2 leaves=5 default=true cross_schema=true
-    tree=88 kB  in_scope=88 kB
-
-PARTITION TREE
-  xpart_p.audit24_trade [root] RANGE (trade_day) direct=3 level2=4 branches=2 leaves=5
-    xpart_p.audit24_jan [branch] HASH (account_id) direct=2 level2=0 branches=0 leaves=2 FOR VALUES FROM (20260101) TO
-      (20260201)
-      xpart_p.audit24_h0 [leaf] 16 kB  FOR VALUES WITH (modulus 2, remainder 0)
-      xpart_c.audit24_h1 [leaf] 32 kB  FOR VALUES WITH (modulus 2, remainder 1)
-    xpart_c.audit24_feb [branch] LIST (region) direct=2 level2=0 branches=0 leaves=2 FOR VALUES FROM (20260201) TO
-      (20260301)
-      xpart_c.audit24_east [leaf] 8192 bytes  FOR VALUES IN (1, 2)
-      xpart_p.audit24_other [leaf] 8192 bytes  DEFAULT
-    xpart_c.audit24_default [leaf] 24 kB  DEFAULT
-
-CAPACITY BY LEAF SCHEMA
-  xpart_c  leaves=3  heap=64 kB
-  xpart_p  leaves=2  heap=24 kB
+SUMMARY
+  version  : KingbaseES V008R006C009B0014
+  findings : 0 FAIL, 0 WARN
+  recovery : unverified (coverage measures evidence only)
+  coverage : 10/10 covered, 0 missing
 ```
 
 ## Commands
 
 <!-- GENERATED:CLI-COMMANDS-EN:START -->
-**12** canonical top-level commands across 6 groups (matching `kbdiag --help`):
-
-| Command | Subcommands & Scope | Docs |
+| Command | Subcommands and mode | Guide |
 |---|---|---|
-| `status` | `sample` · Both | [Guide](https://kevin-wenyu.github.io/kbdiag/docs/reference/status/) |
-| `check` | Both | [Guide](https://kevin-wenyu.github.io/kbdiag/docs/reference/check/) |
-| `session` | `[pid]`, `waits`, `progress` · Triage | [Guide](https://kevin-wenyu.github.io/kbdiag/docs/reference/session/) |
-| `lock` | `[pid]` · Triage | [Guide](https://kevin-wenyu.github.io/kbdiag/docs/reference/lock/) |
-| `txn` | Triage | [Guide](https://kevin-wenyu.github.io/kbdiag/docs/reference/txn/) |
-| `sql` | `top`, `show [signed-int64]` · Both | [Guide](https://kevin-wenyu.github.io/kbdiag/docs/reference/sql/) |
-| `space` | `db [name]`, `tablespace [name]` · Both | [Guide](https://kevin-wenyu.github.io/kbdiag/docs/reference/space/) |
-| `object` | `summary`, `table [name]`, `partition [name]`, `index [name]`, `seq [name]` · Both | [Guide](https://kevin-wenyu.github.io/kbdiag/docs/reference/object/) |
-| `maint` | `summary`, `vacuum`, `freeze` · Both | [Guide](https://kevin-wenyu.github.io/kbdiag/docs/reference/maint/) |
-| `wal` | `archive`, `checkpoint`, `retention` · Triage | [Guide](https://kevin-wenyu.github.io/kbdiag/docs/reference/wal/) |
-| `ha` | `summary`, `repl`, `slots [name]`, `cluster` · Both | [Guide](https://kevin-wenyu.github.io/kbdiag/docs/reference/ha/) |
-| `server` | `params`, `license` · Inventory | [Guide](https://kevin-wenyu.github.io/kbdiag/docs/reference/server/) |
+| `status` | `sample` · Both | [Instance health](https://kevin-wenyu.github.io/kbdiag/docs/reference/status/) |
+| `check` | Both | [Health report](https://kevin-wenyu.github.io/kbdiag/docs/reference/check/) |
+| `session` | `[pid]`, `waits`, `progress` · Triage | [Active sessions](https://kevin-wenyu.github.io/kbdiag/docs/reference/session/) |
+| `lock` | `[pid]` · Triage | [Blockers](https://kevin-wenyu.github.io/kbdiag/docs/reference/lock/) |
+| `txn` | Triage | [Long transactions](https://kevin-wenyu.github.io/kbdiag/docs/reference/txn/) |
+| `sql` | `top`, `show [signed-int64]` · Both | [Costly SQL](https://kevin-wenyu.github.io/kbdiag/docs/reference/sql/) |
+| `space` | `db [name]`, `tablespace [name]` · Both | [Disk usage](https://kevin-wenyu.github.io/kbdiag/docs/reference/space/) |
+| `object` | `summary`, `table [name]`, `partition [name]`, `index [name]`, `seq [name]` · Both | [Tables and indexes](https://kevin-wenyu.github.io/kbdiag/docs/reference/object/) |
+| `maint` | `summary`, `vacuum`, `freeze` · Both | [Vacuum and freeze](https://kevin-wenyu.github.io/kbdiag/docs/reference/maint/) |
+| `wal` | `archive`, `checkpoint`, `retention` · Triage | [WAL retention](https://kevin-wenyu.github.io/kbdiag/docs/reference/wal/) |
+| `ha` | `summary`, `repl`, `slots [name]`, `cluster` · Both | [Replication](https://kevin-wenyu.github.io/kbdiag/docs/reference/ha/) |
+| `server` | `params`, `license` · Inventory | [Settings and license](https://kevin-wenyu.github.io/kbdiag/docs/reference/server/) |
 <!-- GENERATED:CLI-COMMANDS-EN:END -->
 
-- **Full flags, connection options & compatibility aliases**: [CLI Reference](https://kevin-wenyu.github.io/kbdiag/docs/cli-reference/) · [Command Matrix](https://kevin-wenyu.github.io/kbdiag/docs/command-matrix/)
-- **Query catalog, safety red lines & security policy**: [docs/queries.md](docs/queries.md) · [SECURITY.md](SECURITY.md) · [MIT License](LICENSE)
+## Scope and safety
+
+Use a read-only login with `CONNECT`. The CLI can show SQL and literals your account can read. `check --html` hides SQL by default. Inventory uses catalog estimates, but `--exact` and single-object lookups may take relation locks.
+
+The primary/standby matrix covers KES V8R6 (`V008R006C009B0014`) and V9R2 (`V009R002C016`) in Oracle mode (`database_mode=oracle`) only.
+
+[Queries and privileges](docs/queries.md) · [Security](SECURITY.md) · [Read results](https://kevin-wenyu.github.io/kbdiag/docs/get-started/reading-results/) · [All flags](https://kevin-wenyu.github.io/kbdiag/docs/cli-reference/)

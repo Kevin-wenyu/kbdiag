@@ -3,7 +3,6 @@
     "hero",
     "code-plate",
     "cards",
-    "capabilities",
     "faq",
     "cta"
   ],
@@ -21,12 +20,12 @@
       {
         "words": [
           {
-            "text": "Read-only diagnostics, built for incidents"
+            "text": "Read-only diagnostics"
           }
         ]
       }
     ],
-    "lead": "One static binary for KES V8R6 + V9R2. 12 canonical commands across 6 orthogonal groups: a verdict, the evidence, and the next step.",
+    "lead": "Start with status, then choose from 12 canonical commands to investigate.",
     "actions": [
       {
         "label": "Quick Start",
@@ -47,14 +46,14 @@
     ]
   },
   "code-plate": {
-    "eyebrow": "REGRESSION FIXTURE",
-    "title": "Partition tree example",
-    "desc": "Estimated heap by leaf schema. partition_tree.txt.golden",
+    "eyebrow": "REGRESSION FIXTURE EXCERPT",
+    "title": "One check, ten domains",
+    "desc": "kbdiag check reports coverage separately from recovery readiness. · check_ok.txt.golden",
     "lang": "text",
-    "code": "object partition OK  primary  system@local  db=test  1970-01-01 00:00:00Z\n\nPARTITION SUMMARY\n  Counts   : roots=1  branches=2  leaves=5\n  Scope    : non-system  descendants=all schemas\n  Estimate : Leaf heap estimates only (relpages). Parent/branch pages, indexes and TOAST excluded.\n  xpart_p.audit24_trade [root] RANGE (trade_day)\n    depth=2 direct=3 level2=4 branches=2 leaves=5 default=true cross_schema=true\n    tree=88 kB  in_scope=88 kB\n\nPARTITION TREE\n  xpart_p.audit24_trade [root] RANGE (trade_day) direct=3 level2=4 branches=2 leaves=5\n    xpart_p.audit24_jan [branch] HASH (account_id) direct=2 level2=0 branches=0 leaves=2 FOR VALUES FROM (20260101) TO\n      (20260201)\n      xpart_p.audit24_h0 [leaf] 16 kB  FOR VALUES WITH (modulus 2, remainder 0)\n      xpart_c.audit24_h1 [leaf] 32 kB  FOR VALUES WITH (modulus 2, remainder 1)\n    xpart_c.audit24_feb [branch] LIST (region) direct=2 level2=0 branches=0 leaves=2 FOR VALUES FROM (20260201) TO\n      (20260301)\n      xpart_c.audit24_east [leaf] 8192 bytes  FOR VALUES IN (1, 2)\n      xpart_p.audit24_other [leaf] 8192 bytes  DEFAULT\n    xpart_c.audit24_default [leaf] 24 kB  DEFAULT\n\nCAPACITY BY LEAF SCHEMA\n  xpart_c  leaves=3  heap=64 kB\n  xpart_p  leaves=2  heap=24 kB"
+    "code": "check OK  primary  system@local  2026-09-27 21:20:09+08\n\nSUMMARY\n  version  : KingbaseES V008R006C009B0014\n  findings : 0 FAIL, 0 WARN\n  recovery : unverified (coverage measures evidence only)\n  coverage : 10/10 covered, 0 missing"
   },
   "cards": {
-    "eyebrow": "SIX ORTHOGONAL GROUPS",
+    "eyebrow": "COMMAND GUIDE",
     "title": "12 commands, 6 groups",
     "columns": 3,
     "items": [
@@ -96,100 +95,28 @@
       }
     ]
   },
-  "capabilities": {
-    "eyebrow": "BUILT FOR PRODUCTION KES",
-    "title": "Safe under lock storms, honest about blind spots",
-    "items": [
-      {
-        "ref": "01 / READ-ONLY & LOW-LOCK",
-        "title": "Zero-mutation guardrails under DDL locks",
-        "bullets": [
-          "Forces read-only transactions, 500ms lock_timeout, and a single serial connection.",
-          "Use --catalog-only to skip single-table size and index definition lookups."
-        ],
-        "url": "docs/reference/object/",
-        "visual": {
-          "type": "code",
-          "title": "catalog-only inspection",
-          "lines": [
-            {
-              "text": "kbdiag object table app.orders --catalog-only"
-            },
-            {
-              "text": "kbdiag object partition --by=size"
-            }
-          ]
-        }
-      },
-      {
-        "ref": "02 / DEEP EVIDENCE CHAINS",
-        "title": "Composite partitions, blocking trees & XID horizons",
-        "bullets": [
-          "Trace multi-level RANGE/HASH/LIST partitions with zero double-counting and cross-schema gap detection.",
-          "Follow lock --tree to blocker PIDs and txn to 2PC, slot, and feedback xmin holders."
-        ],
-        "url": "docs/scenarios/lock-waits/",
-        "visual": {
-          "type": "code",
-          "title": "triage drilldown",
-          "lines": [
-            {
-              "text": "kbdiag lock --tree"
-            },
-            {
-              "text": "kbdiag txn"
-            },
-            {
-              "text": "kbdiag object partition app.trade --tree --bounds"
-            }
-          ]
-        }
-      },
-      {
-        "ref": "03 / PATROL & AUTOMATION",
-        "title": "Zero-JS offline HTML and Nagios exit codes",
-        "bullets": [
-          "One command runs a bounded 10-domain patrol and writes a CSP-hardened 0600 HTML report.",
-          "Stable JSON schemas and Nagios exit codes (0 OK, 1 WARN, 2 FAIL, 3 UNKNOWN) fit any alert pipeline."
-        ],
-        "url": "docs/reference/check/",
-        "visual": {
-          "type": "code",
-          "title": "patrol & automation",
-          "lines": [
-            {
-              "text": "kbdiag check --html ./patrol.html"
-            },
-            {
-              "text": "kbdiag status --json"
-            }
-          ]
-        }
-      }
-    ]
-  },
   "faq": {
     "title": "Frequently Asked Questions",
     "style": "flat",
     "items": [
       {
-        "question": "What needs to be installed on the database host?",
-        "answer": "Nothing besides the kbdiag binary. It speaks the KingbaseES wire protocol directly with no ksql, Python, or external driver dependency."
+        "question": "Can a check take locks?",
+        "answer": "Diagnostics are read-only. Inventory uses catalog estimates by default, but --exact and individual object queries can take relation locks."
       },
       {
-        "question": "Can kbdiag block traffic or modify my database?",
-        "answer": "Diagnostics never write to the database. Default inventory uses catalog estimates to avoid taking size-measurement locks on every table. --exact and individual object lookups can acquire relation locks. Each connection sets lock_timeout=500ms."
+        "question": "Can I share the output?",
+        "answer": "Review it first. The CLI can show SQL and literals your account can read, while check --html hides SQL by default."
       },
       {
-        "question": "Which KingbaseES versions and topologies are supported?",
-        "answer": "The primary/standby matrix used KES V8R6 (V008R006C009B0014) and V9R2 (V009R002C016) in Oracle compatibility mode (database_mode=oracle). Other compatibility modes have not had equivalent matrix testing."
+        "question": "Which versions were tested?",
+        "answer": "The primary/standby matrix covers KES V8R6 (V008R006C009B0014) and V9R2 (V009R002C016) in Oracle mode (database_mode=oracle) only."
       }
     ]
   },
   "cta": {
-    "title": "Inspect your first KingbaseES instance in 30 seconds",
-    "text": "Drop one static binary onto a KES V8R6 or V9R2 host, run status, and export a bounded offline HTML patrol.",
-    "label": "Open Quick Start",
+    "title": "Run your first check",
+    "text": "Connect to an instance and follow a warning.",
+    "label": "Get started",
     "url": "docs/get-started/",
     "style": "primary"
   }

@@ -173,24 +173,28 @@ def command_subroutes_summary(entry: dict, subcommands: list[dict], zh: bool) ->
     return mode
 
 
+GUIDE_LABELS = {
+    "status": ("Instance health", "看实例状态"),
+    "check": ("Health report", "做十域巡检"),
+    "session": ("Active sessions", "查活动会话"),
+    "lock": ("Blockers", "找阻塞源"),
+    "txn": ("Long transactions", "查长事务"),
+    "sql": ("Costly SQL", "找高开销 SQL"),
+    "space": ("Disk usage", "看磁盘余量"),
+    "object": ("Tables and indexes", "查表与索引"),
+    "maint": ("Vacuum and freeze", "查清理与冻结"),
+    "wal": ("WAL retention", "查 WAL 积压"),
+    "ha": ("Replication", "看主备复制"),
+    "server": ("Settings and license", "查参数与授权"),
+}
+
+
 def render_readme_table(manifest: dict, zh: bool) -> str:
-    total = len(manifest["top_order"])
-    group_count = len(manifest["groups"])
     lang_prefix = "/zh" if zh else ""
-    if zh:
-        lines = [
-            f"共 **{total}** 个规范顶层命令（{group_count} 组，与 `kbdiag --help` 一致）：",
-            "",
-            "| 命令 | 子命令与定位 | 实战卡 |",
-            "|---|---|---|",
-        ]
-    else:
-        lines = [
-            f"**{total}** canonical top-level commands across {group_count} groups (matching `kbdiag --help`):",
-            "",
-            "| Command | Subcommands & Scope | Docs |",
-            "|---|---|---|",
-        ]
+    lines = [
+        "| 命令 | 子命令与用途 | 手册 |" if zh else "| Command | Subcommands and mode | Guide |",
+        "|---|---|---|",
+    ]
 
     for g in manifest["groups"]:
         for cmd in g["commands"]:
@@ -198,7 +202,7 @@ def render_readme_table(manifest: dict, zh: bool) -> str:
             subs = manifest["sub_cmds"].get(name, [])
             summary = command_subroutes_summary(cmd, subs, zh)
             doc_url = f"{DOCS_BASE_URL}{lang_prefix}/docs/reference/{name}/"
-            doc_label = "查看文档" if zh else "Guide"
+            doc_label = GUIDE_LABELS[name][int(zh)]
             lines.append(f"| `{name}` | {summary} | [{doc_label}]({doc_url}) |")
 
     return "\n".join(lines)
@@ -413,14 +417,10 @@ def render_home_yaml(existing_text: str, manifest: dict, zh: bool) -> str:
     total = len(manifest["top_order"])
     group_count = len(manifest["groups"])
     if zh:
-        data["hero"]["lead"] = (
-            f"面向 KES V8R6 + V9R2 的单静态二进制只读诊断工具。{total} 个规范命令、{group_count} 组正交入口，出事沿证据链速查，日常用低锁目录估算摸底。"
-        )
+        data["hero"]["lead"] = f"先用 status 看实例状态，再从 {total} 个规范命令中选一个追查原因。"
         data["cards"]["title"] = f"{total} 个命令，{group_count} 组入口"
     else:
-        data["hero"]["lead"] = (
-            f"One static binary for KES V8R6 + V9R2. {total} canonical commands across {group_count} orthogonal groups: a verdict, the evidence, and the next step."
-        )
+        data["hero"]["lead"] = f"Start with status, then choose from {total} canonical commands to investigate."
         data["cards"]["title"] = f"{total} commands, {group_count} groups"
 
     items = []
