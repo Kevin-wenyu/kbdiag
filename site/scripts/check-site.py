@@ -178,7 +178,8 @@ def validate_reconciliation(repo_root, manifest_path=MANIFEST_PATH):
         for idx, (item, grp) in enumerate(zip(items, groups)):
             want_title = grp['title'] if lang == 'en' else GROUP_ZH.get(grp['id'], '')
             want_url = f'docs/reference/#group-{idx}'
-            got_cmds = [c.strip() for c in item.get('desc', '').split(',') if c.strip()]
+            cmd_part = item.get('desc', '').split(' — ', 1)[0]
+            got_cmds = [c.strip() for c in cmd_part.split(',') if c.strip()]
             if item.get('title') != want_title:
                 errors.append(f'{rel}: card[{idx}] title {item.get("title")!r} != {want_title!r}')
             if item.get('url') != want_url:

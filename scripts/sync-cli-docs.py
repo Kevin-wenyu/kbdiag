@@ -35,6 +35,24 @@ GROUP_ICONS = {
     "server": "fa-solid fa-server",
 }
 
+GROUP_NOTE_EN = {
+    "entry": "Instance first look and 10-domain patrol",
+    "runtime": "Sessions, lock blockers, and XID horizon",
+    "workload": "Cumulative costly SQL and statement details",
+    "storage": "Disk usage, objects/partitions, vacuum and freeze",
+    "durability": "WAL retention, archiving, and checkpoints",
+    "server": "Replication, slots, repmgr cluster, settings and license",
+}
+
+GROUP_NOTE_ZH = {
+    "entry": "实例首屏与十域巡检",
+    "runtime": "会话、锁阻塞与事务地平线",
+    "workload": "累计高开销 SQL 与单条语句详情",
+    "storage": "磁盘空间、对象与分区、清理与冻结",
+    "durability": "WAL 积压、归档与检查点",
+    "server": "主备复制、槽位、repmgr 集群、参数与授权",
+}
+
 MODE_LABELS = {
     "triage": ("Triage", "排障"),
     "inventory": ("Inventory", "盘点"),
@@ -417,18 +435,24 @@ def render_home_yaml(existing_text: str, manifest: dict, zh: bool) -> str:
     total = len(manifest["top_order"])
     group_count = len(manifest["groups"])
     if zh:
-        data["hero"]["lead"] = f"先用 status 看实例状态，再从 {total} 个规范命令中选一个追查原因。"
+        data["hero"]["lead"] = f"{total} 个规范命令按排障顺序分为 {group_count} 组：给结论、给证据、给下一步。"
         data["cards"]["title"] = f"{total} 个命令，{group_count} 组入口"
     else:
-        data["hero"]["lead"] = f"Start with status, then choose from {total} canonical commands to investigate."
+        data["hero"]["lead"] = (
+            f"{total} canonical commands in {group_count} troubleshooting groups: verdict, evidence, and next step."
+        )
         data["cards"]["title"] = f"{total} commands, {group_count} groups"
 
+    notes = GROUP_NOTE_ZH if zh else GROUP_NOTE_EN
     items = []
     for g in manifest["groups"]:
+        cmds = ", ".join(command_name(c) for c in g["commands"])
+        note = notes.get(g["id"], "")
+        desc = f"{cmds} — {note}" if note else cmds
         items.append(
             {
                 "title": g["title_zh"] if zh else g["title_en"],
-                "desc": ", ".join(command_name(c) for c in g["commands"]),
+                "desc": desc,
                 "url": f"docs/reference/#group-{g['index']}",
                 "icon": GROUP_ICONS.get(g["id"], "fa-solid fa-terminal"),
             }

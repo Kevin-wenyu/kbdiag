@@ -25,7 +25,7 @@
         ]
       }
     ],
-    "lead": "先用 status 看实例状态，再从 12 个规范命令中选一个追查原因。",
+    "lead": "12 个规范命令按排障顺序分为 6 组：给结论、给证据、给下一步。",
     "actions": [
       {
         "label": "快速开始",
@@ -46,11 +46,11 @@
     ]
   },
   "code-plate": {
-    "eyebrow": "回归测试夹具节选",
-    "title": "一条命令检查十个域",
-    "desc": "kbdiag check 显示证据覆盖率，不验证可恢复性。 · check_ok.txt.golden",
+    "eyebrow": "回归测试夹具",
+    "title": "结论、十域覆盖矩阵与下一步",
+    "desc": "首屏展示 Verdict（FAIL/WARN）→ 10/10 域覆盖矩阵 → NEXT 下一步命令与只读核验 SQL。回归测试夹具：check_warn_fail.txt.golden",
     "lang": "text",
-    "code": "check OK  primary  system@local  2026-09-27 21:20:09+08\n\nSUMMARY\n  version  : KingbaseES V008R006C009B0014\n  findings : 0 FAIL, 0 WARN\n  recovery : unverified (coverage measures evidence only)\n  coverage : 10/10 covered, 0 missing"
+    "code": "check FAIL  primary  system@local  2026-09-27 21:20:09+08\nFAIL  the license has expired: the instance keeps running, but it will not start again after a restart\nWARN  PID 7 reached the lock wait threshold\n\nSUMMARY\n  version  : KingbaseES V008R006C009B0014\n  findings : 1 FAIL, 1 WARN\n  recovery : unverified (coverage measures evidence only)\n  coverage : 10/10 covered, 0 missing\n\nDOMAIN MATRIX\n  DOMAIN       STATUS  VERDICT  DRILLDOWN\n  connections  ok      OK       kbdiag session\n  license      ok      FAIL     kbdiag server license\n    the license has expired: the instance keeps running, but it will not start again after a restart\n  disk         ok      OK       kbdiag space\n  replication  ok      OK       kbdiag ha repl\n  slots        ok      OK       kbdiag ha slots\n  archive      ok      OK       kbdiag wal archive\n    archive.ready=0\n  freeze       ok      OK       kbdiag maint freeze\n  locks        ok      WARN     kbdiag lock\n    session 7 has waited 25s for AccessExclusiveLock on public.orders, blocked by 8\n  txn          ok      OK       kbdiag txn\n  indexes      ok      OK       kbdiag object index --invalid --all-schemas\n\nNEXT\n  kbdiag server license\n  kbdiag session 8  # what the blocking session is doing\n  kbdiag lock\n  SELECT sys_reload_license('<new license.dat>')\n    # do not restart this instance before the new license is loaded; the license itself comes from the vendor's sales;\n    # or sys_ctl reload_license <file> (V8R6) / sys_ctl -D <data> reload_license -L <file> (V9); the KES FAQ says no\n    # restart is needed, not tried by kbdiag: check with the verify step\n  SELECT get_license_validdays()  # after the new license.dat is in place: -2 is permanent, else the days left"
   },
   "cards": {
     "eyebrow": "命令手册",
@@ -59,37 +59,37 @@
     "items": [
       {
         "title": "总入口",
-        "desc": "status, check",
+        "desc": "status, check — 实例首屏与十域巡检",
         "url": "docs/reference/#group-0",
         "icon": "fa-solid fa-gauge-high"
       },
       {
         "title": "运行与并发",
-        "desc": "session, lock, txn",
+        "desc": "session, lock, txn — 会话、锁阻塞与事务地平线",
         "url": "docs/reference/#group-1",
         "icon": "fa-solid fa-wave-square"
       },
       {
         "title": "工作负载",
-        "desc": "sql",
+        "desc": "sql — 累计高开销 SQL 与单条语句详情",
         "url": "docs/reference/#group-2",
         "icon": "fa-solid fa-bolt"
       },
       {
         "title": "存储、对象与维护",
-        "desc": "space, object, maint",
+        "desc": "space, object, maint — 磁盘空间、对象与分区、清理与冻结",
         "url": "docs/reference/#group-3",
         "icon": "fa-solid fa-hard-drive"
       },
       {
         "title": "持久化与刷盘",
-        "desc": "wal",
+        "desc": "wal — WAL 积压、归档与检查点",
         "url": "docs/reference/#group-4",
         "icon": "fa-solid fa-database"
       },
       {
         "title": "复制与实例",
-        "desc": "ha, server",
+        "desc": "ha, server — 主备复制、槽位、repmgr 集群、参数与授权",
         "url": "docs/reference/#group-5",
         "icon": "fa-solid fa-server"
       }
@@ -100,16 +100,20 @@
     "style": "flat",
     "items": [
       {
-        "question": "会加锁吗？",
-        "answer": "诊断只读，默认盘点用目录估算。--exact 和单对象查询可能获取关系锁。"
+        "question": "数据库主机需要预装什么环境？",
+        "answer": "只需单个 `kbdiag` 静态二进制。它直连 KingbaseES 线协议，不依赖 `ksql`、Python 或外部驱动。"
       },
       {
-        "question": "能直接分享输出吗？",
-        "answer": "请先检查。终端可能显示账号可见的 SQL 和字面量，check --html 默认隐藏 SQL。"
+        "question": "只读和锁边界是什么？",
+        "answer": "默认只读事务 + `500ms` `lock_timeout` + 单连接串行，不执行写操作或 `EXPLAIN ANALYZE`。默认盘点用目录估算，避免逐表大小锁；`--exact` 和单对象查询可能获取关系锁。超时或缺失证据显式标 `UNKNOWN`，不伪装 `OK`。"
       },
       {
-        "question": "实测范围是什么？",
-        "answer": "主备矩阵实测 KES V8R6（V008R006C009B0014）和 V9R2（V009R002C016），仅限 Oracle 兼容模式（database_mode=oracle）。"
+        "question": "输出和离线 HTML 报告能直接分享吗？",
+        "answer": "终端输出可能包含账号可见的 SQL 与字面量，分享前请先检查。`check --html` 导出零 JS、内置 CSP 策略（meta CSP）、`0600` 权限的静态离线 HTML，默认隐藏 SQL。"
+      },
+      {
+        "question": "实测覆盖哪些版本与兼容模式？",
+        "answer": "主备矩阵实测 KES V8R6（`V008R006C009B0014`）与 V9R2（`V009R002C016`），仅限 Oracle 兼容模式（`database_mode=oracle`）；其他兼容模式尚未完成同等级矩阵验证。"
       }
     ]
   },

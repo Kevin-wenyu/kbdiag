@@ -80,3 +80,8 @@ class CommandModeTests(unittest.TestCase):
                 self.assertEqual(len(icons), 6)
                 self.assertEqual(len(set(icons)), 6)
                 self.assertNotIn("fa-solid fa-terminal", icons)
+                for item in rendered["cards"]["items"]:
+                    self.assertIn(" — ", item["desc"])
+                    cmds, note = item["desc"].split(" — ", 1)
+                    self.assertTrue(cmds.strip())
+                    self.assertTrue(note.strip())

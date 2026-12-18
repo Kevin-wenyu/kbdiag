@@ -1,10 +1,10 @@
 ---
 title: "kbdiag · KingbaseES 只读诊断"
-description: "KES V8R6 + V9R2，12 个规范命令与离线巡检报告。"
+description: "KES V8R6 + V9R2 单静态二进制：12 个命令按排障顺序分为 6 组，给结论、给证据、给下一步。"
 weight: 0
 ---
 
-用 `status` 查看 **KES V8R6 + V9R2** 实例状态，用 `check` 巡检十个域。
+面向 **KES V8R6 + V9R2** 的 12 个规范命令，按排障顺序分为 6 组：给结论、给证据、给下一步。默认只读、500ms `lock_timeout` 与目录估算，盲区显式标 `UNKNOWN`。
 
 ```bash
 kbdiag status

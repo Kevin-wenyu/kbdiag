@@ -236,6 +236,17 @@ class ReconciliationTests(unittest.TestCase):
             self.assertTrue(any('hero.lead' in e for e in errors))
             self.assertTrue(any('cards.items count' in e for e in errors))
 
+    def test_home_card_desc_command_drift_rejected_with_summary_note(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.copy_reconciled_files(root)
+            home = root / 'data/home/en.yaml'
+            data = json.loads(home.read_text())
+            data['cards']['items'][0]['desc'] = 'status — Instance first look'
+            home.write_text(json.dumps(data))
+            errors = module.validate_reconciliation(root, root / 'cli-manifest.json')
+            self.assertTrue(any('card[0] commands' in e for e in errors))
+
     def test_reference_five_groups_drift_rejected(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
