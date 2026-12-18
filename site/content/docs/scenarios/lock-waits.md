@@ -4,14 +4,14 @@ description: "Trace blocking roots, queued DDL predecessors, active sessions, an
 weight: 10
 ---
 
-Use this playbook when application queries stall on relation or row locks, DDL queues up behind open transactions, or `kbdiag status` / `kbdiag check` flags waiting sessions.
+Use this playbook when application queries stall on relation or row locks, DDL queues up behind open transactions, `kbdiag status` surfaces lock-wait pressure or coverage gaps, or `kbdiag check` raises a lock-wait alert.
 
 ## Symptoms & prerequisites {#symptoms}
 
-- **Typical symptoms**: rising `Lock` waits in `kbdiag session waits`, client timeouts, queued `ALTER TABLE` / `TRUNCATE` / `CREATE INDEX` statements blocking normal reads and writes.
+- **Typical symptoms**: rising `Lock` waits in `kbdiag session waits`, client timeouts, queued `ALTER TABLE` / `TRUNCATE` / `CREATE INDEX` statements blocking subsequent conflicting requests.
 - **Read-only guardrails**: every diagnostic session sets `default_transaction_read_only = on`, `lock_timeout = 500ms`, `--timeout` (default `10s`), and `--total-timeout` (default `30s`).
 - **Privilege & version boundaries**:
-  - Without `sys_monitor` (or superuser), other users' SQL text is masked (`<insufficient privilege>`). On kernels without `sys_locks.waitstart` (KES V8R6), wait duration is estimated from `state_change` and also masked to `UNKNOWN` when `query` is redacted or `track_activities=off`. On KES V9R2, `sys_locks.waitstart` remains readable so wait duration can still be computed even when SQL text is masked.
+  - Without `sys_monitor` (or superuser), other users' SQL text is masked (`<insufficient privilege>`). On kernels without `sys_locks.waitstart` (KES V8R6), wait duration is estimated from `state_change` and also masked when `query` is redacted or `track_activities=off`, degrading top-level verdict to `UNKNOWN` only when no confirmed `WARN`/`FAIL` exists. On KES V9R2, `sys_locks.waitstart` remains readable so wait duration can still be computed even when SQL text is masked.
   - Prepared transactions (`2PC`) exist in `sys_prepared_xacts` **only on the primary**; if a blocker shows `PID 2PC` (`0`), verify it on the primary.
 
 ## Decision workflow {#workflow}
@@ -19,8 +19,8 @@ Use this playbook when application queries stall on relation or row locks, DDL q
 ```mermaid
 flowchart TD
   A["Step 1: kbdiag lock --tree"] --> B{"Root blocker type?"}
-  B -- "Regular PID" --> C["Step 2: kbdiag session PID"]
-  B -- "PID 2PC (0)" --> D["Step 3: kbdiag txn on primary"]
+  B -- "Regular PID" --> C["Step 2: kbdiag session 12345"]
+  B -- "PID 2PC (0)" --> D["Step 3: kbdiag txn (on primary)"]
   C --> E{"idle in transaction or active SQL?"}
   E -- "Long open txn / horizon pin" --> D
   E -- "Active query or queued DDL" --> F["Step 4: Confirm owner & manual remediation"]
@@ -33,7 +33,7 @@ flowchart TD
 
 ### Build the blocking tree
 
-Run `kbdiag lock --tree` first to see the full wait hierarchy instead of chasing an intermediate waiter. A queued DDL request (such as `AccessExclusiveLock`) can block every new reader behind it even before acquiring its own lock.
+Run `kbdiag lock --tree` first to see the full wait hierarchy instead of chasing an intermediate waiter. A queued DDL request (such as `AccessExclusiveLock`) can sit ahead in the lock queue and block subsequent conflicting requests behind it even before acquiring its own lock.
 
 ```bash
 kbdiag lock --tree
@@ -84,14 +84,16 @@ kbdiag lock --tree --lock-wait-warn 5
 ## Next verification vs manual remediation {#remediation}
 
 > [!CAUTION] Manual write boundary — `kbdiag` never kills sessions
-> `kbdiag` never runs `pg_cancel_backend()`, `pg_terminate_backend()`, or `ROLLBACK PREPARED`. Any remediation must be confirmed with the transaction owner and executed manually on the primary.
+> `kbdiag` never runs `pg_cancel_backend()`, `pg_terminate_backend()`, or `ROLLBACK PREPARED`.
+> - For regular sessions (`pg_cancel_backend` / `pg_terminate_backend`), always execute manually **on the same node where that session was observed**, after re-verifying its PID, user, current SQL, and transaction identity—**never** take a standby PID and execute it on the primary.
+> - Only `2PC` resolution (`COMMIT PREPARED` / `ROLLBACK PREPARED`) must be verified and executed on the **primary**.
 
 | Situation | Safe read-only verification | Manual DBA remediation (outside `kbdiag`) |
 |---|---|---|
-| Root holder is an active runaway query | Re-run `kbdiag session <pid>` to check progress and SQL text | Coordinate with owner, then prefer query cancel (`pg_cancel_backend`) before session terminate (`pg_terminate_backend`) |
-| Root holder is `idle in transaction` | Confirm open duration and held locks with `kbdiag session <pid>` and `kbdiag txn` | Have application commit/rollback cleanly; if orphaned, terminate after checking business rollback impact |
-| Queued DDL blocking normal traffic | Check predecessor and waiters in `kbdiag lock --tree` | Cancel the queued DDL first to unblock traffic immediately, then reschedule DDL with an explicit `lock_timeout` |
-| Orphaned `2PC` (`PID 2PC`) | Confirm GID, age, and owner on primary via `kbdiag txn` | Verify transaction manager (XA/DTM) state before manually executing `COMMIT PREPARED` or `ROLLBACK PREPARED` |
+| Root holder is an active runaway query | Re-run `kbdiag session <pid>` on the same node to confirm PID, user, progress, and SQL text | Coordinate with owner, then on the **same node** prefer query cancel (`pg_cancel_backend`) before session terminate (`pg_terminate_backend`) |
+| Root holder is `idle in transaction` | Confirm open duration, owner, and held locks on the same node with `kbdiag session <pid>` and `kbdiag txn` | Have application commit/rollback cleanly; if orphaned, re-verify PID/user/transaction on the **same node** and terminate only after checking rollback impact |
+| Queued DDL acting as key predecessor | Confirm in `kbdiag lock --tree` that the queued DDL is a key predecessor in the conflicting lock queue | Coordinate with the DDL owner before canceling it on the **same node**; after canceling, re-run `kbdiag lock --tree` to confirm whether other blockers remain, then reschedule DDL with an explicit `lock_timeout` |
+| Orphaned `2PC` (`PID 2PC`) | Confirm GID, age, and owner on the **primary** via `kbdiag txn` | Verify transaction manager (XA/DTM) state before manually executing `COMMIT PREPARED` or `ROLLBACK PREPARED` on the **primary** |
 
 ## Related command manuals {#related}
 
