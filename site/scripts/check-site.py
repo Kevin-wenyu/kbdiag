@@ -578,10 +578,11 @@ def _validate_cli_invocation(raw_cmd, cli_spec, source_label, allow_hidden=False
 
 MATRIX_ROW_RE = re.compile(r'^\|\s*`([^`|]+)`\s*\|\s*`([^`\n]+)`\s*\|')
 SCOPED_FLAG_ROW_RE = re.compile(r'^\|\s*`(kbdiag(?:\s+[a-z-]+)+)`\s*\|\s*`(-+[a-z0-9-]+)`\s*\|(.*)$')
+_PROSE_LIST_SEP = r'(?:,\s*(?:and|or)|,|/|and|or|和|与|、)'
 PROSE_ROUTE_FLAG_RE = re.compile(
-    r'(`[^`\n]+`(?:\s*(?:,|/|and|or|和|与|、)\s*`[^`\n]+`)*)'
+    rf'(`[^`\n]+`(?:\s*{_PROSE_LIST_SEP}\s*`[^`\n]+`)*)'
     r'\s*(?:(?:both|all|also|均|都|皆)\s*)?(?:takes?|accepts?|supports?|支持)\s*'
-    r'(`--[a-z0-9][a-z0-9-]*`(?:\s*(?:,|/|and|or|和|与|、)\s*`--[a-z0-9][a-z0-9-]*`)*)'
+    rf'(`--[a-z0-9][a-z0-9-]*`(?:\s*{_PROSE_LIST_SEP}\s*`--[a-z0-9][a-z0-9-]*`)*)'
 )
 
 

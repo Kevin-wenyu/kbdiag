@@ -584,12 +584,12 @@ class ReconciliationTests(unittest.TestCase):
             # 2e. Prose route-flag binding handles full canonical routes, distributive adverbs, and multi-flag lists without crediting unrelated siblings.
             cli_spec = module._build_cli_spec(json.loads(self.MANIFEST_PATH.read_text(encoding='utf-8')))
             full_pairs = module._extract_scoped_route_flags(
-                'Only `kbdiag maint vacuum` and `kbdiag maint freeze` both take `--schema` and `--limit` (default 20).\n',
+                'Only `kbdiag maint vacuum` and `kbdiag maint freeze` both take `--schema`, `--all-schemas`, and `--limit` (default 20).\n',
                 'maint',
                 cli_spec,
             )
             for route in ('kbdiag maint vacuum', 'kbdiag maint freeze'):
-                for fl in ('--schema', '--limit'):
+                for fl in ('--schema', '--all-schemas', '--limit'):
                     self.assertIn((route, fl), full_pairs)
             zh_pairs = module._extract_scoped_route_flags(
                 '`vacuum` 和 `freeze` 均支持 `--schema` 和 `--limit`。\n', 'maint', cli_spec
