@@ -563,7 +563,7 @@ class ReconciliationTests(unittest.TestCase):
                 self.assertNotIn(f'l3_flag:{lang}:kbdiag maint vacuum:--limit', gaps)
                 self.assertNotIn(f'l3_flag:{lang}:kbdiag maint freeze:--limit', gaps)
 
-            # 2d. Scoped flag rows on reference cards pass example validation (even for `sql show`) while still checking description examples.
+            # 2d. Scoped flag rows on reference cards pass example validation (even for `sql show`) while still checking description examples and rejecting `---flag`.
             sql_card = root / 'content/docs/reference/sql.md'
             sql_card.write_text(
                 sql_card.read_text(encoding='utf-8')
@@ -573,11 +573,26 @@ class ReconciliationTests(unittest.TestCase):
             self.assertEqual(module.validate_examples_and_format(root, self.MANIFEST_PATH, module.CASES_PATH), [])
             sql_card.write_text(
                 sql_card.read_text(encoding='utf-8')
+                + '| `kbdiag sql show` | `---sql-db` | Extra leading dash |\n'
                 + '| `kbdiag sql show` | `--sql-user` | Bad example `kbdiag ha nonsense` |\n',
                 encoding='utf-8',
             )
             bad_desc_errors = module.validate_examples_and_format(root, self.MANIFEST_PATH, module.CASES_PATH)
+            self.assertTrue(any('---sql-db' in e for e in bad_desc_errors))
             self.assertTrue(any('nonsense' in e for e in bad_desc_errors))
+
+            # 2e. Prose route-flag binding handles full canonical routes without falsely crediting unrelated sibling mentions.
+            cli_spec = module._build_cli_spec(json.loads(self.MANIFEST_PATH.read_text(encoding='utf-8')))
+            full_pairs = module._extract_scoped_route_flags(
+                'Only `kbdiag maint vacuum` and `kbdiag maint freeze` take `--limit` (default 20).\n', 'maint', cli_spec
+            )
+            self.assertIn(('kbdiag maint vacuum', '--limit'), full_pairs)
+            self.assertIn(('kbdiag maint freeze', '--limit'), full_pairs)
+            unrelated_pairs = module._extract_scoped_route_flags(
+                '`vacuum` takes `--limit`, while `freeze` defaults to all schemas.\n', 'maint', cli_spec
+            )
+            self.assertIn(('kbdiag maint vacuum', '--limit'), unrelated_pairs)
+            self.assertNotIn(('kbdiag maint freeze', '--limit'), unrelated_pairs)
 
 if __name__=='__main__':
     unittest.main()

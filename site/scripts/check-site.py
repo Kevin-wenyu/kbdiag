@@ -577,7 +577,10 @@ def _validate_cli_invocation(raw_cmd, cli_spec, source_label, allow_hidden=False
 
 
 MATRIX_ROW_RE = re.compile(r'^\|\s*`([^`|]+)`\s*\|\s*`([^`\n]+)`\s*\|')
-SCOPED_FLAG_ROW_RE = re.compile(r'^\|\s*`(kbdiag(?:\s+[a-z-]+)+)`\s*\|\s*`(--[a-z0-9-]+)`\s*\|(.*)$')
+SCOPED_FLAG_ROW_RE = re.compile(r'^\|\s*`(kbdiag(?:\s+[a-z-]+)+)`\s*\|\s*`(-+[a-z0-9-]+)`\s*\|(.*)$')
+PROSE_ROUTE_FLAG_RE = re.compile(
+    r'(`[^`\n]+`(?:\s*(?:,|/|and|or|和|与|、)\s*`[^`\n]+`)*)\s*(?:takes?|accepts?|supports?|支持)\s*`(--[a-z0-9][a-z0-9-]*)`'
+)
 
 
 def validate_examples_and_format(repo_root, manifest_path=MANIFEST_PATH, cases_path=CASES_PATH):
@@ -687,7 +690,7 @@ def validate_examples_and_format(repo_root, manifest_path=MANIFEST_PATH, cases_p
                         rinfo = cli_spec['entries'].get(rpath)
                         if rinfo is None or rinfo['hidden']:
                             errors.append(f'{rel}:{lineno}: invalid scoped flag table route {rpath!r}')
-                        elif rflag.lstrip('-') not in rinfo['flags']:
+                        elif not re.fullmatch(r'--[a-z0-9][a-z0-9-]*', rflag) or rflag[2:] not in rinfo['flags']:
                             errors.append(f'{rel}:{lineno}: unknown flag {rflag!r} for {rpath!r} in scoped flag table')
                         # Still validate any runnable examples inside description cells (column 3+).
                         scan_line = rest_cells
@@ -823,28 +826,23 @@ def _extract_scoped_route_flags(card_text, top_cmd, cli_spec):
                 cands.append(cand)
         else:
             scoped_row = SCOPED_FLAG_ROW_RE.match(s)
-            if scoped_row:
+            if scoped_row and re.fullmatch(r'--[a-z0-9][a-z0-9-]*', scoped_row.group(2)):
                 pairs.add((scoped_row.group(1), scoped_row.group(2)))
             else:
-                # Prose sentence explicitly naming subcommand route(s) and flag(s) together (e.g. "Only `vacuum` and `freeze` take `--limit`").
-                for sent in re.split(r'(?:\.\s+|。)', line):
-                    spans = [sp.strip() for sp in re.findall(r'`([^`\n]+)`', sent)]
-                    named_routes = set()
-                    named_flags = set()
-                    for sp in spans:
-                        if sp.startswith('--') and re.fullmatch(r'--[a-z0-9-]+', sp):
-                            named_flags.add(sp)
-                        elif sp in sub_children:
-                            named_routes.add(sub_children[sp])
+                # Only credit prose when a coordinated route list explicitly binds to a flag
+                # (e.g. "Only `vacuum` and `freeze` take `--limit`"), supporting child, family, and full canonical spellings.
+                for pm in PROSE_ROUTE_FLAG_RE.finditer(line):
+                    route_list_str, fl = pm.group(1), pm.group(2)
+                    for sp in (x.strip() for x in re.findall(r'`([^`\n]+)`', route_list_str)):
+                        rpath = None
+                        if sp in sub_children:
+                            rpath = sub_children[sp]
                         elif sp.startswith(f'{top_cmd} ') and f'kbdiag {sp}' in entries:
-                            named_routes.add(f'kbdiag {sp}')
-                    if named_routes and named_flags:
-                        for rpath in named_routes:
-                            rinfo = entries.get(rpath)
-                            if rinfo:
-                                for fl in named_flags:
-                                    if fl.lstrip('-') in rinfo['flags']:
-                                        pairs.add((rpath, fl))
+                            rpath = f'kbdiag {sp}'
+                        elif sp.startswith(f'kbdiag {top_cmd}') and sp in entries:
+                            rpath = sp
+                        if rpath and not entries[rpath]['hidden'] and fl[2:] in entries[rpath]['flags']:
+                            pairs.add((rpath, fl))
             for span in re.findall(r'`([^`\n]+)`', line):
                 tok = span.strip()
                 if re.match(r'^(?:~/|\./)?kbdiag\s+\S', tok):
