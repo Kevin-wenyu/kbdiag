@@ -495,6 +495,13 @@ class ReconciliationTests(unittest.TestCase):
             'kbdiag status && kbdiag nonsense',
             'kbdiag lock --tree && kbdiag profile',
             'kbdiag sql show --id=abc{{foo}}xyz',
+            # Shell redirections and escaped separators must not hide trailing invalid flags
+            'kbdiag ha cluster -d esrep --events-limit 5 >/dev/null --bogus',
+            'kbdiag ha cluster -d esrep --events-limit 5 > /dev/null --bogus',
+            'kbdiag ha cluster -d esrep 2>&1 --bogus',
+            "kbdiag txn --gid='a > b' --bogus",
+            r'kbdiag txn --gid=order\;42 --bogus',
+            r'kbdiag txn --gid=order\|42 --bogus',
         ]
         for cmd in must_reject:
             with self.subTest(reject=cmd):
@@ -510,6 +517,9 @@ class ReconciliationTests(unittest.TestCase):
             'kbdiag object table --schema=public --all-schemas=false',
             'kbdiag session --state=',
             'kbdiag object partition --group-by=',
+            "kbdiag txn --gid='a > b'",
+            'kbdiag check --json >/dev/null 2>&1',
+            'kbdiag lock <pid>',
         ]
         for cmd in must_allow:
             with self.subTest(allow=cmd):
@@ -649,6 +659,34 @@ class ReconciliationTests(unittest.TestCase):
             # (c) Removing `--events-limit 5` on `ha cluster` and writing "`slots` supports `--events-limit`." must report gap
             ha_wrong_sibling = ha_en_orig.replace('--events-limit 5', '') + '\n`slots` supports `--events-limit`.\n'
             ha_card.write_text(ha_wrong_sibling, encoding='utf-8')
+            self.assertIn(
+                'l3_flag:en:kbdiag ha cluster:--events-limit',
+                module.compute_coverage_gaps(root, self.MANIFEST_PATH, module.CASES_PATH),
+            )
+
+            # (d) Invalid compound fenced example (`export ...; kbdiag ... --events-limit=-5`) must fail BOTH example validation AND earn NO coverage credit
+            ha_bad_export = ha_en_orig.replace(
+                'kbdiag ha cluster -d esrep --events-limit 5',
+                'export KINGBASE_HOST=localhost; kbdiag ha cluster -d esrep --events-limit=-5',
+            )
+            ha_card.write_text(ha_bad_export, encoding='utf-8')
+            self.assertTrue(
+                any('--events-limit' in e for e in module.validate_examples_and_format(root, self.MANIFEST_PATH, module.CASES_PATH))
+            )
+            self.assertIn(
+                'l3_flag:en:kbdiag ha cluster:--events-limit',
+                module.compute_coverage_gaps(root, self.MANIFEST_PATH, module.CASES_PATH),
+            )
+
+            # (e) Redirected fenced example with trailing bogus flag must fail BOTH example validation AND earn NO coverage credit
+            ha_bad_redir = ha_en_orig.replace(
+                'kbdiag ha cluster -d esrep --events-limit 5',
+                'kbdiag ha cluster -d esrep --events-limit 5 >/dev/null --bogus',
+            )
+            ha_card.write_text(ha_bad_redir, encoding='utf-8')
+            self.assertTrue(
+                any('--bogus' in e for e in module.validate_examples_and_format(root, self.MANIFEST_PATH, module.CASES_PATH))
+            )
             self.assertIn(
                 'l3_flag:en:kbdiag ha cluster:--events-limit',
                 module.compute_coverage_gaps(root, self.MANIFEST_PATH, module.CASES_PATH),
