@@ -23,19 +23,21 @@ kbdiag maint --json
 
 | Command / Option | Effect |
 |---|---|
-| `kbdiag maint` | Combined maintenance summary (`vacuum.*` + `freeze.*` probes) |
+| `kbdiag maint` | Vacuum, freeze and checkpoint evidence plus `maint.scope`. Tables default to `public`. |
 | `kbdiag maint vacuum` | Dead tuples vs autovacuum threshold, disabled autovacuum detection, and active vacuum progress |
-| `kbdiag maint freeze` | Instance-wide database XID/MXID age and current-database table age against `autovacuum_freeze_max_age` |
+| `kbdiag maint freeze` | All databases and, by default, all schemas in the connected database for table ages. |
 | `--schema <name>` | Repeatable schema filter for table-level checks (database-level freeze remains instance-wide) |
 | `--all-schemas` | Include system schemas (mutually exclusive with `--schema`, exit `64`) |
 | `--limit <n>` | Only `maint vacuum` and `maint freeze`. Default 20 rows, 0 for all. |
 
 ## Verdict & Reading Output
 
-- **`FAIL` (`exit=2`)**: Table or database XID/MXID age approaching wraparound stop limit (32-bit XID on KES V8; 64-bit XID on KES V9R2 skips PG12 32-bit stop-line false alarms).
-- **`WARN` (`exit=1`)**: `vacuum.disabled` (instance autovacuum/track_counts off), `vacuum.table_disabled` (table past dead-tuple threshold with `autovacuum_enabled=off`), or `freeze.table_age` / `freeze.db_age` past `autovacuum_freeze_max_age`.
-- **`OK` (`exit=0`)**: Autovacuum active and all checked tables/databases within freeze and dead-tuple thresholds.
-- **`UNKNOWN` (`exit=3`)**: Missing settings/stats probes or standby `vacuum.tables` (`not_applicable` on standby; run `maint vacuum` on primary).
+- `freeze.database_age` checks databases. Reaching the applicable 32-bit XID or MXID stop line is **FAIL (2)**. A 64-bit XID kernel skips these stop lines. Table ages are evidence here. `object table <name>` evaluates `freeze.table_age`.
+- **WARN (1)** when XID or MXID reaches its own `autovacuum_freeze_max_age` or `autovacuum_multixact_freeze_max_age`. On a primary, disabling autovacuum or track_counts warns globally. A table-level disable warns when dead tuples exceed its threshold.
+- **OK (0)** can include tables waiting for normal autovacuum. Standby vacuum work is inapplicable and complete settings can yield OK.
+- **UNKNOWN (3)** if required evidence is missing and no stronger finding applies.
+
+`AUTO` shows `table-off`, `global-off`, `no-counts` or `on`. Compare manual and automatic vacuum counts. `MAX%` uses the higher age-to-limit ratio. `TO MAX` is its remaining margin (smaller margin breaks ties). `TO STOP` uses the smaller applicable stop margin. Margins stop at zero.
 
 ## Next Steps
 

@@ -6,7 +6,7 @@ weight: 120
 aliases: ["/docs/reference/archive/", "/docs/reference/checkpoint/"]
 ---
 
-读取 WAL/回放位点、`sys_wal` 占用、保留原因（复制槽、`wal_keep_segments`、`.ready` 待归档队列）及归档状态（`kbdiag wal archive`）；只读检查，绝不切换、删除或触发 checkpoint。
+读取 WAL/回放位点、`sys_wal` 占用、保留原因（复制槽、`wal_keep`、`.ready` 待归档队列）及归档状态（`kbdiag wal archive`）；只读检查，绝不切换、删除或触发 checkpoint。
 
 ## 用法
 
@@ -22,7 +22,7 @@ kbdiag wal --json
 
 | 命令 / 参数 | 说明 |
 |---|---|
-| `kbdiag wal` | 展示 LSN、WAL 文件、`sys_wal` 体积、`max_wal_size`、`wal_keep_segments`、复制槽与 `.ready` 数量 |
+| `kbdiag wal` | 展示 LSN、WAL 文件、`sys_wal` 体积、`max_wal_size`、`wal_keep`、复制槽与 `.ready` 数量 |
 | `kbdiag wal retention` | 对比复制槽 `restart_lsn`、归档积压与 WAL 保留参数 |
 | `kbdiag wal archive` | 展示 `archive_mode`、`archive_command`、成功/失败计数与 `.ready`/`.done` 队列 |
 | `kbdiag wal checkpoint` | 展示检查点频率、checkpointer/bgwriter/后端刷脏分布与检查点参数 |
@@ -31,12 +31,14 @@ kbdiag wal --json
 ## 判定与输出解读
 
 - **`wal`**：
-  - **`OK`（`exit=0`）**：探针全部成功；若存在失效复制槽或待归档 `.ready` 文件，会在 `NEXT` 提示 `kbdiag ha slots` 或 `kbdiag wal archive`。
-  - **`UNKNOWN`（`exit=3`）**：非监控账号（如 `kbdiag_ro`）跳过 `sys_ls_waldir()` / `sys_ls_archive_statusdir()`。
+  - **OK（0）** 表示已采集保留证据。多个槽的保留范围可能重叠，不能相加。
+  - **UNKNOWN（3）**：必要输入缺失。目录覆盖取决于 `sys_ls_waldir()` 和 `sys_ls_archive_statusdir()` 的实际执行权限。
 - **`wal archive`**：
   - **`WARN`（`exit=1`）**：归档已启用（主库非 `off`，或备库为 `always`）且有 `archive_command`，但最近一次失败晚于最近成功（或从未成功），告警 `archive.failing`。
-  - **`OK`（`exit=0`）**：归档正常或未启用（`off` 或备库 `on`）。
-  - **`UNKNOWN`（`exit=3`）**：`archive.status` 或 `archive.ready` 采集失败或权限跳过。
+  - 归档适用时，`true`、`:`、`exit 0` 等明确的空操作触发 `archive.noop`（WARN）。空命令跳过失败判定，可能显示 OK。OK 或命令成功退出均不能证明可恢复。
+  - **UNKNOWN（3）**：缺少必要证据且无已确认告警。
+
+`wal_keep` 是跨版本保留配置标签。`.ready` 统计待归档文件，`.done` 统计完成标记。`wal checkpoint` 展示 `checkpoint_lsn`，`checkpoint_warning=0` 表示关闭该告警。备库按 restartpoint 解读。
 
 ## 实测示例（KES V9R2 主库，80 列）
 

@@ -32,6 +32,7 @@ kbdiag sql show -- -8006383000735440858    # 负数位置参数前需加 --
 - **`OK`（`exit=0`）**：成功采集累计排行与活跃关联；不同 `(dbid, userid)` 下即使 `queryid` 相同也独立展示，绝不跨身份求和。`sql top` 未传 `--sql-db`/`--sql-user` 时会在 `STATEMENTS` 首行提示 `scope: instance-wide across all databases`（连接头部 `db=` 仍指当前连接库）。
 - **`UNKNOWN`（`exit=3`）**：缺少统计扩展、`track=none` 且无记录、非监控账号看不到 `queryid`，或服务端缺少 `sys_stat_activity.queryid`（如 KES V8R6 上 `sql show` 明确标记活跃关联 `unavailable`，绝不伪报零活跃）。
 - **统计窗口提示**：累计值自上次重置起累加；`track=none` 时仍可能保留此前采集的历史记录。
+- `--by io` 按读取块数排序，`--by temp` 按临时块写入数排序，两者均为块数。
 
 ## 实测示例（KES V9R2 主库）
 

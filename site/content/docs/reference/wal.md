@@ -6,7 +6,7 @@ weight: 120
 aliases: ["/docs/reference/archive/", "/docs/reference/checkpoint/"]
 ---
 
-Inspects current WAL/replay position, `sys_wal` disk footprint, retention factors (replication slots, `wal_keep_segments`, pending `.ready` files), and archiver status (`kbdiag wal archive`). Read-only: never switches, deletes, or checkpoints WAL.
+Inspects current WAL/replay position, `sys_wal` disk footprint, retention factors (replication slots, `wal_keep`, pending `.ready` files), and archiver status (`kbdiag wal archive`). Read-only: never switches, deletes, or checkpoints WAL.
 
 ## Usage
 
@@ -22,7 +22,7 @@ kbdiag wal --json
 
 | Command / Option | Effect |
 |---|---|
-| `kbdiag wal` | Show WAL/replay LSN, `sys_wal` size, `max_wal_size`, `wal_keep_segments`, slots, and `.ready` count |
+| `kbdiag wal` | Show WAL/replay LSN, `sys_wal` size, `max_wal_size`, `wal_keep`, slots, and `.ready` count |
 | `kbdiag wal retention` | Compare slot restart positions, archive backlog, and WAL retention settings |
 | `kbdiag wal archive` | Show `archive_mode`, `archive_command`, archiver counts/timestamps, and `.ready`/`.done` queue |
 | `kbdiag wal checkpoint` | Show checkpoint frequency, checkpointer/bgwriter/backend dirty-buffer writes, and checkpoint settings |
@@ -31,12 +31,14 @@ kbdiag wal --json
 ## Verdict & Reading Output
 
 - **`wal`**:
-  - **`OK` (`exit=0`)**: All WAL probes collected cleanly; retention items with `NEXT` guide follow-up to `kbdiag ha slots` or `kbdiag wal archive`.
-  - **`UNKNOWN` (`exit=3`)**: Non-monitoring roles (`kbdiag_ro`) skip `sys_ls_waldir()` and `sys_ls_archive_statusdir()`.
+  - **OK (0)** means the retention evidence was collected. Overlapping slot spans must not be added.
+  - **UNKNOWN (3)** when required input is missing. Execution rights on `sys_ls_waldir()` and `sys_ls_archive_statusdir()` determine directory coverage.
 - **`wal archive`**:
   - **`WARN` (`exit=1`)**: `archive.failing` when `archive_mode` is active (primary, or standby with `always`), `archive_command` is non-empty, and `last_failed_time` is newer than `last_archived_time` (or never succeeded).
-  - **`OK` (`exit=0`)**: Archiving healthy, intentionally disabled (`off` or standby `on`).
-  - **`UNKNOWN` (`exit=3`)**: `archive.status` or `archive.ready` failed/skipped.
+  - Explicit no-ops such as `true`, `:` and `exit 0` trigger `archive.noop` (WARN). An empty command skips failure evaluation and may yield OK. Neither OK nor a successful exit proves recoverability.
+  - **UNKNOWN (3)** for missing required evidence without a confirmed alert.
+
+`wal_keep` is the version-neutral retention setting. `.ready` counts pending files and `.done` counts completion markers. `wal checkpoint` shows `checkpoint_lsn` and `checkpoint_warning=0` means warnings are off. On standby interpret checkpoints as restartpoints.
 
 ## Example (KES V9R2 Primary, `COLUMNS=80`)
 

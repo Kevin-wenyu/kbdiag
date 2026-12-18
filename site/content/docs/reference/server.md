@@ -31,8 +31,8 @@ kbdiag server --json
 ## Verdict & Reading Output
 
 - **`FAIL` (`exit=2`)**: `license.expired` (instance keeps running, next restart fails; check primary and standby separately) or `inst.connections` (ordinary-user connection headroom exhausted on `kbdiag server`).
-- **`WARN` (`exit=1`)**: `license.expiring` (within 30 days) or `params.pending_restart` (changed parameter waiting for restart; suggested rollback SQL is printed safely for manual review).
-- **`UNKNOWN` (`exit=3`)**: Probe failure or missing `sys_read_all_settings` / superuser privilege (even when visible file-backed rows are empty).
+- **WARN (1)** covers `license.expiring` (0–30 days remaining, −2 means perpetual) and `params.pending_restart`. Rollback SQL requires an unmasked value. For masked values the next step is verification only.
+- **UNKNOWN (3)** covers probe failure or incomplete settings access, even with no visible changes. Check the available `sys_read_all_settings` or `pg_read_all_settings` role.
 - **Privacy note**: `license.dat` path and `mac` print verbatim (`not redacted`); scrub before external sharing.
 
 ## Examples (KES V9R2 Primary, excerpt, `COLUMNS=80`)

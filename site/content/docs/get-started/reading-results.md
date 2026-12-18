@@ -38,9 +38,25 @@ Long context headers wrap cleanly to 80 columns. Scripts should inspect `--json`
 Always verify target identity, collection time, and coverage before interpreting rows.
 
 - **`point`** is an instantaneous snapshot; **`counter`** accumulates since stats reset; **`delta`** compares samples; **`estimate`** uses catalog statistics (`relpages`) rather than locking tables.
-- A current-database check (`object`, `vacuum`, `freeze` table list, lock table names) says nothing about tables in other databases.
+- A current-database check (`object`, `maint vacuum`, `maint freeze` table list, lock table names) says nothing about tables in other databases.
 - `redacted` / `REDACTED` records privilege masking (`sys_monitor`, `sys_read_all_settings`, etc.); `skipped` and `error` mark uncollected probes; `not_applicable` marks role/environment inapplicability rather than failure.
-- `?` never means zero, and `-` never proves a healthy value; a higher-severity `FAIL`/`WARN` never hides coverage gaps.
+
+| Value | Meaning |
+|---|---|
+| `0` | A measured zero in the current statistics window. Check resets and tracking. |
+| `0 rows` | Check status and scope before concluding that nothing matched. |
+| `never` | No timestamp recorded in these statistics. Earlier runs may predate a reset. |
+| `?` | Unknown or unavailable. Check coverage and permissions. |
+| `? (masked)` | Privileges hide the value. |
+| `-` | No value, no observed relationship or not applicable, depending on the column. |
+| `no_wait` | No wait was observed at this instant. CPU usage is unknown. |
+| `<=Ns (est.)` | Upper bound from state_change when waitstart is unavailable. |
+| `clock skew` | Negative age. Check clocks and sample timing. |
+| `truncated` | Rows omitted from the result. A display limit does not narrow rule evaluation. |
+| `not_applicable` | The role or environment makes this probe inapplicable. A domain may still lack required evidence. |
+| `redacted[]` | Fields hidden by permissions or tracking restrictions. HTML SQL filtering is separate. |
+
+`status` computes disk usage as `used_bytes / (used_bytes + avail_bytes)`. At 90% it warns and at 95% it fails. `space` compares free bytes with one WAL segment instead. Verdict priority is FAIL > WARN > UNKNOWN > OK.
 
 ## Example interpretation & safety
 

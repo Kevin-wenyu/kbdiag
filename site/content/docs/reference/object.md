@@ -20,7 +20,7 @@ kbdiag object partition --by=size                 # catalog-based partition root
 kbdiag object partition app.trade --tree --bounds --group-by schema # 2-level tree, bounds & leaf schema breakdown
 kbdiag object index app.idx_orders_created        # thin single-index profile (scan, def, parent table)
 kbdiag object index --schema app --unused         # zero-scan index review list
-kbdiag object seq --schema app                    # sequences ordered by range
+kbdiag object seq --schema app                    # highest proportion used first
 ```
 
 ## Subcommands & Options
@@ -37,8 +37,8 @@ kbdiag object seq --schema app                    # sequences ordered by range
 
 ## Verdict & Reading Output
 
-- **`FAIL` (`exit=2`)**: Exhausted non-cycling sequence (`seq.exhausted`) with `0` remaining values; for cached sequences (`cache_size > 1`), existing backends may continue briefly until their local cache depletes while new allocations already fail.
-- **`WARN` (`exit=1`)**: Invalid/unready/non-live indexes (`obj.index_invalid`) or autovacuum disabled past dead-tuple threshold (single-index view presents factual profile only without bloat or `DROP INDEX` guesses).
+- **FAIL (2)** applies on the primary when a non-cycling sequence has no full step left (`seq.exhausted`). Existing sessions may still have cached values when `cache_size > 1`. Standbys do not judge exhaustion.
+- **WARN (1)** covers invalid or unready indexes in lists. Named detail also checks whether the index is live. On a single table, `freeze.table_age` warns at max age and fails at the stop limit. On a primary with global collection and autovacuum enabled, `vacuum.table_disabled` warns when a disabled table exceeds its dead-tuple threshold.
 - **`UNKNOWN` (`exit=3`)**: `--exact` exceeded budget or failed on lock, missing or ambiguous multi-schema index target (`obj.index_not_found`, `obj.index_ambiguous`, even with `--all-schemas`), `--unused` run on a standby (node-local scan counters), restricted sequences, or incomplete probes.
 
 ## Example (KES V9R2 Primary, excerpt)

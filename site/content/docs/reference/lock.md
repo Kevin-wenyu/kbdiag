@@ -36,6 +36,8 @@ A clean snapshot shows the instance header and `No lock waits observed.` Otherwi
 - `UNPROBED WAITERS` groups PIDs whose blockers were never queried. A completed lookup with no visible blocker has a separate label. Incomplete evidence yields UNKNOWN (3) unless a warning is confirmed.
 - A shared waiter expands once under the parent affecting the most sessions. Cycles stop at `[cycle -> PID …]`. PID and table filters intersect connected components. The verdict covers all collected requests. For a remote database name followed by an OID, use `NEXT` to resolve the relation in that database.
 
+Several roots may contribute to a warning. A waiter over the threshold can still warn without a visible root. Missing edges alone cannot prove a cycle. Compare waiter state and transaction age in `--tree`.
+
 ## Example (test fixture, `--limit 3`)
 
 ```text

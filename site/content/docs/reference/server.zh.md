@@ -31,8 +31,8 @@ kbdiag server --json
 ## 判定与输出解读
 
 - **`FAIL`（`exit=2`）**：`license.expired`（运行中实例可暂存，下次重启失败；主备需分别核对本机授权），或 `server` 本身命中普通用户连接耗尽（`inst.connections`）。
-- **`WARN`（`exit=1`）**：`license.expiring`（30 天内到期）或 `params.pending_restart`（参数修改待重启生效，报告提供可供人工确认的回退语句）。
-- **`UNKNOWN`（`exit=3`）**：探针失败或权限不足（即使可见配置行数为零，缺少超管或 `sys_read_all_settings` 权限仍标 `UNKNOWN`）。
+- **WARN（1）** 包括 `license.expiring`（剩余 0–30 天，−2 表示永久）及 `params.pending_restart`。仅参数值未被遮蔽时提供回退 SQL，遮蔽时只提示核实。
+- **UNKNOWN（3）** 探针失败或参数可见性不足，即使可见变更为零也可能出现。核查当前实例支持的 `sys_read_all_settings` 或 `pg_read_all_settings` 角色。
 - **隐私提示**：`license.dat` 路径与绑定 `mac` 默认原样输出（不遮蔽），外发报告前请按需脱敏。
 
 ## 实测示例（KES V9R2 主库节选，80 列）

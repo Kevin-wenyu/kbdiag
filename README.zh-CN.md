@@ -44,6 +44,16 @@ CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o kbdiag ./cmd/kbdiag
 
 v2.5 的 `status` 还检查长事务、锁等待时长、独立 WAL 盘、同步复制、复制槽和归档。新增告警或缺测可能改变退出码，升级监控脚本前请核对 `status --json`。
 
+## 最小权限
+
+先用专用只读登录账号，确认目标库的 `CONNECT` 权限。`kbdiag_ro` 只是示例账号名。先看 `redacted[]` 和跳过的探针，再按需要申请额外权限。
+
+- 查看他人活动可评估 `sys_monitor`。查看受限参数时核对实例是否提供 `sys_read_all_settings` 或 `pg_read_all_settings`。
+- 仅对必要序列申请 `SELECT`。使用 repmgr 时核对元数据库、schema 及 `repmgr.nodes`、`repmgr.events` 的读取权限。
+- 分别核对 `sys_ls_waldir()` 和 `sys_ls_archive_statusdir()` 的执行权限。无需目录证据时可接受部分覆盖。
+
+不建议授予 `SUPERUSER` 或写权限。本清单用于权限核对，本次未重跑授权前后真机对照。
+
 ## 真机输出预览
 
 KES V9R2 实测输出（`kbdiag object partition -d kbdiag_lab_shop xpart_p.audit24_trade --tree --bounds --group-by schema`）：

@@ -24,6 +24,16 @@ scp kbdiag kingbase@db-host:~/kbdiag
 
 使用已获准的监控账号。`sys_monitor` 能解除普通账号不可见的字段；权限不足会明确报告，不会默认为空。TCP 连接不能提供数据库主机本地文件系统测量。
 
+### 最小权限
+
+先用专用只读登录账号，确认目标库的 `CONNECT` 权限。`kbdiag_ro` 只是示例账号名。先看 `redacted[]` 和跳过的探针，再按需要申请额外权限。
+
+- 查看他人活动可评估 `sys_monitor`。查看受限参数时核对实例是否提供 `sys_read_all_settings` 或 `pg_read_all_settings`。
+- 仅对必要序列申请 `SELECT`。使用 repmgr 时核对元数据库、schema 及 `repmgr.nodes`、`repmgr.events` 的读取权限。
+- 分别核对 `sys_ls_waldir()` 和 `sys_ls_archive_statusdir()` 的执行权限。无需目录证据时可接受部分覆盖。
+
+不建议授予 `SUPERUSER` 或写权限。本清单用于权限核对，本次未重跑授权前后真机对照。
+
 ## 3. 执行 {#run-check}
 
 ```bash

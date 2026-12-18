@@ -20,7 +20,7 @@ kbdiag object partition --by=size                 # 低锁分区根表总览
 kbdiag object partition app.trade --tree --bounds --group-by schema # 复合分区树、低锁边界与按 schema 叶容量
 kbdiag object index app.idx_orders_created        # 单索引薄画像（扫描、定义、所属父表）
 kbdiag object index --schema app --unused         # 零扫描索引列表（仅供排查参考）
-kbdiag object seq --schema app                    # 按剩余容量风险排序序列
+kbdiag object seq --schema app                    # 按已用比例降序
 ```
 
 ## 子命令与参数
@@ -29,7 +29,7 @@ kbdiag object seq --schema app                    # 按剩余容量风险排序�
 |---|---|
 | `object` / `object summary` | 按 schema 与对象类型统计数量和估算体积，并汇总对象总数与空 schema |
 | `object table [name]` | 按维度排序表（`--by=size\|rows\|dead\|seq_scan`、`--limit N` 默认 `20` / `0` 不限、`--partitioned`）或 6 维钻取单表（`--catalog-only` 跳过触发 `AccessShareLock` 的大小函数与 `pg_get_indexdef`，仅走纯目录 `relpages` 估算；传 `[name]` 时传入列表专用参数返回退出码 `64`） |
-| `object partition [name]` | 低锁目录分区拓扑（隐藏别名 `partitions`/`part`）：严格区分 `root`/`branch`/`leaf` 三层、根/中间分区 `relpages` 零重复计容、跨 schema 缺失叶子强制标缺口并降级 `UNKNOWN`；支持 `--by=leaves\|size`、`--limit`、`--tree`、`--bounds`（低锁 `pg_get_expr(..., 0::oid)`）与 `--group-by=schema` |
+| `object partition [name]` | 低锁目录分区拓扑（别名 `partitions`/`part`）：严格区分 `root`/`branch`/`leaf` 三层、根/中间分区 `relpages` 零重复计容、跨 schema 缺失叶子强制标缺口并降级 `UNKNOWN`；支持 `--by=leaves\|size`、`--limit`、`--tree`、`--bounds`（低锁 `pg_get_expr(..., 0::oid)`）与 `--group-by=schema` |
 | `object index [name]` | 排序索引（`--by=size\|scans`、`--limit N` 默认 `20` / `0` 不限、`--unused`、`--invalid`）或按作用域唯一解析单索引明细（`obj.index.detail`；传目标名时不可混用 `--unused`/`--invalid`，退出码 `64`） |
 | `object seq [name]` | 检查序列数据类型上限与剩余可分配容量（`--limit N` 默认 `20` / `0` 不限） |
 | `--schema` / `--all-schemas` | 可重复指定 schema，不能与全部 schema 同用。 |
@@ -37,8 +37,8 @@ kbdiag object seq --schema app                    # 按剩余容量风险排序�
 
 ## 判定与输出解读
 
-- **`FAIL`（`exit=2`）**：非循环序列耗尽（`seq.exhausted`，剩余 `0`）；若开启了序列缓存（`cache_size > 1`），报告会注明既有会话缓存用完前仍可能短暂插入成功，而新分配已立即失败。
-- **`WARN`（`exit=1`）**：索引失效或未就绪（`obj.index_invalid`），或表级禁用 autovacuum 且死元组超线（单索引画像仅呈现客观计数与定义，绝不虚构膨胀率或 `DROP INDEX` 建议）。
+- **FAIL（2）** 主库非循环序列已不足一个完整步长时触发 `seq.exhausted`。`cache_size > 1` 时既有会话可能仍有缓存值。备库不判耗尽。
+- **WARN（1）** 索引列表检查失效或未就绪，具名详情还检查 live 状态。单表 `freeze.table_age` 达 max 告警，达 stop 为 FAIL。主库全局统计和自动清理开启时，单表禁用且死元组超阈值触发 `vacuum.table_disabled`。
 - **`UNKNOWN`（`exit=3`）**：`--exact` 超出预算或加锁超时、目标索引未找到或跨 schema 同名歧义（`obj.index_not_found` / `obj.index_ambiguous`，即使 `--all-schemas` 也不自动猜测）、备库查 `--unused`、受限序列无权读取或部分探针缺失。
 
 ## 实测示例（KES V9R2 主库节选）

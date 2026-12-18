@@ -44,6 +44,16 @@ Copy `kbdiag` to the database host and run as the `kingbase` OS user (local `/tm
 
 In v2.5, `status` also checks long transactions, lock wait duration, a separate WAL filesystem, synchronous replication, slots and archiving. New alerts or missing evidence can change exit codes. Review `status --json` when upgrading monitoring scripts.
 
+## Minimum access
+
+Start with a dedicated read-only login and `CONNECT` on the target database. A name such as `kbdiag_ro` grants no special access. Review the gaps in `redacted[]` and skipped probes before requesting additional access.
+
+- For other users’ activity, consider `sys_monitor`. For restricted settings, check `sys_read_all_settings` or `pg_read_all_settings` where available.
+- Request `SELECT` only on required sequences. For repmgr, check access to its database, schema, `repmgr.nodes` and `repmgr.events`.
+- Check execution rights on `sys_ls_waldir()` and `sys_ls_archive_statusdir()` separately. Accept partial coverage when access is unnecessary.
+
+Avoid `SUPERUSER` and write privileges. This is a permission checklist. No grant script has been retested for this release.
+
 ## Real Output Preview
 
 Captured on KES V9R2 (`kbdiag object partition -d kbdiag_lab_shop xpart_p.audit24_trade --tree --bounds --group-by schema`):

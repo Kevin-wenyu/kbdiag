@@ -24,6 +24,16 @@ Defaults: `-h /tmp`, `-p 54321`, `-d test`, `-U system` (Unix socket `/tmp/.s.KI
 
 Use an approved monitoring account. `sys_monitor` can reveal fields hidden from ordinary users; a missing privilege is reported, not silently treated as empty. TCP cannot provide local database-host filesystem measurements.
 
+### Minimum access
+
+Start with a dedicated read-only login and `CONNECT` on the target database. A name such as `kbdiag_ro` grants no special access. Review the gaps in `redacted[]` and skipped probes before requesting additional access.
+
+- For other users’ activity, consider `sys_monitor`. For restricted settings, check `sys_read_all_settings` or `pg_read_all_settings` where available.
+- Request `SELECT` only on required sequences. For repmgr, check access to its database, schema, `repmgr.nodes` and `repmgr.events`.
+- Check execution rights on `sys_ls_waldir()` and `sys_ls_archive_statusdir()` separately. Accept partial coverage when access is unnecessary.
+
+Avoid `SUPERUSER` and write privileges. This is a permission checklist. No grant script has been retested for this release.
+
 ## 3. Run {#run-check}
 
 ```bash
