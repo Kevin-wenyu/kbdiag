@@ -1286,9 +1286,23 @@ _MD_RELREF_LINK_RE = re.compile(
 )
 
 
-_LIST_ITEM_RE = re.compile(r'^ {0,3}(?:[-*+]|\d+[.)])(?: +|$)')
+_LIST_ITEM_RE = re.compile(r'^ {0,3}(?:[-*+]|(?P<ord>\d+)[.)])(?: +|$)')
 _ATX_HEADING_RE = re.compile(r'^ {0,3}#{1,6}(?:[ \t]|$)')
-_GFM_TABLE_SEP_RE = re.compile(r'^ {0,3}\|?(?:\s*:?-{3,}:?\s*\|)+\s*(?::?-{3,}:?\s*)?\|?\s*$')
+_GFM_TABLE_SEP_RE = re.compile(r'^ {0,3}\|?(?:\s*:?-+:?\s*\|)+\s*(?::?-+:?\s*)?\|?\s*$')
+
+
+def _split_gfm_row(line):
+    """Split a GFM table row into cells honoring optional outer pipes and escaped pipes."""
+    s = line.strip()
+    if s.startswith('|'):
+        s = s[1:]
+    if s.endswith('|'):
+        bs = 0
+        while len(s) - 2 - bs >= 0 and s[len(s) - 2 - bs] == '\\':
+            bs += 1
+        if bs % 2 == 0:
+            s = s[:-1]
+    return re.split(r'(?<!\\)\|', s)
 
 
 def _strip_bq_prefixes(line, max_count=10):
@@ -1475,25 +1489,38 @@ def _extract_markdown_relref_targets(text):
 
         # Resolve enclosing list container indents before matching nested list markers or fences.
         lead = len(after_bq) - len(after_bq.lstrip(' '))
-        while list_indents and lead < list_indents[-1]:
-            list_indents.pop()
+        popped_ordered = False
+        while list_indents and lead < list_indents[-1][0]:
+            _, was_ord = list_indents.pop()
+            popped_ordered = was_ord
 
-        base_indent = list_indents[-1] if list_indents else 0
+        base_indent = list_indents[-1][0] if list_indents else 0
         content = after_bq[base_indent:]
         matched_list = False
         while True:
             lm = _LIST_ITEM_RE.match(content)
             if not lm:
                 break
+            is_ord = lm.group('ord') is not None
+            # CommonMark: an ordered list can interrupt an open paragraph only when starting at 1,
+            # unless continuing an already-open sibling ordered list at the popped level.
+            if cur_block and is_ord and int(lm.group('ord')) != 1 and not (not matched_list and popped_ordered):
+                break
             matched_list = True
+            popped_ordered = False
             in_table = False
             flush_block()
             base_indent += len(lm.group(0))
-            list_indents.append(base_indent)
+            list_indents.append((base_indent, is_ord))
             content = content[len(lm.group(0)):]
 
         if matched_list or list_indents:
             in_table = False
+            # Relative 4+ space indented line inside a list item (not interrupting a paragraph) is indented code.
+            rel_lead = len(content) - len(content.lstrip(' '))
+            if not matched_list and rel_lead >= 4 and not cur_block:
+                flush_block()
+                continue
             opened = _parse_fence_open(content)
             if opened is not None:
                 flush_block()
@@ -1528,15 +1555,18 @@ def _extract_markdown_relref_targets(text):
             blocks.append(after_bq)
             continue
 
-        # Split GFM table rows into per-cell inline units only when part of an actual GFM table
-        # (either already inside a table or followed by a GFM separator row).
+        # Split GFM table rows into per-cell inline units only when part of a valid GFM table
+        # (matching header and separator column counts, or continuing an already-open table).
         is_table_row = False
         if '|' in after_bq:
             if in_table:
                 is_table_row = True
             elif idx + 1 < len(lines):
                 _, next_after_bq = _strip_bq_prefixes(lines[idx + 1])
-                if _GFM_TABLE_SEP_RE.match(next_after_bq):
+                if (
+                    _GFM_TABLE_SEP_RE.match(next_after_bq)
+                    and len(_split_gfm_row(after_bq)) == len(_split_gfm_row(next_after_bq))
+                ):
                     is_table_row = True
                     in_table = True
         else:
@@ -1544,7 +1574,7 @@ def _extract_markdown_relref_targets(text):
 
         if is_table_row:
             flush_block()
-            blocks.extend(re.split(r'(?<!\\)\|', after_bq))
+            blocks.extend(_split_gfm_row(after_bq))
             continue
 
         cur_block.append(after_bq)

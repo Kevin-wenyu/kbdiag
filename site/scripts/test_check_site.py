@@ -877,6 +877,9 @@ class ReconciliationTests(unittest.TestCase):
                 '\n- level 1\n  - level 2\n    - ```markdown\n      [Lock waits]({{< relref "/docs/scenarios/lock-waits" >}})\n      ```\n',
                 '\nShow `\n#include <stdio.h>\n[Lock waits]({{< relref "/docs/scenarios/lock-waits" >}})\n`\n',
                 '\nShow `\n| pipe line not a table\n[Lock waits]({{< relref "/docs/scenarios/lock-waits" >}})\n`\n',
+                '\n- Parent\n  - Child\n\n  Back to parent.\n\n      [Lock waits]({{< relref "/docs/scenarios/lock-waits" >}})\n',
+                '\n- L1\n  - L2\n    - Example `start\n      2. [Lock waits]({{< relref "/docs/scenarios/lock-waits" >}})\n      end`\n',
+                '\n\n`Choose A | [Lock waits]({{< relref "/docs/scenarios/lock-waits" >}})` | Example\n--- | ---\n',
             ):
                 docs_idx.write_text(
                     docs_idx_saved.replace(
@@ -912,7 +915,8 @@ class ReconciliationTests(unittest.TestCase):
                 encoding='utf-8',
             )
             self.assertEqual(module.validate_coverage_gaps(root, self.MANIFEST_PATH, module.CASES_PATH), [])
-            # Link in a list item between adjacent list items containing unmatched backticks must still count.
+            # Link in a list item between adjacent list items containing unmatched backticks,
+            # and link in a short-dash GFM table cell flanked by backticks, must still count.
             docs_idx.write_text(
                 docs_idx_saved.replace(
                     '[Lock waits & blocking chains]({{< relref "/docs/scenarios/lock-waits" >}})',
@@ -921,6 +925,17 @@ class ReconciliationTests(unittest.TestCase):
                 + '\n- unmatched ` backtick 1\n'
                 + '- [Lock waits]({{< relref "/docs/scenarios/lock-waits" >}})\n'
                 + '- unmatched ` backtick 2\n',
+                encoding='utf-8',
+            )
+            self.assertEqual(module.validate_coverage_gaps(root, self.MANIFEST_PATH, module.CASES_PATH), [])
+            docs_idx.write_text(
+                docs_idx_saved.replace(
+                    '[Lock waits & blocking chains]({{< relref "/docs/scenarios/lock-waits" >}})',
+                    'plain text',
+                )
+                + '\n| Col1 | Col2 | Col3 |\n'
+                + '| - | - | - |\n'
+                + '| literal ` tick | [Lock waits]({{< relref "/docs/scenarios/lock-waits" >}}) | `kbdiag status` |\n',
                 encoding='utf-8',
             )
             self.assertEqual(module.validate_coverage_gaps(root, self.MANIFEST_PATH, module.CASES_PATH), [])
