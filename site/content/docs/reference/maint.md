@@ -115,7 +115,9 @@ NEXT
 | `kbdiag maint vacuum` | `vacuum` |
 | `kbdiag maint freeze` | `freeze` |
 
-## Related guides {#scenarios}
+## Related playbooks {#scenarios}
 
+- [Vacuum, bloat & freeze horizon]({{< relref "/docs/scenarios/vacuum-and-freeze" >}})
+- [Routine patrol & baseline inventory]({{< relref "/docs/scenarios/patrol-and-inventory" >}})
 - [`txn` reference]({{< relref "/docs/reference/txn" >}}) — find long transactions, 2PC, or inactive slots holding back the vacuum horizon
 - [`wal` reference]({{< relref "/docs/reference/wal" >}}) — inspect checkpoint timing and WAL pressure

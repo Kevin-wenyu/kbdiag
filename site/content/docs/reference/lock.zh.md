@@ -87,6 +87,7 @@ NEXT
 |---|---|
 | `kbdiag lock` | `locks` |
 
-## 关联排查场景 {#scenarios}
+## 相关排查剧本 {#scenarios}
 
-- [排查锁等待与阻塞链]({{< relref "/docs/scenarios/lock-waits" >}})
+- [锁等待与阻塞链]({{< relref "/docs/scenarios/lock-waits" >}})
+- [连接打满与会话排查]({{< relref "/docs/scenarios/connections-and-sessions" >}})

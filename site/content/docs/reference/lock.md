@@ -87,6 +87,7 @@ NEXT
 |---|---|
 | `kbdiag lock` | `locks` |
 
-## Related scenarios {#scenarios}
+## Related playbooks {#scenarios}
 
-- [Investigate lock waits]({{< relref "/docs/scenarios/lock-waits" >}})
+- [Lock waits & blocking chains]({{< relref "/docs/scenarios/lock-waits" >}})
+- [Connections & session pressure]({{< relref "/docs/scenarios/connections-and-sessions" >}})

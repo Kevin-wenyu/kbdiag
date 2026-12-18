@@ -104,7 +104,9 @@ NEXT
 | `kbdiag ha slots` | `slots` |
 | `kbdiag ha cluster` | `cluster` |
 
-## Related guides {#scenarios}
+## Related playbooks {#scenarios}
 
+- [HA, replication & slots]({{< relref "/docs/scenarios/ha-and-replication" >}})
+- [Disk growth & WAL buildup]({{< relref "/docs/scenarios/disk-and-wal" >}})
 - [`wal` reference]({{< relref "/docs/reference/wal" >}}) — correlate slot retention and `sys_wal` growth
 - [`txn` reference]({{< relref "/docs/reference/txn" >}}) — check whether inactive slots or `hot_standby_feedback` pin the vacuum horizon

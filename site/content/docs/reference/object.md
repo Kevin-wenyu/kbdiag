@@ -130,7 +130,11 @@ NEXT
 | `kbdiag object index` | `obj.indexes` |
 | `kbdiag object seq` | `seq` |
 
-## Related guides {#scenarios}
+## Related playbooks {#scenarios}
 
+- [Routine patrol & baseline inventory]({{< relref "/docs/scenarios/patrol-and-inventory" >}})
+- [Disk growth & WAL buildup]({{< relref "/docs/scenarios/disk-and-wal" >}})
+- [Vacuum, bloat & freeze horizon]({{< relref "/docs/scenarios/vacuum-and-freeze" >}})
+- [Slow SQL & workload analysis]({{< relref "/docs/scenarios/slow-sql" >}})
 - [`space` reference]({{< relref "/docs/reference/space" >}}) — locate which database consumes disk before switching `-d`
 - [`maint` reference]({{< relref "/docs/reference/maint" >}}) — check dead-tuple vacuum backlog and table freeze ages

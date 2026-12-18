@@ -34,8 +34,11 @@ LEGACY = {
 CORE = {route: () for route in (
     '', 'docs/', 'docs/about/', 'docs/connection/', 'docs/get-started/',
     'docs/get-started/reading-results/', 'docs/scenarios/',
-    'docs/scenarios/slow-sql/', 'docs/scenarios/lock-waits/', 'docs/reference/',
-    'docs/cli-reference/', 'docs/command-matrix/',
+    'docs/scenarios/slow-sql/', 'docs/scenarios/lock-waits/',
+    'docs/scenarios/disk-and-wal/', 'docs/scenarios/ha-and-replication/',
+    'docs/scenarios/vacuum-and-freeze/', 'docs/scenarios/connections-and-sessions/',
+    'docs/scenarios/patrol-and-inventory/',
+    'docs/reference/', 'docs/cli-reference/', 'docs/command-matrix/',
     *(f'docs/reference/{command}/' for command in sorted(DEFAULT_COMMANDS)),
 )}
 MANIFEST_PATH = Path(__file__).resolve().parents[2] / 'cmd' / 'kbdiag' / 'testdata' / 'cli-manifest.json'
@@ -942,6 +945,53 @@ PROSE_ROUTE_FLAG_RE = re.compile(
 )
 
 
+_MERMAID_QUOTED_RE = re.compile(r'"([^"\n]*)"')
+_MERMAID_OUTER_SPLIT_RE = re.compile(r'(?:-->|-.->|==>|(?<=\s)---(?=\s)|^---(?=\s)|(?<=\s)---$|[\[\]{}()])')
+_MERMAID_LABEL_SPLIT_RE = re.compile(
+    r'(?:,\s+|'
+    r'[，。](?![A-Za-z0-9_.-])|'
+    r'[&;|、；（）()\[\]{}]+|'
+    r'(?:与|或|并|和)(?=\s*kbdiag(?=$|\s))|'
+    r'\s+(?:与|或|并|和)\s+)'
+)
+_MERMAID_KBDIAG_RE = re.compile(r'(?<![A-Za-z0-9_-])kbdiag(?=$|\s).*')
+
+
+def _iter_mermaid_kbdiag_commands(fence_lines):
+    """Extract kbdiag command invocations embedded inside Mermaid diagram labels."""
+    for lineno, line in fence_lines:
+        stripped = line.strip()
+        if not stripped or stripped.startswith('%%') or 'kbdiag' not in stripped:
+            continue
+        # Separate quoted labels from outer Mermaid syntax so CLI tokens like `---bogus`
+        # are never split as Mermaid `---` graph connectors.
+        label_texts = _MERMAID_QUOTED_RE.findall(stripped)
+        outer = _MERMAID_QUOTED_RE.sub(' ', stripped)
+        if 'kbdiag' in outer:
+            label_texts.extend(_MERMAID_OUTER_SPLIT_RE.split(outer))
+        for label in label_texts:
+            if 'kbdiag' not in label:
+                continue
+            for chunk in _MERMAID_LABEL_SPLIT_RE.split(label):
+                m = _MERMAID_KBDIAG_RE.search(chunk)
+                if not m:
+                    continue
+                cmd = m.group(0).strip().rstrip(':：?!？！。')
+                if cmd.endswith('.') and not cmd.endswith('..') and not cmd.endswith('/.'):
+                    cmd = cmd[:-1]
+                if cmd:
+                    yield lineno, cmd
+
+
+def _validate_mermaid_fence(fence_lines, cli_spec, rel):
+    errors = []
+    for cmd_lineno, cmd_text in _iter_mermaid_kbdiag_commands(fence_lines):
+        err = _validate_cli_invocation(cmd_text, cli_spec, f'{rel}:{cmd_lineno}')
+        if err:
+            errors.append(err)
+    return errors
+
+
 def validate_examples_and_format(repo_root, manifest_path=MANIFEST_PATH, cases_path=CASES_PATH):
     """Validate CLI examples against manifest routes/flags/semantics and reject legacy verify: prefixes."""
     if not manifest_path.is_file():
@@ -1021,6 +1071,8 @@ def validate_examples_and_format(repo_root, manifest_path=MANIFEST_PATH, cases_p
                             err = _validate_cli_invocation(cmd_text, cli_spec, f'{rel}:{cmd_lineno}')
                             if err:
                                 errors.append(err)
+                elif fence_lang == 'mermaid':
+                    errors.extend(_validate_mermaid_fence(fence_lines, cli_spec, rel))
                 in_fence = False
                 fence_char = ''
                 fence_len = 0
@@ -1078,6 +1130,8 @@ def validate_examples_and_format(repo_root, manifest_path=MANIFEST_PATH, cases_p
                     err = _validate_cli_invocation(cmd_text, cli_spec, f'{rel}:{cmd_lineno}')
                     if err:
                         errors.append(err)
+        elif in_fence and fence_lang == 'mermaid':
+            errors.extend(_validate_mermaid_fence(fence_lines, cli_spec, rel))
 
     return errors
 
@@ -1090,24 +1144,17 @@ PLANNED_L2_PLAYBOOKS = (
     'patrol-and-inventory',
 )
 
-# Exact transitional coverage exemptions tracked during docs refactor Phase 2.
-# All L1/L3/L4 exemptions (36/36 canonical routes, 84/84 scoped local flags, 10/10 global flags,
-# 34/34 JSON ops, 175/175 matrix cases) are now zeroed out; only PR #44's 5 planned L2 playbooks
-# and their 5 index links remain (10 EN + 10 ZH = 20 items).
-# Bidirectional gate: adding an untracked gap OR fixing an item without removing its exemption fails CI.
-TRANSITION_GAPS = frozenset({
-    # L2 planned new playbooks not yet authored (5 EN + 5 ZH = 10 files, 5 EN + 5 ZH = 10 index links)
-    *(
-        f'l2_playbook:{lang}:{slug}'
-        for lang in ('en', 'zh')
-        for slug in PLANNED_L2_PLAYBOOKS
-    ),
-    *(
-        f'l2_index_link:{lang}:{slug}'
-        for lang in ('en', 'zh')
-        for slug in PLANNED_L2_PLAYBOOKS
-    ),
-})
+ALL_L2_PLAYBOOKS = (
+    'lock-waits',
+    'slow-sql',
+    *PLANNED_L2_PLAYBOOKS,
+)
+
+# Zero transitional exemptions: full-site L1/L2/L3/L4/JSON-op/matrix bidirectional coverage
+# (36/36 canonical routes, 84/84 scoped local flags, 10/10 global flags, 34/34 visible JSON ops,
+# 175/175 matrix cases, and 7/7 bilingual L2 playbooks + index links) is now locked at 100%.
+# Bidirectional gate: any new gap OR any stale exemption fails CI immediately.
+TRANSITION_GAPS = frozenset()
 
 
 def _extract_card_coverage(card_text, top_cmd, cli_spec):
@@ -1234,6 +1281,331 @@ def _extract_scoped_route_flags(card_text, top_cmd, cli_spec):
     return _extract_card_coverage(card_text, top_cmd, cli_spec)[1]
 
 
+_MD_RELREF_LINK_RE = re.compile(
+    r'\[[^\]\n]+\]\(\s*\{\{[<%]\s*relref\s+["\']([^"\'#]+)(?:#[^"\']*)?["\']\s*[>%]\}\}\s*\)'
+)
+
+
+_LIST_ITEM_RE = re.compile(r'^ {0,3}(?:[-*+]|(?P<ord>\d+)[.)])(?: +|$)')
+_ATX_HEADING_RE = re.compile(r'^ {0,3}#{1,6}(?:[ \t]|$)')
+_GFM_TABLE_SEP_RE = re.compile(r'^ {0,3}\|?(?:\s*:?-+:?\s*\|)+\s*(?::?-+:?\s*)?\|?\s*$')
+
+
+def _split_gfm_row(line):
+    """Split a GFM table row into cells honoring optional outer pipes and escaped pipes."""
+    s = line.strip()
+    if s.startswith('|'):
+        s = s[1:]
+    if s.endswith('|'):
+        bs = 0
+        while len(s) - 2 - bs >= 0 and s[len(s) - 2 - bs] == '\\':
+            bs += 1
+        if bs % 2 == 0:
+            s = s[:-1]
+    return re.split(r'(?<!\\)\|', s)
+
+
+def _strip_bq_prefixes(line, max_count=10):
+    """Strip up to max_count CommonMark blockquote '>' prefixes."""
+    rest = line
+    count = 0
+    while count < max_count:
+        m = re.match(r'^ {0,3}> ?', rest)
+        if not m:
+            break
+        rest = rest[m.end():]
+        count += 1
+    return count, rest
+
+
+def _mask_inline_code_and_comments(text):
+    """Mask inline code spans (honoring matching backtick runs and escapes) and strip HTML comments left-to-right."""
+    out = []
+    i = 0
+    n = len(text)
+    while i < n:
+        ch = text[i]
+        if ch == '\\' and i + 1 < n:
+            out.append(text[i:i + 2])
+            i += 2
+            continue
+        if ch == '`':
+            j = i
+            while j < n and text[j] == '`':
+                j += 1
+            ticks = text[i:j]
+            k = j
+            found = -1
+            while True:
+                pos = text.find(ticks, k)
+                if pos == -1:
+                    break
+                before_ok = (pos == j) or (text[pos - 1] != '`')
+                after_ok = (pos + len(ticks) == n) or (text[pos + len(ticks)] != '`')
+                if before_ok and after_ok:
+                    found = pos
+                    break
+                k = pos + 1
+            if found != -1:
+                out.append('CODE')
+                i = found + len(ticks)
+            else:
+                out.append(ticks)
+                i = j
+            continue
+        if text.startswith('<!--', i):
+            end = text.find('-->', i + 4)
+            if end == -1:
+                return ''.join(out), True
+            i = end + 3
+            continue
+        out.append(ch)
+        i += 1
+    return ''.join(out), False
+
+
+def _scan_line_comments(line):
+    """Strip complete single-line HTML comments outside inline code spans/escapes and report whether an unclosed '<!--' starts."""
+    out = []
+    i = 0
+    n = len(line)
+    while i < n:
+        ch = line[i]
+        if ch == '\\' and i + 1 < n:
+            out.append(line[i:i + 2])
+            i += 2
+            continue
+        if ch == '`':
+            j = i
+            while j < n and line[j] == '`':
+                j += 1
+            ticks = line[i:j]
+            k = j
+            found = -1
+            while True:
+                pos = line.find(ticks, k)
+                if pos == -1:
+                    break
+                before_ok = (pos == j) or (line[pos - 1] != '`')
+                after_ok = (pos + len(ticks) == n) or (line[pos + len(ticks)] != '`')
+                if before_ok and after_ok:
+                    found = pos
+                    break
+                k = pos + 1
+            if found != -1:
+                out.append(line[i:found + len(ticks)])
+                i = found + len(ticks)
+            else:
+                out.append(ticks)
+                i = j
+            continue
+        if line.startswith('<!--', i):
+            end = line.find('-->', i + 4)
+            if end == -1:
+                return ''.join(out), True
+            i = end + 3
+            continue
+        out.append(ch)
+        i += 1
+    return ''.join(out), False
+
+
+def _extract_markdown_relref_targets(text):
+    """Return normalized target paths of clickable Markdown relref links, respecting CommonMark fences, containers, comments, inline code spans, escapes, and images."""
+    body = text
+    if body.startswith('---\n'):
+        parts = body.split('\n---\n', 1)
+        if len(parts) == 2:
+            body = parts[1]
+
+    blocks = []
+    cur_block = []
+
+    def flush_block():
+        if cur_block:
+            blocks.append('\n'.join(cur_block))
+            cur_block.clear()
+
+    in_fence = False
+    fence_char = ''
+    fence_len = 0
+    fence_bq_depth = 0
+    fence_min_indent = 0
+    in_comment = False
+    list_indents = []
+    prev_bq_depth = 0
+    in_table = False
+
+    lines = body.splitlines()
+    for idx, raw_line in enumerate(lines):
+        if in_fence:
+            bq_n, rest = _strip_bq_prefixes(raw_line, fence_bq_depth)
+            if fence_bq_depth > 0 and bq_n < fence_bq_depth:
+                in_fence = False
+                flush_block()
+            elif fence_min_indent > 0:
+                if rest.strip():
+                    lead = len(rest) - len(rest.lstrip(' '))
+                    if lead < fence_min_indent:
+                        in_fence = False
+                        flush_block()
+                    else:
+                        if _is_fence_close(rest[fence_min_indent:], fence_char, fence_len):
+                            in_fence = False
+                            flush_block()
+                        continue
+                else:
+                    continue
+            else:
+                if _is_fence_close(rest, fence_char, fence_len):
+                    in_fence = False
+                    flush_block()
+                continue
+
+        line = raw_line
+        if in_comment:
+            end_idx = line.find('-->')
+            if end_idx == -1:
+                continue
+            line = line[end_idx + 3:]
+            in_comment = False
+            flush_block()
+
+        line, opens_comment = _scan_line_comments(line)
+        if opens_comment:
+            in_comment = True
+
+        bq_depth, after_bq = _strip_bq_prefixes(line)
+        if bq_depth != prev_bq_depth:
+            flush_block()
+            list_indents.clear()
+            in_table = False
+            prev_bq_depth = bq_depth
+
+        if not after_bq.strip():
+            flush_block()
+            in_table = False
+            continue
+
+        # Resolve enclosing list container indents before matching nested list markers or fences.
+        lead = len(after_bq) - len(after_bq.lstrip(' '))
+        popped_ordered = False
+        while list_indents and lead < list_indents[-1][0]:
+            _, was_ord = list_indents.pop()
+            popped_ordered = was_ord
+
+        base_indent = list_indents[-1][0] if list_indents else 0
+        content = after_bq[base_indent:]
+        matched_list = False
+        while True:
+            lm = _LIST_ITEM_RE.match(content)
+            if not lm:
+                break
+            is_ord = lm.group('ord') is not None
+            # CommonMark: an ordered list can interrupt an open paragraph only when starting at 1,
+            # unless continuing an already-open sibling ordered list at the popped level.
+            if cur_block and is_ord and int(lm.group('ord')) != 1 and not (not matched_list and popped_ordered):
+                break
+            matched_list = True
+            popped_ordered = False
+            in_table = False
+            flush_block()
+            base_indent += len(lm.group(0))
+            list_indents.append((base_indent, is_ord))
+            content = content[len(lm.group(0)):]
+
+        if matched_list or list_indents:
+            in_table = False
+            # Relative 4+ space indented line inside a list item (not interrupting a paragraph) is indented code.
+            rel_lead = len(content) - len(content.lstrip(' '))
+            if not matched_list and rel_lead >= 4 and not cur_block:
+                flush_block()
+                continue
+            opened = _parse_fence_open(content)
+            if opened is not None:
+                flush_block()
+                in_fence = True
+                fence_char, fence_len, _ = opened
+                fence_bq_depth = bq_depth
+                fence_min_indent = base_indent
+                continue
+            if content.strip():
+                cur_block.append(content)
+            continue
+
+        # 4+ space indented line outside a list/paragraph is an indented code block, not a fence opener or link.
+        if lead >= 4 and not cur_block:
+            flush_block()
+            in_table = False
+            continue
+
+        opened = _parse_fence_open(after_bq)
+        if opened is not None:
+            flush_block()
+            in_table = False
+            in_fence = True
+            fence_char, fence_len, _ = opened
+            fence_bq_depth = bq_depth
+            fence_min_indent = 0
+            continue
+
+        if _ATX_HEADING_RE.match(after_bq):
+            flush_block()
+            in_table = False
+            blocks.append(after_bq)
+            continue
+
+        # Split GFM table rows into per-cell inline units only when part of a valid GFM table
+        # (matching header and separator column counts, or continuing an already-open table).
+        is_table_row = False
+        if '|' in after_bq:
+            if in_table:
+                is_table_row = True
+            elif idx + 1 < len(lines):
+                _, next_after_bq = _strip_bq_prefixes(lines[idx + 1])
+                if (
+                    _GFM_TABLE_SEP_RE.match(next_after_bq)
+                    and len(_split_gfm_row(after_bq)) == len(_split_gfm_row(next_after_bq))
+                ):
+                    is_table_row = True
+                    in_table = True
+        else:
+            in_table = False
+
+        if is_table_row:
+            flush_block()
+            blocks.extend(_split_gfm_row(after_bq))
+            continue
+
+        cur_block.append(after_bq)
+
+    flush_block()
+
+    targets = set()
+    for blk in blocks:
+        cleaned, _ = _mask_inline_code_and_comments(blk)
+        for m in _MD_RELREF_LINK_RE.finditer(cleaned):
+            pos = m.start()
+            bs = 0
+            while pos - 1 - bs >= 0 and cleaned[pos - 1 - bs] == '\\':
+                bs += 1
+            if bs % 2 == 1:
+                continue
+            if pos > 0 and cleaned[pos - 1] == '!':
+                ebs = 0
+                while pos - 2 - ebs >= 0 and cleaned[pos - 2 - ebs] == '\\':
+                    ebs += 1
+                if ebs % 2 == 0:
+                    continue
+            raw = m.group(1)
+            norm = raw.strip().rstrip('/')
+            norm = re.sub(r'(?:\.zh)?\.md$', '', norm)
+            norm = norm.removesuffix('/_index')
+            if norm:
+                targets.add(norm)
+    return targets
+
+
 def compute_coverage_gaps(repo_root, manifest_path=MANIFEST_PATH, cases_path=CASES_PATH):
     """Independently compute actual L2/L3/L4/JSON-op/matrix coverage gaps from manifest and cases.json."""
     gaps = set()
@@ -1286,14 +1658,18 @@ def compute_coverage_gaps(repo_root, manifest_path=MANIFEST_PATH, cases_path=CAS
             if cid not in found_cases:
                 gaps.add(f'matrix_case:{lang}:{cid}')
 
-        # 5. Planned L2 playbooks (5) & scenarios/_index relref links
+        # 5. All 7 L2 playbooks, scenarios/_index clickable relref links, and L1 docs/_index clickable relref links
         sc_idx_path = repo_root / f'content/docs/scenarios/_index{suffix}'
-        sc_idx_text = sc_idx_path.read_text(encoding='utf-8') if sc_idx_path.is_file() else ''
-        for slug in PLANNED_L2_PLAYBOOKS:
+        sc_idx_links = _extract_markdown_relref_targets(sc_idx_path.read_text(encoding='utf-8')) if sc_idx_path.is_file() else set()
+        docs_idx_path = repo_root / f'content/docs/_index{suffix}'
+        docs_idx_links = _extract_markdown_relref_targets(docs_idx_path.read_text(encoding='utf-8')) if docs_idx_path.is_file() else set()
+        for slug in ALL_L2_PLAYBOOKS:
             if not (repo_root / f'content/docs/scenarios/{slug}{suffix}').is_file():
                 gaps.add(f'l2_playbook:{lang}:{slug}')
-            if f'/docs/scenarios/{slug}' not in sc_idx_text:
+            if f'/docs/scenarios/{slug}' not in sc_idx_links:
                 gaps.add(f'l2_index_link:{lang}:{slug}')
+            if f'/docs/scenarios/{slug}' not in docs_idx_links:
+                gaps.add(f'l1_playbook_link:{lang}:{slug}')
 
     return gaps
 

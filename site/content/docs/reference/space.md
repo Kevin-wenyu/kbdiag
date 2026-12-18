@@ -94,7 +94,10 @@ NEXT
 | `kbdiag space db` | `space.db` |
 | `kbdiag space tablespace` | `space.tablespace` |
 
-## Related guides {#scenarios}
+## Related playbooks {#scenarios}
 
+- [Disk growth & WAL buildup]({{< relref "/docs/scenarios/disk-and-wal" >}})
+- [Routine patrol & baseline inventory]({{< relref "/docs/scenarios/patrol-and-inventory" >}})
+- [Slow SQL & workload analysis]({{< relref "/docs/scenarios/slow-sql" >}})
 - [`wal` reference]({{< relref "/docs/reference/wal" >}}) — investigate `sys_wal` retention blockers
 - [`object` reference]({{< relref "/docs/reference/object" >}}) — drill into large tables, partitions, and indexes inside `-d <db>`

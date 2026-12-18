@@ -104,7 +104,9 @@ NEXT
 | `kbdiag ha slots` | `slots` |
 | `kbdiag ha cluster` | `cluster` |
 
-## 关联手册 {#scenarios}
+## 相关排查剧本 {#scenarios}
 
+- [主备复制、复制槽与集群状态]({{< relref "/docs/scenarios/ha-and-replication" >}})
+- [磁盘暴涨与 WAL 堆积]({{< relref "/docs/scenarios/disk-and-wal" >}})
 - [`wal` 手册]({{< relref "/docs/reference/wal" >}}) — 联动分析复制槽滞留与 `sys_wal` 膨胀
 - [`txn` 手册]({{< relref "/docs/reference/txn" >}}) — 排查非活跃复制槽或 `hot_standby_feedback` 是否拖住清理视界

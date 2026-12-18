@@ -130,7 +130,11 @@ NEXT
 | `kbdiag object index` | `obj.indexes` |
 | `kbdiag object seq` | `seq` |
 
-## 关联手册 {#scenarios}
+## 相关排查剧本 {#scenarios}
 
+- [日常巡检与基线盘点]({{< relref "/docs/scenarios/patrol-and-inventory" >}})
+- [磁盘暴涨与 WAL 堆积]({{< relref "/docs/scenarios/disk-and-wal" >}})
+- [表清理、膨胀与冻结水位]({{< relref "/docs/scenarios/vacuum-and-freeze" >}})
+- [慢 SQL 与负载分析]({{< relref "/docs/scenarios/slow-sql" >}})
 - [`space` 手册]({{< relref "/docs/reference/space" >}}) — 先定位占用磁盘的大库再切换 `-d`
 - [`maint` 手册]({{< relref "/docs/reference/maint" >}}) — 排查死元组积压与表级冻结年龄

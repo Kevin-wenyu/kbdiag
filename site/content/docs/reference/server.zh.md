@@ -88,7 +88,10 @@ NEXT
 | `kbdiag server params` | `params` |
 | `kbdiag server license` | `license` |
 
-## 关联手册 {#scenarios}
+## 相关排查剧本 {#scenarios}
 
+- [日常巡检与基线盘点]({{< relref "/docs/scenarios/patrol-and-inventory" >}})
+- [连接打满与会话排查]({{< relref "/docs/scenarios/connections-and-sessions" >}})
+- [主备复制、复制槽与集群状态]({{< relref "/docs/scenarios/ha-and-replication" >}})
 - [连接与认证]({{< relref "/docs/connection" >}}) — 了解建连阶段强制设置的 4 项会话级安全护栏
 - [`check` 手册]({{< relref "/docs/reference/check" >}}) — 授权与连接上限同样内置于十域健康巡检中

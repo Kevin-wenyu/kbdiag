@@ -91,7 +91,10 @@ NEXT
 | `kbdiag wal checkpoint` | `checkpoint` |
 | `kbdiag wal retention` | `wal.retention` |
 
-## Related guides {#scenarios}
+## Related playbooks {#scenarios}
 
+- [Disk growth & WAL buildup]({{< relref "/docs/scenarios/disk-and-wal" >}})
+- [HA, replication & slots]({{< relref "/docs/scenarios/ha-and-replication" >}})
+- [Vacuum, bloat & freeze horizon]({{< relref "/docs/scenarios/vacuum-and-freeze" >}})
 - [`space` reference]({{< relref "/docs/reference/space" >}}) — check whether the WAL filesystem is approaching `< 1 WAL segment`
 - [`ha` reference]({{< relref "/docs/reference/ha" >}}) — drill into inactive replication slots pinning WAL

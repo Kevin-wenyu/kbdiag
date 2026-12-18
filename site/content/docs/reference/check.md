@@ -111,7 +111,9 @@ NEXT
 |---|---|
 | `kbdiag check` | `check` |
 
-## Related scenarios {#scenarios}
+## Related playbooks {#scenarios}
 
-- [Investigate lock waits]({{< relref "/docs/scenarios/lock-waits" >}})
-- [Investigate slow SQL]({{< relref "/docs/scenarios/slow-sql" >}})
+- [Routine patrol & baseline inventory]({{< relref "/docs/scenarios/patrol-and-inventory" >}})
+- [Lock waits & blocking chains]({{< relref "/docs/scenarios/lock-waits" >}})
+- [Slow SQL & workload analysis]({{< relref "/docs/scenarios/slow-sql" >}})
+- [Disk growth & WAL buildup]({{< relref "/docs/scenarios/disk-and-wal" >}})

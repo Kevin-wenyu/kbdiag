@@ -576,22 +576,38 @@ class ReconciliationTests(unittest.TestCase):
             self.assertTrue(any('Coverage regression' in e and 'json_op:en:wal.retention' in e for e in reg_errors))
             self.assertTrue(any('Coverage regression' in e and 'matrix_case:en:A-global-help' in e for e in reg_errors))
 
-            # 2b. Fixing a gap in TRANSITION_GAPS without removing its exemption must fail as stale
+            # 2b. Deleting a required L2 playbook or index link must fail as a regression,
+            # and passing a non-empty exemption for an already-covered item must fail as stale.
             cli_ref.write_text((self.REPO_ROOT / 'content/docs/cli-reference.md').read_text(encoding='utf-8'))
             rr.write_text((self.REPO_ROOT / 'content/docs/get-started/reading-results.md').read_text(encoding='utf-8'))
             mx.write_text((self.REPO_ROOT / 'content/docs/command-matrix.md').read_text(encoding='utf-8'))
-            new_pb = root / 'content/docs/scenarios/disk-and-wal.md'
-            new_pb.write_text('# Disk and WAL\n', encoding='utf-8')
-            stale_errors = module.validate_coverage_gaps(root, self.MANIFEST_PATH, module.CASES_PATH)
+            pb = root / 'content/docs/scenarios/disk-and-wal.md'
+            pb_saved = pb.read_text(encoding='utf-8')
+            pb.unlink()
+            pb_reg_errors = module.validate_coverage_gaps(root, self.MANIFEST_PATH, module.CASES_PATH)
+            self.assertTrue(
+                any('Coverage regression' in e and 'l2_playbook:en:disk-and-wal' in e for e in pb_reg_errors)
+            )
+            pb.write_text(pb_saved, encoding='utf-8')
+
+            stale_errors = module.validate_coverage_gaps(
+                root,
+                self.MANIFEST_PATH,
+                module.CASES_PATH,
+                transition_gaps=frozenset({'l2_playbook:en:disk-and-wal'}),
+            )
             self.assertTrue(
                 any('Stale TRANSITION_GAPS exemption' in e and 'l2_playbook:en:disk-and-wal' in e for e in stale_errors)
             )
-            new_pb.unlink()
 
-            # 2c. Real repo has ZERO L3 gaps (only the 20 planned L2 items remain), and a flag documented only on a sibling route (`sql top --limit`) must NOT credit `kbdiag sql --limit`.
+            # 2c. Real repo has ZERO coverage gaps (TRANSITION_GAPS locked to empty frozenset, CORE covers all 29 routes),
+            # and a flag documented only on a sibling route (`sql top --limit`) must NOT credit `kbdiag sql --limit`.
+            self.assertEqual(module.TRANSITION_GAPS, frozenset())
+            self.assertEqual(len(module.CORE), 29)
+            for slug in module.PLANNED_L2_PLAYBOOKS:
+                self.assertIn(f'docs/scenarios/{slug}/', module.CORE)
             gaps = module.compute_coverage_gaps(self.REPO_ROOT, self.MANIFEST_PATH, module.CASES_PATH)
-            self.assertEqual(len(gaps), 20)
-            self.assertFalse(any(g.startswith('l3_') for g in gaps))
+            self.assertEqual(gaps, set())
             cli_spec = module._build_cli_spec(json.loads(self.MANIFEST_PATH.read_text(encoding='utf-8')))
             sql_top_only_pairs = module._extract_scoped_route_flags('```bash\nkbdiag sql top --limit 10\n```\n', 'sql', cli_spec)
             self.assertIn(('kbdiag sql top', '--limit'), sql_top_only_pairs)
@@ -796,8 +812,9 @@ class ReconciliationTests(unittest.TestCase):
                 'l3_flag:en:kbdiag ha cluster:--events-limit',
                 module.compute_coverage_gaps(root, self.MANIFEST_PATH, module.CASES_PATH),
             )
+            ha_card.write_text(ha_en_orig, encoding='utf-8')
 
-            # Verify P2-01 exact planned L2 playbook slugs
+            # Verify all 7 L2 playbook slugs (including original lock-waits & slow-sql) are covered across files, scenarios/_index, and L1 docs/_index
             self.assertEqual(
                 module.PLANNED_L2_PLAYBOOKS,
                 (
@@ -808,6 +825,162 @@ class ReconciliationTests(unittest.TestCase):
                     'patrol-and-inventory',
                 ),
             )
+            self.assertEqual(
+                module.ALL_L2_PLAYBOOKS,
+                (
+                    'lock-waits',
+                    'slow-sql',
+                    'disk-and-wal',
+                    'ha-and-replication',
+                    'vacuum-and-freeze',
+                    'connections-and-sessions',
+                    'patrol-and-inventory',
+                ),
+            )
+            sc_idx = root / 'content/docs/scenarios/_index.md'
+            sc_idx_saved = sc_idx.read_text(encoding='utf-8')
+            sc_idx.write_text(sc_idx_saved.replace('/docs/scenarios/lock-waits', '/docs/scenarios/removed'), encoding='utf-8')
+            sc_reg = module.validate_coverage_gaps(root, self.MANIFEST_PATH, module.CASES_PATH)
+            self.assertTrue(any('Coverage regression' in e and 'l2_index_link:en:lock-waits' in e for e in sc_reg))
+            sc_idx.write_text(sc_idx_saved, encoding='utf-8')
+
+            docs_idx = root / 'content/docs/_index.md'
+            docs_idx_saved = docs_idx.read_text(encoding='utf-8')
+            docs_idx.write_text(docs_idx_saved.replace('/docs/scenarios/slow-sql', '/docs/scenarios/removed'), encoding='utf-8')
+            l1_reg = module.validate_coverage_gaps(root, self.MANIFEST_PATH, module.CASES_PATH)
+            self.assertTrue(any('Coverage regression' in e and 'l1_playbook_link:en:slow-sql' in e for e in l1_reg))
+            docs_idx.write_text(docs_idx_saved, encoding='utf-8')
+
+            docs_idx_zh = root / 'content/docs/_index.zh.md'
+            docs_idx_zh_saved = docs_idx_zh.read_text(encoding='utf-8')
+            docs_idx_zh.write_text(docs_idx_zh_saved.replace('/docs/scenarios/lock-waits', '/docs/scenarios/removed'), encoding='utf-8')
+            l1_zh_reg = module.validate_coverage_gaps(root, self.MANIFEST_PATH, module.CASES_PATH)
+            self.assertTrue(any('Coverage regression' in e and 'l1_playbook_link:zh:lock-waits' in e for e in l1_zh_reg))
+            docs_idx_zh.write_text(docs_idx_zh_saved, encoding='utf-8')
+
+            # Replacing a clickable relref link with plain inline code, code-wrapped link,
+            # escaped link (\[...]), image (![...]), fenced links (top-level or nested in blockquote/list),
+            # or multiline inline code span must fail as a regression;
+            # while a code-only label (`[`lock-waits`](...)`) and an HTML comment containing an unmatched fence opener
+            # above the table must still pass.
+            for replacement in (
+                '`/docs/scenarios/lock-waits`',
+                '`[Lock waits]({{< relref "/docs/scenarios/lock-waits" >}})`',
+                '\\[Lock waits]({{< relref "/docs/scenarios/lock-waits" >}})',
+                '![Lock waits]({{< relref "/docs/scenarios/lock-waits" >}})',
+                '\n~~~text\n[Lock waits]({{< relref "/docs/scenarios/lock-waits" >}})\n~~~\n',
+                '\n> ```markdown\n> [Lock waits]({{< relref "/docs/scenarios/lock-waits" >}})\n> ```\n',
+                '\n- example:\n  ~~~text\n  [Lock waits]({{< relref "/docs/scenarios/lock-waits" >}})\n  ~~~\n',
+                '\n``\n[Lock waits]({{< relref "/docs/scenarios/lock-waits" >}})\n``\n',
+                '\n```text\n- ```\n[Lock waits]({{< relref "/docs/scenarios/lock-waits" >}})\n```\n',
+                '\nShow `` ` `` here. <!-- draft\n[Lock waits]({{< relref "/docs/scenarios/lock-waits" >}})\n-->\n',
+                '\n- level 1\n  - level 2\n    - ```markdown\n      [Lock waits]({{< relref "/docs/scenarios/lock-waits" >}})\n      ```\n',
+                '\nShow `\n#include <stdio.h>\n[Lock waits]({{< relref "/docs/scenarios/lock-waits" >}})\n`\n',
+                '\nShow `\n| pipe line not a table\n[Lock waits]({{< relref "/docs/scenarios/lock-waits" >}})\n`\n',
+                '\n- Parent\n  - Child\n\n  Back to parent.\n\n      [Lock waits]({{< relref "/docs/scenarios/lock-waits" >}})\n',
+                '\n- L1\n  - L2\n    - Example `start\n      2. [Lock waits]({{< relref "/docs/scenarios/lock-waits" >}})\n      end`\n',
+                '\n\n`Choose A | [Lock waits]({{< relref "/docs/scenarios/lock-waits" >}})` | Example\n--- | ---\n',
+            ):
+                docs_idx.write_text(
+                    docs_idx_saved.replace(
+                        '[Lock waits & blocking chains]({{< relref "/docs/scenarios/lock-waits" >}})',
+                        replacement,
+                    ),
+                    encoding='utf-8',
+                )
+                reg = module.validate_coverage_gaps(root, self.MANIFEST_PATH, module.CASES_PATH)
+                self.assertTrue(
+                    any('Coverage regression' in e and 'l1_playbook_link:en:lock-waits' in e for e in reg),
+                    f'expected l1_playbook_link regression for replacement {replacement!r}, got {reg}',
+                )
+            # Valid edge cases that MUST keep passing:
+            # 1) code-only link label, 2) commented unmatched fence, 3) 4-space indented ``` before table,
+            # 4) literal `<!--` inside double-backtick span, 5) unclosed fence inside prior list item,
+            # 6) unmatched backticks in adjacent bullets around a real link.
+            docs_idx.write_text(
+                docs_idx_saved.replace(
+                    '[Lock waits & blocking chains]({{< relref "/docs/scenarios/lock-waits" >}})',
+                    '[`lock-waits`]({{< relref "/docs/scenarios/lock-waits" >}})',
+                ).replace(
+                    '## Jump by symptom {#symptoms}',
+                    '<!--\n```bash\ncommented unmatched fence\n-->\n\n'
+                    '    ```\n\n'
+                    'Show ``<!--`` here.\n\n'
+                    '- ```text\n  unclosed fence in prior bullet\n'
+                    '- unmatched ` backtick in bullet 1\n'
+                    '- real text bullet 2\n'
+                    '- unmatched ` backtick in bullet 3\n\n'
+                    '## Jump by symptom {#symptoms}',
+                ),
+                encoding='utf-8',
+            )
+            self.assertEqual(module.validate_coverage_gaps(root, self.MANIFEST_PATH, module.CASES_PATH), [])
+            # Link in a list item between adjacent list items containing unmatched backticks,
+            # and link in a short-dash GFM table cell flanked by backticks, must still count.
+            docs_idx.write_text(
+                docs_idx_saved.replace(
+                    '[Lock waits & blocking chains]({{< relref "/docs/scenarios/lock-waits" >}})',
+                    'plain text',
+                )
+                + '\n- unmatched ` backtick 1\n'
+                + '- [Lock waits]({{< relref "/docs/scenarios/lock-waits" >}})\n'
+                + '- unmatched ` backtick 2\n',
+                encoding='utf-8',
+            )
+            self.assertEqual(module.validate_coverage_gaps(root, self.MANIFEST_PATH, module.CASES_PATH), [])
+            docs_idx.write_text(
+                docs_idx_saved.replace(
+                    '[Lock waits & blocking chains]({{< relref "/docs/scenarios/lock-waits" >}})',
+                    'plain text',
+                )
+                + '\n| Col1 | Col2 | Col3 |\n'
+                + '| - | - | - |\n'
+                + '| literal ` tick | [Lock waits]({{< relref "/docs/scenarios/lock-waits" >}}) | `kbdiag status` |\n',
+                encoding='utf-8',
+            )
+            self.assertEqual(module.validate_coverage_gaps(root, self.MANIFEST_PATH, module.CASES_PATH), [])
+            docs_idx.write_text(docs_idx_saved, encoding='utf-8')
+
+    def test_mermaid_fence_cli_validation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'content/docs/scenarios').mkdir(parents=True)
+            manifest = root / 'cli-manifest.json'
+            manifest.write_text(self.MANIFEST_PATH.read_text(encoding='utf-8'), encoding='utf-8')
+            page = root / 'content/docs/scenarios/sample.md'
+            page.write_text(
+                '```mermaid\n'
+                'flowchart TD\n'
+                '  A["Step 1: kbdiag ha (primary & standby)"] --> B["Step 2: kbdiag sql show --id=-42"]\n'
+                '  B --> C["Step 3: kbdiag object table public.orders --catalog-only"]\n'
+                '  C --> D["步骤 4：kbdiag wal archive与 kbdiag wal checkpoint"]\n'
+                '  D --> E["步骤 5：kbdiag -d 业务库 object table --by size"]\n'
+                '  E --> F["Run kbdiag status."]\n'
+                '  F --> G["步骤 6：kbdiag -d 和平库 status"]\n'
+                '  G --> H["步骤 7：kbdiag status。"]\n'
+                '```\n',
+                encoding='utf-8',
+            )
+            self.assertEqual(module.validate_examples_and_format(root, manifest, module.CASES_PATH), [])
+
+            page.write_text(
+                '```mermaid\n'
+                'flowchart TD\n'
+                '  A["Step 1: kbdiag object table --catalog-only"] --> B["Step 2: kbdiag ha nonsense"]\n'
+                '  B --> C["Step 3: kbdiag sql show --id=-42,0"]\n'
+                '  C --> D["运行kbdiag ha nonsense"]\n'
+                '  D --> E["Step 5: kbdiag status ---bogus"]\n'
+                '  E --> F["Step 6: kbdiag sql show --id=-42，0"]\n'
+                '```\n',
+                encoding='utf-8',
+            )
+            errs = module.validate_examples_and_format(root, manifest, module.CASES_PATH)
+            self.assertTrue(any('--catalog-only' in e for e in errs), f'expected --catalog-only error, got {errs}')
+            self.assertTrue(any('sample.md:3:' in e and 'nonsense' in e for e in errs), f'expected line 3 nonsense error, got {errs}')
+            self.assertTrue(any('-42,0' in e for e in errs), f'expected -42,0 error, got {errs}')
+            self.assertTrue(any('sample.md:5:' in e and 'nonsense' in e for e in errs), f'expected line 5 CJK-adjacent nonsense error, got {errs}')
+            self.assertTrue(any('---bogus' in e for e in errs), f'expected ---bogus error, got {errs}')
+            self.assertTrue(any('-42，0' in e for e in errs), f'expected -42，0 error, got {errs}')
 
 if __name__=='__main__':
     unittest.main()

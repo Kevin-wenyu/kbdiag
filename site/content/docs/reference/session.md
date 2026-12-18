@@ -109,7 +109,9 @@ NEXT
 | `kbdiag session waits` | `waits` |
 | `kbdiag session progress` | `progress` |
 
-## Related scenarios {#scenarios}
+## Related playbooks {#scenarios}
 
-- [Investigate lock waits]({{< relref "/docs/scenarios/lock-waits" >}})
-- [Investigate slow SQL]({{< relref "/docs/scenarios/slow-sql" >}})
+- [Connections & session pressure]({{< relref "/docs/scenarios/connections-and-sessions" >}})
+- [Lock waits & blocking chains]({{< relref "/docs/scenarios/lock-waits" >}})
+- [Slow SQL & workload analysis]({{< relref "/docs/scenarios/slow-sql" >}})
+- [Vacuum, bloat & freeze horizon]({{< relref "/docs/scenarios/vacuum-and-freeze" >}})

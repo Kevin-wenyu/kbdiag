@@ -91,7 +91,10 @@ NEXT
 | `kbdiag wal checkpoint` | `checkpoint` |
 | `kbdiag wal retention` | `wal.retention` |
 
-## 关联手册 {#scenarios}
+## 相关排查剧本 {#scenarios}
 
+- [磁盘暴涨与 WAL 堆积]({{< relref "/docs/scenarios/disk-and-wal" >}})
+- [主备复制、复制槽与集群状态]({{< relref "/docs/scenarios/ha-and-replication" >}})
+- [表清理、膨胀与冻结水位]({{< relref "/docs/scenarios/vacuum-and-freeze" >}})
 - [`space` 手册]({{< relref "/docs/reference/space" >}}) — 确认 WAL 所在文件系统是否逼近 `< 1 WAL segment`
 - [`ha` 手册]({{< relref "/docs/reference/ha" >}}) — 钻取滞留 WAL 的非活跃复制槽

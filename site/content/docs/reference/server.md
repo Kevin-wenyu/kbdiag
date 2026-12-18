@@ -88,7 +88,10 @@ NEXT
 | `kbdiag server params` | `params` |
 | `kbdiag server license` | `license` |
 
-## Related guides {#scenarios}
+## Related playbooks {#scenarios}
 
+- [Routine patrol & baseline inventory]({{< relref "/docs/scenarios/patrol-and-inventory" >}})
+- [Connections & session pressure]({{< relref "/docs/scenarios/connections-and-sessions" >}})
+- [HA, replication & slots]({{< relref "/docs/scenarios/ha-and-replication" >}})
 - [Connection & authentication]({{< relref "/docs/connection" >}}) — understand the four session-level guardrails forced at connect time
 - [`check` reference]({{< relref "/docs/reference/check" >}}) — license and connection checks are also included in the ten-domain patrol
