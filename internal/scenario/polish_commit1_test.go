@@ -383,8 +383,13 @@ func TestPolishCommit1FiveWidthsAndLongHostSlot(t *testing.T) {
 				if !hasNext {
 					t.Fatalf("%s@%d missing NEXT:\n%s", tc.name, w, out)
 				}
-				// All status header/alert lines (before blank separator to KV body) must fit <= w.
+				// All status header/alert lines (before blank separator to KV body) must fit <= w,
+				// and abnormal status overview must never exceed its 22-line physical cap.
 				if tc.name == "status" {
+					allLines := strings.Split(strings.TrimSuffix(out, "\n"), "\n")
+					if len(allLines) > 22 {
+						t.Errorf("status@%d exceeded 22-line cap (%d lines):\n%s", w, len(allLines), out)
+					}
 					headerAndAlerts, _, _ := strings.Cut(head, "\n\n")
 					for _, ln := range strings.Split(headerAndAlerts, "\n") {
 						if textWidth(ln) > w {
@@ -421,4 +426,58 @@ func TestPolishCommit1FiveWidthsAndLongHostSlot(t *testing.T) {
 			}
 		})
 	}
+
+	// Extreme narrow 40-col status with 63-char host + 36-char user/db + verify-full + 2 warnings
+	// must still stay <= 22 physical lines and never split a NEXT command in half.
+	t.Run("status_40col_22line_cap_two_warnings", func(t *testing.T) {
+		t.Setenv("COLUMNS", "40")
+		longUser := strings.Repeat("u", 36)
+		longDB := strings.Repeat("d", 36)
+		c40, i40, d40, _, _, _ := statusFacts("primary")
+		c40.Host = host63
+		c40.Port = 54322
+		c40.User = longUser
+		c40.Database = longDB
+		c40.Endpoint = host63 + ":54322"
+		c40.SSLMode = "verify-full"
+		syncShort := facts.ReplSync{Status: facts.StatusOK, Rows: []facts.SyncSetting{{StandbyNames: str("ANY 2 (node2, node3)"), Commit: "on"}}}
+		oldXact := facts.WaitSummary{Status: facts.StatusOK, Rows: []facts.Wait{
+			{WaitEventType: str("Lock"), WaitEvent: str("relation"), State: str("active"), Sessions: 1, Clients: 1, OldestXactS: f64(7200), PIDs: []int32{42}},
+		}}
+		sig := quietSignals(facts.InstDisk{Status: facts.StatusNotApplicable, Reason: "remote"})
+		sig.Sync = syncShort
+		rep40 := Status(c40, i40, d40, facts.ReplDownstreams{Status: facts.StatusOK}, facts.InstUpstream{Status: facts.StatusNotApplicable}, sig,
+			facts.LicenseInfo{Status: facts.StatusOK, Rows: []facts.License{{ValidDays: i64(-2)}}}, facts.ReplReplay{Status: facts.StatusNotApplicable}, oldXact)
+		var b bytes.Buffer
+		if err := rep40.WriteTextAt(&b, c40.Endpoint); err != nil {
+			t.Fatal(err)
+		}
+		out := b.String()
+		allLines := strings.Split(strings.TrimSuffix(out, "\n"), "\n")
+		if len(allLines) > 22 {
+			t.Fatalf("status@40 exceeded 22 physical lines (%d):\n%s", len(allLines), out)
+		}
+		if !strings.Contains(out, "WARN") {
+			t.Fatalf("status@40 dropped highest-priority warning:\n%s", out)
+		}
+		if _, nextSec, ok := strings.Cut(out, "\nNEXT\n"); ok {
+			var cmdBlock []string
+			for _, ln := range strings.Split(strings.TrimSuffix(nextSec, "\n"), "\n") {
+				if strings.HasPrefix(strings.TrimSpace(ln), "#") || strings.TrimSpace(ln) == "" {
+					continue
+				}
+				cmdBlock = append(cmdBlock, ln)
+				if !strings.HasSuffix(ln, " \\") {
+					script := "set -- " + strings.TrimPrefix(strings.Join(cmdBlock, "\n"), "  ")
+					if err := exec.Command("sh", "-n", "-c", script).Run(); err != nil {
+						t.Fatalf("status@40 cut NEXT command in half (%v):\n%s", err, strings.Join(cmdBlock, "\n"))
+					}
+					cmdBlock = nil
+				}
+			}
+			if len(cmdBlock) > 0 {
+				t.Fatalf("status@40 left dangling continuation backslash:\n%s", strings.Join(cmdBlock, "\n"))
+			}
+		}
+	})
 }
