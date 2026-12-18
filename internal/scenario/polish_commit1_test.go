@@ -460,6 +460,13 @@ func TestPolishCommit1FiveWidthsAndLongHostSlot(t *testing.T) {
 		if !strings.Contains(out, "WARN") {
 			t.Fatalf("status@40 dropped highest-priority warning:\n%s", out)
 		}
+		if !strings.Contains(out, "More  ") {
+			t.Fatalf("status@40 silently hid omitted alert or body without More notice:\n%s", out)
+		}
+		// Never spend the final line before NEXT on a blank separator when body was omitted.
+		if idx := strings.Index(out, "\n\n\nNEXT\n"); idx != -1 {
+			t.Fatalf("status@40 wasted line on dangling blank separator before NEXT:\n%s", out)
+		}
 		if _, nextSec, ok := strings.Cut(out, "\nNEXT\n"); ok {
 			var cmdBlock []string
 			for _, ln := range strings.Split(strings.TrimSuffix(nextSec, "\n"), "\n") {
@@ -478,6 +485,42 @@ func TestPolishCommit1FiveWidthsAndLongHostSlot(t *testing.T) {
 			if len(cmdBlock) > 0 {
 				t.Fatalf("status@40 left dangling continuation backslash:\n%s", strings.Join(cmdBlock, "\n"))
 			}
+		}
+	})
+
+	// When a long first warning fills the alert allowance in a narrow 40-col terminal,
+	// a subsequent warning must still be visible or signaled via a "More  ... WARN" notice.
+	t.Run("status_40col_long_first_warning_preserves_overflow_notice", func(t *testing.T) {
+		t.Setenv("COLUMNS", "40")
+		c40, i40, d40, _, _, _ := statusFacts("primary")
+		c40.Host = host63
+		c40.Port = 54322
+		c40.User = strings.Repeat("u", 36)
+		c40.Database = strings.Repeat("d", 36)
+		c40.Endpoint = host63 + ":54322"
+		c40.SSLMode = "verify-full"
+		sig := quietSignals(facts.InstDisk{Status: facts.StatusNotApplicable, Reason: "remote"})
+		xmin := uint64(999999)
+		sig.Slots = facts.SlotList{Status: facts.StatusOK, Rows: []facts.Slot{
+			{Name: slot63, Type: "physical", Active: false, Xmin: &xmin, RetainedWALBytes: i64(10 << 20)},
+		}}
+		failAt := c40.CollectedAt
+		sig.Archive = facts.ArchiveStatus{Status: facts.StatusOK, Rows: []facts.Archiver{
+			{Mode: "on", Command: str("cp %p /arch/%f"), FailedCount: 5, LastFailedWAL: str("000000010000000000000001"), LastFailedTime: &failAt, LastFailedAgeS: f64(30)},
+		}}
+		rep40 := Status(c40, i40, d40, facts.ReplDownstreams{Status: facts.StatusOK}, facts.InstUpstream{Status: facts.StatusNotApplicable}, sig,
+			facts.LicenseInfo{Status: facts.StatusOK, Rows: []facts.License{{ValidDays: i64(-2)}}}, facts.ReplReplay{Status: facts.StatusNotApplicable}, facts.WaitSummary{Status: facts.StatusOK})
+		var b bytes.Buffer
+		if err := rep40.WriteTextAt(&b, c40.Endpoint); err != nil {
+			t.Fatal(err)
+		}
+		out := b.String()
+		allLines := strings.Split(strings.TrimSuffix(out, "\n"), "\n")
+		if len(allLines) > 22 {
+			t.Fatalf("status@40 exceeded 22 physical lines (%d):\n%s", len(allLines), out)
+		}
+		if !strings.Contains(out, "archive failing") && !strings.Contains(out, "More  1 WARN") {
+			t.Fatalf("status@40 silently hid second warning without More notice:\n%s", out)
 		}
 	})
 }

@@ -587,9 +587,14 @@ func buildWrappedAlerts(alerts []outputAlert, coverage []string, width, maxLines
 	shownAlerts := 0
 	for i, ls := range wrappedAlerts {
 		if len(lines)+len(ls) > avail {
-			// Always show at least the highest-priority alert (trimmed only if it alone exceeds maxLines).
+			// Always show at least the highest-priority alert while preserving room for
+			// the overflow summary line whenever additional alerts/coverage exist.
 			if shownAlerts == 0 && len(lines) == 0 {
-				take := min(len(ls), maxLines)
+				limit := maxLines
+				if len(alerts)+len(coverage) > 1 && avail > 0 {
+					limit = avail
+				}
+				take := min(len(ls), limit)
 				lines = append(lines, ls[:take]...)
 				shownAlerts = i + 1
 			}
@@ -652,16 +657,24 @@ func (r *Report) writeStatus(w io.Writer, endpoint string) error {
 	if len(alerts)+len(coverage)+len(nextBlocks) == 0 {
 		budget = 15
 	}
-	// Reserve minimum room for the highest-priority alert when alerts exist.
+	// Reserve minimum room for the highest-priority alert (plus 1 overflow line
+	// when additional alerts or incomplete probes exist).
 	minAlertLines := 0
 	if len(alerts) > 0 {
 		minAlertLines = len(wrapStatusLine(alerts[0].line, width))
 		if alerts[0].note != "" {
 			minAlertLines += len(wrapStatusLine(alerts[0].note, width))
 		}
+		if len(alerts)+len(coverage) > 1 {
+			minAlertLines++
+		}
 		minAlertLines = min(minAlertLines, max(0, budget-len(lines)))
 	} else if len(coverage) > 0 {
-		minAlertLines = min(len(wrapStatusLine(coverage[0], width)), max(0, budget-len(lines)))
+		minAlertLines = len(wrapStatusLine(coverage[0], width))
+		if len(coverage) > 1 {
+			minAlertLines++
+		}
+		minAlertLines = min(minAlertLines, max(0, budget-len(lines)))
 	}
 	// Select complete NEXT command blocks that fit within physical-line budget
 	// without cutting any shell command in half.
@@ -693,7 +706,7 @@ func (r *Report) writeStatus(w io.Writer, endpoint string) error {
 		alertLimit := min(maxAlertBudget, max(preferred, minAlertLines))
 		alertOut := buildWrappedAlerts(alerts, coverage, width, alertLimit)
 		lines = append(lines, alertOut...)
-		if len(lines)+len(next)+1 <= budget && len(body) > 0 {
+		if len(lines)+len(next)+1 < budget && len(body) > 0 {
 			lines = append(lines, "")
 		}
 	}
