@@ -26,7 +26,7 @@ flowchart TD
   C --> D["步骤 4：kbdiag txn（核对 HORIZON）"]
   D --> E{"相关视界是否被事务 / 2PC / 槽拖住？"}
   E -- "是" --> F["先评估并解除相关持有人，确认视界推进"]
-  E -- "否" --> G["步骤 5：kbdiag object table --by dead 与调优 autovacuum"]
+  E -- "否" --> G["步骤 5：kbdiag object table --by dead（并调优 autovacuum）"]
 ```
 
 ## 逐步诊断与判读 {#steps}
@@ -64,14 +64,15 @@ kbdiag session progress
 
 ```bash
 kbdiag txn
+kbdiag txn --json
 kbdiag ha slots
 ```
 
-- 重点按以下四项判读 `kbdiag txn` 文本输出中的 `HORIZON` 区域：
+- 判读 `kbdiag txn` 时，区分文本 `HORIZON` 行展示的三类视界与覆盖度规则：
   - **`oldest`**：全部已采集视界来源中的最老 XID。
   - **`user_table`**：影响普通业务表死元组回收的视界。
   - **`catalog`**：影响系统目录清理的视界（例如仅持有 `catalog_xmin` 的逻辑复制槽）。
-  - **`coverage`**：各视界来源（会话、2PC、复制槽、`repl_feedback`）是否采集完整；存在缺口时会降级为 `UNKNOWN`，因为可能还有更老的未采集持有人。
+  - **覆盖度与主备判定规则**：文本 `HORIZON` 行展示 `oldest`、`user_table`、`catalog`，采集缺口见顶部的缺失探针提示（例如 `UNKNOWN  repl_feedback, slots: horizon not collected`）；结构化 `coverage` 字段（`complete` / `partial`）通过 `kbdiag txn --json` 查看。在**主库**上，视界覆盖缺口**仅在无已确认告警时**降级为 `UNKNOWN`——若同时存在已确认 `WARN`（如长事务或非活跃复制槽告警），顶层仍保留 `WARN`。在**备库**上，因无法确认主库清理视界，按独立规则强制返回 `UNKNOWN`。
 - **候选持有人不能直接证明业务表死元组无法回收**（例如仅卡住 `catalog` 视界的候选对象并不会直接阻止普通业务表清理）。按以下三类核对 `HORIZON` 下列出的候选持有人：
   1. 持有老 `backend_xmin` 的活跃长事务或 `idle in transaction` 会话。
   2. 孤儿两阶段提交（`2PC`，仅在主库可见）。

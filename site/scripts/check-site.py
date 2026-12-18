@@ -945,10 +945,14 @@ PROSE_ROUTE_FLAG_RE = re.compile(
 )
 
 
-_MERMAID_SPLIT_RE = re.compile(
-    r'(?:-->|-.->|==>|---|,\s+|["&;|、，；（）()\[\]{}]+|'
+_MERMAID_QUOTED_RE = re.compile(r'"([^"\n]*)"')
+_MERMAID_OUTER_SPLIT_RE = re.compile(r'(?:-->|-.->|==>|(?<=\s)---(?=\s)|^---(?=\s)|(?<=\s)---$|[\[\]{}()])')
+_MERMAID_LABEL_SPLIT_RE = re.compile(
+    r'(?:,\s+|'
+    r'[，。](?![A-Za-z0-9_.-])|'
+    r'[&;|、；（）()\[\]{}]+|'
     r'(?:与|或|并|和)(?=\s*kbdiag(?=$|\s))|'
-    r'\s+(?:与|或|并|和)(?:\s+|[\u4e00-\u9fff]+))'
+    r'\s+(?:与|或|并|和)\s+)'
 )
 _MERMAID_KBDIAG_RE = re.compile(r'(?<![A-Za-z0-9_-])kbdiag(?=$|\s).*')
 
@@ -959,15 +963,24 @@ def _iter_mermaid_kbdiag_commands(fence_lines):
         stripped = line.strip()
         if not stripped or stripped.startswith('%%') or 'kbdiag' not in stripped:
             continue
-        for chunk in _MERMAID_SPLIT_RE.split(stripped):
-            m = _MERMAID_KBDIAG_RE.search(chunk)
-            if not m:
+        # Separate quoted labels from outer Mermaid syntax so CLI tokens like `---bogus`
+        # are never split as Mermaid `---` graph connectors.
+        label_texts = _MERMAID_QUOTED_RE.findall(stripped)
+        outer = _MERMAID_QUOTED_RE.sub(' ', stripped)
+        if 'kbdiag' in outer:
+            label_texts.extend(_MERMAID_OUTER_SPLIT_RE.split(outer))
+        for label in label_texts:
+            if 'kbdiag' not in label:
                 continue
-            cmd = m.group(0).strip().rstrip(':?!')
-            if cmd.endswith('.') and not cmd.endswith('..') and not cmd.endswith('/.'):
-                cmd = cmd[:-1]
-            if cmd:
-                yield lineno, cmd
+            for chunk in _MERMAID_LABEL_SPLIT_RE.split(label):
+                m = _MERMAID_KBDIAG_RE.search(chunk)
+                if not m:
+                    continue
+                cmd = m.group(0).strip().rstrip(':：?!？！。')
+                if cmd.endswith('.') and not cmd.endswith('..') and not cmd.endswith('/.'):
+                    cmd = cmd[:-1]
+                if cmd:
+                    yield lineno, cmd
 
 
 def _validate_mermaid_fence(fence_lines, cli_spec, rel):
@@ -1274,20 +1287,51 @@ _MD_RELREF_LINK_RE = re.compile(
 
 
 def _extract_markdown_relref_targets(text):
-    """Return normalized target paths of clickable Markdown relref links, excluding code spans and HTML comments."""
-    cleaned = text
-    if cleaned.startswith('---\n'):
-        parts = cleaned.split('\n---\n', 1)
+    """Return normalized target paths of clickable Markdown relref links, excluding fences, code spans, HTML comments, escaped brackets, and images."""
+    body = text
+    if body.startswith('---\n'):
+        parts = body.split('\n---\n', 1)
         if len(parts) == 2:
-            cleaned = parts[1]
-    cleaned = re.sub(r'```[\s\S]*?```', '', cleaned)
+            body = parts[1]
+    # Reuse CommonMark fenced-block parsing so both backtick (```) and tilde (~~~) fences are skipped.
+    kept_lines = []
+    in_fence = False
+    fence_char = ''
+    fence_len = 0
+    for line in body.splitlines():
+        if not in_fence:
+            opened = _parse_fence_open(line)
+            if opened is not None:
+                in_fence = True
+                fence_char, fence_len, _ = opened
+                continue
+            kept_lines.append(line)
+        elif _is_fence_close(line, fence_char, fence_len):
+            in_fence = False
+            fence_char = ''
+            fence_len = 0
+    cleaned = '\n'.join(kept_lines)
     cleaned = re.sub(r'<!--[\s\S]*?-->', '', cleaned)
     # Mask inline code spans with a neutral placeholder so code-only link labels like
     # [`lock-waits`]({{< relref "..." >}}) stay clickable while relref syntax inside code is ignored.
-    cleaned = re.sub(r'``[\s\S]*?``', 'CODE', cleaned)
-    cleaned = re.sub(r'`[^`\n]+`', 'CODE', cleaned)
+    cleaned = re.sub(r'(?<!`)(`+)(?!`)([^\n]+?)(?<!`)\1(?!`)', 'CODE', cleaned)
     targets = set()
-    for raw in _MD_RELREF_LINK_RE.findall(cleaned):
+    for m in _MD_RELREF_LINK_RE.finditer(cleaned):
+        pos = m.start()
+        # Reject escaped left brackets (\[...](...)) while allowing escaped backslashes (\\[...](...)).
+        bs = 0
+        while pos - 1 - bs >= 0 and cleaned[pos - 1 - bs] == '\\':
+            bs += 1
+        if bs % 2 == 1:
+            continue
+        # Reject Markdown images (![...](...)) while allowing escaped exclamation marks (\![...](...)).
+        if pos > 0 and cleaned[pos - 1] == '!':
+            ebs = 0
+            while pos - 2 - ebs >= 0 and cleaned[pos - 2 - ebs] == '\\':
+                ebs += 1
+            if ebs % 2 == 0:
+                continue
+        raw = m.group(1)
         norm = raw.strip().rstrip('/')
         norm = re.sub(r'(?:\.zh)?\.md$', '', norm)
         norm = norm.removesuffix('/_index')

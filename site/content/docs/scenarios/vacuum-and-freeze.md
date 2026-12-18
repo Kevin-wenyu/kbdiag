@@ -64,14 +64,15 @@ Dead tuples newer than an active cleanup horizon cannot be reclaimed until that 
 
 ```bash
 kbdiag txn
+kbdiag txn --json
 kbdiag ha slots
 ```
 
-- Read the `HORIZON` section in `kbdiag txn` carefully across all four signals:
+- Read the `HORIZON` line in `kbdiag txn` text output across its three horizon markers, and inspect coverage explicitly:
   - **`oldest`**: oldest XID across all observed horizon sources.
   - **`user_table`**: horizon affecting normal user-table dead-tuple cleanup.
   - **`catalog`**: horizon affecting system-catalog cleanup (for example, logical slots holding `catalog_xmin`).
-  - **`coverage`**: whether all horizon inputs (sessions, 2PC, slots, `repl_feedback`) were collected completely; missing inputs degrade to `UNKNOWN` because an older uncollected holder may exist.
+  - **Coverage gaps & role rules**: text output reports missing horizon probes in the top-level notice lines (for example `UNKNOWN  repl_feedback, slots: horizon not collected`), while the structured `coverage` field (`complete` / `partial`) is available via `kbdiag txn --json`. On the **primary**, horizon coverage gaps degrade top-level `verdict` to `UNKNOWN` **only when no confirmed alert exists**—if a confirmed `WARN` is already present (such as a long transaction or inactive replication slot alert), top-level `verdict` remains `WARN`. On a **standby**, `kbdiag txn` follows a separate rule and forces top-level `verdict = UNKNOWN` because primary-side cleanup horizons cannot be confirmed from a standby.
 - **Candidate holders do not by themselves prove user-table dead tuples cannot be reclaimed** (for instance, a candidate that pins only the `catalog` horizon does not block ordinary user-table cleanup). Review listed candidates across:
   1. Long-running active or `idle in transaction` sessions holding `backend_xmin`.
   2. Orphaned `2PC` prepared transactions (visible on primary only).
