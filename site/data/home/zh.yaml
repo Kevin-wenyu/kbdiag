@@ -149,7 +149,7 @@
         "ref": "03 / 离线巡检与自动化",
         "title": "零 JS 离线 HTML 报告与标准退出码",
         "bullets": [
-          "一条命令完成有界九域健康巡检，原子落盘 0600 权限、带 CSP 头的离线 HTML 报告。",
+          "一条命令完成有界十域健康巡检，原子落盘 0600 权限、带 CSP 头的离线 HTML 报告。",
           "稳定 JSON 契约与 Nagios 退出码（0 OK / 1 WARN / 2 FAIL / 3 UNKNOWN）直接对接监控脚本。"
         ],
         "url": "docs/reference/check/",

@@ -51,6 +51,6 @@ HTML 报告默认不保存原始业务 SQL 并脱敏配置凭据（密码、连�
 
 ## 5. 深钻 {#next-check}
 
-阻塞链用 `lock --tree`，再查 `session <pid>`；等待分布用 `session waits`；累计负载用 `sql top`，再查 `sql show --id=<int64>`。`object table [name]`、`vacuum`、`freeze` 检查选定数据库，其他库用 `-d` 切换。
+阻塞链用 `lock --tree`，再查 `session <pid>`；等待分布用 `session waits`；累计负载用 `sql top`，再查 `sql show --id=<int64>`。`object table [name]`、`maint vacuum`、`maint freeze` 检查选定数据库，其他库用 `-d` 切换。
 
 [读懂输出]({{< relref "/docs/get-started/reading-results" >}}) · [全部 12 张实战卡]({{< relref "/docs/reference" >}})

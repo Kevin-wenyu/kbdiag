@@ -37,7 +37,7 @@ CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o kbdiag ./cmd/kbdiag
 ./kbdiag lock --tree                                                  # 阻塞等待链与源头持锁者
 ./kbdiag object partition -d app sales.trade --tree --bounds          # 目录估算复合分区树与分区边界
 ./kbdiag wal retention                                                # 复制槽、归档积压与 WAL 保留原因
-./kbdiag check --html ./patrol.html                                   # 有界九域健康巡检 + 零 JS 离线 HTML 报告
+./kbdiag check --html ./patrol.html                                   # 有界十域健康巡检 + 零 JS 离线 HTML 报告
 ```
 
 **退出码（Nagios 约定）**：`0` OK · `1` WARN · `2` FAIL · `3` UNKNOWN · `64` 参数错误 · `69` 连接失败

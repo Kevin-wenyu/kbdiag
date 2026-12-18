@@ -74,5 +74,5 @@ TABLESPACES
 ## 关联命令
 
 - [`kbdiag wal`]({{< relref "/docs/reference/wal" >}}) — 结合复制槽与归档积压定位 WAL 目录增长原因
-- [`kbdiag slots`]({{< relref "/docs/reference/ha" >}}) — 排查卡住 WAL 回收的失效复制槽
+- [`kbdiag ha slots`]({{< relref "/docs/reference/ha" >}}) — 排查卡住 WAL 回收的失效复制槽
 - [`kbdiag object`]({{< relref "/docs/reference/object" >}}) — 定位单库内占用空间最大的表与索引

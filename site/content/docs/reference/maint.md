@@ -28,7 +28,7 @@ kbdiag maint --json
 | `kbdiag maint freeze` | Instance-wide database XID/MXID age and current-database table age against `autovacuum_freeze_max_age` |
 | `--schema <name>` | Repeatable schema filter for table-level checks (database-level freeze remains instance-wide) |
 | `--all-schemas` | Include system schemas (mutually exclusive with `--schema`, exit `64`) |
-| `--limit <n>` | Display row cap (default `20`; `0` unlimited) |
+| `--limit <n>` | Only `maint vacuum` and `maint freeze`. Default 20 rows, 0 for all. |
 
 ## Verdict & Reading Output
 

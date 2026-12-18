@@ -32,7 +32,8 @@ kbdiag object seq --schema app                    # 按剩余容量风险排序�
 | `object partition [name]` | 低锁目录分区拓扑（隐藏别名 `partitions`/`part`）：严格区分 `root`/`branch`/`leaf` 三层、根/中间分区 `relpages` 零重复计容、跨 schema 缺失叶子强制标缺口并降级 `UNKNOWN`；支持 `--by=leaves\|size`、`--limit`、`--tree`、`--bounds`（低锁 `pg_get_expr(..., 0::oid)`）与 `--group-by=schema` |
 | `object index [name]` | 排序索引（`--by=size\|scans`、`--limit N` 默认 `20` / `0` 不限、`--unused`、`--invalid`）或按作用域唯一解析单索引明细（`obj.index.detail`；传目标名时不可混用 `--unused`/`--invalid`，退出码 `64`） |
 | `object seq [name]` | 检查序列数据类型上限与剩余可分配容量（`--limit N` 默认 `20` / `0` 不限） |
-| `--schema`、`--all-schemas`、`--exact` | 限定 schema 范围；主动启用精确测量（`pg_relation_size`/`pg_table_size`，备库索引扫描列保留 `NULL`；`NEXT` 透传 `-d` 与连接上下文） |
+| `--schema` / `--all-schemas` | 可重复指定 schema，不能与全部 schema 同用。 |
+| `--exact` / `--exact-budget=20` | 适用于 `object`、`object summary`、表列表和索引列表或详情。预算默认 20 个对象，必须为正。具名表默认测量大小，可用 `--catalog-only` 跳过。分区和序列不接受精确测量参数。 |
 
 ## 判定与输出解读
 
@@ -68,6 +69,6 @@ NEXT
 
 ## 关联命令
 
-- [`kbdiag vacuum`]({{< relref "/docs/reference/maint" >}}) — 排查当前库死元组与 autovacuum 禁用情况
-- [`kbdiag freeze`]({{< relref "/docs/reference/maint" >}}) — 检查当前库表与全实例库龄冻结余量
+- [`kbdiag maint vacuum`]({{< relref "/docs/reference/maint" >}}) — 排查当前库死元组与 autovacuum 禁用情况
+- [`kbdiag maint freeze`]({{< relref "/docs/reference/maint" >}}) — 检查当前库表与全实例库龄冻结余量
 - [`kbdiag space`]({{< relref "/docs/reference/space" >}}) — 查看数据库总体占盘、WAL 与文件系统余量

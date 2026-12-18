@@ -27,7 +27,8 @@ kbdiag txn --json                       # 查看 txn.target 64 位字符串 XID 
 | `--xact-warn <秒>` | 活动事务触发 `WARN` 的时长阈值（默认 `300` 秒） |
 | `--prepared-warn <秒>` | 两阶段提交（`2PC`）触发 `WARN` 的滞留阈值（默认 `900` 秒） |
 | `--limit <N>` | 限制展示的活动事务条数（`0` 不限制；`2PC` 事务不截断，且判定覆盖全量事务） |
-| `--json` | 输出结构化 JSON（含 `txn.target`、`session.activity`、`txn.prepared`、`slot.list`、`txn.feedback`、`txn.horizon`、`txn.horizon_holders`、64 位字符串 XID 与原始 GID） |
+| `txn --json` | `session.activity`, `txn.prepared`, `slot.list`, `txn.feedback`, `txn.horizon`, `txn.horizon_holders` |
+| `txn --xid` / `txn --gid` (`--json`) | `txn.target`, `txn.long`, `session.activity`, `txn.prepared`, `lock.list`, `slot.list`. XID 为字符串，GID 保留空格。 |
 
 ## 判定与输出解读
 
@@ -62,5 +63,5 @@ NEXT
 ## 关联命令
 
 - [`kbdiag session`]({{< relref "/docs/reference/session" >}}) — 查看长事务 PID 的当前/历史 SQL 与持锁情况
-- [`kbdiag slots`]({{< relref "/docs/reference/ha" >}}) — 排查卡住 `xmin` / `catalog_xmin` 推进的复制槽
-- [`kbdiag vacuum`]({{< relref "/docs/reference/maint" >}}) / [`kbdiag freeze`]({{< relref "/docs/reference/maint" >}}) — 评估长事务造成的死元组与事务号年龄影响
+- [`kbdiag ha slots`]({{< relref "/docs/reference/ha" >}}) — 排查卡住 `xmin` / `catalog_xmin` 推进的复制槽
+- [`kbdiag maint vacuum`]({{< relref "/docs/reference/maint" >}}) / [`kbdiag maint freeze`]({{< relref "/docs/reference/maint" >}}) — 评估长事务造成的死元组与事务号年龄影响

@@ -57,7 +57,7 @@ ACTIVE
 
 ## 关联命令
 
-- [`kbdiag profile`]({{< relref "/docs/reference/status" >}}) — 在有界时间窗内采样实时 WAL、分库增量与活跃等待
+- [`kbdiag status sample`]({{< relref "/docs/reference/status" >}}) — 在有界时间窗内采样实时 WAL、分库增量与活跃等待
 - [`kbdiag session`]({{< relref "/docs/reference/session" >}}) — 钻取 `ACTIVE` 命中 PID 的完整上下文与持锁状态
 - [`kbdiag lock`]({{< relref "/docs/reference/lock" >}}) — 排查语句累计总耗时是否受锁等待拖累
 - [`kbdiag space`]({{< relref "/docs/reference/space" >}}) — 当 `temp` 或 `io` 偏高时核查磁盘与空间余量

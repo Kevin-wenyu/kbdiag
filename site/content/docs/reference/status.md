@@ -66,6 +66,6 @@ databases    5  total=382 MB
 
 ## Related Commands
 
-- [`kbdiag check`]({{< relref "/docs/reference/check" >}}) — run the bounded nine-domain health patrol and offline HTML export
+- [`kbdiag check`]({{< relref "/docs/reference/check" >}}) — run the bounded ten-domain health patrol and offline HTML export
 - [`kbdiag session`]({{< relref "/docs/reference/session" >}}) — inspect active, waiting, or `idle in transaction` connections
 - [`kbdiag space`]({{< relref "/docs/reference/space" >}}) / [`kbdiag server`]({{< relref "/docs/reference/server" >}}) — inspect host disk mounts or license/parameter details

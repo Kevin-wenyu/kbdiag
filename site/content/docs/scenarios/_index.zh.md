@@ -9,4 +9,4 @@ weight: 40
 - [锁等待：`` `lock --tree` `` → `` `session <pid>` `` → `` `txn` ``]({{< relref "/docs/scenarios/lock-waits" >}})
 - [慢 SQL：`` `session waits` `` → `` `sql top` `` → `` `sql show --id=<int64>` ``]({{< relref "/docs/scenarios/slow-sql" >}})
 
-存储与视界问题继续查 `space`、`wal archive`、`slots`、`vacuum`、`freeze`、`object table [name]`；所有场景流程均只读，不自动执行变更。
+存储与视界问题继续查 `space`、`wal archive`、`ha slots`、`maint vacuum`、`maint freeze`、`object table [name]`；所有场景流程均只读，不自动执行变更。

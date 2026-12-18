@@ -91,6 +91,6 @@ WAITING
 
 ## 关联命令
 
-- [`kbdiag slots`]({{< relref "/docs/reference/ha" >}}) — 排查非活跃复制槽拉住 WAL 与 `xmin`
-- [`kbdiag checkpoint`]({{< relref "/docs/reference/wal" >}}) — 检查点触发比例与 bgwriter / backend 刷盘
+- [`kbdiag ha slots`]({{< relref "/docs/reference/ha" >}}) — 排查非活跃复制槽拉住 WAL 与 `xmin`
+- [`kbdiag wal checkpoint`]({{< relref "/docs/reference/wal" >}}) — 检查点触发比例与 bgwriter / backend 刷盘
 - [`kbdiag space`]({{< relref "/docs/reference/space" >}}) — 排查 `data_directory`、`sys_wal` 与表空间磁盘余量

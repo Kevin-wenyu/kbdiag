@@ -50,4 +50,47 @@ Reference pages show captured KES V9R2 terminal outputs illustrating healthy, al
 
 Run `kbdiag check --json` or `kbdiag session <pid> --json` for structured JSON containing top-level `command`, `verdict`, `context`, `findings`, `data` (map keyed by `probe_id`), and `redacted`. Follow-up suggestions include read-only verification commands (`kbdiag ...`) and, where human intervention is needed, proposed SQL or DBA actions shown strictly for review—never executed by `kbdiag`.
 
+### Public commands and operation IDs
+
+| CLI | JSON `command` |
+|---|---|
+| `status` | `status` |
+| `status sample` | `profile` |
+| `check` | `check` |
+| `session` | `sessions` |
+| `session <pid>` | `session` |
+| `session waits` | `waits` |
+| `session progress` | `progress` |
+| `lock` | `locks` |
+| `txn` | `txn` |
+| `sql` | `top` |
+| `sql top` | `top` |
+| `sql show` | `sql.show` |
+| `space` | `space` |
+| `space db` | `space.db` |
+| `space tablespace` | `space.tablespace` |
+| `object` | `obj.summary` |
+| `object summary` | `obj.summary` |
+| `object table` | `obj.tables` |
+| `object table <name>` | `table` |
+| `object partition` | `obj.partition` |
+| `object index` | `obj.indexes` |
+| `object seq` | `seq` |
+| `maint` | `maint.summary` |
+| `maint summary` | `maint.summary` |
+| `maint vacuum` | `vacuum` |
+| `maint freeze` | `freeze` |
+| `wal` | `wal` |
+| `wal archive` | `archive` |
+| `wal checkpoint` | `checkpoint` |
+| `wal retention` | `wal.retention` |
+| `ha` | `ha.summary` |
+| `ha summary` | `ha.summary` |
+| `ha repl` | `repl` |
+| `ha slots` | `slots` |
+| `ha cluster` | `cluster` |
+| `server` | `inst.summary` |
+| `server params` | `params` |
+| `server license` | `license` |
+
 [Return to quick start]({{< relref "/docs/get-started" >}})

@@ -13,6 +13,7 @@ aliases: ["/docs/reference/inst/", "/docs/reference/params/", "/docs/reference/l
 ```bash
 kbdiag server
 kbdiag server params
+kbdiag server params --name work_mem
 kbdiag server license
 kbdiag server --json
 ```
@@ -23,6 +24,7 @@ kbdiag server --json
 |---|---|
 | `server` | 展示完整身份版本、连接余量、授权摘要及非默认参数预览 |
 | `server params` | 列出所有非默认与待重启参数及其配置文件路径与行号 |
+| `server params --name <name>` | 按名称精确查找，包含默认值。空白名称返回 64。 |
 | `server license` | 展示授权剩余天数、`license.dat` 路径、绑定 MAC 与授权连接数 |
 | `--json` | 输出结构化 JSON（`inst.identity`、`inst.info`、`params.changed`、`license.info`） |
 
@@ -103,6 +105,6 @@ LICENSE
 
 ## 关联命令
 
-- [`kbdiag check`]({{< relref "/docs/reference/check" >}}) — 一次性巡检连接数与授权等九个核心域
+- [`kbdiag check`]({{< relref "/docs/reference/check" >}}) — 一次性巡检连接数与授权等十个核心域
 - [`kbdiag session`]({{< relref "/docs/reference/session" >}}) — 对照 `max_connections` 查看当前会话明细
 - [`kbdiag status`]({{< relref "/docs/reference/status" >}}) — 检查实例运行时长、主备角色与磁盘状态

@@ -67,4 +67,4 @@ NEXT
 
 - [`kbdiag session`]({{< relref "/docs/reference/session" >}}) — inspect the root holder PID's transaction state and full SQL
 - [`kbdiag txn`]({{< relref "/docs/reference/txn" >}}) — investigate `2PC` prepared transactions or long open blockers
-- [`kbdiag progress`]({{< relref "/docs/reference/session" >}}) — check whether an index build or vacuum is waiting on snapshots
+- [`kbdiag session progress`]({{< relref "/docs/reference/session" >}}) — check whether an index build or vacuum is waiting on snapshots

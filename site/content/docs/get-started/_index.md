@@ -51,6 +51,6 @@ Read `$?` immediately after the command. WARN/FAIL can coexist with missing cove
 
 ## 5. Drill down {#next-check}
 
-Use `lock --tree` then `session <pid>` for blockers; `session waits` for wait distributions; `sql top` then `sql show --id=<int64>` for cumulative workload. `object table [name]`, `vacuum` and `freeze` inspect the selected database; switch with `-d` for another database.
+Use `lock --tree` then `session <pid>` for blockers; `session waits` for wait distributions; `sql top` then `sql show --id=<int64>` for cumulative workload. `object table [name]`, `maint vacuum` and `maint freeze` inspect the selected database; switch with `-d` for another database.
 
 [Read results]({{< relref "/docs/get-started/reading-results" >}}) · [All 12 command cards]({{< relref "/docs/reference" >}})

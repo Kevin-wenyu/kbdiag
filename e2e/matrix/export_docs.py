@@ -97,7 +97,19 @@ def format_doc_link(case, zh=False):
 
 def render_doc(cases, zh=False):
     total = len(cases)
-    visible_cmds = len({c["command_path"] for c in cases if not c["id"].startswith("C-compat-")})
+    manifest = json.loads((ROOT / "cmd/kbdiag/testdata/cli-manifest.json").read_text())
+    visible = {m["path"] for m in manifest if not m["hidden"]}
+    aliases = {
+        m["path"].rsplit(" ", 1)[0] + " " + alias
+        for m in manifest if not m["hidden"] for alias in m["aliases"] or []
+    }
+    paths = {c["command_path"] for c in cases if not c["id"].startswith("C-compat-")}
+    unknown = paths - visible - aliases
+    if unknown:
+        raise ValueError(f"Unrecognized matrix paths: {sorted(unknown)}")
+    canonical = len((paths & visible) - {"kbdiag"})
+    roots = int("kbdiag" in paths)
+    alias_count = len(paths & aliases)
     compat_cnt = sum(1 for c in cases if c["id"].startswith("C-compat-"))
 
     if zh:
@@ -109,7 +121,7 @@ def render_doc(cases, zh=False):
             "weight: 50",
             "---",
             "",
-            f"本页由 `e2e/matrix/cases.json` 自动生成，覆盖 **{visible_cmds} 个可见命令路径**（100% 参数标志位与 0 重复，通过 `TestMECECommandMatrixCoverage` 机械校验）以及 **{compat_cnt} 条兼容性与命令冒烟用例**，共 **{total} 条用例**。",
+            f"本页由 `e2e/matrix/cases.json` 自动生成，覆盖 **{canonical} 条非根规范路径、{roots} 条根路径、{alias_count} 条别名路径**（`TestMECECommandMatrixCoverage` 核对公开路径、声明的参数覆盖与用例去重）以及 **{compat_cnt} 条兼容性与命令冒烟用例**，共 **{total} 条用例**。",
             "",
             "- 查看核心排查入口：[命令手册]({{< relref \"/docs/reference\" >}})",
             "- 查看输出约定与判定等级：[读懂证据]({{< relref \"/docs/get-started/reading-results\" >}})",
@@ -124,7 +136,7 @@ def render_doc(cases, zh=False):
             "weight: 50",
             "---",
             "",
-            f"Generated directly from `e2e/matrix/cases.json`, covering **{visible_cmds} visible command paths** (100% flag coverage, zero duplicates, enforced by `TestMECECommandMatrixCoverage`) plus **{compat_cnt} compatibility and command smoke tests** (**{total} cases total**).",
+            f"Generated directly from `e2e/matrix/cases.json`, covering **{canonical} canonical non-root paths, {roots} root path and {alias_count} alias paths** (`TestMECECommandMatrixCoverage` checks public routes, declared flag coverage and duplicate cases) plus **{compat_cnt} compatibility and command smoke tests** (**{total} cases total**).",
             "",
             "- Command cards: [Command reference]({{< relref \"/docs/reference\" >}})",
             "- Output conventions & verdicts: [Read results]({{< relref \"/docs/get-started/reading-results\" >}})",

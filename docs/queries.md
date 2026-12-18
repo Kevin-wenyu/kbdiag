@@ -1,6 +1,6 @@
 # kbdiag 2.0 查询与验证状态总表
 
-状态: active | 最后核对: 2026-12-16（同步 12 顶层命令 / 6 组规范体系、`object partition` 与 `--catalog-only`、及四节点 320/320 Matrix 实测结果）
+状态: active | v2.5 文档核对 2026-12-18。2026-12-16 的 320/320 是历史执行结果。`e2e/matrix/cases.json` 目前定义 175 个用例。主机用例与按目标版本、节点展开的执行次数分别统计，实际执行数以对应提交的矩阵报告为准。
 
 **职责**：记录 probe_id、数据源、权限、风险与验证状态。主备矩阵实测 KES V8R6（`V008R006C009B0014`）和 V9R2（`V009R002C016`），均为 Oracle 兼容模式（`database_mode=oracle`）。其他兼容模式尚未完成同等级矩阵验证。
 
@@ -27,7 +27,9 @@
 
 对象与维护（`object`、`maint vacuum`/`maint freeze`）支持可重复的 `--schema`；与 `--all-schemas` 互斥。带 schema 的目标必须在所选范围内。默认低锁目录估算；`object partition` 与 `object table --catalog-only` 保持低锁目录，显式 `--exact` 才在预算内测量精确大小。
 
-兼容：`obj`（`object` 别名）、`inst params/license`、`profile`（`status sample`）、`progress`、`vacuum`、`freeze`、`checkpoint`、`repl`、`slots`、`cluster` 以及历史扁平入口 `sessions`、`locks`、`top`、`top-objects`、`archive`、`params`、`license`、`waits`、`table`、`seq` 继续可用，兼容命令不显示在帮助中。
+公开别名包括 `sessions`、`locks`、`trx`、`obj`、`object tables`、`object partitions`、`object part`、`object indexes`、`object sequence` 和 `ha replication`。完整参数、默认值见 [CLI 参考](../site/content/docs/cli-reference.zh.md)。
+
+兼容：`inst params/license`、`profile`（`status sample`）、`progress`、`vacuum`、`freeze`、`checkpoint`、`repl`、`slots`、`cluster` 以及历史扁平入口 `sessions`、`locks`、`top`、`top-objects`、`archive`、`params`、`license`、`waits`、`table`、`seq` 继续可用，兼容命令不显示在帮助中。
 JSON 的 `Report.Command`、probe_id、finding.id 与 evidence 契约保持兼容。
 
 ---
@@ -38,7 +40,7 @@ JSON 的 `Report.Command`、probe_id、finding.id 与 evidence 契约保持兼�
 |---|---|---|---|---|---|---|
 | `status` | `inst.info`、`inst.downstreams`、`inst.upstream`、`inst.databases`、`inst.disk`、`license.info`、`repl.replay`、`wait.summary`、`repl.downstreams` | 活动分布复用 `wait.summary`（排除自身，受 `track_activities` 与权限约束）；本机磁盘仅 Unix socket（已修 loopback 误判） | `inst.upstream` 仅备库有效 | 低（仅系统目录 `AccessShareLock` + 本地 statfs；`pg_database_size` 扫描库目录，不逐表加锁；库大小后置且受预算约束） | `passed`（四节点含普通账号 TCP `status` 实跑通过） | `passed`（四节点含普通账号 TCP `status` 实跑通过） |
 | `status`（v2.5 增量） | `wait.summary` 元数据、`status.lock_wait`、`status.wal_disk`、`repl.sync`、`slot.list`、`archive.status` | 最老可见客户端事务复用活动快照；仅有活跃客户端锁等待且支持 `waitstart` 时按 PID 聚合 `sys_locks`；独立 WAL 盘仅本机 statfs | 备库仅 `archive_mode=always` 判归档 | 低，复用目录与统计视图；不查 `archive.ready`，不遍历 WAL 文件；归档命令判定后输出 null | 主备 system / kbdiag_ro 实跑，均识别 archive.noop。无 waitstart 能力 | 主备两账号实跑，主库时钟异常且授权过期。waitstart SQL 空样本通过，未注入真实等待 |
-| `check` | `inst.info`、`license.info`、`space.disk`、`space.wal`、`inst.downstreams`、`inst.upstream`、`repl.sync`、`repl.replay`、`slot.list`、`archive.status`、`archive.ready`、`freeze.databases`、`freeze.limits`、`lock.list`、`session.activity`、`txn.prepared`；`check.domains` 为派生矩阵 | 复用各域权限；disk 域仅 Unix socket，远程两个输入均 not_applicable / 域 UNKNOWN | sync / 2PC 不适用不算缺失 | 固定白名单，按致命优先顺序串行单次采集；复用 inst.info 与 downstreams；总预算耗尽后不启动后续 probe；无整套长事务 | `passed`（连接耗尽 FAIL+缺失域、预算/取消零残留、三权限矩阵） | `passed`（连接耗尽 FAIL+缺失域、预算/取消零残留、三权限矩阵） |
+| `check` | `inst.info`、`license.info`、`space.disk`、`space.wal`、`inst.downstreams`、`inst.upstream`、`repl.sync`、`repl.replay`、`slot.list`、`archive.status`、`archive.ready`、`freeze.databases`、`freeze.limits`、`lock.list`、`session.activity`、`txn.prepared`、`obj.indexes`；`check.domains` 为派生矩阵 | 复用各域权限；disk 域仅 Unix socket，远程两个输入均 not_applicable / 域 UNKNOWN | sync / 2PC 不适用不算缺失 | 固定白名单，按致命优先顺序串行单次采集；复用 inst.info 与 downstreams；总预算耗尽后不启动后续 probe；无整套长事务 | `passed`（连接耗尽 FAIL+缺失域、预算/取消零残留、三权限矩阵） | `passed`（连接耗尽 FAIL+缺失域、预算/取消零残留、三权限矩阵） |
 | `session`（兼容 `sessions`） | `session.activity` (+ 按需有界采边) | `track_activities`；别人 SQL 需 `sys_monitor` | 正常 | 低（采边上限 50 PID） | `passed`（主库并发筛选 + `kbdiag-lab` 全量矩阵通过） | `passed`（主备实跑与 MECE 矩阵通过） |
 | `session <pid>` | `session.activity`、`lock.list` | 同 `session` | 正常 | 低（跨库锁 OID 已修；优先采目标 PID 阻塞边） | `passed`（四节点超 50 等待 PID 定点钻取实跑通过） | `passed`（四节点超 50 等待 PID 定点钻取实跑通过） |
 | `lock`（兼容 `locks`） | `lock.list` | V8 `wait_s` 需 `sys_monitor`；V9R2 可读 `waitstart` | 正常 | 低（跨库 OID 已修；复用活动视图关联采集持锁者上下文，遮蔽时事务年龄为空。V9R2 非空 `waitstart` 精确计时，否则与 V8 一样按 `state_change` 估算上界；5000 行 / 50 等待 PID 预算，超限标 `blocked_by` redacted/UNKNOWN） | `passed`（主库多库 OID 诱饵 + 四节点 55 等待者/定点钻取） | `passed`（主库多库 OID 诱饵 + 四节点 55 等待者/`waitstart`） |
@@ -94,7 +96,7 @@ JSON 的 `Report.Command`、probe_id、finding.id 与 evidence 契约保持兼�
 | txn | txn.long；txn.prepared；txn.target | 支持 `--xid`/`--gid` 定点钻取与 `owner` vs `horizon_reference` 分离；单/多并发 2PC 诚实归因；64-bit XID 字符串高精度与原始 GID；V8+V9R2 四节点通过（Chain 2/3） |
 | lock | lock.list | `lock --tree` 区分未采边（`[blocker unprobed]`）与快照空边（`[no visible blocker at snapshot]`）及未采上游中间持锁者；V8+V9R2 四节点通过（Chain 1） |
 | server（兼容 inst） | inst.info；params.changed；license.info | 复用既有 probe，operation ID `inst.summary` 稳定；仅系统目录 `AccessShareLock`，不调用用户对象大小函数（库大小采集属于 `status` / `space`）；主备冒烟通过；license 到期等危险分支保持 `L1/L2_only` |
-| check | check.domains（派生） | 复用 §1 白名单 probe，零重复注册；主备冒烟 + 离线 HTML 通过；磁盘满等危险分支保持 `L1/L2_only` |
+| check | check.domains（派生） | 17 个底层证据条目组成十域矩阵。indexes 钻取用 `kbdiag object index --invalid --all-schemas`。覆盖率不证明可恢复性。主备冒烟及离线 HTML 通过，磁盘满等危险分支保持 `L1/L2_only` |
 
 ### xmin 归因新增查询（2026-12-07）
 

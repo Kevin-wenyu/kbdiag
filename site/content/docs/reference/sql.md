@@ -57,7 +57,7 @@ ACTIVE
 
 ## Related Commands
 
-- [`kbdiag profile`]({{< relref "/docs/reference/status" >}}) — sample real-time WAL, database deltas, and wait events over a short window
+- [`kbdiag status sample`]({{< relref "/docs/reference/status" >}}) — sample real-time WAL, database deltas, and wait events over a short window
 - [`kbdiag session`]({{< relref "/docs/reference/session" >}}) — inspect live PID details (`sql` activity, waits, locks)
 - [`kbdiag lock`]({{< relref "/docs/reference/lock" >}}) — check whether top execution time comes from lock contention
 - [`kbdiag space`]({{< relref "/docs/reference/space" >}}) — inspect temp file / disk headroom when `temp` or `io` leads

@@ -13,6 +13,7 @@ Covers instance summary (`server`), non-default / `pending_restart` settings (`s
 ```bash
 kbdiag server
 kbdiag server params
+kbdiag server params --name work_mem
 kbdiag server license
 kbdiag server --json
 ```
@@ -23,6 +24,7 @@ kbdiag server --json
 |---|---|
 | `server` | Instance identity, connections summary, license summary, and non-default parameter preview |
 | `server params` | Full non-default and `pending_restart` parameter list with source files and line numbers |
+| `server params --name <name>` | Look up an exact parameter name, including defaults. Blank names return 64. |
 | `server license` | License expiry countdown, path, bound MAC, and license connection limit |
 | `--json` | Emit structured JSON (`inst.identity`, `inst.info`, `params.changed`, `license.info`) |
 
@@ -103,6 +105,6 @@ LICENSE
 
 ## Related Commands
 
-- [`kbdiag check`]({{< relref "/docs/reference/check" >}}) — run nine-domain patrol including connections and license
+- [`kbdiag check`]({{< relref "/docs/reference/check" >}}) — run ten-domain patrol including connections and license
 - [`kbdiag session`]({{< relref "/docs/reference/session" >}}) — inspect active backends against `max_connections`
 - [`kbdiag status`]({{< relref "/docs/reference/status" >}}) — check instance uptime, primary/standby role, and hosts

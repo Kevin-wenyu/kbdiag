@@ -48,6 +48,8 @@ internal/
 | **L5 权限与角色矩阵** | 主库 / 备库 / 远程 TCP / 普通账号 / `sys_monitor` / 超级用户 | `barn` (`kes8` + `kes9`) |
 | **L6 用户验收** | 用户按 `site/` 实战卡实操抽验 | 用户 |
 
+`e2e/matrix/cases.json` 目前定义 175 个用例。主机用例与按目标版本、节点展开的执行次数分别统计，实际执行数以对应提交的矩阵报告为准。
+
 不使用 mock 数据库驱动：判定靠 L1，SQL 与 KES 语义靠 L3/L4/L5 真实集群验证。`e2e/matrix/run.py` 默认假设 4 台 VM 已启动、已执行 `kbdiag-lab init`，并会自动校验/同步最新 `linux/arm64` 二进制 SHA-256 后执行全量回归。
 
 ---

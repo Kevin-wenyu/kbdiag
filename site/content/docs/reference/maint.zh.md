@@ -28,7 +28,7 @@ kbdiag maint --json
 | `kbdiag maint freeze` | 全实例库级 XID/MXID 年龄与当前库表级冻结年龄（对比 `autovacuum_freeze_max_age`） |
 | `--schema <name>` | 可重复指定 schema 过滤表级检查（库级冻结始终全实例） |
 | `--all-schemas` | 包含系统 schema（与 `--schema` 互斥，冲突退出 `64`） |
-| `--limit <n>` | 显示行数上限（默认 `20`；`0` 不限） |
+| `--limit <n>` | 仅适用于 `maint vacuum` 和 `maint freeze`，默认 20 行，0 不限。 |
 
 ## 判定与输出解读
 

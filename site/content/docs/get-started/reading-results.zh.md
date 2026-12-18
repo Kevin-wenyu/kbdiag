@@ -50,4 +50,47 @@ NEXT
 
 运行 `kbdiag check --json` 或 `kbdiag session <pid> --json` 获取结构化结果，顶层字段为 `command`、`verdict`、`context`、`findings`、`data`（按 `probe_id` 索引的 map）与 `redacted`。后续建议包含只读复核命令（`kbdiag ...`），以及需人工干预时的 SQL 或运维操作提示；所有建议处置动作仅作展示供审阅，**`kbdiag` 绝不会自动执行**。
 
+### 公开命令与操作 ID
+
+| CLI | JSON `command` |
+|---|---|
+| `status` | `status` |
+| `status sample` | `profile` |
+| `check` | `check` |
+| `session` | `sessions` |
+| `session <pid>` | `session` |
+| `session waits` | `waits` |
+| `session progress` | `progress` |
+| `lock` | `locks` |
+| `txn` | `txn` |
+| `sql` | `top` |
+| `sql top` | `top` |
+| `sql show` | `sql.show` |
+| `space` | `space` |
+| `space db` | `space.db` |
+| `space tablespace` | `space.tablespace` |
+| `object` | `obj.summary` |
+| `object summary` | `obj.summary` |
+| `object table` | `obj.tables` |
+| `object table <name>` | `table` |
+| `object partition` | `obj.partition` |
+| `object index` | `obj.indexes` |
+| `object seq` | `seq` |
+| `maint` | `maint.summary` |
+| `maint summary` | `maint.summary` |
+| `maint vacuum` | `vacuum` |
+| `maint freeze` | `freeze` |
+| `wal` | `wal` |
+| `wal archive` | `archive` |
+| `wal checkpoint` | `checkpoint` |
+| `wal retention` | `wal.retention` |
+| `ha` | `ha.summary` |
+| `ha summary` | `ha.summary` |
+| `ha repl` | `repl` |
+| `ha slots` | `slots` |
+| `ha cluster` | `cluster` |
+| `server` | `inst.summary` |
+| `server params` | `params` |
+| `server license` | `license` |
+
 [返回快速入门]({{< relref "/docs/get-started" >}})

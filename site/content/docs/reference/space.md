@@ -74,5 +74,5 @@ TABLESPACES
 ## Related Commands
 
 - [`kbdiag wal`]({{< relref "/docs/reference/wal" >}}) — inspect current LSN position, replication slots, and `archive_ready` backlog
-- [`kbdiag slots`]({{< relref "/docs/reference/ha" >}}) — check inactive replication slots retaining WAL
+- [`kbdiag ha slots`]({{< relref "/docs/reference/ha" >}}) — check inactive replication slots retaining WAL
 - [`kbdiag object`]({{< relref "/docs/reference/object" >}}) — find the largest tables and indexes inside a database

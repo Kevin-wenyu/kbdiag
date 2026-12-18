@@ -91,6 +91,6 @@ WAITING
 
 ## Related Commands
 
-- [`kbdiag slots`]({{< relref "/docs/reference/ha" >}}) — inspect inactive replication slots and `xmin` / WAL retention
-- [`kbdiag checkpoint`]({{< relref "/docs/reference/wal" >}}) — checkpoint vs bgwriter vs backend buffer writes
+- [`kbdiag ha slots`]({{< relref "/docs/reference/ha" >}}) — inspect inactive replication slots and `xmin` / WAL retention
+- [`kbdiag wal checkpoint`]({{< relref "/docs/reference/wal" >}}) — checkpoint vs bgwriter vs backend buffer writes
 - [`kbdiag space`]({{< relref "/docs/reference/space" >}}) — filesystem free space for `data_directory`, `sys_wal`, and tablespaces

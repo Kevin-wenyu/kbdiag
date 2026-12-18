@@ -67,4 +67,4 @@ NEXT
 
 - [`kbdiag session`]({{< relref "/docs/reference/session" >}}) — 钻取根持锁 PID 的事务状态与完整 SQL
 - [`kbdiag txn`]({{< relref "/docs/reference/txn" >}}) — 排查未完成 `2PC` 或超长事务持锁源头
-- [`kbdiag progress`]({{< relref "/docs/reference/session" >}}) — 排查 `CREATE INDEX CONCURRENTLY` 等待旧快照情况
+- [`kbdiag session progress`]({{< relref "/docs/reference/session" >}}) — 排查 `CREATE INDEX CONCURRENTLY` 等待旧快照情况

@@ -59,7 +59,7 @@
 
 ## 4. 命令模型
 
-### 当前 2.4.x CLI（6 个帮助分组，12 个可见规范命令）
+### 当前 v2.5 CLI（6 个帮助分组，12 个可见规范命令）
 
 当前规范 CLI 有 12 个可见诊断顶层命令，分为 6 组：
 
@@ -80,12 +80,14 @@
 
 对象与维护（`object`、`maint vacuum`/`maint freeze`）支持可重复的 `--schema`；与 `--all-schemas` 互斥。带 schema 的目标必须在所选范围内。默认低锁目录估算；`object partition` 与 `object table --catalog-only` 保持低锁目录，显式 `--exact` 才在预算内测量精确大小。
 
-兼容：`obj`（`object` 别名）、`inst params/license`、`profile`（`status sample`）、`progress`、`vacuum`、`freeze`、`checkpoint`、`repl`、`slots`、`cluster` 以及历史扁平入口 `sessions`、`locks`、`top`、`top-objects`、`archive`、`params`、`license`、`waits`、`table`、`seq` 继续可用，兼容命令不显示在帮助中。
+公开别名包括 `sessions`、`locks`、`trx`、`obj`、`object tables`、`object partitions`、`object part`、`object indexes`、`object sequence` 和 `ha replication`。完整参数、默认值见 [CLI 参考](../site/content/docs/cli-reference.zh.md)。
+
+兼容：`inst params/license`、`profile`（`status sample`）、`progress`、`vacuum`、`freeze`、`checkpoint`、`repl`、`slots`、`cluster` 以及历史扁平入口 `sessions`、`locks`、`top`、`top-objects`、`archive`、`params`、`license`、`waits`、`table`、`seq` 继续可用，兼容命令不显示在帮助中。
 JSON 的 `Report.Command`、probe_id、finding.id 与 evidence 契约保持兼容。
 
 `object` 的 `--schema` 和 `--all-schemas` 不能同时使用；对带 schema 的单对象目标，若目标 schema 不在 `--schema` 范围内，则在连接数据库前以用法错误拒绝。隐藏兼容命令 `top-objects --exact` 每个列表最多对 50 个按目录页数估算出的候选执行精确大小函数；默认估算不逐对象加锁。
 
-**v0.1 命令模型（历史）**：最初采用 `kbdiag <命令> [flags]` 扁平入口，如 `sessions`、`locks`、`txn`，因为当时只有 7 条单次查询命令。下表保留当时各场景的行为边界；当前入口以本节的 2.0 命令树为准。
+**v0.1 命令模型（历史）**：最初采用 `kbdiag <命令> [flags]` 扁平入口，如 `sessions`、`locks`、`txn`，因为当时只有 7 条单次查询命令。下表保留当时各场景的行为边界；当前入口以本节的 v2.5 命令树为准。
 
 **v0.1 命令清单**（历史扁平命令，含后续增加的内部兼容入口；不是当前可见顶层命令清单）：
 
@@ -112,7 +114,7 @@ JSON 的 `Report.Command`、probe_id、finding.id 与 evidence 契约保持兼�
 | `checkpoint`（v0.2） | 最近一次 checkpoint（时间、redo LSN 和 WAL 文件），自统计重置以来：定时和被请求的 checkpoint 各多少（被请求的包括 WAL 量、手工 CHECKPOINT、基础备份、promote）、写和 sync 的总时间、脏页由 checkpointer/bgwriter/后端及其他进程各写了多少、后端自己 fsync 的次数、bgwriter 到上限停下的次数；相关参数。只展示（累计计数算不出服务器自己用的间隔线）；备库上计数是 restartpoint 的尝试次数，不给比例 | `checkpoint.last`、`checkpoint.stats`、`checkpoint.settings` | 正常，文本注明 restartpoint |
 | `wal`（v0.2） | WAL 写到哪了（主库给当前位置和文件名，备库给回放位置）、`sys_wal` 多大，以及让 WAL 留在这里的每一样：`max_wal_size`、`wal_keep_segments`、每个槽保留多少、有几个 `.ready` 等着归档。只展示：槽和归档的判定在 `slots`、`archive` 里，这里只指过去 | `wal.position`、`space.wal`、`slot.list`、`archive.ready` | 正常（回放位置、没有文件名） |
 | `seq`（v0.2） | 当前库的序列，按已用掉的比例排（从没调用过和看不到的放后面）：类型、当前值、上/下限、已用百分比、还能取几次（会循环的注明）。取不出下一个值时 FAIL（`seq.exhausted`：nextval 报错，插入失败）；快用完没有客观线，只展示。看不到 `last_value` 的账号 UNKNOWN（要授予序列的 SELECT）。`--limit` 裁文本和 JSON 的行 | `seq.list` | 不判定（序列值是 WAL 副本，会超前主库最多 32 个），文本注明 |
-| `check` | 有界九域：connections → license → disk → replication → slots → archive → freeze → locks → txn；单次复用 probe，取消后保留已有证据并标 skipped；FAIL 不被缺失域覆盖；无 WARN/FAIL 但未覆盖则 UNKNOWN | `inst.info`、`license.info`、`space.disk`、`space.wal`、`inst.downstreams`、`inst.upstream`、`repl.sync`、`repl.replay`、`slot.list`、`archive.status`、`archive.ready`、`freeze.databases`、`freeze.limits`、`lock.list`、`session.activity`、`txn.prepared`、`check.domains`（派生） | 2PC / repl.sync 不适用；盘仅 Unix socket，远程域 UNKNOWN |
+| `check` | 有界十域：connections → license → disk → replication → slots → archive → freeze → locks → txn → indexes；单次复用 probe，取消后保留已有证据并标 skipped；FAIL 不被缺失域覆盖；无 WARN/FAIL 但未覆盖则 UNKNOWN | `inst.info`、`license.info`、`space.disk`、`space.wal`、`inst.downstreams`、`inst.upstream`、`repl.sync`、`repl.replay`、`slot.list`、`archive.status`、`archive.ready`、`freeze.databases`、`freeze.limits`、`lock.list`、`session.activity`、`txn.prepared`、`obj.indexes`、`check.domains`（派生） | 2PC / repl.sync 不适用；盘仅 Unix socket，远程域 UNKNOWN |
 | `license`（下一版） | 授权还剩几天、授权文件说了什么：剩余天数（永久写 permanent）、授权文件路径、产品名、细分版本模板、版本号、生产日期、有效期间、浮动基准日期、绑定的 MAC、最大连接数。KES 只在实例启动时校验授权，到期后实例照跑、下次启动失败，所以到期 FAIL（`license.expired`）；剩 30 天以内 WARN（`license.expiring`，线是服务器自己登录时提示的 30 天）；永久授权 OK；剩余天数读不到 UNKNOWN。不展示用户名称、项目名称、序列号（诊断用不到，又是客户信息） | `license.info` | 正常（每个节点各有一份授权文件，主备都判） |
 
 开关感知：`session` 依赖 `track_activities`，关着时 probe 标 `skipped` 并写明开关名，而不是给出空的 SQL 文本。`track_activity_query_size` 只决定 SQL 文本截断到多长，不是开关，不影响 status。
@@ -168,7 +170,7 @@ Report
 **data（命令的主体）**
 - 列表命令的主体放在 `data` 里；findings 只放被阈值标出的行，不重复整张表。
 - 键是 probe_id，格式 `<域>.<对象>`（如 `session.activity`、`lock.list`、`txn.prepared`、`slot.list`、`inst.info`、`inst.downstreams`），和 finding.id 共用域前缀，不带命令名。每个 probe_id 登记在 `docs/queries.md` 的追溯表里。
-- 一个 probe 就是一条 SQL（例外是 `inst.disk`、`status.wal_disk` 和 `space.disk`，它们对目录做 statfs，只在本机运行时有）；**列名属于契约**，同一个 probe_id 在所有命令里列相同，命令只决定过滤哪些行。
+- 每个 probe_id 标识一组结构化证据，可来自一条或多条 SQL、重复采样、本机 statfs 或已有事实的派生与复用。**列名和顺序属于契约**。例如 `check.domains` 是派生矩阵，`profile.db_delta` 来自采样差值。
 - `rows` 是和 `columns` 对齐的数组；时长一律是秒（`*_s`），大小一律是字节（`*_bytes`），时间是带时区的 ISO 8601。
 - `truncated` 是没显示的行数（修 GAP-4），0 表示没截断。
 - `status`：
@@ -181,12 +183,12 @@ Report
 **redacted（部分降级）**：权限不足时 KES 不报错，而是把别人会话的部分列返回成 NULL 或 `<insufficient privilege>`（实测见 `docs/engineering.md` §3）。每个被遮蔽的列记一条：`probe_id`、`field`、`reason`、`rows_affected`（受影响的行数；聚合类 probe 按会话数计）。`reason` 目前有两种：`insufficient_privilege`（权限不足被遮蔽）；`track_activities_off`（那个会话自己关了活动跟踪，例如 `ALTER ROLE ... SET`，state 显示 `disabled`，而 kbdiag 自己的连接是开着的）。这两种行都不参与阈值判断；没有别的 WARN/FAIL 时 verdict 是 UNKNOWN。
 
 **verdict 规则**
-- 取 findings 里最高的 level（FAIL > WARN > OK）；没有 finding 就是 OK。
+- 总体优先级为 **FAIL > WARN > UNKNOWN > OK**。只有无已确认告警且满足适用证据要求时才判 OK。
 - 没有 WARN/FAIL，但命令依赖的 probe 是 `skipped`/`error`，或判定依赖的列被 `redacted`，verdict 为 UNKNOWN——没看全就不说 OK（原则 3）。
 - `not_applicable` 不参与计算。
-- 阈值默认值来自 `docs/queries.md` 的阈值表，代码里只有一处默认值（`rule.Defaults`），可以用 flag 覆盖（原则 5）。
+- `internal/rule/rule.go` 的 `rule.Defaults` 定义空闲事务、锁等待、事务、2PC 时长阈值（300、10、300、900 秒）。仅在相应命令提供参数时可覆盖。授权天数、磁盘使用率等由各自规则定义。
 
-**check 覆盖契约**：`data["check.domains"]` 为派生矩阵（不是 SQL probe），固定九行按优先级排列。域 `status` 为 `ok` / `skipped` / `error` / `redacted` / `not_applicable`；角色不适用的单项 probe 不算缺失，远程磁盘无法判定则域为 `not_applicable`、verdict UNKNOWN。缺失域与 FAIL/WARN 并存时整体保留最高 finding；矩阵 summary 明确标缺失 probe。
+**check 覆盖契约**：`data["check.domains"]` 为派生矩阵（不是 SQL probe），由 17 个底层证据条目派生，固定十行。末行 indexes 用 `obj.indexes` 判断是否存在异常，钻取用 `kbdiag object index --invalid --all-schemas`。覆盖率不证明可恢复性（`recovery: unverified`）。域 `status` 为 `ok` / `skipped` / `error` / `redacted` / `not_applicable`；角色不适用的单项 probe 不算缺失，远程磁盘无法判定则域为 `not_applicable`、verdict UNKNOWN。缺失域与 FAIL/WARN 并存时整体保留最高 finding；矩阵 summary 明确标缺失 probe。
 
 **其他约定**
 - **evidence 字段名属于契约**：v0.2 的 finding 在 §5.2 登记，由契约测试强制；v0.1 的以 §5.1 示例为准，由 golden 固定。不另出 JSON schema 文件。场景测试的断言只能依赖登记过的字段
@@ -676,6 +678,7 @@ v0.2 的命令不再逐条写 JSON 示例（形状和 5.1 相同），这里登�
 | `profile.db_delta` | profile（v2.2 数据库计数器增量，按 `datid` 配对并核验 `stats_reset`） | `datid`、`datname`、`valid`、`invalid_reason`、`numbackends`、`peak_backends`、`xact_commit`、`xact_rollback`、`blks_hit`、`blks_read`、`hit_ratio`、`tup_returned`、`tup_fetched`、`tup_inserted`、`tup_updated`、`tup_deleted`、`conflicts`、`temp_files`、`temp_bytes`、`deadlocks`、`blk_read_s`、`blk_write_s`（毫秒换算为秒；`track_io_timing=off` 或无效窗口时为 NULL） |
 | `profile.waits` | profile（v2.2 实例级等待采样观测，排除诊断连接自身） | `wait_event_type`、`wait_event`、`state`、`sample_observations`、`peak_sessions`、`max_wait_age_s` |
 | `inst.identity` | server（派生自 Identify） | `full_version`、`server_version_num`、`database_mode`、`role` |
+| `maint.scope` | maint.summary | `table_database`、`table_schemas`、`database_freeze_scope`（派生，schema 仅限制表级范围） |
 
 父表 NEXT 优先选择跨 schema 的直接子分区，要求有 schema USAGE 且 schema 和分区名均为可打印 ASCII（32–126）。若仅有中文名等不满足条件的子分区，只提示检查权限和名称，不生成直达命令。
 
@@ -727,7 +730,7 @@ v0.2 的命令不再逐条写 JSON 示例（形状和 5.1 相同），这里登�
 | F-07 | vacuum 族：膨胀、停滞原因（关联阻挡 xmin 的会话）、冻结余量 | DS-17~19；修 GAP-6 | 部分：冻结余量（`freeze`）、停滞原因指向 `txn`/`slots`；深度膨胀分析待后续 |
 | F-08 | WAL 族 | DS-16/22 | 已实现：`wal`、`wal archive`、`slots`、`space` |
 | F-09 | HA 族：延迟、断连原因提示（崩溃 vs 网络）、切换就绪检查 | DS-20~24；修 GAP-7 | 已实现：`repl`、`cluster` 覆盖复制状态与 repmgr 角色/同步核对 |
-| F-10 | 综合巡检与跨域关联 | 9 域聚合 + 因果跳转 | 已实现：`check` 9 域健康检查 + 零 JS 离线 HTML |
+| F-10 | 综合巡检与跨域关联 | 10 域聚合 + 因果跳转 | 已实现：`check` 10 域健康检查 + 零 JS 离线 HTML |
 | F-11 | `kill`：终止会话 | — | 已弃用（按 `docs/PLAN.md` 铁律永不执行写操作） |
 | F-12 | 采集快照导出/回放：`--dump-facts` / `--from-facts` | DS-12~14 | 未做（现有场景可直接在 V8/V9R2 注入） |
 

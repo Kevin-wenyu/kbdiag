@@ -32,7 +32,8 @@ kbdiag object seq --schema app                    # sequences ordered by range
 | `object partition [name]` | Catalog-based partition topology (`partitions`/`part` aliases): separates `root`/`branch`/`leaf` tiers, never double-counts parent/branch `relpages`, degrades to `UNKNOWN` when cross-schema leaves lie outside `--schema`; supports `--by=leaves\|size`, `--limit`, `--tree`, `--bounds` (`pg_get_expr(..., 0::oid)`), and `--group-by=schema` |
 | `object index [name]` | Rank indexes (`--by=size\|scans`, `--limit N` default `20` / `0` unlimited, `--unused`, `--invalid`) or inspect one uniquely resolved index (`obj.index.detail`; `--unused`/`--invalid` cannot be combined with a target name, exit `64`) |
 | `object seq [name]` | Check integer/range exhaustion risk across sequences (`--limit N` default `20` / `0` unlimited) |
-| `--schema`, `--all-schemas`, `--exact` | Filter schema scope; opt in to locked/exact `pg_relation_size` / `pg_table_size` within `--exact-budget` (default `20`; standby scan counters remain `NULL`; `NEXT` preserves `-d` and connection context) |
+| `--schema` / `--all-schemas` | Repeat `--schema` or choose all schemas. The two modes are mutually exclusive. |
+| `--exact` / `--exact-budget=20` | Available on `object`, `object summary`, the table list and index list/detail. The budget must be positive. Named tables use size lookups by default or `--catalog-only`. Partition and sequence commands do not accept exact sizing flags. |
 
 ## Verdict & Reading Output
 
@@ -68,6 +69,6 @@ NEXT
 
 ## Related Commands
 
-- [`kbdiag vacuum`]({{< relref "/docs/reference/maint" >}}) — current-database dead tuples and autovacuum blockers
-- [`kbdiag freeze`]({{< relref "/docs/reference/maint" >}}) — oldest XID/MXID relation ages and wraparound headroom
+- [`kbdiag maint vacuum`]({{< relref "/docs/reference/maint" >}}) — current-database dead tuples and autovacuum blockers
+- [`kbdiag maint freeze`]({{< relref "/docs/reference/maint" >}}) — oldest XID/MXID relation ages and wraparound headroom
 - [`kbdiag space`]({{< relref "/docs/reference/space" >}}) — total database, WAL, and filesystem capacity

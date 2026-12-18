@@ -25,6 +25,6 @@ kbdiag session <pid>
 
 ## 沿瓶颈深钻
 
-命中 `Lock` 等待转向 `lock --tree`，长维护阶段查看 `progress`，临时文件或 I/O 偏高时结合 `space` 与 `wal` 判断。统计扩展缺失或 `track=none` 且无历史残留行时会报告 `UNKNOWN`/skipped（若此前残留记录仍可读则返回 `OK` 并注明 `track=none`）；诊断工具绝不会自动修改配置或执行在线 `EXPLAIN`。
+命中 `Lock` 等待转向 `lock --tree`，长维护阶段查看 `session progress`，临时文件或 I/O 偏高时结合 `space` 与 `wal` 判断。统计扩展缺失或 `track=none` 且无历史残留行时会报告 `UNKNOWN`/skipped（若此前残留记录仍可读则返回 `OK` 并注明 `track=none`）；诊断工具绝不会自动修改配置或执行在线 `EXPLAIN`。
 
 [SQL 负载参考]({{< relref "/docs/reference/sql" >}}) · [会话诊断参考]({{< relref "/docs/reference/session" >}})

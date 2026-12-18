@@ -25,6 +25,6 @@ Keep `(dbid, userid, queryid)` distinct—the same `queryid` under two users or 
 
 ## Follow the bottleneck
 
-Continue with `lock --tree` for `Lock` waits, `progress` for long maintenance operations, or `space`/`wal` for heavy temp-block or I/O activity. When statement statistics are missing, or `track=none` returns zero retained rows, `kbdiag` reports `UNKNOWN`/skipped (retained historical rows remain readable as `OK` with a `track=none` note) without modifying parameters or enabling extensions. `kbdiag` never runs automatic `EXPLAIN`.
+Continue with `lock --tree` for `Lock` waits, `session progress` for long maintenance operations, or `space`/`wal` for heavy temp-block or I/O activity. When statement statistics are missing, or `track=none` returns zero retained rows, `kbdiag` reports `UNKNOWN`/skipped (retained historical rows remain readable as `OK` with a `track=none` note) without modifying parameters or enabling extensions. `kbdiag` never runs automatic `EXPLAIN`.
 
 [SQL workload reference]({{< relref "/docs/reference/sql" >}}) · [Session reference]({{< relref "/docs/reference/session" >}})

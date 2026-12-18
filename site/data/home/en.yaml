@@ -149,7 +149,7 @@
         "ref": "03 / PATROL & AUTOMATION",
         "title": "Zero-JS offline HTML and Nagios exit codes",
         "bullets": [
-          "One command runs a bounded 9-domain patrol and writes a CSP-hardened 0600 HTML report.",
+          "One command runs a bounded 10-domain patrol and writes a CSP-hardened 0600 HTML report.",
           "Stable JSON schemas and Nagios exit codes (0 OK, 1 WARN, 2 FAIL, 3 UNKNOWN) fit any alert pipeline."
         ],
         "url": "docs/reference/check/",

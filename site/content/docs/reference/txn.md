@@ -27,7 +27,8 @@ kbdiag txn --json                       # raw 64-bit XID strings (txn.target) an
 | `--xact-warn <sec>` | WARN age threshold for open transactions (default `300`s) |
 | `--prepared-warn <sec>` | WARN age threshold for prepared `2PC` transactions (default `900`s) |
 | `--limit <N>` | Max open-transaction rows rendered (`0` unlimited; prepared `2PC` rows remain unlimited and verdict evaluates all rows) |
-| `--json` | Emit structured JSON (`txn.target`, `session.activity`, `txn.prepared`, `slot.list`, `txn.feedback`, `txn.horizon`, `txn.horizon_holders`, raw GIDs and string 64-bit XIDs) |
+| `txn --json` | `session.activity`, `txn.prepared`, `slot.list`, `txn.feedback`, `txn.horizon`, `txn.horizon_holders` |
+| `txn --xid` / `txn --gid` (`--json`) | `txn.target`, `txn.long`, `session.activity`, `txn.prepared`, `lock.list`, `slot.list`. XIDs are strings. GIDs retain whitespace. |
 
 ## Verdict & Reading Output
 
@@ -62,5 +63,5 @@ NEXT
 ## Related Commands
 
 - [`kbdiag session`]({{< relref "/docs/reference/session" >}}) — inspect a long transaction PID's current SQL and held locks
-- [`kbdiag slots`]({{< relref "/docs/reference/ha" >}}) — inspect replication slots retaining `xmin` or `catalog_xmin`
-- [`kbdiag vacuum`]({{< relref "/docs/reference/maint" >}}) / [`kbdiag freeze`]({{< relref "/docs/reference/maint" >}}) — measure dead-tuple accumulation and XID age impact
+- [`kbdiag ha slots`]({{< relref "/docs/reference/ha" >}}) — inspect replication slots retaining `xmin` or `catalog_xmin`
+- [`kbdiag maint vacuum`]({{< relref "/docs/reference/maint" >}}) / [`kbdiag maint freeze`]({{< relref "/docs/reference/maint" >}}) — measure dead-tuple accumulation and XID age impact

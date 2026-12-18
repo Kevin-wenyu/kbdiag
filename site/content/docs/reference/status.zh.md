@@ -66,6 +66,6 @@ databases    5  total=382 MB
 
 ## 关联命令
 
-- [`kbdiag check`]({{< relref "/docs/reference/check" >}}) — 九域健康巡检并导出离线 HTML 报告
+- [`kbdiag check`]({{< relref "/docs/reference/check" >}}) — 十域健康巡检并导出离线 HTML 报告
 - [`kbdiag session`]({{< relref "/docs/reference/session" >}}) — 查看活跃、等锁或事务未提交会话
 - [`kbdiag space`]({{< relref "/docs/reference/space" >}}) / [`kbdiag server`]({{< relref "/docs/reference/server" >}}) — 排查磁盘挂载余量或授权与参数细节

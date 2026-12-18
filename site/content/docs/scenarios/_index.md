@@ -9,4 +9,4 @@ Start with `kbdiag status` and `kbdiag check`. Verify target identity, coverage 
 - [Lock waits: `` `lock --tree` `` → `` `session <pid>` `` → `` `txn` ``]({{< relref "/docs/scenarios/lock-waits" >}})
 - [Slow SQL: `` `session waits` `` → `` `sql top` `` → `` `sql show --id=<int64>` ``]({{< relref "/docs/scenarios/slow-sql" >}})
 
-Storage and horizon investigations continue through `space`, `wal archive`, `slots`, `vacuum`, `freeze` and `object table [name]`. No scenario triggers automatic repair.
+Storage and horizon investigations continue through `space`, `wal archive`, `ha slots`, `maint vacuum`, `maint freeze` and `object table [name]`. No scenario triggers automatic repair.

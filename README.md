@@ -37,7 +37,7 @@ Copy `kbdiag` to the database host and run as the `kingbase` OS user (local `/tm
 ./kbdiag lock --tree                                                  # blocking chains and root blockers
 ./kbdiag object partition -d app sales.trade --tree --bounds          # catalog-based composite partition tree & bounds
 ./kbdiag wal retention                                                # slots, archive backlog, and WAL retention
-./kbdiag check --html ./patrol.html                                   # bounded 9-domain patrol + zero-JS offline HTML
+./kbdiag check --html ./patrol.html                                   # bounded 10-domain patrol + zero-JS offline HTML
 ```
 
 **Exit codes (Nagios convention)**: `0` OK · `1` WARN · `2` FAIL · `3` UNKNOWN · `64` Usage error · `69` Unreachable
