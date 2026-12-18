@@ -16,7 +16,7 @@ aliases: ["/docs/reference/top/"]
 # 默认按累计总耗时排序（等价于 sql top --by time --limit 20）
 kbdiag sql --by time --limit 20 --sql-db test --sql-user system
 
-# 分别按平均耗时、调用次数、物理读 I/O 与临时块溢出排序
+# 分别按平均耗时、调用次数、共享块读取数（shared_blks_read）与临时块溢出排序
 kbdiag sql top --by mean --limit 10
 kbdiag sql top --by calls --sql-db test --sql-user system
 kbdiag sql top --by io
@@ -33,7 +33,7 @@ kbdiag sql show -- -7940872052162490440
 
 | 作用域路径 | 本地参数 | 默认值 | 说明 |
 |---|---|---|---|
-| `kbdiag sql` | `--by` | `time` | 排序指标：`time`（总耗时）、`mean`（单次均耗）、`calls`（调用次数）、`io`（物理读）或 `temp`（临时块溢出）。 |
+| `kbdiag sql` | `--by` | `time` | 排序指标：`time`（总耗时）、`mean`（单次均耗）、`calls`（调用次数）、`io`（共享块读取数 `shared_blks_read`）或 `temp`（临时块溢出）。 |
 | `kbdiag sql` | `--limit` | `20` | 最多展示语句条数（`0` 为不限制）。 |
 | `kbdiag sql` | `--sql-db` | — | 按语句所属数据库名过滤统计。 |
 | `kbdiag sql` | `--sql-user` | — | 按语句所属数据库用户过滤统计。 |

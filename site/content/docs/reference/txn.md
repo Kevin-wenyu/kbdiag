@@ -77,7 +77,7 @@ NEXT
 
 ### Target drill mode (`--xid` or `--gid`)
 
-- **`owner` match**: evaluates `txn.long`, `txn.prepared`, and definite lock waits (`lock.waiting`). If the target is blocked by `0` (2PC) and more than one prepared transaction is active, emits `txn.prepared_blocker_ambiguous` and marks verdict `UNKNOWN` (unless `WARN` is confirmed).
+- **`owner` match**: evaluates `txn.long`, `txn.prepared`, and definite lock waits (`lock.waiting`). When the target matches a prepared transaction, a waiting session's blocker set contains `0` (2PC), and multiple prepared transactions exist so it is impossible to determine which specific prepared transaction blocks that waiter, `kbdiag` emits `txn.prepared_blocker_ambiguous` and marks verdict `UNKNOWN` (unless `WARN` is confirmed).
 - **`horizon_reference` match**: reports `txn.horizon_reference` (plus `slot.inactive` `WARN` if a matching slot is inactive) without falsely labeling the holder as the XID owner.
 - **`none` match**: emits `txn.not_found` and sets verdict **`UNKNOWN`**.
 

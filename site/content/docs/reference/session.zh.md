@@ -87,7 +87,8 @@ NEXT
 |---|---|---|
 | `session.idle_in_txn` | `WARN` | 会话处于 `idle in transaction` 或 `idle in transaction (aborted)` 且持续时长 `>= --idle-in-txn-warn`（默认 `300s`）。 |
 | `lock.waiting`（`session <pid>`） | `WARN` | 目标 PID（或等待它的会话）存在未授予锁等待且时长 `>= --lock-wait-warn`（默认 `10s`）。 |
-| `session waits` / `session progress` | 纯展示 | 无阈值告警；`track_activities=off`、行权限遮蔽或进度视图查询失败时判 `UNKNOWN`。 |
+| `session waits` | 纯展示 | 无阈值告警；`track_activities=off`、客户端行被权限遮蔽或等待探针失败时判 `UNKNOWN`。 |
+| `session progress` | 纯展示 | 无阈值告警；由两个进度探针（`progress.list`、`progress.checkpoint`）采集状态与阶段字段遮蔽决定——两探针成功、无遮蔽且返回零行时可为 `OK`，不与 `track_activities=off` 直接等同。 |
 
 ## 权限、主备、版本与边界 {#boundaries}
 
@@ -97,7 +98,7 @@ NEXT
 > - **`--sql-len` 边界**：默认 `auto`（内部 `-1`），显式传 `--sql-len=-1` 返回退出码 `64`；`--sql-len=0` 关闭命令行截断，但仍受数据库参数 `track_activity_query_size` 限制。
 > - **阻塞源探测预算**：`sys_blocking_pids()` 上限为 **50** 个独立锁等待 PID。
 > - **目标 PID 不存在**：`session <pid>` 查不到该 PID（可能已退出）时判 **`UNKNOWN`** 并在 stderr 提示。
-> - **权限与跟踪开关**：非 `sys_monitor` 账号查看他人会话时出现 `<insufficient privilege>`（记入 `redacted[]` 并判 `UNKNOWN`）；`track_activities=off` 同样判 `UNKNOWN`。
+> - **权限与 `track_activities` 区分**：在 `session`、`session <pid>` 与 `session waits` 上，非 `sys_monitor` 账号查看他人会话会出现 `<insufficient privilege>`（记入 `redacted[]` 并判 `UNKNOWN`），`track_activities=off` 同样判 `UNKNOWN`。而在 `session progress` 上，`UNKNOWN` 取决于两个进度探针是否失败/跳过以及阶段字段是否被遮蔽（两探针成功、无遮蔽且零行时仍判 `OK`）。
 
 ## JSON 操作 ID {#json}
 

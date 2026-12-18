@@ -31,7 +31,7 @@ kbdiag status --json
 | 作用域路径 | 本地参数 | 默认值 | 说明 |
 |---|---|---|---|
 | `kbdiag status` | — | — | 单次实例概况快照（`point` + `counter` 事实）。 |
-| `kbdiag status sample` | `--duration` | `10s` | 有界采样窗口，范围 `1s`..`60s`（每秒 1 个 tick）。要求 `--total-timeout > duration + 2s`（建议 `duration + 5s`；例如 `--duration 60s` 须将 `--total-timeout` 调大至至少 `65s`）。 |
+| `kbdiag status sample` | `--duration` | `10s` | 有界采样窗口，范围 `1s`..`60s`（每秒 1 个 tick）。硬校验要求 `--total-timeout > duration + 2s`（例如 `60s` 须大于 `62s`，至少 `63s`）；报错提示建议 `duration + 5s`（如 `65s`）作为安全余量。 |
 
 ## 真实输出与字段解读 {#output}
 
@@ -67,7 +67,7 @@ NEXT
 |---|---|---|
 | `inst.connections` | `FAIL` | 常规可用上限 `usable = max_connections - superuser_reserved_connections`（`usable > 0`），当 `connections >= usable` 触发。**没有**固定 80%/90% 警告线。 |
 | `inst.disk` / `status.wal_disk` | `WARN` / `FAIL` | 按 `used / (used + avail)` 计算，使用率 `>= 90%` 判 `WARN`，`>= 95%` 判 `FAIL`。 |
-| `inst.upstream` | `WARN` | 备库无 WAL receiver、`status != "streaming"`，或 `last_msg_age_s > wal_receiver_timeout_s`。 |
+| `inst.upstream` | `WARN` | 备库无 WAL receiver、`status != "streaming"`，或在 `streaming` 状态下同时满足 `wal_receiver_timeout_s > 0` 且 `last_msg_age_s > wal_receiver_timeout_s`（两值均有效；超时设为 `0` 时仍可为 `OK`）。 |
 | `status.oldest_xact` | `WARN` | 最老可见客户端事务时长 `>= 300s`（`5m`）。 |
 | 合并核心规则 | `WARN` / `FAIL` | 合并授权（`license.expiring`/`license.expired`）、复制（`repl.sync_short`/`repl.replay_paused`）、非活跃槽（`slot.inactive`）与归档（`archive.failing`/`archive.noop`）。 |
 | `profile.deadlocks`（`status sample`） | `WARN` | 窗口内任意有效库增量出现 `deadlocks > 0`。 |
@@ -78,7 +78,7 @@ NEXT
 
 > [!WARNING] 采样一致性与连接边界
 > - **远程 TCP / 回环连接**：`localhost`、`127.0.0.1`、`::1` 走 TCP（`location: "remote"`），本机 `data_disk` 与 `wal_disk` 会记为 `not_applicable`。
-> - **`status sample --duration 60s`**：默认 `--total-timeout` 为 `30s`，只要 `--duration >= 28s` 就必须同步调大 `--total-timeout`（建议 `duration + 5s`）。
+> - **`status sample --duration 60s`**：默认 `--total-timeout` 为 `30s`。硬校验要求 `--total-timeout > --duration + 2s`（`--duration >= 28s` 必须调大，例如 `60s` 至少需 `63s`）；报错文案给出的 `duration + 5s`（如 `65s`）是安全建议值而非硬下限。
 > - **采样窗口异常降级**：窗口内发生主备角色切换、`stats_reset` 变化、计数回退、建库/删库、`track_counts=off`、`track_activities=off`、丢采样点或等待事件被权限遮蔽时，在无 `WARN` 时降级为 `UNKNOWN`。
 > - **WAL 速率口径**：主库采样 WAL **生成速率**，备库采样 WAL **回放速率**。
 

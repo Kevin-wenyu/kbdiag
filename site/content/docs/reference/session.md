@@ -87,7 +87,8 @@ NEXT
 |---|---|---|
 | `session.idle_in_txn` | `WARN` | Session in `idle in transaction` or `idle in transaction (aborted)` with `state_age_s >= --idle-in-txn-warn` (default `300s`). |
 | `lock.waiting` (`session <pid>`) | `WARN` | Target PID (or a session waiting on it) has an ungranted lock wait `>= --lock-wait-warn` (default `10s`). |
-| `session waits` / `session progress` | Display-only | No threshold alerts; returns `UNKNOWN` if `track_activities=off`, rows are masked, or a progress probe fails. |
+| `session waits` | Display-only | No threshold alerts; returns `UNKNOWN` if `track_activities=off`, client rows are masked, or the wait probe fails. |
+| `session progress` | Display-only | No threshold alerts; verdict is driven by the two progress probes (`progress.list`, `progress.checkpoint`) and phase-field masking — succeeds as `OK` when both probes succeed without masking, even with 0 rows (not directly tied to `track_activities=off`). |
 
 ## Boundaries and edge cases {#boundaries}
 
@@ -97,7 +98,7 @@ NEXT
 > - **`--sql-len` boundary**: default is `auto` (internal `-1`); explicitly passing `--sql-len=-1` fails with exit code `64`. `--sql-len=0` disables CLI truncation, though KingbaseES still truncates queries at `track_activity_query_size`.
 > - **Blocker lookup budget**: `sys_blocking_pids()` is capped at **50** distinct lock-waiting PIDs (`DefaultBlockerBudget`).
 > - **Missing PID (`session <pid>`)**: if the PID is absent (or already exited), verdict is **`UNKNOWN`** with a stderr notice.
-> - **Privileges & `track_activities`**: non-`sys_monitor` accounts see `<insufficient privilege>` for other users' SQL/state (`redacted[]` -> `UNKNOWN`). `track_activities=off` also produces `UNKNOWN`.
+> - **Privileges & `track_activities`**: on `session`, `session <pid>`, and `session waits`, non-`sys_monitor` accounts see `<insufficient privilege>` for other users' SQL/state (`redacted[]` -> `UNKNOWN`), and `track_activities=off` also produces `UNKNOWN`. On `session progress`, `UNKNOWN` is driven instead by failure/skip of its two progress probes or masked phase fields (when probes succeed with no masking and 0 rows, `session progress` is `OK`).
 
 ## JSON operation IDs {#json}
 

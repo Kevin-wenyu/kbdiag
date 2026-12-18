@@ -77,7 +77,7 @@ NEXT
 
 ### 目标钻取模式（传 `--xid` 或 `--gid`）
 
-- **命中 `owner`**：评估 `txn.long`、`txn.prepared` 与明确锁等待（`lock.waiting`）；若被 `0`（2PC）阻塞且存在多个活跃 2PC，额外提示 `txn.prepared_blocker_ambiguous` 并在无 `WARN` 时降级 `UNKNOWN`。
+- **命中 `owner`**：评估 `txn.long`、`txn.prepared` 与明确锁等待（`lock.waiting`）；当目标匹配到预备事务、某个等待者的阻塞者集合包含 `0`（2PC），且当前存在多个预备事务导致无法确定具体是哪一个阻塞了该等待者时，额外提示 `txn.prepared_blocker_ambiguous` 并在无 `WARN` 时降级 `UNKNOWN`。
 - **命中 `horizon_reference`**：报告 `txn.horizon_reference`（若关联非活跃复制槽同时报 `slot.inactive` `WARN`），不误判为事务所有者。
 - **未命中（`none`）**：输出 `txn.not_found` 并判 **`UNKNOWN`**。
 

@@ -16,7 +16,7 @@ aliases: ["/docs/reference/top/"]
 # Default ranking (equivalent to sql top --by time --limit 20)
 kbdiag sql --by time --limit 20 --sql-db test --sql-user system
 
-# Rank by mean latency, call count, physical read I/O, or temp spill
+# Rank by mean latency, call count, shared blocks read (`shared_blks_read`), or temp spill
 kbdiag sql top --by mean --limit 10
 kbdiag sql top --by calls --sql-db test --sql-user system
 kbdiag sql top --by io
@@ -33,7 +33,7 @@ kbdiag sql show -- -7940872052162490440
 
 | Command route | Local flag | Default | Description |
 |---|---|---|---|
-| `kbdiag sql` | `--by` | `time` | Sort metric: `time` (total), `mean`, `calls`, `io` (physical reads), or `temp` (temp spill blocks). |
+| `kbdiag sql` | `--by` | `time` | Sort metric: `time` (total), `mean`, `calls`, `io` (shared blocks read, `shared_blks_read`), or `temp` (temp spill blocks). |
 | `kbdiag sql` | `--limit` | `20` | Maximum statements displayed (`0` = unlimited). |
 | `kbdiag sql` | `--sql-db` | — | Filter cumulative statement statistics by database name. |
 | `kbdiag sql` | `--sql-user` | — | Filter cumulative statement statistics by database user. |

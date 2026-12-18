@@ -31,7 +31,7 @@ kbdiag status --json
 | Command route | Local flag | Default | Description |
 |---|---|---|---|
 | `kbdiag status` | — | — | Single-pass instance overview (`point` + `counter` facts). |
-| `kbdiag status sample` | `--duration` | `10s` | Bounded sampling window in `1s`..`60s` (`1s` ticks). Requires `--total-timeout` > `duration + 2s` (recommended `duration + 5s`; e.g. `--duration 60s` requires raising `--total-timeout` to at least `65s`). |
+| `kbdiag status sample` | `--duration` | `10s` | Bounded sampling window in `1s`..`60s` (`1s` ticks). Validation requires `--total-timeout > duration + 2s` (e.g. `--duration 60s` requires `> 62s`, at least `63s`); error hints recommend `duration + 5s` (e.g. `65s`) as a safe margin. |
 
 ## Real output and field guide {#output}
 
@@ -67,7 +67,7 @@ NEXT
 |---|---|---|
 | `inst.connections` | `FAIL` | `usable = max_connections - superuser_reserved_connections` (`usable > 0`) and `connections >= usable`. There is **no** fixed 80%/90% warning threshold. |
 | `inst.disk` / `status.wal_disk` | `WARN` / `FAIL` | Filesystem usage `>= 90%` (`WARN`) or `>= 95%` (`FAIL`) using `used / (used + avail)`. |
-| `inst.upstream` | `WARN` | Standby has no WAL receiver, `status != "streaming"`, or `last_msg_age_s > wal_receiver_timeout_s`. |
+| `inst.upstream` | `WARN` | Standby has no WAL receiver, `status != "streaming"`, or while streaming both `wal_receiver_timeout_s > 0` and `last_msg_age_s > wal_receiver_timeout_s` (both valid; when timeout is `0`, streaming can still be `OK`). |
 | `status.oldest_xact` | `WARN` | Oldest visible client transaction `>= 300s` (`5m`). |
 | Merged core rules | `WARN` / `FAIL` | Merges license (`license.expiring` / `license.expired`), replication (`repl.sync_short`, `repl.replay_paused`), inactive slots (`slot.inactive`), and archive (`archive.failing`, `archive.noop`). |
 | `profile.deadlocks` (`status sample`) | `WARN` | Any valid database delta records `deadlocks > 0`. |
@@ -78,7 +78,7 @@ NEXT
 
 > [!WARNING] Sampling consistency and connection boundaries
 > - **Remote TCP / loopback**: `localhost`, `127.0.0.1`, and `::1` are TCP (`location: "remote"`). `data_disk` and `wal_disk` become `not_applicable` on remote connections.
-> - **`status sample` `--duration 60s`**: default `--total-timeout` is `30s`, so any `--duration >= 28s` requires explicitly raising `--total-timeout` (at least `duration + 5s`).
+> - **`status sample` `--duration 60s`**: default `--total-timeout` is `30s`. Hard validation requires `--total-timeout > --duration + 2s` (so `--duration >= 28s` fails unless `--total-timeout` is raised, e.g. `>= 63s` for `60s`); `duration + 5s` (e.g. `65s`) is the safe margin recommended in error messages, not the hard lower bound.
 > - **`status sample` invalidation**: role switch (`InRecovery` change), `stats_reset` change, counter decrease, database create/drop, `track_counts=off`, `track_activities=off`, missed ticks, or masked waits degrade the window to `UNKNOWN` (unless a `WARN` is already confirmed).
 > - **WAL rate direction**: `status sample` measures WAL **generation** on primary and WAL **replay** on standby.
 
