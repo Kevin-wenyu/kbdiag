@@ -17,7 +17,7 @@ func TestCapacityOverlap(t *testing.T) {
 		overlap bool
 	}{{ok, ok, true}, {ok, failed, false}, {failed, ok, false}, {ok, Probe{}, false}, {Probe{}, ok, false}} {
 		var b bytes.Buffer
-		if err := writeCapacity(&b, tc.db, tc.ts); err != nil {
+		if err := writeCapacity(&b, tc.db, tc.ts, false, false); err != nil {
 			t.Fatal(err)
 		}
 		if strings.Contains(b.String(), "overlap") != tc.overlap {
@@ -31,7 +31,7 @@ func TestCapacityMissingNames(t *testing.T) {
 	db := Probe{Status: facts.StatusOK, Columns: facts.DatabaseColumns, Rows: [][]any{{nil, int64(42)}}}
 	ts := Probe{Status: facts.StatusOK, Columns: facts.TablespaceColumns, Rows: [][]any{{nil, nil, int64(84)}}}
 	var b bytes.Buffer
-	if err := writeCapacity(&b, db, ts); err != nil {
+	if err := writeCapacity(&b, db, ts, false, false); err != nil {
 		t.Fatal(err)
 	}
 	if strings.Count(b.String(), "\n  - ") != 2 {

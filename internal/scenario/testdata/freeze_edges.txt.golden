@@ -8,9 +8,10 @@ UNKNOWN  freeze_limits: XX000: boom
 UNKNOWN  freeze_tables: timeout 57014: canceling statement due to statement timeout
 
 LIMITS
-  freeze_max_age      : ?
-  mxid_freeze_max_age : ?
-  stop_limit          : ?
+  freeze_max_age          : ?
+  mxid_freeze_max_age     : ?
+  vacuum_freeze_table_age : ?
+  stop_limit              : ?
 
 DATABASES (2)  instance-wide
   DATABASE        XID AGE  MAX%  TO MAX    MXID AGE  TO STOP

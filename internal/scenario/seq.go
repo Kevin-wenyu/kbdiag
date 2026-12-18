@@ -42,6 +42,6 @@ func Seq(c facts.Context, l facts.SeqList, o SeqOptions) *report.Report {
 	rep := report.New("seq", c, r)
 	rep.AddProbe(facts.SeqListID, l.Status, l.Reason, facts.SeqColumns, rows(l.Rows), o.Limit)
 	rep.AddRedacted(l.Redacted())
-	rep.SetSeqScope(l, o.Limit, o.Target)
+	rep.SetSeqScoped(l, o.Limit, o.Target, o.Schemas, o.AllSchemas)
 	return rep
 }

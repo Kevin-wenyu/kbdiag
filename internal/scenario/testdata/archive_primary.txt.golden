@@ -9,12 +9,13 @@ SETTINGS
     /rman/kbbr_repo/sys_rman.conf --stanza=kingbase archive-push %p
   archive_timeout : 0 (off)
   last reported success: 2026-09-16T13:49:51+08:00
+  last reported failure: 2026-09-27T21:22:07+08:00
   Recoverability unverified: verify archived WAL and restore tests.
 
 ARCHIVER  (counting since 2026-09-15T23:12:34+08:00)
-  STATUS    COUNT  LAST_WAL                  AGE
-  archived  35     0000000300000000000000A2  11d 7h ago
-  failed    17961  0000000300000000000000A3  43s ago
+  STATUS    COUNT  LAST_WAL                         AGE
+  archived     35  0000000300000000000000A2  11d 7h ago
+  failed    17961  0000000300000000000000A3     43s ago
 
 QUEUE
   .ready : 1

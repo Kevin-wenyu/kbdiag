@@ -89,27 +89,38 @@ func (v *vacuumView) write(r *Report, w io.Writer) error {
 	}
 
 	var rows [][]string
+	var subs []string
 	for _, x := range shown {
 		threshold, due, auto := "?", "?", "?"
 		if setOK {
 			th, on := rule.VacuumThreshold(x, v.set)
-			threshold, due, auto = strconv.FormatFloat(float64(th), 'f', -1, 32), "-", "on"
+			threshold, due = strconv.FormatFloat(float64(th), 'f', -1, 32), "-"
 			if float32(x.NDeadTup) > th {
 				due = "yes"
 			}
-			if !on || v.set.Autovacuum != "on" || v.set.TrackCounts != "on" {
-				auto = "off"
+			switch {
+			case !on:
+				auto = "table-off"
+			case v.set.Autovacuum != "on":
+				auto = "global-off"
+			case v.set.TrackCounts != "on":
+				auto = "no-counts"
+			default:
+				auto = "on"
 			}
 		}
 		dead, live, pct := fmt.Sprint(x.NDeadTup), fmt.Sprint(x.NLiveTup), deadPercent(&x.NLiveTup, &x.NDeadTup)
 		lastAuto, lastVac, lastAnalyze := ago(x.LastAutovacuumAgeS), ago(x.LastVacuumAgeS), ago(x.LastAnalyzeAgeS)
+		sub := fmt.Sprintf("    vacuum_count=%d  autovacuum_count=%d", x.VacuumCount, x.AutovacuumCount)
 		if countsOff {
 			dead, live, pct, due = "?", "?", "?", "?"
 			lastAuto, lastVac, lastAnalyze = "?", "?", "?"
+			sub = "    vacuum_count=?  autovacuum_count=?"
 		}
 		rows = append(rows, []string{escapeControl(x.Schemaname + "." + x.Relname), dead, live, pct, threshold, due, auto, lastAuto, lastVac, lastAnalyze})
+		subs = append(subs, sub)
 	}
-	if err := writeTableWithSublines(w, "  ", paletteFor(w), []string{"TABLE", "DEAD", "LIVE", "DEAD%", "THRESHOLD", "DUE", "AUTO", "LAST AUTO", "LAST VAC", "ANALYZE"}, rows, nil, AlignLeft, AlignRight, AlignRight, AlignRight, AlignRight, AlignLeft, AlignLeft, AlignRight, AlignRight, AlignRight); err != nil {
+	if err := writeTableWithSublines(w, "  ", paletteFor(w), []string{"TABLE", "DEAD", "LIVE", "DEAD%", "THRESHOLD", "DUE", "AUTO", "LAST AUTO", "LAST VAC", "ANALYZE"}, rows, subs, AlignLeft, AlignRight, AlignRight, AlignRight, AlignRight, AlignLeft, AlignLeft, AlignRight, AlignRight, AlignRight); err != nil {
 		return err
 	}
 	writeTruncated(w, len(v.tables.Rows)-len(shown))
@@ -172,5 +183,5 @@ func writeVacuumRuns(w io.Writer, p Probe) error {
 		}
 		rows = append(rows, []string{cell(row["pid"]), kind, identifierCell(row["datname"]), identifierCell(row["relation"]), phase, scanned, running(row["xact_age_s"])})
 	}
-	return writeTableWithSublines(w, "  ", paletteFor(w), []string{"PID", "KIND", "DATABASE", "RELATION", "PHASE", "SCANNED", "RUNNING"}, rows, nil, AlignRight, AlignLeft, AlignLeft, AlignLeft, AlignLeft, AlignRight, AlignRight)
+	return writeTableWithSublines(w, "  ", paletteFor(w), []string{"PID", "KIND", "DATABASE", "RELATION", "PHASE", "SCANNED", "RUNNING"}, rows, nil, AlignLeft, AlignLeft, AlignLeft, AlignLeft, AlignLeft, AlignRight, AlignRight)
 }

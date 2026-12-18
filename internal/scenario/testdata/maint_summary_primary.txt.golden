@@ -10,11 +10,12 @@ VACUUM
 
 FREEZE
   db-level freeze is instance-wide
-  freeze_max_age      : 200000000
-  mxid_freeze_max_age : 400000000
-  stop_limit          : 32-bit XID: 2146483647
-  oldest_db           : kingbase  xid_age=5364  mxid_age=0
-  oldest_table        : public.events  xid_age=500  mxid_age=0
+  freeze_max_age          : 200000000
+  mxid_freeze_max_age     : 400000000
+  vacuum_freeze_table_age : 150000000
+  stop_limit              : 32-bit XID: 2146483647
+  oldest_db               : kingbase  xid_age=5364  mxid_age=0
+  oldest_table            : public.events  xid_age=500  mxid_age=0
 
 CHECKPOINT
   Last checkpoint : 2026-09-27T22:47:34+08:00 (2m 26s ago)  checkpoint_tli=3

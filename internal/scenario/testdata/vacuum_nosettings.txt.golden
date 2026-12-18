@@ -8,4 +8,5 @@ TABLES (2)  most dead tuples first
   Table-level autovacuum disabled: 1 (entire selection)
   TABLE            DEAD        LIVE  DEAD%  THRESHOLD  DUE  AUTO  LAST AUTO  LAST VAC  ANALYZE
   public.big  700000000  3000000000  18.9%          ?  ?    ?     1d 1h ago     never    never
+    vacuum_count=0  autovacuum_count=12
   ... 1 more not shown (--limit 0 shows all)

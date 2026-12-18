@@ -7,14 +7,15 @@ UNKNOWN  storage: timeout 55P03: canceling statement due to lock timeout
 
 TABLE
   Relation : app.Q\x1b[2J (table, unlogged) oid=0
-  Estimate : rows=1e+06 pages=0
+  Estimate : rows=1000000 pages=0
   Storage  : unavailable: skipped timeout 55P03: canceling statement due to lock timeout
   Options  : autovacuum_enabled=false, fillfactor=70
 
 HEALTH
   Lock       : 55P03: check blockers with kbdiag lock
   Statistics : unavailable: no row returned
-  Freeze     : frozen XID age=250000000 autovacuum_freeze_max_age=200000000
+  Freeze : frozen XID age=250000000 MXID age=3 (autovacuum_freeze_max_age=200000000,
+    autovacuum_multixact_freeze_max_age=400000000)
 
 INDEXES  (1, cumulative node-local counters)
   INDEX     SIZE  SCANS  VALID  FLAGS

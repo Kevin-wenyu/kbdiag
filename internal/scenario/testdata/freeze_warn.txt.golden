@@ -3,9 +3,10 @@ WARN database test is 210000000 xids old, past autovacuum_freeze_max_age 2000000
   transaction IDs are refused): the anti-wraparound autovacuum is due or cannot finish
 
 LIMITS
-  freeze_max_age      : 200000000
-  mxid_freeze_max_age : 400000000
-  stop_limit          : 32-bit XID: 2146483647
+  freeze_max_age          : 200000000
+  mxid_freeze_max_age     : 400000000
+  vacuum_freeze_table_age : 150000000
+  stop_limit              : 32-bit XID: 2146483647
 
 DATABASES (2)  instance-wide
   DATABASE    XID AGE  MAX%     TO MAX  MXID AGE     TO STOP

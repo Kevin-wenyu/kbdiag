@@ -97,16 +97,25 @@ func (v *waitsView) write(r *Report, w io.Writer) error {
 
 		var rows [][]string
 		for _, g := range shown {
+			oldest := "-"
+			if g.OldestXactS != nil {
+				if *g.OldestXactS < 0 {
+					oldest = "clock skew"
+				} else {
+					oldest = duration(*g.OldestXactS)
+				}
+			}
 			rows = append(rows, []string{
 				waitLabel(g),
 				fmt.Sprint(g.Sessions - g.Masked),
 				waitStateLabel(g),
+				oldest,
 				pidList(g.PIDs),
 			})
 		}
 		if err := writeTableWithSublines(w, "  ", paletteFor(w),
-			[]string{"WAIT_EVENT", "SESSIONS", "STATE", "PIDS"}, rows, nil,
-			AlignLeft, AlignRight, AlignLeft, AlignLeft); err != nil {
+			[]string{"WAIT_EVENT", "SESSIONS", "STATE", "OLDEST_XACT", "PIDS"}, rows, nil,
+			AlignLeft, AlignRight, AlignLeft, AlignRight, AlignLeft); err != nil {
 			return err
 		}
 	} else if unknown > 0 {

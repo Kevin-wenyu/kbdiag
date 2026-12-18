@@ -7,12 +7,13 @@ SETTINGS
   archive_command : rm -rf \x1b[2J
   archive_timeout : 60s
   last reported success: none recorded
+  last reported failure: 2026-09-27T21:00:00+08:00
   Recoverability unverified: verify archived WAL and restore tests.
 
 ARCHIVER
-  STATUS    COUNT  LAST_WAL            AGE
-  archived  0      -                   -
-  failed    3      00000001\u202e0001  20m 9s ago
+  STATUS    COUNT  LAST_WAL                   AGE
+  archived      0  -                            -
+  failed        3  00000001\u202e0001  20m 9s ago
 
 QUEUE
   .ready            : 250

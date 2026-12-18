@@ -533,7 +533,7 @@ func identifierCell(v any) string {
 }
 
 // writeDatabases lists the largest first; sizes we may not read go last.
-func writeDatabases(w io.Writer, p Probe) error {
+func writeDatabases(w io.Writer, p Probe, sizeRedacted bool) error {
 	type db struct {
 		name string
 		size float64
@@ -576,6 +576,8 @@ func writeDatabases(w io.Writer, p Probe) error {
 		sz := "-"
 		if d.ok {
 			sz = size(d.size)
+		} else if sizeRedacted {
+			sz = "?"
 		}
 		rows = append(rows, []string{d.name, sz})
 	}

@@ -133,9 +133,24 @@ func haSummaryReplication(r *Report, w io.Writer) error {
 		}
 		if p := r.Data[facts.ReplDownstreamsID]; p.Status == facts.StatusOK {
 			sync := 0
+			hasLagBytes, hasLagS := false, false
+			maxLagBytes, maxLagS := 0.0, 0.0
 			for _, row := range p.rows() {
 				if s := fullCell(row["sync_state"]); s == "sync" || s == "quorum" {
 					sync++
+				}
+				if b, ok := number(row["replay_lag_bytes"]); ok {
+					b = max(0, b)
+					if !hasLagBytes || b > maxLagBytes {
+						maxLagBytes = b
+						hasLagBytes = true
+					}
+				}
+				if s, ok := number(row["replay_lag_s"]); ok && s >= 0 {
+					if !hasLagS || s > maxLagS {
+						maxLagS = s
+						hasLagS = true
+					}
 				}
 			}
 			count := synchronousCount(r, sync)
@@ -143,7 +158,16 @@ func haSummaryReplication(r *Report, w io.Writer) error {
 			if strings.HasPrefix(count, ">=") {
 				sep = ""
 			}
-			lines = append(lines, fmt.Sprintf("downstreams=%d  synchronous_now%s%s", len(p.Rows), sep, count))
+			line := fmt.Sprintf("downstreams=%d  synchronous_now%s%s", len(p.Rows), sep, count)
+			if hasLagBytes {
+				line += "  max_replay_lag=" + size(maxLagBytes)
+				if hasLagS {
+					line += " (" + duration(maxLagS) + ")"
+				}
+			} else if hasLagS {
+				line += "  max_replay_lag=" + duration(maxLagS)
+			}
+			lines = append(lines, line)
 		}
 	}
 	if len(lines) == 0 {
@@ -209,19 +233,33 @@ func haSummaryWALArchive(r *Report, w io.Writer) error {
 			lines = append(lines, line)
 		}
 	}
-	if p := r.Data[facts.ArchiveStatusID]; p.Status == facts.StatusOK {
+	archiveStatusOK := false
+	q := r.Data[facts.ArchiveReadyID]
+	queueSummary := ""
+	if q.Status == facts.StatusOK && len(q.Rows) > 0 {
+		qr := q.rows()[0]
+		ready, _ := number(qr["ready"])
+		queueSummary = fmt.Sprintf(".ready=%d", int64(ready))
+		if age, ok := number(qr["oldest_ready_age_s"]); ok && ready > 0 {
+			if age < 0 {
+				queueSummary += "  oldest=clock skew"
+			} else {
+				queueSummary += "  oldest=" + duration(age)
+			}
+		}
+	}
+	if p := r.Data[facts.ArchiveStatusID]; p.Status == facts.StatusOK && len(p.Rows) > 0 {
+		archiveStatusOK = true
 		for _, row := range p.rows() {
 			line := "archive_mode=" + fullCell(row["archive_mode"])
-			if q := r.Data[facts.ArchiveReadyID]; q.Status == facts.StatusOK && len(q.Rows) > 0 {
-				qr := q.rows()[0]
-				ready, _ := number(qr["ready"])
-				line += fmt.Sprintf("  .ready=%d", int64(ready))
-				if age, ok := number(qr["oldest_ready_age_s"]); ok && ready > 0 {
-					line += "  oldest=" + duration(age)
-				}
+			if queueSummary != "" {
+				line += "  " + queueSummary
 			}
 			lines = append(lines, line)
 		}
+	}
+	if !archiveStatusOK && queueSummary != "" {
+		lines = append(lines, "archive_queue  "+queueSummary)
 	}
 	if len(lines) == 0 {
 		return nil

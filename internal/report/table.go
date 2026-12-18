@@ -3,6 +3,7 @@ package report
 import (
 	"fmt"
 	"io"
+	"math"
 	"strings"
 
 	"github.com/Kevin-wenyu/kbdiag/internal/facts"
@@ -185,7 +186,7 @@ func (r *Report) SetTableDiagnostics(i facts.TableInfos, z facts.TableSizes, s f
 		}
 		items := []viewKVItem{
 			{"Relation", fmt.Sprintf("%s (%s, %s) oid=%d", name, relkind(t.Relkind), persist, t.OID)},
-			{"Estimate", fmt.Sprintf("rows=%g pages=%d", t.Reltuples, t.Relpages)},
+			{"Estimate", fmt.Sprintf("rows=%s pages=%d", formatTableRows(t.Reltuples), t.Relpages)},
 			{"Storage", storage},
 		}
 		if len(t.Reloptions) > 0 {
@@ -229,7 +230,9 @@ func (r *Report) SetTableDiagnostics(i facts.TableInfos, z facts.TableSizes, s f
 			v := s.Rows[0]
 			health = append(health,
 				viewKVItem{"Tuples", fmt.Sprintf("live=%d dead=%d dead ratio=%s modified since analyze=%d", v.NLiveTup, v.NDeadTup, deadPercent(&v.NLiveTup, &v.NDeadTup), v.NModSinceAnalyze)},
-				viewKVItem{"Last run", fmt.Sprintf("vacuum=%s auto=%s analyze=%s auto=%s", ago(v.LastVacuumAgeS), ago(v.LastAutovacuumAgeS), ago(v.LastAnalyzeAgeS), ago(v.LastAutoanalyzeAgeS))})
+				viewKVItem{"Last run", fmt.Sprintf("vacuum=%s auto=%s analyze=%s auto=%s", ago(v.LastVacuumAgeS), ago(v.LastAutovacuumAgeS), ago(v.LastAnalyzeAgeS), ago(v.LastAutoanalyzeAgeS))},
+				viewKVItem{"Runs", fmt.Sprintf("vacuum=%d auto=%d analyze=%d auto=%d", v.VacuumCount, v.AutovacuumCount, v.AnalyzeCount, v.AutoanalyzeN)},
+				viewKVItem{"Block I/O", fmt.Sprintf("heap %s; index %s", blockIOSummary(v.HeapBlksHit, v.HeapBlksRead), blockIOSummary(v.IdxBlksHit, v.IdxBlksRead))})
 			// Keep workload-dependent heuristics in rule.TableClues.
 			for _, c := range rule.TableClues(i, s, x, l) {
 				switch c.Title {
@@ -240,9 +243,9 @@ func (r *Report) SetTableDiagnostics(i facts.TableInfos, z facts.TableSizes, s f
 				}
 			}
 		}
-		freeze := "frozen XID age=" + int64Ptr(t.XIDAge)
+		freeze := fmt.Sprintf("frozen XID age=%s MXID age=%s", int64Ptr(t.XIDAge), int64Ptr(t.MXIDAge))
 		if l.Status == facts.StatusOK && len(l.Rows) > 0 {
-			freeze += fmt.Sprintf(" autovacuum_freeze_max_age=%d", l.Rows[0].FreezeMaxAge)
+			freeze += fmt.Sprintf(" (autovacuum_freeze_max_age=%d, autovacuum_multixact_freeze_max_age=%d)", l.Rows[0].FreezeMaxAge, l.Rows[0].MultiFreezeMaxAge)
 		}
 		health = append(health, viewKVItem{"Freeze", freeze})
 		if err := writeViewKV(w, health); err != nil {
@@ -391,4 +394,26 @@ func writeTableIndexes(w io.Writer, x facts.TableIndexes, catalog bool) error {
 		return sessionLine(w, "  Node-local counts since unknown reset. No standby counters.")
 	}
 	return nil
+}
+
+func formatTableRows(v float32) string {
+	f := float64(v)
+	if math.IsNaN(f) || math.IsInf(f, 0) {
+		return "-"
+	}
+	return fmt.Sprintf("%.0f", math.Round(f))
+}
+
+func blockIOSummary(hit, read *int64) string {
+	if hit == nil && read == nil {
+		return "-"
+	}
+	if hit != nil && read != nil && *hit >= 0 && *read >= 0 {
+		total := float64(*hit) + float64(*read)
+		if total > 0 {
+			return fmt.Sprintf("hit=%d read=%d (%.1f%%)", *hit, *read, float64(*hit)*100/total)
+		}
+		return fmt.Sprintf("hit=%d read=%d (-)", *hit, *read)
+	}
+	return fmt.Sprintf("hit=%s read=%s", int64Ptr(hit), int64Ptr(read))
 }

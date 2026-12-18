@@ -7,7 +7,8 @@ TABLE
 
 HEALTH
   Statistics : not_applicable standby: table statistics are local to each node and stay 0 here; run on the primary
-  Freeze     : frozen XID age=5 autovacuum_freeze_max_age=200000000
+  Freeze : frozen XID age=5 MXID age=0 (autovacuum_freeze_max_age=200000000,
+    autovacuum_multixact_freeze_max_age=400000000)
 
 INDEXES  (2, cumulative node-local counters)
   INDEX                  SIZE  SCANS  VALID  FLAGS

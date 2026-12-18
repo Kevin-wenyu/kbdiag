@@ -22,7 +22,9 @@ func (r *Report) SetSpace(d facts.SpaceDisk) {
 				return err
 			}
 		}
-		if err := writeCapacity(w, r.Data[facts.InstDatabasesID], ts); err != nil {
+		if err := writeCapacity(w, r.Data[facts.InstDatabasesID], ts,
+			r.hasRedactedField(facts.InstDatabasesID, "size_bytes"),
+			r.hasRedactedField(facts.SpaceTablespacesID, "size_bytes")); err != nil {
 			return err
 		}
 		return writeConstitutionNext(w, r, []string{"kbdiag object table" + r.viewDBArg()}, termWidth(w), 4)
@@ -50,7 +52,9 @@ func (r *Report) SetSpaceListTarget(id, target string) {
 			return err
 		}
 		db := r.Data[facts.InstDatabasesID]
-		if err := writeCapacity(w, db, r.Data[facts.SpaceTablespacesID]); err != nil {
+		if err := writeCapacity(w, db, r.Data[facts.SpaceTablespacesID],
+			r.hasRedactedField(facts.InstDatabasesID, "size_bytes"),
+			r.hasRedactedField(facts.SpaceTablespacesID, "size_bytes")); err != nil {
 			return err
 		}
 		var next []string
@@ -64,9 +68,18 @@ func (r *Report) SetSpaceListTarget(id, target string) {
 	}
 }
 
-func writeCapacity(w io.Writer, db, ts Probe) error {
+func (r *Report) hasRedactedField(probeID, field string) bool {
+	for _, red := range r.Redacted {
+		if red.ProbeID == probeID && red.Field == field {
+			return true
+		}
+	}
+	return false
+}
+
+func writeCapacity(w io.Writer, db, ts Probe, dbSizeRedacted, tsSizeRedacted bool) error {
 	if db.Status == facts.StatusOK {
-		if err := writeDatabases(w, db); err != nil {
+		if err := writeDatabases(w, db, dbSizeRedacted); err != nil {
 			return err
 		}
 	}
@@ -80,7 +93,11 @@ func writeCapacity(w io.Writer, db, ts Probe) error {
 			if path, _ := row["location"].(*string); path != nil && *path != "" {
 				loc = escapeControl(*path)
 			}
-			rows = append(rows, []string{identifierCell(row["spcname"]), loc, bytesCell(row["size_bytes"])})
+			sz := bytesCell(row["size_bytes"])
+			if isNil(row["size_bytes"]) && tsSizeRedacted {
+				sz = "?"
+			}
+			rows = append(rows, []string{identifierCell(row["spcname"]), loc, sz})
 		}
 		if len(rows) > 0 {
 			if err := writeTableWithSublines(w, "  ", paletteFor(w), []string{"NAME", "LOCATION", "SIZE"}, rows, nil,

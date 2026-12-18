@@ -183,20 +183,33 @@ func (v *replView) writeDownstreams(r *Report, w io.Writer) error {
 		return sessionLine(w, "  no downstream replicas observed")
 	}
 	var rows [][]string
+	var subs []string
+	optLag := func(s *float64) string {
+		if s == nil {
+			return "-"
+		}
+		if *s < 0 {
+			return "clock skew"
+		}
+		return duration(*s)
+	}
 	for _, x := range v.d.Rows {
 		reply := "-"
 		if x.ReplyAgeS != nil {
-			reply = duration(*x.ReplyAgeS) + " ago"
-		}
-		lag := "-"
-		if x.ReplayLagS != nil {
-			lag = duration(*x.ReplayLagS)
+			if *x.ReplyAgeS < 0 {
+				reply = "clock skew"
+			} else {
+				reply = duration(*x.ReplyAgeS) + " ago"
+			}
 		}
 		rows = append(rows, []string{fullCell(x.ApplicationName), fullCell(x.ClientAddr), fullCell(x.State), fullCell(x.SyncState),
-			behind(x.SentLagBytes), behind(x.FlushLagBytes), behind(x.ReplayLagBytes), lag, reply})
+			behind(x.SentLagBytes), behind(x.FlushLagBytes), behind(x.ReplayLagBytes), optLag(x.ReplayLagS), reply})
+		subs = append(subs, fmt.Sprintf("    pid=%d  sync_priority=%s  write_lag=%s  flush_lag=%s",
+			x.PID, fullCell(x.SyncPriority), optLag(x.WriteLagS), optLag(x.FlushLagS)))
 	}
 	if err := writeTableWithSublines(w, "  ", paletteFor(w),
-		[]string{"NAME", "ADDRESS", "STATE", "SYNC", "SENT", "FLUSHED", "REPLAYED", "REPLAY_LAG", "LAST_REPLY"}, rows, nil); err != nil {
+		[]string{"NAME", "ADDRESS", "STATE", "SYNC", "SENT", "FLUSHED", "REPLAYED", "REPLAY_LAG", "LAST_REPLY"}, rows, subs,
+		AlignLeft, AlignLeft, AlignLeft, AlignLeft, AlignRight, AlignRight, AlignRight, AlignRight, AlignRight); err != nil {
 		return err
 	}
 	return sessionLine(w, fmt.Sprintf("  %s; lag columns are bytes/seconds behind this node's position", plural(len(rows), "downstream", "downstreams")))

@@ -5,7 +5,7 @@ TABLESPACES  count=3
   NAME         LOCATION                SIZE
   custom       /索引                2048 MB
   sys_default  (in data_directory)  1024 MB
-  sys_global   (in data_directory)        -
+  sys_global   (in data_directory)        ?
 
 NEXT
   kbdiag space

@@ -3,16 +3,16 @@ UNKNOWN  clients: masked=5
 
 ACTIVE / WAITING
   active/waiting : 52 visible (5 unknown: masked or untracked)
-  WAIT_EVENT=Lock:transactionid SESSIONS=40 STATE=active PIDS=1000 1001 1002 1003 1004 1005 1006 1007 1008 1009 ...
-    (+30)
-  WAIT_EVENT=(running)  SESSIONS=3  STATE=active  PIDS=7 8 9
-  WAIT_EVENT=LWLock:buffer_content  SESSIONS=3  STATE=active  PIDS=4 5 6
-  WAIT_EVENT=(running)  SESSIONS=1  STATE=active  PIDS=10
-  WAIT_EVENT=IO:DataFileRead  SESSIONS=1  STATE=active  PIDS=12
-  WAIT_EVENT=(running)  SESSIONS=1  STATE=fastpath function call  PIDS=2
-  WAIT_EVENT=BufferPin:BufferPin  SESSIONS=1  STATE=(background)  PIDS=41
-  WAIT_EVENT=Client:ClientRead  SESSIONS=1  STATE=idle in transaction (aborted)  PIDS=3
-  WAIT_EVENT=IO:DataFileSync  SESSIONS=1  STATE=(background)  PIDS=40
+  WAIT_EVENT=Lock:transactionid SESSIONS=40 STATE=active OLDEST_XACT=- PIDS=1000 1001 1002 1003 1004 1005 1006 1007 1008
+    1009 ... (+30)
+  WAIT_EVENT=(running)  SESSIONS=3  STATE=active  OLDEST_XACT=-  PIDS=7 8 9
+  WAIT_EVENT=LWLock:buffer_content  SESSIONS=3  STATE=active  OLDEST_XACT=-  PIDS=4 5 6
+  WAIT_EVENT=(running)  SESSIONS=1  STATE=active  OLDEST_XACT=-  PIDS=10
+  WAIT_EVENT=IO:DataFileRead  SESSIONS=1  STATE=active  OLDEST_XACT=-  PIDS=12
+  WAIT_EVENT=(running)  SESSIONS=1  STATE=fastpath function call  OLDEST_XACT=-  PIDS=2
+  WAIT_EVENT=BufferPin:BufferPin  SESSIONS=1  STATE=(background)  OLDEST_XACT=-  PIDS=41
+  WAIT_EVENT=Client:ClientRead  SESSIONS=1  STATE=idle in transaction (aborted)  OLDEST_XACT=-  PIDS=3
+  WAIT_EVENT=IO:DataFileSync  SESSIONS=1  STATE=(background)  OLDEST_XACT=-  PIDS=40
 
 COUNTED ONLY
   - 9 idle

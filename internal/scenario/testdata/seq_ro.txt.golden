@@ -2,9 +2,12 @@ object seq UNKNOWN  primary  kbdiag_ro@remote  db=test  2026-09-27 21:20:09+08
 UNKNOWN  sequences: masked=16
 
 SEQUENCES (16)
-  Most used first
+  Most used first  (schemas: non-system)
   SEQUENCE                              TYPE     LAST       LIMIT  USED  LEFT
   kdb_schedule.kdb_action_acid_seq      integer     ?  2147483647     ?     ?
+    increment=1  cache=1  cycle=false
   kdb_schedule.kdb_exception_jexid_seq  integer     ?  2147483647     ?     ?
+    increment=1  cache=1  cycle=false
   kdb_schedule.kdb_job_action_jaid_seq  integer     ?  2147483647     ?     ?
+    increment=1  cache=1  cycle=false
   ... 13 more not shown (--limit 0 shows all)

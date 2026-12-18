@@ -37,6 +37,7 @@ func freezeLimitItems(row map[string]any, bits int) []viewKVItem {
 	return []viewKVItem{
 		{"freeze_max_age", freezeAge(row["autovacuum_freeze_max_age"])},
 		{"mxid_freeze_max_age", freezeAge(row["autovacuum_multixact_freeze_max_age"])},
+		{"vacuum_freeze_table_age", freezeAge(row["vacuum_freeze_table_age"])},
 		{"stop_limit", stop},
 	}
 }
@@ -60,6 +61,7 @@ func writeFreeze(r *Report, w io.Writer) error {
 		return err
 	}
 	maxAge, _ := limits["autovacuum_freeze_max_age"].(int64)
+	mxMaxAge, _ := limits["autovacuum_multixact_freeze_max_age"].(int64)
 	bits := r.freezeBits(limits)
 	if err := writeViewKV(w, freezeLimitItems(limits, bits)); err != nil {
 		return err
@@ -85,16 +87,49 @@ func writeFreeze(r *Report, w io.Writer) error {
 		})
 		var rows [][]string
 		for _, row := range dbs {
-			age, ok := row["xid_age"].(int64)
+			xAge, xOK := row["xid_age"].(int64)
+			mAge, mOK := row["mxid_age"].(int64)
 			of := "?"
 			margin := "?"
-			if ok && maxAge > 0 {
-				margin = fmt.Sprint(max(0, maxAge-age))
-				of = fmt.Sprintf("%.0f%%", math.Floor(float64(age)*100/float64(maxAge)))
+			hasRatio := false
+			bestRatio := 0.0
+			var bestMargin int64
+			if xOK && maxAge > 0 {
+				bestRatio = float64(xAge) / float64(maxAge)
+				bestMargin = max(0, maxAge-xAge)
+				hasRatio = true
+			}
+			if mOK && mxMaxAge > 0 {
+				mRatio := float64(mAge) / float64(mxMaxAge)
+				mMargin := max(0, mxMaxAge-mAge)
+				if !hasRatio || mRatio > bestRatio || (mRatio == bestRatio && mMargin < bestMargin) {
+					bestRatio = mRatio
+					bestMargin = mMargin
+					hasRatio = true
+				}
+			}
+			if hasRatio {
+				margin = fmt.Sprint(bestMargin)
+				of = fmt.Sprintf("%.0f%%", math.Floor(bestRatio*100))
 			}
 			left := "?"
-			if ok && bits == 32 {
-				left = fmt.Sprint(max(0, facts.XIDStopAge-age))
+			if bits == 32 {
+				hasStop := false
+				var minLeft int64
+				if xOK {
+					minLeft = max(0, facts.XIDStopAge-xAge)
+					hasStop = true
+				}
+				if mOK {
+					mLeft := max(0, facts.MXIDStopAge-mAge)
+					if !hasStop || mLeft < minLeft {
+						minLeft = mLeft
+						hasStop = true
+					}
+				}
+				if hasStop {
+					left = fmt.Sprint(minLeft)
+				}
 			}
 			if bits == 64 {
 				left = "-"

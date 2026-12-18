@@ -4,13 +4,13 @@ POSITION
   replayed : 0/A9128C08
 
 SYS_WAL
-  usage             : 179 files, 2688 MB
-  max_wal_size      : 1024 MB
-  wal_keep_segments : 8192 MB  (512 x 16 MB)
+  usage        : 179 files, 2688 MB
+  max_wal_size : 1024 MB
+  wal_keep     : 8192 MB  (512 x 16 MB)
 
 RETENTION
   Slot spans and pending archives can overlap; do not sum them or add them to disk usage.
-  archiving : 1 .ready file waiting
+  archiving : 1 .ready file waiting, 174 .done
   slots (1):
     SLOT     STATE     RETAINED  RESTART_LSN
     cascade  inactive   3072 MB  -

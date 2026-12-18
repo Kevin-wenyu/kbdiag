@@ -2,9 +2,9 @@ session waits OK  primary  system@local  2026-09-26 19:41:14+08
 
 ACTIVE / WAITING
   active/waiting : 2 sessions
-  WAIT_EVENT         SESSIONS  STATE                PIDS
-  Timeout:PgSleep           1  active               801314
-  Client:ClientRead         1  idle in transaction  801150
+  WAIT_EVENT         SESSIONS  STATE                OLDEST_XACT  PIDS
+  Timeout:PgSleep           1  active                         -  801314
+  Client:ClientRead         1  idle in transaction            -  801150
 
 COUNTED ONLY
   - 3 idle

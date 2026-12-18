@@ -6,11 +6,14 @@ TABLE
   Storage  : total=3472 kB heap=2488 kB indexes=976 kB TOAST=8192 bytes
 
 HEALTH
-  Tuples   : live=10000 dead=5000 dead ratio=33.3% modified since analyze=5000
-  Last run : vacuum=never auto=never analyze=59s ago auto=never
-  Updates  : no updates recorded; HOT ratio is undefined (not 0%)
-  Scans    : seq_scan=3 idx_scan=1; cumulative since unknown reset
-  Freeze   : frozen XID age=5 autovacuum_freeze_max_age=200000000
+  Tuples    : live=10000 dead=5000 dead ratio=33.3% modified since analyze=5000
+  Last run  : vacuum=never auto=never analyze=59s ago auto=never
+  Runs      : vacuum=0 auto=0 analyze=1 auto=0
+  Block I/O : heap hit=26427 read=310 (98.8%); index hit=79376 read=122 (99.8%)
+  Updates   : no updates recorded; HOT ratio is undefined (not 0%)
+  Scans     : seq_scan=3 idx_scan=1; cumulative since unknown reset
+  Freeze : frozen XID age=5 MXID age=0 (autovacuum_freeze_max_age=200000000,
+    autovacuum_multixact_freeze_max_age=400000000)
 
 INDEXES  (2, cumulative node-local counters)
   INDEX                  SIZE  SCANS  VALID  FLAGS

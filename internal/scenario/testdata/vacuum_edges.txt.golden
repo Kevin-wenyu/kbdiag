@@ -17,9 +17,11 @@ RUNNING (3)
 TABLES (2)  most dead tuples first
   Live is estimated. Zero does not prove an empty table. Analysis includes autoanalyze. never = no record.
   Table-level autovacuum disabled: 1 (entire selection)
-  TABLE                 DEAD        LIVE   DEAD%  THRESHOLD  DUE  AUTO  LAST AUTO  LAST VAC  ANALYZE
-  public.big       700000000  3000000000   18.9%  600000060  yes  off   1d 1h ago     never    never
-  public.x\x1b[2J         60           0  100.0%         50  yes  off       never    5s ago    never
+  TABLE                 DEAD        LIVE   DEAD%  THRESHOLD  DUE  AUTO        LAST AUTO  LAST VAC  ANALYZE
+  public.big       700000000  3000000000   18.9%  600000060  yes  global-off  1d 1h ago     never    never
+    vacuum_count=0  autovacuum_count=12
+  public.x\x1b[2J         60           0  100.0%         50  yes  table-off       never    5s ago    never
+    vacuum_count=0  autovacuum_count=0
 
 NEXT
   ALTER SYSTEM SET autovacuum = on  # then SELECT sys_reload_conf(); unless it was turned off on purpose

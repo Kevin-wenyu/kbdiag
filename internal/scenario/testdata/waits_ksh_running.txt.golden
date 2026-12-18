@@ -2,9 +2,9 @@ session waits OK  primary  system@local  2026-09-26 21:19:31+08
 
 ACTIVE / WAITING
   active/waiting : 2 sessions
-  WAIT_EVENT         SESSIONS  STATE                PIDS
-  Lock:relation             1  active               843597
-  Client:ClientRead         1  idle in transaction  843588
+  WAIT_EVENT         SESSIONS  STATE                OLDEST_XACT  PIDS
+  Lock:relation             1  active                         -  843597
+  Client:ClientRead         1  idle in transaction            -  843588
 
 COUNTED ONLY
   - 3 idle

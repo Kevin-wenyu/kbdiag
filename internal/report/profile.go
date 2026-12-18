@@ -74,6 +74,7 @@ func writeProfile(r *Report, w io.Writer, eval rule.ProfileEvaluation) error {
 		}
 	} else {
 		var rows [][]string
+		var subLines []string
 		for _, d := range eval.DBDeltas {
 			valid := "yes"
 			if !d.Valid {
@@ -85,6 +86,7 @@ func writeProfile(r *Report, w io.Writer, eval rule.ProfileEvaluation) error {
 			connStr := fmt.Sprintf("%s/%s", optInt64(d.NumBackends), optInt64(d.PeakBackends))
 			if !d.Valid {
 				rows = append(rows, []string{escapeControl(d.Datname), valid, connStr, "-", "-", "-", "-", "-", "-"})
+				subLines = append(subLines, "")
 				continue
 			}
 			cps := "-"
@@ -97,11 +99,7 @@ func writeProfile(r *Report, w io.Writer, eval rule.ProfileEvaluation) error {
 			}
 			tempStr := "-"
 			if d.TempBytes != nil {
-				if *d.TempBytes == 0 {
-					tempStr = "0"
-				} else {
-					tempStr = size(float64(*d.TempBytes))
-				}
+				tempStr = size(float64(*d.TempBytes))
 			}
 			ioStr := "-"
 			if d.BlkReadS != nil || d.BlkWriteS != nil {
@@ -112,7 +110,7 @@ func writeProfile(r *Report, w io.Writer, eval rule.ProfileEvaluation) error {
 				if d.BlkWriteS != nil {
 					tot += *d.BlkWriteS
 				}
-				ioStr = fmt.Sprintf("%.2fs", tot)
+				ioStr = execTime(tot)
 			}
 			rows = append(rows, []string{
 				escapeControl(d.Datname),
@@ -125,9 +123,14 @@ func writeProfile(r *Report, w io.Writer, eval rule.ProfileEvaluation) error {
 				optInt64(d.Deadlocks),
 				ioStr,
 			})
+			subLines = append(subLines, fmt.Sprintf("    blks hit=%s read=%s  tup ret=%s fetch=%s ins=%s upd=%s del=%s  temp_files=%s  conflicts=%s",
+				optInt64(d.BlksHit), optInt64(d.BlksRead),
+				optInt64(d.TupReturned), optInt64(d.TupFetched),
+				optInt64(d.TupInserted), optInt64(d.TupUpdated), optInt64(d.TupDeleted),
+				optInt64(d.TempFiles), optInt64(d.Conflicts)))
 		}
 		if err := writeTableWithSublines(w, "  ", paletteFor(w),
-			[]string{"DATABASE", "VALID", "CONN/PK", "COMMIT/S", "ROLLBK", "HIT%", "TEMP", "DEADLK", "IO_TIME"}, rows, nil,
+			[]string{"DATABASE", "VALID", "CONN/PK", "COMMIT/S", "ROLLBK", "HIT%", "TEMP", "DEADLK", "IO_TIME"}, rows, subLines,
 			AlignLeft, AlignLeft, AlignRight, AlignRight, AlignRight, AlignRight, AlignRight, AlignRight, AlignRight); err != nil {
 			return err
 		}
@@ -164,7 +167,11 @@ func writeProfile(r *Report, w io.Writer, eval rule.ProfileEvaluation) error {
 				}
 				ageStr := "-"
 				if g.MaxWaitAgeS != nil {
-					ageStr = duration(*g.MaxWaitAgeS)
+					if *g.MaxWaitAgeS < 0 {
+						ageStr = "clock skew"
+					} else {
+						ageStr = duration(*g.MaxWaitAgeS)
+					}
 				}
 				rows = append(rows, []string{
 					evt,

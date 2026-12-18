@@ -6,16 +6,19 @@ WARN table app.Q\x1b[2J has 600000 dead tuples, past its autovacuum threshold 20
 
 TABLE
   Relation : app.Q\x1b[2J (table, unlogged) oid=0
-  Estimate : rows=1e+06 pages=0
+  Estimate : rows=1000000 pages=0
   Storage  : total=5120 MB heap=4096 MB indexes=1024 MB TOAST=-
   Options  : autovacuum_enabled=false, fillfactor=70
 
 HEALTH
-  Tuples   : live=1000000 dead=600000 dead ratio=37.5% modified since analyze=0
-  Last run : vacuum=never auto=8d 0h ago analyze=never auto=never
-  Updates  : no updates recorded; HOT ratio is undefined (not 0%)
-  Scans    : seq_scan=0 idx_scan=unavailable; cumulative since unknown reset
-  Freeze   : frozen XID age=250000000 autovacuum_freeze_max_age=200000000
+  Tuples    : live=1000000 dead=600000 dead ratio=37.5% modified since analyze=0
+  Last run  : vacuum=never auto=8d 0h ago analyze=never auto=never
+  Runs      : vacuum=0 auto=3 analyze=0 auto=0
+  Block I/O : heap -; index -
+  Updates   : no updates recorded; HOT ratio is undefined (not 0%)
+  Scans     : seq_scan=0 idx_scan=unavailable; cumulative since unknown reset
+  Freeze : frozen XID age=250000000 MXID age=3 (autovacuum_freeze_max_age=200000000,
+    autovacuum_multixact_freeze_max_age=400000000)
 
 INDEXES  (1, cumulative node-local counters)
   INDEX     SIZE  SCANS  VALID  FLAGS

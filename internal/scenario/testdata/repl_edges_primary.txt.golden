@@ -10,10 +10,13 @@ SYNC
   synchronous now           : 1 (node2)
 
 DOWNSTREAMS
-  NAME           ADDRESS   STATE      SYNC       SENT     FLUSHED  REPLAYED  REPLAY_LAG  LAST_REPLY
-  node2          10.0.0.2  streaming  sync       0 bytes  5120 kB  40 MB     12s         0s ago
-  Node 3         -         catchup    potential  3072 MB  3072 MB  3072 MB   -           1h 1m ago
-  backup\x1b[2J  -         streaming  async      0 bytes  -        -         -           -
+  NAME           ADDRESS   STATE      SYNC          SENT  FLUSHED  REPLAYED  REPLAY_LAG  LAST_REPLY
+  node2          10.0.0.2  streaming  sync       0 bytes  5120 kB     40 MB         12s      0s ago
+    pid=1  sync_priority=-  write_lag=-  flush_lag=-
+  Node 3         -         catchup    potential  3072 MB  3072 MB   3072 MB           -   1h 1m ago
+    pid=2  sync_priority=-  write_lag=-  flush_lag=-
+  backup\x1b[2J  -         streaming  async      0 bytes        -         -           -           -
+    pid=3  sync_priority=-  write_lag=-  flush_lag=-
   3 downstreams; lag columns are bytes/seconds behind this node's position
 
 NEXT

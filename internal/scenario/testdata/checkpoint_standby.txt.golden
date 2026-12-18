@@ -1,9 +1,10 @@
 wal checkpoint OK  standby  system@local  2026-09-27 22:50:00+08
 
 LAST RESTARTPOINT
-  origin : written by the primary
-  time   : 2026-09-27T22:47:34+08:00  (2m 26s ago)
-  redo   : 0/A5DCFF18  (0000000300000000000000A5)  checkpoint_tli=3
+  origin         : written by the primary
+  time           : 2026-09-27T22:47:34+08:00  (2m 26s ago)
+  checkpoint_lsn : 0/A5DCFF48
+  redo           : 0/A5DCFF18  (0000000300000000000000A5)  checkpoint_tli=3
 
 STATISTICS
   window          : stats_reset=2026-09-23T15:44:59+08:00 (4d 7h ago)

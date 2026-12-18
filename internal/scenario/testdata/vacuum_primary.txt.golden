@@ -9,27 +9,47 @@ WARN table public.kbdiag_inj_dead has 5000 dead tuples, past its autovacuum thre
 TABLES (99)  most dead tuples first
   Live is estimated. Zero does not prove an empty table. Analysis includes autoanalyze. never = no record.
   Table-level autovacuum disabled: 1 (entire selection)
-  TABLE                             DEAD  LIVE  DEAD%  THRESHOLD  DUE  AUTO  LAST AUTO  LAST VAC  ANALYZE
-  public.kbdiag_inj_dead            5000  5000  50.0%       2050  yes  off       never     never    never
-  sysmac.sysmac_policy                 0     0      -         50  -    on        never     never    never
-  sysmac.sysmac_level                  0     0      -         50  -    on        never     never    never
-  sysmac.sysmac_compartment            0     0      -         50  -    on        never     never    never
-  sysmac.sysmac_label                  0     0      -         50  -    on        never     never    never
-  sysmac.sysmac_policy_enforcement     0     0      -         50  -    on        never     never    never
-  sysmac.sysmac_user                   0     0      -         50  -    on        never     never    never
-  sysmac.sysmac_obj                    0     0      -         50  -    on        never     never    never
-  sysmac.sysmac_column_label           0     0      -         50  -    on        never     never    never
-  sys_hm.check_type                    0     0      -         50  -    on        never     never    never
-  sys_hm.hm_run_t                      0     0      -         50  -    on        never     never    never
-  sys_hm.check_param                   0     0      -         50  -    on        never     never    never
-  sys.dual                             0     0      -         50  -    on        never     never    never
-  sys_catalog._kingbase_loginfo        0     0      -         50  -    on        never     never    never
-  public.t1                            0     0      -         50  -    on        never     never    never
-  public.t_perf_test                   0     0      -         50  -    on        never     never    never
-  kdb_schedule.kdb_jobagent            0     0      -         50  -    on        never     never    never
-  kdb_schedule.kdb_jobclass            0     0      -         50  -    on        never     never    never
-  kdb_schedule.kdb_action              0     0      -         50  -    on        never     never    never
-  kdb_schedule.kdb_schedule            0     0      -         50  -    on        never     never    never
+  TABLE                             DEAD  LIVE  DEAD%  THRESHOLD  DUE  AUTO       LAST AUTO  LAST VAC  ANALYZE
+  public.kbdiag_inj_dead            5000  5000  50.0%       2050  yes  table-off      never     never    never
+    vacuum_count=0  autovacuum_count=0
+  sysmac.sysmac_policy                 0     0      -         50  -    on             never     never    never
+    vacuum_count=0  autovacuum_count=0
+  sysmac.sysmac_level                  0     0      -         50  -    on             never     never    never
+    vacuum_count=0  autovacuum_count=0
+  sysmac.sysmac_compartment            0     0      -         50  -    on             never     never    never
+    vacuum_count=0  autovacuum_count=0
+  sysmac.sysmac_label                  0     0      -         50  -    on             never     never    never
+    vacuum_count=0  autovacuum_count=0
+  sysmac.sysmac_policy_enforcement     0     0      -         50  -    on             never     never    never
+    vacuum_count=0  autovacuum_count=0
+  sysmac.sysmac_user                   0     0      -         50  -    on             never     never    never
+    vacuum_count=0  autovacuum_count=0
+  sysmac.sysmac_obj                    0     0      -         50  -    on             never     never    never
+    vacuum_count=0  autovacuum_count=0
+  sysmac.sysmac_column_label           0     0      -         50  -    on             never     never    never
+    vacuum_count=0  autovacuum_count=0
+  sys_hm.check_type                    0     0      -         50  -    on             never     never    never
+    vacuum_count=0  autovacuum_count=0
+  sys_hm.hm_run_t                      0     0      -         50  -    on             never     never    never
+    vacuum_count=0  autovacuum_count=0
+  sys_hm.check_param                   0     0      -         50  -    on             never     never    never
+    vacuum_count=0  autovacuum_count=0
+  sys.dual                             0     0      -         50  -    on             never     never    never
+    vacuum_count=0  autovacuum_count=0
+  sys_catalog._kingbase_loginfo        0     0      -         50  -    on             never     never    never
+    vacuum_count=0  autovacuum_count=0
+  public.t1                            0     0      -         50  -    on             never     never    never
+    vacuum_count=0  autovacuum_count=0
+  public.t_perf_test                   0     0      -         50  -    on             never     never    never
+    vacuum_count=0  autovacuum_count=0
+  kdb_schedule.kdb_jobagent            0     0      -         50  -    on             never     never    never
+    vacuum_count=0  autovacuum_count=0
+  kdb_schedule.kdb_jobclass            0     0      -         50  -    on             never     never    never
+    vacuum_count=0  autovacuum_count=0
+  kdb_schedule.kdb_action              0     0      -         50  -    on             never     never    never
+    vacuum_count=0  autovacuum_count=0
+  kdb_schedule.kdb_schedule            0     0      -         50  -    on             never     never    never
+    vacuum_count=0  autovacuum_count=0
   ... 79 more not shown (--limit 0 shows all)
 
 NEXT

@@ -74,7 +74,10 @@ func (v *checkpointView) writeLast(w io.Writer, standby bool) error {
 			}
 		}
 	}
-	items = append(items, viewKVItem{Key: "time", Value: at})
+	items = append(items,
+		viewKVItem{Key: "time", Value: at},
+		viewKVItem{Key: "checkpoint_lsn", Value: fullCell(l.LSN)},
+	)
 	redo := fullCell(l.RedoLSN)
 	if l.RedoWALFile != nil {
 		redo += "  (" + fullCell(*l.RedoWALFile) + ")"
@@ -156,7 +159,7 @@ func (v *checkpointView) writeStatistics(w io.Writer, standby bool) (bool, error
 			return false, err
 		}
 	}
-	return b.CheckpointsReq > b.CheckpointsTimed || b.BuffersBackendFsync > 0, nil
+	return (!standby && b.CheckpointsReq > b.CheckpointsTimed) || b.BuffersBackendFsync > 0, nil
 }
 
 func (v *checkpointView) writeSettings(w io.Writer) error {
@@ -167,11 +170,15 @@ func (v *checkpointView) writeSettings(w io.Writer) error {
 		return err
 	}
 	s := v.set.Rows[0]
+	warning := duration(float64(s.WarningS))
+	if s.WarningS == 0 {
+		warning = "0 (off)"
+	}
 	return writeViewKV(w, []viewKVItem{
 		{Key: "checkpoint_timeout", Value: duration(float64(s.TimeoutS))},
 		{Key: "max_wal_size", Value: size(float64(s.MaxWALSizeBytes))},
 		{Key: "checkpoint_completion_target", Value: fmt.Sprint(s.CompletionTarget)},
-		{Key: "checkpoint_warning", Value: duration(float64(s.WarningS))},
+		{Key: "checkpoint_warning", Value: warning},
 		{Key: "log_checkpoints", Value: fullCell(s.LogCheckpoints)},
 	})
 }
