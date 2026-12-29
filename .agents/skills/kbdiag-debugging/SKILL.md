@@ -23,6 +23,12 @@ Structured root-cause triage for `kbdiag` Go code, Python CI/matrix scripts, and
 
 ---
 
+## First-Round Read Budget (`<= 10` Reads)
+
+- For single-issue bug triage, load **only** `kbdiag-debugging` (do **not** load `kbdiag-spec-plan`).
+- Start from `spec/content/_index.md` (or `spec/public/llms.txt`), then jump directly to the relevant module page in `spec/content/specs/` and the failing package/test file.
+- Produce a **first-round root-cause hypothesis and concrete evidence path within `<= 10` read operations** before broadening exploration.
+
 ## Stop-the-Line Rule
 
 1. **STOP** adding unrelated features or edits.
@@ -30,7 +36,7 @@ Structured root-cause triage for `kbdiag` Go code, Python CI/matrix scripts, and
 3. **REPRODUCE & LOCALIZE** reliably before editing.
 4. **FIX ROOT CAUSE** cleanly (`AGENTS.md` red lines intact).
 5. **GUARD** with a regression test that fails before the fix and passes after (`kbdiag-tdd`).
-6. **VERIFY** full local suite (`go vet ./...`, `go test -race -count=1 ./...`, script unittests).
+6. **VERIFY** full local suite (`go vet ./...`, `go test -race -count=1 ./...`, script unittests) and write verification evidence back to the corresponding `spec/content/issues/` page.
 
 ---
 

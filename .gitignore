@@ -14,3 +14,8 @@ CLAUDE.local.md
 /site/resources/
 /site/.hugo_cache/
 /site/.hugo_build.lock
+
+/spec/public/
+/spec/resources/
+/spec/.hugo_cache/
+/spec/.hugo_build.lock
