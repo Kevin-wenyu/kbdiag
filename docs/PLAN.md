@@ -1,5 +1,7 @@
 # kbdiag Post-v2.5.0 活跃计划
 
+> 结构化研发黑板入口：活跃排期与长期观察已拆分为 [`spec/content/roadmap/`](../spec/content/roadmap/)（本文件原位保留供 CI `Doc hygiene` 守门与同步指针）。
+
 `v2.5.0` 已发布（tag `v2.5.0`，`049cca56320bcbff1cd609dc9fe8e2f4b6fb02d4`），后续站点与门禁收口 PR #41–#44 已合入 `main`（基线 `be0a5e611f8b38c4c7c34f36667f857b92064349`）。历史阶段记录、旧批次表格及未立项的 2026-12-07 Output-First 草案已归档至 [`docs/chronicle/2026-12-18.md`](chronicle/2026-12-18.md)。当前产品契约见 [`docs/PRD.md`](PRD.md)，工程分层与验证环境见 [`docs/engineering.md`](engineering.md)，全局规则见 [`AGENTS.md`](../AGENTS.md)。
 
 **本文仅作活跃规划与门禁基线，不授予任何合入或发布权限。**
@@ -47,12 +49,12 @@
 
 面向实际 KingbaseES 现场与测试反馈，重点收集以下 6 类信号（沉淀后再排入 `v2.5.1` 或 `v2.6`）：
 
-- [ ] **KES 构建与小版本差异**：除 `V008R006C009B0014` 与 `V009R002C016` 外的视图列、函数签名、OID 或 `interval` 返回差异。
-- [ ] **非 Oracle 兼容模式反馈**：PG / MySQL / SQLServer 模式下的 SQL 兼容行为与实际需求优先级。
-- [ ] **大规模实例与预算调优**：高对象数/多 schema 实例下默认 `--timeout`、`--total-timeout`、`--exact-budget` 与目录估算耗时表现。
-- [ ] **最小权限与遮蔽体验**：现场只读账号实际授权集合下 `redacted[]` / `skipped` 提示是否清晰、是否存在误判或可避免的权限降级。
-- [ ] **输出可读性与离线 HTML**：窄屏终端对齐、`[NEXT]` 跳转准确性与 `check --html` 脱敏/分享体验。
-- [ ] **高可用与拓扑边界**：多备库、级联备库、无槽备库、`synchronous_standby_names` 多种写法及非 `repmgr` 部署形态。
+- **KES 构建与小版本差异**：除 `V008R006C009B0014` 与 `V009R002C016` 外的视图列、函数签名、OID 或 `interval` 返回差异。
+- **非 Oracle 兼容模式反馈**：PG / MySQL / SQLServer 模式下的 SQL 兼容行为与实际需求优先级。
+- **大规模实例与预算调优**：高对象数/多 schema 实例下默认 `--timeout`、`--total-timeout`、`--exact-budget` 与目录估算耗时表现。
+- **最小权限与遮蔽体验**：现场只读账号实际授权集合下 `redacted[]` / `skipped` 提示是否清晰、是否存在误判或可避免的权限降级。
+- **输出可读性与离线 HTML**：窄屏终端对齐、`[NEXT]` 跳转准确性与 `check --html` 脱敏/分享体验。
+- **高可用与拓扑边界**：多备库、级联备库、无槽备库、`synchronous_standby_names` 多种写法及非 `repmgr` 部署形态。
 
 ---
 

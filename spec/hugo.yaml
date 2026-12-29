@@ -1,0 +1,66 @@
+# kbdiag Spec-Anchored 伴生研发站（本地中文单语），基于 Hugo + OINK。
+title: &siteTitle kbdiag 研发黑板
+baseURL: http://127.0.0.1:1314/
+defaultContentLanguage: zh
+disableLanguages: [en, fr]
+enableGitInfo: true
+enableRobotsTXT: false
+
+languages:
+  zh:
+    label: 简体中文
+    locale: zh-CN
+    weight: 1
+    title: *siteTitle
+    hasCJKLanguage: true
+    params:
+      description: kbdiag Spec-Anchored 伴生研发黑板：覆盖路线图、模块规格、架构决策、问题单与实测验证台账。
+  # 保留禁用语言声明，防止 Hugo 将潜在 .en.md/.fr.md 误判为中文重复页。
+  en:
+    label: English
+    locale: en-US
+    weight: 2
+    title: *siteTitle
+  fr:
+    label: Français
+    locale: fr-FR
+    weight: 3
+    title: *siteTitle
+
+markup:
+  goldmark:
+    renderer:
+      unsafe: true
+    parser:
+      attribute:
+        block: true
+      wrapStandAloneImageWithinParagraph: false
+  highlight:
+    noClasses: false
+
+outputs:
+  home: [HTML, RSS, markdown, LLMS]
+  page: [HTML, markdown]
+  section: [HTML, RSS, print, markdown]
+
+params:
+  github_repo: https://github.com/Kevin-wenyu/kbdiag
+  github_subdir: spec
+  github_branch: main
+  offline_search: true
+  copyright:
+    authors: kbdiag contributors
+    from_year: 2026
+  footer_center_info: 'Local Spec-Anchored Engineering Blackboard'
+  ui:
+    dark_mode: true
+    section_index: cards
+    blog_index: cards
+    sidebar_menu_foldable: true
+
+module:
+  imports:
+    - path: github.com/pgsty/oink
+  hugoVersion:
+    extended: true
+    min: 0.160.1

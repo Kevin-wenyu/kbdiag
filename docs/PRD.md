@@ -2,6 +2,8 @@
 
 状态: active | 发布前文档核对 2026-12-18
 
+> 结构化模块规格索引见 [`spec/content/specs/`](../spec/content/specs/)（冷启动 Agent 优先按模块直读，本文件原位保留作历史全量契约基准与 CI 守门数据源）。
+
 **职责**：需求、范围、输出契约、版本目标、DS 场景表。查询条目和它们属于哪个版本以 `docs/queries.md` 为准；选型、架构、测试以 `docs/engineering.md` 为准。
 
 ---
