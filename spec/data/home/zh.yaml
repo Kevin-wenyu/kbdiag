@@ -1,0 +1,85 @@
+{
+  "sections": [
+    "hero",
+    "cards",
+    "markdown"
+  ],
+  "hero": {
+    "align": "center",
+    "eyebrow": "SPEC-ANCHORED COMPANION SITE · 127.0.0.1:1314",
+    "title_lines": [
+      {
+        "words": [
+          {
+            "text": "kbdiag 研发黑板"
+          }
+        ]
+      }
+    ],
+    "lead": "日常研发唯一写入源：路线图、模块规格、ADR、问题闭环与实测验证台账（与对外站 site/ 物理隔离）。",
+    "note": "基线 v2.5.0（049cca56）· main@56435d37 · 第一优先：v2.5.1 四类失效边界实测体检",
+    "actions": [
+      {
+        "label": "查看活跃路线图",
+        "url": "roadmap/releases/",
+        "style": "primary",
+        "icon": "fa-solid fa-route"
+      },
+      {
+        "label": "v2.5.1 失效体检单",
+        "url": "issues/2026-12-28-v251-failure-mode-audit/",
+        "style": "ghost",
+        "icon": "fa-solid fa-clipboard-check"
+      }
+    ]
+  },
+  "cards": {
+    "eyebrow": "CORE BLACKBOARD",
+    "title": "五块核心黑板",
+    "desc": "日常排期、规格、决策、问题闭环与验证证据只写这里；docs/ 顶层 4 文件仅在发版、契约变更或里程碑归档时回刷。",
+    "columns": 3,
+    "link_label": "进入栏目",
+    "items": [
+      {
+        "icon": "fa-solid fa-route",
+        "meta": "ROADMAP",
+        "title": "路线图",
+        "desc": "当前基线 v2.5.0、v2.5.1 失效体检与微修队列、v2.6 待立项候选，以及长期现场观察。",
+        "url": "roadmap/"
+      },
+      {
+        "icon": "fa-solid fa-layer-group",
+        "meta": "SPECS",
+        "title": "模块规格",
+        "desc": "按模块拆分的 3–6 KiB 活索引：包架构、CLI 与输出契约、探针矩阵、DS 故障场景。",
+        "url": "specs/"
+      },
+      {
+        "icon": "fa-solid fa-scale-balanced",
+        "meta": "ADR",
+        "title": "架构决策",
+        "desc": "只读与预算铁律、单 Manifest CI 门禁、已否决/淘汰方案台账，防止跨会话重复踩坑。",
+        "url": "adr/"
+      },
+      {
+        "icon": "fa-solid fa-circle-check",
+        "meta": "ISSUES",
+        "title": "问题闭环",
+        "desc": "活跃需求与疑难 Bug 闭环单（open / in-progress / verified / closed）及跨 Agent 交接凭证。",
+        "url": "issues/"
+      },
+      {
+        "icon": "fa-solid fa-vial-circle-check",
+        "meta": "VERIFICATIONS",
+        "title": "验证台账",
+        "desc": "L1–L6 测试分层与 barn 双版本 4 节点发布实测证据沉淀。",
+        "url": "verifications/"
+      }
+    ]
+  },
+  "markdown": {
+    "eyebrow": "AGENT QUICKSTART",
+    "title": "Agent 冷启动与读取预算",
+    "body": "冷启动先读 `spec/public/llms.txt`（或 `spec/content/_index.md`），再直奔目标模块；严格遵守首轮读取预算：**单点缺陷排查 ≤ 10 次读取先出假设；跨模块规划 ≤ 15 次读取先出方案**。\n\n| 本地技能 | 适用场景 | 核心边界 |\n|---|---|---|\n| `kbdiag-spec-plan` | 需求澄清、跨模块规格与任务拆解 | 日常只写 `spec/content/`；Mode C 只看 `roadmap/releases.md` |\n| `kbdiag-debugging` | Go 单测、CI 门禁、KES 探针排查 | 单点 Bug 只读本技能；≤ 10 次读取先出假设；必回填 `issues/` |\n| `kbdiag-tdd` | 单元测试、回归护栏与真机验证 | 对齐 L1–L6 分层，禁止 mock DB 替代真机 SQL |\n| `kbdiag-review` | 只读代码审查与高风险红队 | 默认严格只读；守住 `AGENTS.md` 红线与 6 段 PR 任务卡 |"
+  }
+}
